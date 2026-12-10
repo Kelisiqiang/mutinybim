@@ -1533,7 +1533,12 @@ export function classBodySolids(el: BimElement, parts: readonly ClassSolidPart[]
 /** A `KindSolidShape` of form `"mesh"` (world mm) as one mesh solid in scene metres around its centre. */
 function kindMeshSolid(
   el: BimElement,
-  shape: { readonly positionsMm: ArrayLike<number>; readonly indices: ArrayLike<number> },
+  shape: {
+    readonly positionsMm: ArrayLike<number>;
+    readonly indices: ArrayLike<number>;
+    readonly uvs?: readonly number[];
+    readonly materialId?: string;
+  },
   group: RenderGroup,
 ): Solid | null {
   const vertexCount = Math.floor(shape.positionsMm.length / 3);

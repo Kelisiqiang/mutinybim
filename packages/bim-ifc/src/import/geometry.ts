@@ -384,13 +384,14 @@ export class GeometryReader {
       }
       case "IFCBOOLEANCLIPPINGRESULT":
       case "IFCBOOLEANRESULT": {
-        const first: ShapeReading = { extrusions: [], points: [], unread: null };
+        const first: ShapeReading = { extrusions: [], sweptDisks: [], points: [], unread: null };
         this.item(e.args[1] ?? { kind: "null" }, frame, first, depth + 1, opts);
         // Revit often writes a cut whose plane lies on the wall's face: it removes nothing, so the wall reads as uncut.
         const cuts = !this.removesNothing(e, frame, first);
         // A plane cutting the top off one upright extrusion: kept on it, for a wall to take as its top.
         const top = cuts && opts.topCuts && !first.unread && !first.holed && first.extrusions.length === 1 && !first.extrusions[0]?.circle ? clipTopCut(this, e, frame) : null;
         out.extrusions.push(...(top ? [withTopCut(first.extrusions[0] as ImportExtrusion, top)] : first.extrusions));
+        out.sweptDisks.push(...first.sweptDisks);
         out.points.push(...first.points);
         if (first.holed) out.holed = true;
         if (first.topCut || top) out.topCut = true;
@@ -997,7 +998,7 @@ export class GeometryReader {
             if (seg.type === "IFCLINEINDEX") {
               for (const idx of ids) appendPoint(pts, stored[idx]!);
             } else if (seg.type === "IFCARCINDEX" && ids.length === 3) {
-              const arcPts = sampleArc3Points(stored[ids[0]!]!, stored[ids[1]!]!, stored[ids[2]!]!, 6);
+              const arcPts = sampleArc3Points(stored[ids[0]!]!, stored[ids[1]!]!, stored[ids[2]!]!, 24);
               for (const p of arcPts) appendPoint(pts, p);
             }
           }
