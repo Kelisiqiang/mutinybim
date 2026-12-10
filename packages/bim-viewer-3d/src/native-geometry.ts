@@ -65,6 +65,7 @@ import {
   materialOf,
   resolveElementFaceMaterials,
   resolveElementMaterial,
+  tessellateSweptDisk,
   type ClassSolidPart,
   type KindSolidShape,
   type Level,
@@ -98,7 +99,9 @@ export type RenderGroup =
   /** What fills a host's void by its class body (frames, leaves, sills, louvre blades). */
   | "filler"
   /** A class body's `glazing` parts: see-through. */
-  | "glazing";
+  | "glazing"
+  /** A class body's `translucent` parts: semi-transparent envelope over embedded solids. */
+  | "translucent";
 
 export interface Solid {
   readonly elementId: ElementId;
@@ -490,7 +493,7 @@ export function elementSolids(el: BimElement, rules: ElevationRules = DEFAULT_EL
     // from default/type materials: when the user explicitly overrides a part, run,
     // roof, stair, railing, or other element's material on the instance, that
     // override must take precedence over default feature/run/class materials
-    // (preserving glazing, insulation, and wall/slab per-face splits).
+    // (preserving glazing, translucent, insulation, and wall/slab per-face splits).
     const directValues = (el as { readonly values?: Readonly<Record<string, unknown>> }).values;
     const directRef = directValues?.[MATERIAL_ID_KEY] ?? directValues?.material_id;
     const hasInstanceOverride =
@@ -499,7 +502,7 @@ export function elementSolids(el: BimElement, rules: ElevationRules = DEFAULT_EL
       typeof directRef === "string" &&
       materialOf(directRef) !== null;
     return raw.map((s) => {
-      if (s.group === "glazing" || s.group === "insulation") return s;
+      if (s.group === "glazing" || s.group === "translucent" || s.group === "insulation") return s;
       if (hasInstanceOverride) {
         const { tint: _dropSystemTint, ...rest } = s;
         return { ...rest, materialId: mat.id };
@@ -1499,18 +1502,19 @@ function groupOfKindShape(shape: KindSolidShape): RenderGroup {
 
 function groupOfClassPart(part: ClassSolidPart): RenderGroup {
   if (part.look === "glazing") return "glazing";
+  if (part.look === "translucent") return "translucent";
   if (part.shape.role === "architecture") return part.shape.category === "walls" ? "wall" : "filler";
   return part.shape.role === "equipment" ? "equipment" : "pipe";
 }
 
-/** A class body as solids: its prisms merged into one mesh per look and role (a frame, its leaf, its glass), runs with their section along their own direction, meshes directly. */
+/** A class body as solids: its prisms merged into one mesh per look and role (a frame, its leaf, its glass), runs with their section along their own direction, meshes and swept disks directly. */
 export function classBodySolids(el: BimElement, parts: readonly ClassSolidPart[]): Solid[] {
   const blocks = new Map<RenderGroup, PrismBlock[]>();
   const out: Solid[] = [];
   for (const part of parts) {
     const group = groupOfClassPart(part);
     const shape = part.shape;
-    if (shape.form === "run" || shape.form === "mesh") {
+    if (shape.form === "run" || shape.form === "mesh" || shape.form === "swept_disk") {
       out.push(...kindShapeSolids(el, shape, group));
       continue;
     }
@@ -1529,7 +1533,7 @@ export function classBodySolids(el: BimElement, parts: readonly ClassSolidPart[]
 /** A `KindSolidShape` of form `"mesh"` (world mm) as one mesh solid in scene metres around its centre. */
 function kindMeshSolid(
   el: BimElement,
-  shape: Extract<KindSolidShape, { readonly form: "mesh" }>,
+  shape: { readonly positionsMm: ArrayLike<number>; readonly indices: ArrayLike<number> },
   group: RenderGroup,
 ): Solid | null {
   const vertexCount = Math.floor(shape.positionsMm.length / 3);
@@ -1611,6 +1615,12 @@ function kindShapeSolids(el: BimElement, shape: KindSolidShape, group: RenderGro
   if (shape.form === "run") return runShapeSolids(el, shape, group);
   if (shape.form === "mesh") {
     const solid = kindMeshSolid(el, shape, group);
+    return solid ? [solid] : [];
+  }
+  if (shape.form === "swept_disk") {
+    const built = tessellateSweptDisk(shape.paths, { radialSegments: shape.radialSegments ?? 8 });
+    if (built.positionsMm.length < 9 || built.indices.length < 3) return [];
+    const solid = kindMeshSolid(el, built, group);
     return solid ? [solid] : [];
   }
   const blocks = shape.form === "prism" ? [{ outline: shape.outline, z0: shape.z0, z1: shape.z1 }] : shape.blocks;
