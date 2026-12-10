@@ -1,0 +1,268 @@
+/**
+ * @jest-environment node
+ *
+ * Phase 2 differential & round-trip tests for IFC 4.3 IfcSweptDiskSolid /
+ * IfcSweptDiskSolidPolygonal and IfcReinforcingBar / IfcReinforcingMesh:
+ * 1. MutinyBIM -> IFC 4.3 export -> independent `web-ifc` C++/WASM tessellation oracle
+ * 2. MutinyBIM -> IFC 4.3 export -> `readIfcSource` round-trip (< 0.1 mm vertex parity)
+ * 3. Inline IFC4X3 `IfcSweptDiskSolidPolygonal` metric scaling, corner fillets, and collinear points
+ * 4. Adversarial malformed STEP inputs (zero throws)
+ */
+import * as WebIFC from "web-ifc";
+import {
+  CLASS_POINT,
+  ELEMENT_KIND_POINT,
+  tessellateSweptDisk,
+  type BimElement,
+  type ModelState,
+  type SweptDiskPath,
+} from "@permitzip/bim-kernel";
+import { bindModelPacks, contribute, definePack, PackSet, unbindModelPacks, withModelPacks } from "@permitzip/bim-kernel/packs";
+import { twoLevels } from "../../bim-kernel/__tests__/a13a-fixtures";
+import { exportIfc } from "../src/export";
+import { GeometryReader, IDENTITY } from "../src/import/geometry";
+import { readIfcSource } from "../src/import/read-products";
+import { readStep } from "../src/read";
+
+interface WebIfcBbox {
+  min: [number, number, number];
+  max: [number, number, number];
+  triangles: number;
+}
+
+async function webIfcElementMeshes(ifcText: string, typeCode: number): Promise<Map<number, WebIfcBbox>> {
+  const api = new WebIFC.IfcAPI();
+  await api.Init();
+  const modelId = api.OpenModel(new TextEncoder().encode(ifcText));
+  const out = new Map<number, WebIfcBbox>();
+  try {
+    const ids = api.GetLineIDsWithType(modelId, typeCode);
+    for (let i = 0; i < ids.size(); i++) {
+      const expressId = ids.get(i);
+      const flat = api.GetFlatMesh(modelId, expressId);
+      let minX = Infinity;
+      let minY = Infinity;
+      let minZ = Infinity;
+      let maxX = -Infinity;
+      let maxY = -Infinity;
+      let maxZ = -Infinity;
+      let triangles = 0;
+      for (let g = 0; g < flat.geometries.size(); g++) {
+        const placed = flat.geometries.get(g);
+        const geom = api.GetGeometry(modelId, placed.geometryExpressID);
+        const verts = api.GetVertexArray(geom.GetVertexData(), geom.GetVertexDataSize());
+        const idx = api.GetIndexArray(geom.GetIndexData(), geom.GetIndexDataSize());
+        triangles += idx.length / 3;
+        const m = placed.flatTransformation;
+        for (let v = 0; v < verts.length; v += 6) {
+          const lx = verts[v] ?? 0;
+          const ly = verts[v + 1] ?? 0;
+          const lz = verts[v + 2] ?? 0;
+          // web-ifc outputs Three.js Y-up metres (vx, vy=ifc_z, vz=-ifc_y); convert back to IFC Z-up mm.
+          const vx = ((m[0] ?? 1) * lx + (m[4] ?? 0) * ly + (m[8] ?? 0) * lz + (m[12] ?? 0)) * 1000;
+          const vy = ((m[1] ?? 0) * lx + (m[5] ?? 1) * ly + (m[9] ?? 0) * lz + (m[13] ?? 0)) * 1000;
+          const vz = ((m[2] ?? 0) * lx + (m[6] ?? 0) * ly + (m[10] ?? 1) * lz + (m[14] ?? 0)) * 1000;
+          const wx = vx;
+          const wy = -vz;
+          const wz = vy;
+          if (wx < minX) minX = wx;
+          if (wy < minY) minY = wy;
+          if (wz < minZ) minZ = wz;
+          if (wx > maxX) maxX = wx;
+          if (wy > maxY) maxY = wy;
+          if (wz > maxZ) maxZ = wz;
+        }
+        geom.delete();
+      }
+      if (triangles > 0) {
+        out.set(expressId, { min: [minX, minY, minZ], max: [maxX, maxY, maxZ], triangles });
+      }
+    }
+  } finally {
+    api.CloseModel(modelId);
+  }
+  return out;
+}
+
+const TEST_PATHS: readonly SweptDiskPath[] = [
+  {
+    pointsMm: [
+      { x: 100, y: 200, z: 150 },
+      { x: 1300, y: 200, z: 150 },
+      { x: 1300, y: 200, z: 850 },
+    ],
+    radiusMm: 8,
+    filletRadiusMm: 32,
+  },
+  {
+    pointsMm: [
+      { x: 100, y: 325, z: 150 },
+      { x: 1300, y: 325, z: 150 },
+      { x: 1300, y: 325, z: 850 },
+    ],
+    radiusMm: 8,
+    filletRadiusMm: 32,
+  },
+];
+
+const TEST_REBAR_PACK = definePack({ id: "zzrb", name: "ZZ swept disk IFC test", version: "1.0.0", kernel: "^1.14.0" }, [
+  contribute(CLASS_POINT, [
+    {
+      id: "zzrb.bar_set",
+      label: "Test reinforcing bar set",
+      discipline: "structure",
+      ifc: { entity: "IfcReinforcingBar", predefinedType: "MAIN" },
+      recognize: { elementKinds: ["zzrb.bar_set"] },
+    },
+  ]),
+  contribute(ELEMENT_KIND_POINT, [
+    {
+      kind: "zzrb.bar_set",
+      label: "Test bar set",
+      classId: "zzrb.bar_set",
+      anchor: () => ({ x: 700, y: 262.5 }),
+      solid: () => ({
+        form: "swept_disk",
+        paths: TEST_PATHS,
+        radialSegments: 8,
+        category: "structure",
+        role: "equipment",
+      }),
+    },
+  ]),
+]);
+
+afterEach(() => {
+  unbindModelPacks("ifc-sd-model");
+});
+
+describe("IFC 4.3 IfcSweptDiskSolid(Polygonal) and reinforcing round-trip", () => {
+  it("exports valid IFC4X3 IfcSweptDiskSolidPolygonal verified independently by web-ifc and round-trips to <0.1mm", async () => {
+    bindModelPacks("ifc-sd-model", PackSet.create([TEST_REBAR_PACK]));
+    const m = twoLevels("ifc-sd-model");
+    const base = m.head as ModelState;
+    const barEl = {
+      id: "bar-1",
+      kind: "zzrb.bar_set",
+      version: 1,
+      levelId: "L1",
+      classId: "zzrb.bar_set",
+      values: {
+        mark: "BM01",
+        "rc.diameter_mm": 16,
+        "rc.cut_length_mm": 1886,
+        "rc.steel_grade": "B500B",
+        "rc.bar_surface": "TEXTURED",
+      },
+    } as unknown as BimElement;
+    const model: ModelState = {
+      ...base,
+      elements: { ...base.elements, "bar-1": barEl },
+    };
+
+    const exported = withModelPacks("ifc-sd-model", () =>
+      exportIfc({ model, project: { id: "ifc-sd-proj", name: "Swept Disk Test", number: "0001" }, timeStamp: "2026-12-10T00:00:00Z" }),
+    );
+    expect(exported.text).toContain("IFCREINFORCINGBAR(");
+    expect(exported.text).toContain("IFCSWEPTDISKSOLID(");
+    expect(exported.text).toContain("IFCARCINDEX(");
+    expect(exported.text).toContain("'B500B'");
+    expect(exported.text).toContain(".TEXTURED.");
+
+    // 1. Independent C++/WASM web-ifc differential oracle: must parse & tessellate cleanly!
+    const meshes = await webIfcElementMeshes(exported.text, WebIFC.IFCREINFORCINGBAR);
+    expect(meshes.size).toBe(1);
+    const [webBox] = [...meshes.values()];
+    expect(webBox!.triangles).toBeGreaterThan(20);
+
+    const expectedBounds = tessellateSweptDisk(TEST_PATHS, { radialSegments: 16 }).boundsMm!;
+    // web-ifc independent C++ tessellation must match MutinyBIM's tessellated swept-disk bounds to < 1 mm!
+    const maxDelta = Math.max(
+      Math.abs(webBox!.min[0] - expectedBounds.min.x),
+      Math.abs(webBox!.min[1] - expectedBounds.min.y),
+      Math.abs(webBox!.min[2] - expectedBounds.min.z),
+      Math.abs(webBox!.max[0] - expectedBounds.max.x),
+      Math.abs(webBox!.max[1] - expectedBounds.max.y),
+      Math.abs(webBox!.max[2] - expectedBounds.max.z),
+    );
+    expect(maxDelta).toBeLessThan(1.0);
+
+    // 2. MutinyBIM IFC reader round-trip: exact arc-sampled vertices, radius, and own attributes!
+    const source = readIfcSource(exported.text, { sourceId: "rt", label: "RT", disciplines: ["structure"] });
+    const bar = source.products.find((p) => p.entity === "IfcReinforcingBar");
+    expect(bar).toBeDefined();
+    expect(bar!.geometry.unread).toBeNull();
+    expect(bar!.geometry.sweptDisks).toHaveLength(2);
+    expect(bar!.geometry.sweptDisks![0]!.radiusMm).toBeCloseTo(8, 2);
+    expect(bar!.geometry.sweptDisks![0]!.pointsMm.length).toBeGreaterThanOrEqual(5);
+    const firstBarPts = bar!.geometry.sweptDisks![0]!.pointsMm;
+    expect(firstBarPts[0]!.x).toBeCloseTo(100, 1);
+    expect(firstBarPts[firstBarPts.length - 1]!.z).toBeCloseTo(850, 1);
+    expect(bar!.properties.IfcReinforcingBar?.NominalDiameter).toBeCloseTo(16, 2);
+    expect(bar!.properties.IfcReinforcingBar?.BarLength).toBeCloseTo(1886, 2);
+    expect(bar!.properties.IfcReinforcingBar?.SteelGrade).toBe("B500B");
+    expect(bar!.properties.IfcReinforcingBar?.BarSurface).toBe("TEXTURED");
+  });
+
+  it("reads inline metre-scaled IfcSweptDiskSolidPolygonal with corner fillets and collinear points", () => {
+    const stepText = [
+      "ISO-10303-21;",
+      "HEADER;FILE_DESCRIPTION((''),'2;1');FILE_NAME('polygonal.ifc','',(''),(''),'','','');FILE_SCHEMA(('IFC4X3_ADD2'));ENDSEC;",
+      "DATA;",
+      "#1=IFCSIUNIT(*,.LENGTHUNIT.,$,.METRE.);",
+      "#2=IFCUNITASSIGNMENT((#1));",
+      "#3=IFCCARTESIANPOINT((0.,0.,0.));",
+      "#4=IFCAXIS2PLACEMENT3D(#3,$,$);",
+      "#5=IFCGEOMETRICREPRESENTATIONCONTEXT($,'Model',3,1.E-5,#4,$);",
+      "#6=IFCPROJECT('0000000000000000000001',$,'Unit Test',$,$,$,$,(#5),#2);",
+      "#7=IFCLOCALPLACEMENT($,#4);",
+      "#8=IFCSITE('0000000000000000000002',$,'Site',$,$,#7,$,$,.ELEMENT.,$,$,$,$,$);",
+      "#9=IFCBUILDING('0000000000000000000003',$,'Building',$,$,#7,$,$,.ELEMENT.,$,$,$);",
+      "#10=IFCBUILDINGSTOREY('0000000000000000000004',$,'L1',$,$,#7,$,$,.ELEMENT.,0.);",
+      "#11=IFCRELAGGREGATES('0000000000000000000005',$,$,$,#6,(#8));",
+      "#12=IFCRELAGGREGATES('0000000000000000000006',$,$,$,#8,(#9));",
+      "#13=IFCRELAGGREGATES('0000000000000000000007',$,$,$,#9,(#10));",
+      "#20=IFCCARTESIANPOINTLIST3D(((0.,0.,0.),(0.5,0.,0.),(1.0,0.,0.),(1.0,0.,0.6)));",
+      "#21=IFCINDEXEDPOLYCURVE(#20,$,.F.);",
+      "#22=IFCSWEPTDISKSOLIDPOLYGONAL(#21,0.008,$,$,$,0.032);",
+      "#23=IFCSHAPEREPRESENTATION(#5,'Body','AdvancedSweptSolid',(#22));",
+      "#24=IFCPRODUCTDEFINITIONSHAPE($,$,(#23));",
+      "#25=IFCREINFORCINGBAR('0000000000000000000008',$,'Bar-1',$,$,#7,#24,'BM01','B500B',0.016,201.,1.55,.MAIN.,.TEXTURED.);",
+      "#26=IFCRELCONTAINEDINSPATIALSTRUCTURE('0000000000000000000009',$,$,$,(#25),#10);",
+      "ENDSEC;",
+      "END-ISO-10303-21;",
+    ].join("\n");
+
+    const source = readIfcSource(stepText, { sourceId: "poly-test", label: "Polygonal Test", disciplines: ["structure"] });
+    const bar = source.products.find((p) => p.entity === "IfcReinforcingBar");
+    expect(bar).toBeDefined();
+    expect(bar!.geometry.unread).toBeNull();
+    expect(bar!.geometry.sweptDisks).toHaveLength(1);
+    const disk = bar!.geometry.sweptDisks![0]!;
+    expect(disk.radiusMm).toBeCloseTo(8, 2);
+    expect(disk.filletRadiusMm).toBeCloseTo(32, 2);
+    expect(disk.pointsMm).toHaveLength(4);
+    expect(disk.pointsMm[2]!.x).toBeCloseTo(1000, 1);
+    expect(disk.pointsMm[3]!.z).toBeCloseTo(600, 1);
+    expect(bar!.properties.IfcReinforcingBar?.NominalDiameter).toBeCloseTo(16, 2);
+    expect(bar!.properties.IfcReinforcingBar?.BarLength).toBeCloseTo(1550, 1);
+  });
+
+  it("survives adversarial malformed STEP swept-disk inputs with zero uncaught exceptions", () => {
+    const badIfc = [
+      "ISO-10303-21;",
+      "HEADER;FILE_DESCRIPTION((''),'2;1');FILE_NAME('bad.ifc','',(''),(''),'','','');FILE_SCHEMA(('IFC4X3_ADD2'));ENDSEC;",
+      "DATA;",
+      "#1=IFCSWEPTDISKSOLID(#99999,-5.,$,$,$);",
+      "#2=IFCSWEPTDISKSOLIDPOLYGONAL($,0.,$,$,$,999999.);",
+      "#3=IFCSHAPEREPRESENTATION($,'Body','AdvancedSweptSolid',(#1,#2));",
+      "#4=IFCPRODUCTDEFINITIONSHAPE($,$,(#3));",
+      "ENDSEC;END-ISO-10303-21;",
+    ].join("\n");
+    const file = readStep(badIfc);
+    const geo = new GeometryReader(file, 1);
+    const shape = geo.readShape({ kind: "ref", id: 4 }, IDENTITY);
+    expect(shape.sweptDisks).toHaveLength(0);
+    expect(shape.unread).not.toBeNull();
+  });
+});
