@@ -126,6 +126,10 @@ Contract version: **1.14.0**
 - `agentToolPackSetProblems`
 - `type AgentToolTarget`
 - `type AggregationDirection`
+- `alignment3dLengthMm`
+- `type Alignment3dSpec`
+- `type AlignmentFrame3d`
+- `type AlignmentProfileStation`
 - `allMaterialLayerSets`
 - `allMaterials`
 - `allVisualAssets`
@@ -197,6 +201,9 @@ Contract version: **1.14.0**
 - `type CalcTableSource`
 - `type CalcUnit`
 - `type CalcValue`
+- `type CantAlignmentSegment`
+- `type CantCurveKind`
+- `type CantReferenceMode`
 - `type CarriedForward`
 - `CATALOG_ENTRY_POINT`
 - `catalogEntryRow`
@@ -242,6 +249,7 @@ Contract version: **1.14.0**
 - `type CommandContext`
 - `compareLineages`
 - `computeSolarPosition`
+- `computeTriangleMeshVolumeM3`
 - `type ConformanceOptions`
 - `type ConformanceResult`
 - `CONNECT_INTO_NOT_BUILT`
@@ -359,11 +367,16 @@ Contract version: **1.14.0**
 - `ENGINEERING_SCALES`
 - `engineeringScaleLabel`
 - `type ErasedContribution`
+- `evaluateAlignmentFrame`
 - `evaluateCalcSheet`
+- `evaluateCant`
 - `evaluateCrossingClearances`
 - `type EvaluatedForm`
+- `evaluateHorizontal2d`
+- `evaluateHorizontalSegment`
 - `evaluateParameterRates`
 - `evaluateRunCoverDepth`
+- `evaluateVertical`
 - `type ExecuteResult`
 - `type ExtensionPoint`
 - `faceOfSide`
@@ -419,6 +432,8 @@ Contract version: **1.14.0**
 - `headlineKindValue`
 - `type HistoryAgainstCheckpoint`
 - `historyExtendsCheckpoint`
+- `type HorizontalAlignmentSegment`
+- `type HorizontalCurveKind`
 - `HOST_RESERVED_TOOL_INPUT_KEYS`
 - `HOST_VOID_POINT`
 - `hostedFaceOf`
@@ -441,6 +456,7 @@ Contract version: **1.14.0**
 - `type ImportGroupContext`
 - `type ImportGroupLink`
 - `type ImportJoin`
+- `type ImportMesh`
 - `type ImportPort`
 - `type ImportProduct`
 - `type ImportRuleContext`
@@ -527,6 +543,7 @@ Contract version: **1.14.0**
 - `type LineageCheckpoint`
 - `type LineageDifference`
 - `lineageRoleProblems`
+- `type LinearPlacement`
 - `lineJoinRow`
 - `type LineJoinRow`
 - `LINKED_PLAN_DISPLAY_POINT`
@@ -574,6 +591,7 @@ Contract version: **1.14.0**
 - `type MaterialTextureMaps`
 - `MECHANICAL_MANIFEST`
 - `type MemberCandidate`
+- `MESH_GEOMETRY`
 - `modelIdsOf`
 - `modelPackSet`
 - `type ModelState`
@@ -738,11 +756,15 @@ Contract version: **1.14.0**
 - `runPackNetwork`
 - `type RunRequest`
 - `type RunResult`
+- `sampleAlignment3d`
 - `sampleSurfaceAlongPath`
 - `sampleSweptDiskCenterline`
 - `satisfies`
 - `type ScheduleEditStep`
 - `SCHEDULES_EDIT_STEPS_FEATURE`
+- `type SectionedSolidMesh`
+- `type SectionedStation`
+- `type SectionFrame3d`
 - `type SectionGraphic`
 - `type SectionGraphicsContext`
 - `segmentBearingDistance`
@@ -809,6 +831,8 @@ Contract version: **1.14.0**
 - `STARTER_CONNECTION_TYPE_POINT`
 - `STARTER_ELEMENT_TYPE_POINT`
 - `type StarterElementTypeRow`
+- `stationAtDistanceMm`
+- `type StationEquation`
 - `sumMonoid`
 - `SURFACE_FACE_POINT`
 - `SURFACE_FACE_ROLES`
@@ -820,6 +844,7 @@ Contract version: **1.14.0**
 - `type SurfaceQueryOptions`
 - `type SurfaceSample`
 - `type SurfaceSlope`
+- `sweepSectionAlongAlignment`
 - `sweptDiskBoundsMm`
 - `type SweptDiskMesh`
 - `type SweptDiskPath`
@@ -844,6 +869,7 @@ Contract version: **1.14.0**
 - `type TagStylePreset`
 - `type TagStylePresetRow`
 - `type TapPlacement`
+- `tessellateSectionedSolid`
 - `tessellateSweptDisk`
 - `type TradeAdapter`
 - `transferQuantitiesAcrossHandoffs`
@@ -861,6 +887,8 @@ Contract version: **1.14.0**
 - `type VentilationReader`
 - `verifyKeyLogCheckpoint`
 - `VERTICAL_OFFSET_KEY`
+- `type VerticalAlignmentSegment`
+- `type VerticalCurveKind`
 - `VIEW_GRAPHICS_POINT`
 - `VIEW_PROFILE_FEATURE`
 - `type ViewGraphicsContext`
