@@ -384,7 +384,14 @@ export function readIfcSource(text: string, opts: IfcReadOptions): ImportSource 
   });
   const storeyIds = new Set(all("IFCBUILDINGSTOREY").map((s) => s.id));
   const parent = new Map<number, number>();
-  for (const r of all("IFCRELAGGREGATES")) for (const child of refs(r.args[5])) parent.set(child, refs(r.args[4])[0] ?? -1);
+  const children = new Map<number, number[]>();
+  for (const r of all("IFCRELAGGREGATES")) {
+    const whole = refs(r.args[4])[0] ?? -1;
+    for (const child of refs(r.args[5])) {
+      parent.set(child, whole);
+      children.set(whole, [...(children.get(whole) ?? []), child]);
+    }
+  }
   const container = new Map<number, number>();
   for (const r of all("IFCRELCONTAINEDINSPATIALSTRUCTURE")) for (const child of refs(r.args[4])) container.set(child, refs(r.args[5])[0] ?? -1);
   const storeyOf = (id: number): string | null => {
@@ -1033,7 +1040,9 @@ export function readIfcSource(text: string, opts: IfcReadOptions): ImportSource 
     const local = placement.type === "IFCLOCALPLACEMENT";
     if (!local) shape.unread ??= "placed on a grid or alignment";
     const hasShape = shape.extrusions.length > 0 || shape.points.length > 0;
-    if (!hasShape && e.args[6]?.kind !== "ref") {
+    // A roof with no shape of its own is made of its parts (its slabs): the roof rule reads them.
+    const parts = !hasShape && e.type === "IFCROOF" ? (children.get(e.id) ?? []).flatMap((c) => gid(c) ?? []) : [];
+    if (!hasShape && e.args[6]?.kind !== "ref" && parts.length === 0) {
       shapeless.set(entity, (shapeless.get(entity) ?? 0) + 1);
       if (unreadableObjects && unreadableObjects.length < IMPORT_OBJECT_EVIDENCE_PER_OUTCOME) recordImportObjectEvidence(unreadableObjects, { sourceId, entity, name }, { outcome: "unreadable", reason: noShape });
       continue;
@@ -1122,6 +1131,7 @@ export function readIfcSource(text: string, opts: IfcReadOptions): ImportSource 
       ...(typeof materialId === "string" && materialId.trim() ? { materialId: materialId.trim() } : {}),
       ...(runSizing ? { runSizing } : {}),
       ports,
+      ...(parts.length > 0 ? { parts } : {}),
     });
   }
   for (const [entity, count] of shapeless) unreadable.push({ entity, count, reason: noShape });
