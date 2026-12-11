@@ -86,6 +86,18 @@ import { SYSTEM_SLOPE_BANDS } from "./system-slope-evidence";
 import { beamDimensions, elementTypeOf, elementTypeValue } from "@permitzip/bim-kernel/elements";
 import { LEGACY_QUANTITY_KEYS, QUANTITY_BINDINGS, fromSI, isUnitCode, toSI, unitAllowed, type LegacyQuantityKey, type UnitCode } from "@permitzip/bim-units";
 import { GeometryWriter, type Section, type Vec3 } from "./geometry";
+import {
+  extractAlignmentSpec,
+  extractLinearPlacement,
+  extractSectionedSolidSpec,
+  extractTendonOwnAttributes,
+  writeAlignmentCurveRepresentation,
+  writeAlignmentSemanticDecomposition,
+  writeLinearPlacement,
+  writeSectionedSolidHorizontalBody,
+  type ExportedAlignmentInfo,
+} from "./alignment-export";
+import { writeFacilityLevel, writeFacilityRoot, type IfcFacilityExportSpec } from "./facility-tree";
 import { sortGridAxes } from "./grid-axes";
 import { derivedIfcGuid, isIfcGuid, isUuid, projectNamespace, relationshipIfcGuid, uuidToIfcGuid } from "./guid";
 import { PROXY, primaryClass, resolveIfcClass, type ResolvedIfcClass } from "./mapping";
@@ -132,6 +144,8 @@ export interface IfcExportOptions {
   readonly parameterHomes?: readonly ParameterHome[];
   /** A zone purpose's IFC home when a pack or firm states one; absent or null: the built-in table, then USERDEFINED. */
   readonly zonePurposeIfc?: (purpose: string) => IfcZoneHome | null;
+  /** Optional IFC 4.3 facility root (`bridge`, `railway`, `road`, `tunnel`, `facility`). Absent: `building`. */
+  readonly facility?: IfcFacilityExportSpec;
   /** ISO 8601. The writer never reads a clock. */
   readonly timeStamp: string;
   readonly fileName?: string;
@@ -758,7 +772,7 @@ export function exportIfc(opts: IfcExportOptions): IfcExportResult {
   const buildingGuid = guids.derived("building");
   const buildingPlacement = geo.placement(sitePlacement, geo.axis({ x: 0, y: 0, z: 0 }));
   const buildingName = [opts.project.number, opts.project.name].filter((s): s is string => !!s && s.trim() !== "").join(" ") || "Building";
-  const buildingRef = g.add("IFCBUILDING", [str(buildingGuid), $, str255(buildingName), $, $, buildingPlacement, $, $, en("ELEMENT"), $, $, $]);
+  const buildingRef = writeFacilityRoot(g, opts.facility, buildingGuid, buildingName.slice(0, 255), buildingPlacement);
   const aggregate = (relating: StepRef, relatingGuid: string, related: readonly StepRef[]) => {
     if (related.length === 0) return;
     g.add("IFCRELAGGREGATES", [str(guids.rel("IfcRelAggregates", [relatingGuid])), $, $, $, relating, list(related)]);
@@ -775,7 +789,7 @@ export function exportIfc(opts: IfcExportOptions): IfcExportResult {
   const writeStorey = (lv: Level): void => {
     const guid = guids.record(lv);
     const placement = geo.placement(buildingPlacement, geo.axis({ x: 0, y: 0, z: lv.elevationMm }));
-    const ref = g.add("IFCBUILDINGSTOREY", [str(guid), $, str255(lv.name), $, $, placement, $, $, en("ELEMENT"), real(lv.elevationMm)]);
+    const ref = writeFacilityLevel(g, opts.facility, lv, guid, lv.name.slice(0, 255), placement);
     storeys.set(lv.id, { ref, guid, placement });
     if (!levelByName.has(lv.name)) levelByName.set(lv.name, lv.id);
     counts.storeys++;
@@ -1058,7 +1072,11 @@ export function exportIfc(opts: IfcExportOptions): IfcExportResult {
       if (typeof v === "number") return v > 0 ? real(v) : $;
       return v ?? $;
     });
-    const ref = g.add(cls.entity.toUpperCase(), [str(guid), $, opt(name), $, opt(cls.objectType), placement ?? $, body ?? $, tag === null ? $ : str255(tag), ...tail]);
+    const attrs: StepValue[] =
+      cls.entity === "IfcAlignment"
+        ? [str(guid), $, opt(name), $, opt(cls.objectType), placement ?? $, body ?? $, ...tail]
+        : [str(guid), $, opt(name), $, opt(cls.objectType), placement ?? $, body ?? $, tag === null ? $ : str255(tag), ...tail];
+    const ref = g.add(cls.entity.toUpperCase(), attrs);
     tally(cls.entity);
     counts.elements++;
     let missingClass: string | null = null;
@@ -1433,9 +1451,36 @@ export function exportIfc(opts: IfcExportOptions): IfcExportResult {
       const offsetZ = el.kind === "component" && el.placement?.kind === "point" ? el.placement.offsetMm : 0;
       // A kind whose row states a body (a roof, a stair): placed in its storey's frame, where that body is measured.
       const solidFace = kindRowOf(el.kind)?.solid;
-      const placement = solidFace ? geo.placement(frame, geo.axis({ x: 0, y: 0, z: 0 })) : p ? geo.placement(frame, geo.turned({ x: p.x, y: p.y, z: p.z + offsetZ }, rotation)) : null;
+      const alignSpec = extractAlignmentSpec(el);
+      const secSpec = extractSectionedSolidSpec(el);
+      const lpSpec = extractLinearPlacement(el);
+      const secAlign = secSpec ? exportedAlignments.get(secSpec.alignmentId) : undefined;
+      const lpAlign = lpSpec ? exportedAlignments.get(lpSpec.alignmentId) : undefined;
+      const placement = lpAlign && lpSpec
+        ? writeLinearPlacement(g, lpAlign.frameRef, lpAlign.directrixRef, lpSpec)
+        : secAlign
+          ? geo.placement(secAlign.frameRef, geo.axis({ x: 0, y: 0, z: 0 }))
+          : solidFace || alignSpec
+            ? geo.placement(frame, geo.axis({ x: 0, y: 0, z: 0 }))
+            : p
+              ? geo.placement(frame, geo.turned({ x: p.x, y: p.y, z: p.z + offsetZ }, rotation))
+              : null;
       let body: StepRef | null = null;
-      if (solidFace) {
+      let alignDirectrixRef: StepRef | null = null;
+      let alignFloorMm = 0;
+      if (alignSpec) {
+        const storey = levelId ? els[levelId] : undefined;
+        alignFloorMm = storey?.kind === "level" ? storey.elevationMm : 0;
+        const writtenAlign = writeAlignmentCurveRepresentation(
+          { g, context, derivedGuid: (k) => guids.derived(k), relGuid: (e, ends) => guids.rel(e, ends) },
+          alignSpec,
+          alignFloorMm,
+        );
+        body = writtenAlign.representation;
+        alignDirectrixRef = writtenAlign.directrixRef;
+      } else if (secAlign && secSpec) {
+        body = writeSectionedSolidHorizontalBody(g, context, secAlign.directrixRef, secSpec.profileStations);
+      } else if (solidFace) {
         // The same blocks the 3D view and sections draw, from above project zero to above its storey.
         const storey = levelId ? els[levelId] : undefined;
         const floorMm = storey?.kind === "level" ? storey.elevationMm : 0;
@@ -1485,8 +1530,26 @@ export function exportIfc(opts: IfcExportOptions): IfcExportResult {
         if (barLen !== undefined && barLen > 0) extra.BarLength = barLen;
         if (grade) extra.SteelGrade = str(grade);
         if (surface && (surface === "PLAIN" || surface === "TEXTURED")) extra.BarSurface = en(surface);
+      } else if (cls.entity === "IfcTendon") {
+        Object.assign(extra, extractTendonOwnAttributes(el));
       }
       product = writeElement(el, cls, name, mark, placement, body, extra);
+      if (alignSpec && alignDirectrixRef) {
+        const info: ExportedAlignmentInfo = {
+          elementId: el.id,
+          productRef: product.ref,
+          productGuid: product.guid,
+          directrixRef: alignDirectrixRef,
+          frameRef: frame,
+          floorMm: alignFloorMm,
+          spec: alignSpec,
+        };
+        exportedAlignments.set(el.id, info);
+        writeAlignmentSemanticDecomposition(
+          { g, context, derivedGuid: (k) => guids.derived(k), relGuid: (e, ends) => guids.rel(e, ends) },
+          info,
+        );
+      }
     }
 
     const elementType = el.kind === "part" ? null : namedElementType(els, el);
@@ -1530,8 +1593,12 @@ export function exportIfc(opts: IfcExportOptions): IfcExportResult {
     // The covering shares the same IFC material table as the product it covers.
     for (const c of coverings) if (c.material) push(materialMembers, c.material, c.ref);
   };
+  const exportedAlignments = new Map<string, ExportedAlignmentInfo>();
   const productKinds = new Map<string, boolean>();
-  for (const el of elements) {
+  const orderedElements = elements.some((e) => extractAlignmentSpec(e) !== null)
+    ? [...elements.filter((e) => extractAlignmentSpec(e) !== null), ...elements.filter((e) => extractAlignmentSpec(e) === null)]
+    : elements;
+  for (const el of orderedElements) {
     if (STRUCTURE_KINDS.has(el.kind)) continue;
     if (el.kind === "grid") {
       grids.push(el);
