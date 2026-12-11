@@ -7,6 +7,10 @@ import type { ImportProduct } from "./types";
  * its thickness plus a little, and between its bottom and top), it leaves some of the wall beside it, and its own x axis, when the file gives one, runs along the wall. Exactly one
  * wall has to hold it; with none or several it stays linked with the reason. A wall that stays on the linked model
  * is only read from its box, to say so. Walls are found through a grid of plan cells, not by trying every wall.
+ *
+ * A piece with no size of its own (OverallWidth and OverallHeight unset) that stands against a door or window that
+ * has one isn't looked for in a wall: it is part of that one's frame (a sub-frame, "stelkozijn", that some exporters
+ * write as a door or window of its own), and becoming a second opening there would be a hole the file doesn't have.
  */
 
 /** How far the middle of a door or window may be outside a wall's faces and still be in it (frames stand proud). */
@@ -25,6 +29,11 @@ const MAX_CELLS = 400;
 
 export const NO_HOST_IN_FILE = "the file doesn't say which wall it is in";
 export const LINKED_HOST = "the wall it is in stays on the linked model";
+export const PART_OF_FRAME =
+  "it has no size of its own and stands against a door or window that has one, so it is part of that one's frame, not a door or window by itself";
+
+/** How far apart a size-less piece and the door or window it is part of may stand (a sill piece below a sill board). */
+const FRAME_GAP_MM = 50;
 
 /** The wall a door or window is in, or why none: `linked` names the one wall it is in when that wall stays linked. */
 export type HostFromShape = { readonly sourceId: string; readonly wall: Wall } | { readonly reason: string; readonly linked?: string };
@@ -38,7 +47,9 @@ export function hostFinder(
   walls: readonly ImportProduct[],
   level: (p: ImportProduct) => Level | null,
   converted: (sourceId: string) => BimElement | null,
+  openings: readonly ImportProduct[] = [],
 ): (opening: ImportProduct) => HostFromShape {
+  let sized: Map<string, ImportProduct[]> | null = null;
   let grid: Map<string, WallEntry[]> | null = null;
   const wide: WallEntry[] = [];
   const build = (): Map<string, WallEntry[]> => {
@@ -71,6 +82,10 @@ export function hostFinder(
     const own = level(opening);
     const none = { reason: `${NO_HOST_IN_FILE}, and it isn't inside a wall on its level, lined up with it` };
     if (!b || !own) return none;
+    if (opening.overall.width === null && opening.overall.height === null) {
+      sized ??= sizedCells(openings);
+      if (standsAgainst(b, sized)) return { reason: PART_OF_FRAME };
+    }
     const mid = { x: (b.min.x + b.max.x) / 2, y: (b.min.y + b.max.y) / 2, z: (b.min.z + b.max.z) / 2 };
     const turn = opening.placement && Math.abs(opening.placement.zAxis.z) > 0.99 ? opening.placement.xAxis : null;
     grid ??= build();
@@ -99,6 +114,37 @@ export function hostFinder(
     if (!one) return none;
     return one.wall ? { sourceId: one.sourceId, wall: one.wall } : { reason: LINKED_HOST, linked: one.sourceId };
   };
+}
+
+/** The doors and windows that give their size, filed by the plan cells their box (and the frame gap) touches. */
+function sizedCells(openings: readonly ImportProduct[]): Map<string, ImportProduct[]> {
+  const cells = new Map<string, ImportProduct[]>();
+  for (const p of openings) {
+    const b = p.geometry.bounds;
+    if (!b || (p.overall.width === null && p.overall.height === null)) continue;
+    const x0 = Math.floor((b.min.x - FRAME_GAP_MM) / CELL_MM);
+    const x1 = Math.floor((b.max.x + FRAME_GAP_MM) / CELL_MM);
+    const y0 = Math.floor((b.min.y - FRAME_GAP_MM) / CELL_MM);
+    const y1 = Math.floor((b.max.y + FRAME_GAP_MM) / CELL_MM);
+    if ((x1 - x0 + 1) * (y1 - y0 + 1) > MAX_CELLS) continue;
+    for (let i = x0; i <= x1; i++) for (let j = y0; j <= y1; j++) {
+      const key = `${i},${j}`;
+      const list = cells.get(key);
+      if (list) list.push(p);
+      else cells.set(key, [p]);
+    }
+  }
+  return cells;
+}
+
+/** Whether a box touches, or comes within the frame gap of, a door's or window's box that gives its size. */
+function standsAgainst(box: NonNullable<ImportProduct["geometry"]["bounds"]>, cells: ReadonlyMap<string, readonly ImportProduct[]>): boolean {
+  const at = cells.get(`${Math.floor((box.min.x + box.max.x) / 2 / CELL_MM)},${Math.floor((box.min.y + box.max.y) / 2 / CELL_MM)}`) ?? [];
+  const g = FRAME_GAP_MM;
+  return at.some((p) => {
+    const o = p.geometry.bounds;
+    return !!o && box.min.x <= o.max.x + g && o.min.x <= box.max.x + g && box.min.y <= o.max.y + g && o.min.y <= box.max.y + g && box.min.z <= o.max.z + g && o.min.z <= box.max.z + g;
+  });
 }
 
 /** Whether a box's middle (with its turn, when known) is inside a converted wall's body, short of its whole length, and lined up with it. */

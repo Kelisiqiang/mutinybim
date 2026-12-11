@@ -172,3 +172,74 @@ describe("a door or window the file doesn't link to a wall", () => {
     expect(crossesCell.byName.has("Door")).toBe(false);
   });
 });
+
+/**
+ * Some exporters write a window's sub-frame (Dutch "stelkozijn") as an IfcWindow or IfcDoor of its own: thin pieces
+ * standing round a real window, with no size (OverallWidth/OverallHeight unset) and no link to a wall. They are part
+ * of that window's frame, not openings: they stay linked, and the reason says so instead of looking for a wall.
+ */
+describe("a sub-frame written as a door or window of its own", () => {
+  /** A size-less door or window piece: `x0..x1` along +x, `y0..y1` across, `z0..z1` up. */
+  function piece(f: IfcText, kind: "IFCWINDOW" | "IFCDOOR", name: string, [x0, x1]: readonly [number, number], [y0, y1]: readonly [number, number], [z0, z1]: readonly [number, number]): number {
+    const shape = f.body([f.extrude(f.rect(x1 - x0, y1 - y0), z1 - z0)]);
+    return f.product("Level 1", kind, name, [(x0 + x1) / 2, (y0 + y1) / 2, z0], shape, "$,$");
+  }
+
+  const PART = "it has no size of its own and stands against a door or window that has one, so it is part of that one's frame, not a door or window by itself";
+
+  it("stays linked as part of the frame round the window it stands against, which goes in its wall", () => {
+    const f = IfcText.start();
+    f.storey("Level 1", 0);
+    wall(f, "Level 1", "Leaf", [0, 0], 6000, 200, 3000);
+    // A window as deep as the wall, and its sub-frame against the wall's face (y 100..130): sides, head and sill.
+    loose(f, "Level 1", "window", "W", [3000, 0], 900, 1200, 1200, 0, 200);
+    piece(f, "IFCWINDOW", "stelkozijn", [2370, 2400], [100, 130], [870, 2130]);
+    piece(f, "IFCWINDOW", "stelkozijn", [3600, 3630], [100, 130], [870, 2130]);
+    piece(f, "IFCWINDOW", "stelkozijn", [2400, 3600], [100, 130], [2100, 2130]);
+    // A sill piece 40 mm below the window, behind a sill board.
+    piece(f, "IFCDOOR", "stelkozijn", [2400, 3600], [100, 130], [830, 860]);
+    const { byName, linked } = plan(f.text());
+    expect(get(byName, "W")).toMatchObject({ kind: "opening", hostId: get(byName, "Leaf").id, width: 1200 });
+    expect(byName.has("stelkozijn")).toBe(false);
+    expect(linked).toEqual(expect.arrayContaining([
+      { label: "Windows", reason: PART, count: 3 },
+      { label: "Doors", reason: PART, count: 1 },
+    ]));
+  });
+
+  it("isn't put in a wall even when it is inside one: the window it belongs to is the opening", () => {
+    const f = IfcText.start();
+    f.storey("Level 1", 0);
+    wall(f, "Level 1", "Leaf", [0, 0], 6000, 200, 3000);
+    loose(f, "Level 1", "window", "W", [3000, 0], 900, 1200, 1200);
+    piece(f, "IFCWINDOW", "stelkozijn", [2370, 2400], [-30, 30], [870, 2130]);
+    const { byName, linked } = plan(f.text());
+    expect(byName.has("stelkozijn")).toBe(false);
+    expect(linked).toEqual([{ label: "Windows", reason: PART, count: 1 }]);
+  });
+
+  it("a size-less door or window that stands against no other keeps the usual reason", () => {
+    const f = IfcText.start();
+    f.storey("Level 1", 0);
+    wall(f, "Level 1", "Leaf", [0, 0], 6000, 200, 3000);
+    loose(f, "Level 1", "window", "W", [3000, 0], 900, 1200, 1200);
+    // A lift door 2 m from anything.
+    piece(f, "IFCDOOR", "liftdeur", [0, 1000], [2000, 2050], [0, 2100]);
+    const { linked } = plan(f.text());
+    expect(linked).toEqual([{ label: "Doors", reason: "the file doesn't say which wall it is in, and it isn't inside a wall on its level, lined up with it", count: 1 }]);
+  });
+});
+
+describe("a door or window the file puts in an element that isn't a wall", () => {
+  it("says so, instead of saying its wall stays linked", () => {
+    const f = IfcText.start();
+    f.storey("Level 1", 0);
+    // A door frame written as a building element proxy, with the door filling an opening in it.
+    const frame = f.product("Level 1", "IFCBUILDINGELEMENTPROXY", "kozijn", [0, 0, 0], f.body([f.extrude(f.rect(1100, 114, [550, 0]), 2300)]), "$");
+    f.door("Level 1", frame, [0, 0], 550, 930, 2100, "A3");
+    // Only the report: the proxy itself comes in as a general element, which this test model can't hold.
+    const planned = importIfc(f.text(), { model: hostModel(), referenceId: "ref", sourceKey: "v1", sourceId: "v1", label: "Hosts", disciplines: ["architecture"] });
+    const linked = planned.report.classes.flatMap((c) => c.linked.map((l) => ({ label: c.label, ...l })));
+    expect(linked).toContainEqual({ label: "Doors", reason: "the file puts it in a building element proxy, not a wall", count: 1 });
+  });
+});

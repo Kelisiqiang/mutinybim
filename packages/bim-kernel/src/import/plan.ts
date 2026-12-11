@@ -395,8 +395,15 @@ function planInScope(source: ImportSource, opts: PlanImportOptions): IfcImportPl
     }
   }
   chosen.sort((a, b) => (a.choice.rule.order ?? 10) - (b.choice.rule.order ?? 10));
+  // The file's products by id, read once when a rule first names one.
+  let productOf: Map<string, ImportProduct> | null = null;
   // Doors and windows the file doesn't link to a wall are put in the one wall they sit inside; counted for the report.
-  const hostOf = hostFinder(chosen.flatMap((c) => (c.choice.rule.forKinds?.includes("wall") ? [c.product] : [])), levelFor, convertedRecord);
+  const hostOf = hostFinder(
+    chosen.flatMap((c) => (c.choice.rule.forKinds?.includes("wall") ? [c.product] : [])),
+    levelFor,
+    convertedRecord,
+    chosen.flatMap((c) => (c.choice.rule.forKinds?.includes("opening") ? [c.product] : [])),
+  );
   const hostedByShape = new Set<string>();
   // The doors and windows in each wall, by the file's link or else by where they are: a wall written as pieces
   // converts only when its gaps are these (`kernel.wall`). Read once, before any wall converts.
@@ -431,6 +438,7 @@ function planInScope(source: ImportSource, opts: PlanImportOptions): IfcImportPl
       levelForStorey: (id) => storeyLevel.get(id) ?? null,
       partition: (level) => ({ level: level.name, zone: "Z1", discipline: cls.discipline }),
       converted: convertedRecord,
+      product: (sourceId) => (productOf ??= new Map(source.products.map((p) => [p.sourceId, p]))).get(sourceId) ?? null,
       joinedTo,
       sameType,
       group: (sourceId) => groups.get(sourceId) ?? null,
@@ -499,7 +507,6 @@ function planInScope(source: ImportSource, opts: PlanImportOptions): IfcImportPl
 
   // Groups, after every product: each asks for its class and that class's rule as a product does.
   const whyLeft = new Map<string, string>();
-  let productOf: Map<string, ImportProduct> | null = null;
   for (const group of source.groups) {
     // A product's rule already made a record from it (a run's system).
     if (sourced.has(group.sourceId)) continue;
