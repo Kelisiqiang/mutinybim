@@ -334,6 +334,8 @@ describe("formula language", () => {
 
     expect(evalTemp("round({supply}, 1 °F)", "degF")).toBeCloseTo(72, 9);
     expect(evalTemp("ceil({supply}, 1 °F)", "degF")).toBeCloseTo(73, 9);
+    expect(evalTemp("round({supply}, if(true, 1 delta_degF, 2 delta_degF))", "degF")).toBeCloseTo(72, 9);
+    expect(formulaEngine.compile("round({supply}, if(true, 1 °F, 2 °F))", tempSchema)).toMatchObject({ ok: false, errors: [expect.objectContaining({ code: "unit_mismatch" })] });
     expect(evalTemp("round({supply}, 5 °F)", "degF")).toBeCloseTo(70, 9);
     expect(evalTemp("round({supply}, 1 delta_degF)", "degF")).toBeCloseTo(72, 9);
     expect(evalTemp("floor({room_c}, 1 °C)", "degC")).toBeCloseTo(21, 9);

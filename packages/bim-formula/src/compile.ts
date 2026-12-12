@@ -803,7 +803,9 @@ function compileRounding(node: Extract<Node, { k: "call" }>, scope: Scope, args:
     const preferred = preferDelta(step);
     const pt = preferred.type as QType;
     const su = unify(fixed(deltaKind, defaultUnitOf(deltaKind)), pt, "same");
-    if (!su.ok || pt.plain) {
+    // A composite step (for example an if with two degree literals) can
+    // unify as a difference but still evaluate its unresolved branches in kelvin.
+    if (!su.ok || pt.plain || (pt.candidates?.includes(absoluteKind) && pt.kind !== deltaKind)) {
       return report(scope, "unit_mismatch", `Round ${describeType(xt)} to a temperature difference step, like ${name}({temp}, 1 °F)`, (node.args[1] as Node).span);
     }
     const stepNode = bind(preferred, su.right);
