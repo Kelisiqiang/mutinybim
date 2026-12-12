@@ -1,7 +1,8 @@
-import { preparePublicationReview, sha256HexOf, type Command, type ModelState, type PublicationClaim } from "@permitzip/bim-kernel";
+import { preparePublicationReview, type Command, type ModelState, type PublicationClaim } from "@permitzip/bim-kernel";
 
+// Synthetic fixture bytes: "Synthetic showcase project brief revision 02".
 const source = { documentId: "showcase-synthetic-brief", revision: "02", locator: { kind: "page" as const, page: 2 },
-  sha256: sha256HexOf("Synthetic showcase project brief revision 02") };
+  digest: "sha512:db81bf50961cf1a17e6a0e669d00237d714380725e220f05383143e56713d63798afa8543a74761c96bf8769ded3292b3d834f83ba003a4bda982ea3ea10ec45" };
 const claims: readonly PublicationClaim[] = [
   { field: "client_address", state: "masked", source },
   { field: "site_location", state: "confirmed", source, value: "Fictional Parcel West", use: "draft-paper", reviewRef: "showcase-site-review" },

@@ -7,7 +7,7 @@ import { defineScript, documents, drafting, units, type PublicationMetadataInput
 
 // Synthetic fixture bytes: "Synthetic practice project brief revision 02".
 const source = { documentId: "practice-project-brief", revision: "02",
-  sha256: "fa2ee134ff539474ba407a18cd99666f07c54daa9eb7951056c61f2f52f189df", locator: { kind: "page" as const, page: 2 } };
+  digest: "sha512:670b23faa5341b297ba7566311b14666a0c2033de7cd398f525475eb4fc67953da141bb09b4362ea58231140bc4e5d0751b2d4c9e6dc680cdd6a424921f46b5a", locator: { kind: "page" as const, page: 2 } };
 const input: PublicationMetadataInput = {
   claims: [
     { field: "client_address", state: "masked", source },

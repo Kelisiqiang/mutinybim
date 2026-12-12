@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { canonicalize, sha256HexOf } from "./authorship/canonical";
-import { organizationOf } from "./organization/model";
+import { canonicalBytes, CONTENT_DIGEST_RE, payloadDigest } from "./authorship/canonical";
+import { projectParameterId } from "./project-parameters";
 import type { ModelState } from "./types";
 
 /** Separate project identity and publication facts. No field is an alias for another. */
@@ -12,7 +12,7 @@ const fieldSchema = z.enum(PUBLICATION_FIELDS);
 const sourceSchema = z.object({
   documentId: z.string().regex(/^[A-Za-z0-9._:-]{1,100}$/),
   revision: z.string().regex(/^[A-Za-z0-9._:-]{1,60}$/),
-  sha256: z.string().regex(/^[a-f0-9]{64}$/),
+  digest: z.string().regex(CONTENT_DIGEST_RE),
   locator: z.discriminatedUnion("kind", [
     z.object({ kind: z.literal("page"), page: z.number().int().min(1) }),
     z.object({ kind: z.literal("record"), key: z.string().regex(/^[A-Za-z0-9._:-]{1,100}$/) }),
@@ -34,8 +34,8 @@ export type StoredPublicationEvidence =
   | Omit<Extract<PublicationClaim, { state: "confirmed" }>, "value">
   | Exclude<PublicationClaim, { state: "confirmed" }>;
 
-/** A namespace reserved for evidence records, not ordinary title block defaults. */
-export const publicationRegistryKey = (field: PublicationField) => `publication_${field}`;
+/** A colon is outside PROJECT_PARAMETER_KEY, keeping existing custom keys such as publication_contract_id editable. */
+export const publicationRegistryKey = (field: PublicationField) => `publication:${field}`;
 export function isPublicationRegistryKey(key: string): boolean {
   return PUBLICATION_FIELDS.some((field) => publicationRegistryKey(field) === key);
 }
@@ -66,13 +66,16 @@ export function checkedPublicationClaims(input: unknown): readonly PublicationCl
 }
 
 export function projectPublicationMetadataOf(model: Pick<ModelState, "elements" | "connections">): readonly PublicationClaim[] {
-  const claims = organizationOf(model).projectParameters.flatMap(({ entry }) => {
-    if (!entry.publication) return [];
+  return PUBLICATION_FIELDS.flatMap((field) => {
+    const key = publicationRegistryKey(field);
+    const record = model.elements[projectParameterId(key)];
+    if (record?.kind !== "organization" || record.deleted) return [];
+    const { entry } = record;
+    if (entry.type !== "project_parameter" || entry.key !== key || entry.publication?.field !== field) return [];
     const raw = { ...entry.publication, ...(entry.publication.state === "confirmed" ? { value: entry.value } : {}) };
     const parsed = projectPublicationClaimSchema.safeParse(raw);
-    return parsed.success && publicationRegistryKey(parsed.data.field) === entry.key ? [parsed.data] : [];
+    return parsed.success ? [parsed.data] : [];
   });
-  return PUBLICATION_FIELDS.flatMap((field) => claims.find((claim) => claim.field === field) ?? []);
 }
 
 export const publicationDraftSchema = z.object({
@@ -115,7 +118,7 @@ export function preparePublicationReview(
   for (const claim of claims) effective.set(claim.field, claim);
   const next = PUBLICATION_FIELDS.flatMap((field) => effective.get(field) ?? []);
   const fields = printablePublicationFields(next);
-  const digest = `sha256:${sha256HexOf(canonicalize(["project-publication-review-v1", model.modelId, model.revision, current, claims, draft ?? null]))}`;
+  const digest = payloadDigest(canonicalBytes(["project-publication-review-v1", model.modelId, model.revision, current, claims, draft ?? null]));
   return {
     claims,
     report: { status: "review-only" as const, modelId: model.modelId, baseRevision: model.revision, digest,
