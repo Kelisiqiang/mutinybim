@@ -26,6 +26,7 @@ import {
   evaluateClashReport,
   evaluateSelfClashes,
   formatKitNamespaceLine,
+  junctionInputFilter,
   junctionInputRules,
   kitNamespaceCatalog,
   kitUseWarnings,
@@ -607,11 +608,12 @@ function reportLevelContacts(
       else if (base.elements[id]) delete elements[id];
     }
     const after = { ...full, elements };
+    const selected = touched && junctionInputFilter(after, touched, full);
     for (const rule of relevant) {
       for (const subject of recordsOfKinds(full.elements, rule.kinds)) {
         if (model.elements[subject.id] || base.elements[subject.id] || !inInterest(partitionOf(subject), area)) continue;
         const ids = rule.dependencyIds(after, subject);
-        if (touched && !ids.some(id => touched.has(id))) continue;
+        if (selected && !selected(subject, rule.dependencyIds, ids)) continue;
         dependencies[subject.id] = subject;
         for (const id of ids) {
           const input = elements[id];
@@ -690,6 +692,7 @@ function scopedSurfaceReader(helpers: ScriptToolHelpers, extra: unknown, args: M
     }
     // A wall, its level or an opening type can be edited without editing the saved junction.
     if (options.touchedIds && junctions.length) withModelStatePacks(model, () => {
+      const selected = junctionInputFilter(model, touched, base);
       // An off-area opening can be the only link to an edited type. Likewise
       // an off-area wall can be the only link to its level.
       const sharedEdit = [...touched].some(id => {
@@ -699,7 +702,7 @@ function scopedSurfaceReader(helpers: ScriptToolHelpers, extra: unknown, args: M
       for (const rule of junctions) {
         for (const subject of recordsOfKinds(model.elements, rule.kinds)) {
           if (needed.has(subject.id) && !candidates.has(subject.id)) continue;
-          if (rule.dependencyIds(model, subject).some(id => touched.has(id))) {
+          if (selected(subject, rule.dependencyIds)) {
             needed.add(subject.id);
             candidates.delete(subject.id);
           } else if (sharedEdit) {

@@ -132,20 +132,6 @@ function underside(model: ModelState, el: BimElement): Patch[] | null {
 }
 
 /**
- * The strip that stored coordinates alone can leave along the edges of `poly`:
- * two edges drawn on one line can miss each other by `COORD_EPS`. That much
- * area is neither a cover nor a gap in one.
- */
-function roundingStrip(poly: Polygon): number {
-  let perimeter = 0;
-  poly.forEach((p, i) => {
-    const q = poly[(i + 1) % poly.length]!;
-    perimeter += Math.hypot(q.x - p.x, q.y - p.y);
-  });
-  return AREA_EPS + perimeter * COORD_EPS;
-}
-
-/**
  * Compare a named top face with the underside above it. The caller resolves the
  * members and rules out unresolved cuts. No area in common means no height to
  * compare. On each clipped patch the difference is affine, so the extreme
@@ -159,7 +145,6 @@ export function measureVerticalFaceContact(model: ModelState, lower: BimElement,
   let uncoveredCorner: VerticalFaceContact["uncoveredCorner"] = null;
   let full = true;
   for (const head of heads) {
-    const strip = roundingStrip(head.outline);
     const witnesses: FaceContactWitness[] = [];
     let covered = 0;
     for (const face of faces) {
@@ -173,16 +158,27 @@ export function measureVerticalFaceContact(model: ModelState, lower: BimElement,
         witnesses.push({ point: { x: point.x, y: point.y }, elevation: qty("length", top, "mm"), distance: qty("length", bottom - top, "mm") });
       }
     }
-    const missing = area(head.outline) - covered;
+    let missing = area(head.outline) - covered;
     if (missing < -AREA_EPS) return null;
+    // Ignore rounding only along the boundary. A small triangle at a corner
+    // can reach far inside the head despite having less area than a thin strip.
+    // Keep the original intersection vertices for all height measurements.
+    if (covered > AREA_EPS && missing > AREA_EPS) {
+      const inner = clipPolygonToConvex(head.outline, head.outline, COORD_EPS);
+      const innerArea = area(inner);
+      if (innerArea > AREA_EPS) {
+        covered = faces.reduce((sum, face) => sum + area(clipPolygonToConvex(inner, face.outline)), 0);
+        missing = innerArea - covered;
+      }
+    }
     // Edges that only touch share no face: there is no height to compare.
-    if (covered > strip) for (const w of witnesses) {
+    if (covered > AREA_EPS) for (const w of witnesses) {
       if (!low || w.distance < low.distance) low = w;
       if (!high || w.distance > high.distance) high = w;
     }
-    if (missing > strip) {
+    if (missing > AREA_EPS) {
       full = false;
-      const corner = head.outline.find(p => !faces.some(face => pointInPolygon(p, face.outline, 1e-6)));
+      const corner = head.outline.find(p => !faces.some(face => pointInPolygon(p, face.outline, COORD_EPS)));
       if (corner && !uncoveredCorner) {
         const { x, y } = corner;
         uncoveredCorner = { point: { x, y }, elevation: qty("length", head.elevation(corner)!, "mm") };

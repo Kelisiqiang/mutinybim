@@ -1,11 +1,12 @@
 import { asStair, checkStairArrival, STAIR_ARRIVAL_RULE, type StairArrivalResult } from "@permitzip/bim-pack-architecture";
 import { arrivalReadIssue, previousArrivalReaders } from "./stair-reads";
-import { findingOnLevel, LintEngine, activeLintRules, readLintConfig, rulesFor, type Finding, type Ruleset, type Severity } from "@permitzip/bim-lint";
+import { findingOnLevel, LintEngine, activeLintRules, readLintConfig, rulesFor, type Finding, type RuleDef, type Ruleset, type Severity } from "@permitzip/bim-lint";
 import {
   DEFAULT_SETTINGS,
   buildHistoryGraph,
   collapseHistoryRows,
   elementsOfKind,
+  hostIdOf,
   openEndsOf,
   recordsOfKinds,
   rebaseCommands as kernelRebaseCommands,
@@ -30,7 +31,7 @@ import {
 } from "@permitzip/bim-kernel";
 import { measureIn, type Measure } from "@permitzip/bim-units";
 import type { ScriptContext } from "./context";
-import { ScriptReadError, sliceHoldsAll, type ModelSlice } from "./slice";
+import { ScriptReadError, sliceAsModel, sliceHoldsAll, type ModelSlice } from "./slice";
 import { onCompleteWorking, onWorking, onWorkingWithTouched, sliceOf } from "./working";
 import { orphanRuns, type OrphanRunsOptions, type OrphanRunsReport } from "./kit-reachability";
 
@@ -161,6 +162,20 @@ export function junctionInputRules() {
       : []);
 }
 
+/** Use the same selection when loading a scoped preview and filtering its findings.
+ * A removed or rehosted cut can only be found through the old host's inputs.
+ * The old records are lookup keys only. Always measure the edited model. */
+export function junctionInputFilter(model: ModelState, ids: ReadonlySet<string>, before?: ModelState) {
+  const detached = before && [...ids].some(id => {
+    const host = hostIdOf(before.elements[id]);
+    return host !== null && host !== hostIdOf(model.elements[id]);
+  });
+  const selected = (id: string) => ids.has(id);
+  return (el: BimElement, inputs: NonNullable<RuleDef["dependencyIds"]>, current = inputs(model, el)) =>
+    ids.has(el.id) || current.some(selected) ||
+    !!(detached && inputs(before, before.elements[el.id] ?? el).some(selected));
+}
+
 function reportLevel(model: ModelState, ref: string) {
   const q = ref.trim().toLowerCase();
   return elementsOfKind(model.elements, "level").find(el => el.id.toLowerCase() === q || el.name.toLowerCase() === q);
@@ -194,18 +209,20 @@ export function evaluateClashes(model: ModelState, options: RawClashReportOption
   const slice = input && "format" in input ? input : undefined;
   const idSet = ids?.length ? new Set(ids) : null;
   const touched = scope === "touched" ? idSet : null;
+  const before = touched && input ? ("format" in input ? sliceAsModel(input) : input) : undefined;
+  const selected = idSet && junctionInputFilter(model, idSet, before);
   const affected = new Map<string, Set<string>>();
   const partial = slice && !slice.complete && !slice.reads.all
     ? { holdsAll: (kind: string) => sliceHoldsAll(slice, kind) } : null;
-  if (partial || touched) {
+  if (partial || selected) {
     for (const rule of rulesFor(activeLintRules(), config)) {
       if (!rule.coordinationGroup || !rule.kinds || (rules && !rules.has(rule.id))) continue;
       let subjects = recordsOfKinds(model.elements, rule.kinds);
-      if (touched && rule.dependencyIds) {
+      if (selected && rule.dependencyIds) {
         // The engine rechecks all readers of a changed kind. Keep only the ones
         // using this particular record, including when validating partial reads.
         const inputs = rule.dependencyIds;
-        subjects = subjects.filter(el => touched.has(el.id) || inputs(model, el).some(id => touched.has(id)));
+        subjects = subjects.filter(el => selected(el, inputs));
         affected.set(rule.id, new Set(subjects.map(el => el.id)));
       }
       if (!partial) continue;
@@ -238,13 +255,10 @@ export function evaluateClashes(model: ModelState, options: RawClashReportOption
     if (rules && !rules.has(f.rule)) return false;
     if (SEVERITY_RANK[f.severity] > minRank) return false;
     if (wantedLevel !== null && !findingOnLevel(f, model, wantedLevel)) return false;
-    if (touched && !f.elementIds.some(id => touched.has(id) || affected.get(f.rule)?.has(id))) {
+    const readers = affected.get(f.rule);
+    if (idSet && (touched || readers) && !f.elementIds.some(id => idSet.has(id) || readers?.has(id))) {
       return f.rule === STAIR_ARRIVAL_RULE && !!previous && f.elementIds.some(id => previous.has(id));
     }
-    // A changed slab reruns readers beyond the local search box. An explicit
-    // filter on an unrelated slab should not return these distant arrivals.
-    if (!touched && idSet && f.rule === STAIR_ARRIVAL_RULE
-        && !f.elementIds.some(id => idSet.has(id)) && !f.dependencyIds?.some(id => idSet.has(id))) return false;
     return true;
   });
 }

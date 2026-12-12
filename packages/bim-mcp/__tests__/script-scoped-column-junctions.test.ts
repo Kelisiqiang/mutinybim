@@ -2,13 +2,20 @@
 // SPDX-License-Identifier: Apache-2.0
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { installFirstPartyAddOns } from "@permitzip/bim-first-party";
+import { installFirstPartyAddOns, STRUCTURAL_ADDON } from "@permitzip/bim-first-party";
+import { HOST_VOID_POINT, type BimElement } from "@permitzip/bim-kernel";
+import { bindModelPacks, contribute, definePack, PACK_CONTRACT_VERSION, PackSet, unbindModelPacks } from "@permitzip/bim-kernel/packs";
 import { defineScript, RUNNER_CONTRACT, runScript, type ScriptRunRequest } from "@permitzip/bim-script";
 import { twoLevels } from "../../bim-kernel/__tests__/a13a-fixtures";
 import { createBimToolServer, LOCAL_SCHEMAS } from "../src";
 import { createLocalHost, startInMemoryModelServer } from "../src/local";
 
 installFirstPartyAddOns();
+
+const cutKind = "columnfixture.shaft";
+const cutPack = definePack({ id: "columnfixture", name: "Column cut", version: "1.0.0", kernel: "^" + PACK_CONTRACT_VERSION }, [
+  contribute(HOST_VOID_POINT, [{ kind: cutKind, label: "Shaft", hostKinds: ["slab"], voidOf: () => null }]),
+]);
 
 function place(elementId: string, x: number, gap: number, levelId: "L1" | "L2" = "L2") {
   // The column head is 1,000 mm above Level 1. Level 2 is at 4,000 mm.
@@ -20,13 +27,21 @@ function place(elementId: string, x: number, gap: number, levelId: "L1" | "L2" =
 }
 
 /** `beamLevel` "L1" puts each beam on its post's storey. `kinds` is what the script reads. */
-async function open(scenario: "raise" | "raise-post" | "remove-beam" | "missing-post" = "raise", beamLevel: "L1" | "L2" = "L2", kinds: readonly string[] = ["beam"]) {
+async function open(scenario: "raise" | "raise-post" | "remove-beam" | "missing-post" | "remove-cut" = "raise", beamLevel: "L1" | "L2" = "L2", kinds: readonly string[] = ["beam"]) {
   const m = twoLevels("scoped-column-junctions");
   m.ok({ type: "set_model_unit_system", unitSystem: "metric", expected: "imperial" });
   for (const [suffix, x, gap] of [["", 0, 0], ["-other", 2000, 80]] as const) {
     const columnId = "post" + suffix, targetId = "beam" + suffix;
+    const underSlab = scenario === "remove-cut" && !suffix;
     m.ok({ type: "create_element", kind: "column", elementId: columnId, levelId: "L1",
-      placement: { kind: "point", position: { x, y: 0 } }, size: { widthMm: 80, depthMm: 120, heightMm: 1000 } });
+      placement: { kind: "point", position: { x, y: 0 } }, size: { widthMm: 80, depthMm: 120, heightMm: underSlab ? 3770 : 1000 } });
+    if (underSlab) {
+      const outline = [{ x: -500, y: -500 }, { x: 500, y: -500 }, { x: 500, y: 500 }, { x: -500, y: 500 }];
+      m.ok({ type: "create_element", kind: "slab", elementId: "slab", levelId: "L2",
+        placement: { kind: "area", outline }, size: { thicknessMm: 200 } });
+      m.ok({ type: "struct.create_column_head_contact", id: "joint", columnId, targetId: "slab" });
+      continue;
+    }
     m.ok({ type: "create_element", kind: "beam", elementId: targetId, levelId: beamLevel,
       placement: { kind: "line", start: { x, y: -500 }, end: { x, y: 500 } }, size: { widthMm: 80, depthMm: 160 } });
     m.ok(place(targetId, x, gap, beamLevel));
@@ -35,12 +50,19 @@ async function open(scenario: "raise" | "raise-post" | "remove-beam" | "missing-
   if (scenario === "missing-post") m.ok({ type: "delete_elements", ids: ["post"], policy: "disconnect" });
   const models = startInMemoryModelServer();
   const elements = { ...m.head.elements };
+  const packs = scenario === "remove-cut" ? PackSet.create([STRUCTURAL_ADDON, cutPack]) : undefined;
+  if (packs) {
+    bindModelPacks(m.head.modelId, packs);
+    elements.shaft = { id: "shaft", kind: cutKind, hostId: "slab", version: 1, authoredRev: {},
+      partition: { level: "Level 2", zone: "Z1", discipline: "architecture" } } as unknown as BimElement;
+  }
   for (const id of ["post-other", "joint-other"]) {
     const el = elements[id]!;
     elements[id] = { ...el, partition: { ...el.partition!, zone: "Z2" } };
   }
   await models.seed({ ...m.head, elements });
-  const edit = scenario === "remove-beam" ? { type: "delete_elements", ids: ["beam"], policy: "disconnect" } as const
+  const edit = scenario === "remove-beam" || scenario === "remove-cut"
+    ? { type: "delete_elements", ids: [scenario === "remove-cut" ? "shaft" : "beam"], policy: "disconnect" } as const
     : scenario === "raise-post" ? { type: "set_element_placement", elementId: "post", placement: { kind: "point", levelId: "L1", position: { x: 0, y: 0 }, offsetMm: 30, rotationDeg: 0 } } as const
     : place("beam", 0, 30, beamLevel);
   const reads = { levels: true, kinds: [...kinds] };
@@ -48,7 +70,7 @@ async function open(scenario: "raise" | "raise-post" | "remove-beam" | "missing-
 export default defineScript({ kind: "layout", reads: ${JSON.stringify(reads)}, parameters: {},
   run(ctx) { ctx.edit(${JSON.stringify(edit)}); } });`;
   const script = defineScript({ kind: "layout", reads, parameters: {}, run(ctx) { ctx.edit(edit); } });
-  const run = jest.fn(async (request: ScriptRunRequest) => ({ ok: true as const, output: await runScript(script, request), ms: 1, bytes: 100 }));
+  const run = jest.fn(async (request: ScriptRunRequest) => ({ ok: true as const, output: await runScript(script, packs ? { ...request, packs } : request), ms: 1, bytes: 100 }));
   const host = createLocalHost({ server: models, repoRoot: process.cwd(), runner: { id: "column", limits: RUNNER_CONTRACT, run } });
   const access = jest.spyOn(host, "withModel");
   const server = createBimToolServer({ host, schemas: LOCAL_SCHEMAS });
@@ -67,7 +89,7 @@ export default defineScript({ kind: "layout", reads: ${JSON.stringify(reads)}, p
       expect(response.status).toBe("previewed");
       return response.clashes;
     },
-    async close() { await client.close(); host.dispose(); await models.close(); },
+    async close() { if (packs) unbindModelPacks(m.head.modelId); await client.close(); host.dispose(); await models.close(); },
   };
 }
 
@@ -85,6 +107,16 @@ it("checks only the changed beam's contact on the requested storey without expan
       expect(all.total).toBe(2);
       expect(await env.report("Level 2", "Level 1", { scope })).toEqual(all);
     }
+  } finally { await env.close(); }
+});
+
+it("rechecks the post downstairs after removing the only cut upstairs", async () => {
+  const env = await open("remove-cut", "L2", [cutKind]);
+  try {
+    const full = await env.report(undefined, "Level 1");
+    expect(full).toMatchObject({ total: 1, findings: [{ subject: "joint/high", message: expect.stringMatching(/gap of 30 mm/) }] });
+    expect(await env.report("Level 2", "Level 1")).toEqual(full);
+    expect(env.run.mock.calls[1]![0].slice.elements).not.toHaveProperty("post");
   } finally { await env.close(); }
 });
 

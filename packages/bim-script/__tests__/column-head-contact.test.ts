@@ -1,7 +1,8 @@
 /** @jest-environment node */
 // SPDX-License-Identifier: Apache-2.0
-import { installFirstPartyAddOns } from "@permitzip/bim-first-party";
-import { measureVerticalFaceContact, type ModelState } from "@permitzip/bim-kernel";
+import { ARCHITECTURE_ADDON, installFirstPartyAddOns, STRUCTURAL_ADDON } from "@permitzip/bim-first-party";
+import { HOST_VOID_POINT, measureVerticalFaceContact, type BimElement, type ModelState } from "@permitzip/bim-kernel";
+import { contribute, definePack, PACK_CONTRACT_VERSION, PackSet, withPackSet } from "@permitzip/bim-kernel/packs";
 import { to } from "@permitzip/bim-units";
 import { twoLevels } from "../../bim-kernel/__tests__/a13a-fixtures";
 import { evaluateClashes, sliceAsModel, sliceModel } from "../src";
@@ -14,11 +15,11 @@ const config = { types: ["junctions"], toleranceIn: 2 / 25.4 } as const;
 const inspect = (model: ModelState) => evaluateClashes(model, config);
 const measure = (m: ModelState) => measureVerticalFaceContact(m, m.elements.post!, m.elements.rafter!)!;
 
-function post(rotationDeg = 0) {
+function post(rotationDeg = 0, widthMm = 80, depthMm = 120) {
   const m = twoLevels();
   m.ok({ type: "set_model_unit_system", unitSystem: "metric", expected: "imperial" });
   m.ok({ type: "create_element", kind: "column", elementId: "post", levelId: "L1",
-    placement: { kind: "point", position: { x: 0, y: 0 }, rotationDeg }, size: { widthMm: 80, depthMm: 120, heightMm: 1000 } });
+    placement: { kind: "point", position: { x: 0, y: 0 }, rotationDeg }, size: { widthMm, depthMm, heightMm: 1000 } });
   return m;
 }
 
@@ -115,6 +116,24 @@ describe("explicit column head contact (#984)", () => {
     expect(inspect(beside).map(f => f.message)).toEqual([expect.stringMatching(/does not cover/)]);
   });
 
+  it.each(["missing", "covered"])("keeps a small %s triangle at a column corner", side => {
+    // x+y=298.5 cuts 1.125 mm² off the head. The corner is 1.06 mm from the edge.
+    const m = post(0, 300, 300);
+    const a = { x: 500, y: -201.5 }, b = { x: -201.5, y: 500 };
+    const outline = side === "missing"
+      ? [{ x: -500, y: -500 }, { x: 500, y: -500 }, a, b, { x: -500, y: 500 }]
+      : [a, { x: 500, y: 500 }, b];
+    m.ok({ type: "update_level", levelId: "L2", elevationMm: 1200 });
+    m.ok({ type: "create_element", kind: "slab", elementId: "rafter", levelId: "L2",
+      placement: { kind: "area", outline }, size: { thicknessMm: 200 } });
+    m.ok(mark);
+    const result = measure(m.head);
+    expect(result.coverage).toBe("partial");
+    if (side === "missing") expect(result.uncoveredCorner?.point).toEqual({ x: 150, y: 150 });
+    expect(to(result.low!.distance, "mm")).toBeCloseTo(0);
+    expect(inspect(m.head).map(f => f.subject)).toEqual(["joint/coverage"]);
+  });
+
   it("measures a ridge inside the head and handles a rotated footprint", () => {
     const m = roof(0.5, 980, -40, "gable");
     m.ok(mark);
@@ -155,6 +174,48 @@ describe("explicit column head contact (#984)", () => {
       placement: { kind: "area", outline: square(1000), holes: [square(20)] }, size: { thicknessMm: 200 } });
     m.ok(mark);
     expect(inspect(m.head)).toEqual([expect.objectContaining({ subject: "joint/coverage" })]);
+  });
+
+  it("restricts explicit IDs to the selected contact and its actual inputs", () => {
+    const m = post();
+    for (const [suffix, x, gap] of [["", 0, 0], ["-other", 100000, 80]] as const) {
+      const columnId = "post" + suffix, targetId = "rafter" + suffix;
+      if (suffix) m.ok({ type: "create_element", kind: "column", elementId: columnId, levelId: "L1",
+        placement: { kind: "point", position: { x, y: 0 } }, size: { widthMm: 80, depthMm: 120, heightMm: 1000 } });
+      const line = { kind: "line", start: { x, y: -500 }, end: { x, y: 500 } };
+      m.ok({ type: "create_element", kind: "beam", elementId: targetId, levelId: "L2",
+        placement: line, size: { widthMm: 80, depthMm: 160 } });
+      m.ok({ type: "set_element_placement", elementId: targetId, placement: { ...line, levelId: "L2",
+        startOffsetMm: gap - 3000, endOffsetMm: gap - 3000, lateral: "center", vertical: "bottom" } });
+      m.ok({ ...mark, id: "joint" + suffix, columnId, targetId });
+    }
+    const selected = (id: string) => evaluateClashes(m.head, { ...config, ids: [id] }).map(f => f.subject);
+    for (const id of ["post", "rafter", "joint"]) expect(selected(id)).toEqual([]);
+    for (const id of ["post-other", "rafter-other", "joint-other", "L2"]) expect(selected(id)).toEqual(["joint-other/high"]);
+  });
+
+  it("rechecks the original slab after a hosted cut leaves it", () => {
+    const m = post();
+    const outline = [{ x: -500, y: -500 }, { x: 500, y: -500 }, { x: 500, y: 500 }, { x: -500, y: 500 }];
+    m.ok({ type: "update_level", levelId: "L2", elevationMm: 1230 });
+    m.ok({ type: "create_element", kind: "slab", elementId: "rafter", levelId: "L2",
+      placement: { kind: "area", outline }, size: { thicknessMm: 200 } });
+    m.ok(mark);
+    const pack = definePack({ id: "zz", name: "Shaft", version: "1.0.0", kernel: "^" + PACK_CONTRACT_VERSION }, [
+      contribute(HOST_VOID_POINT, [{ kind: "zz.shaft", label: "Shaft", hostKinds: ["slab"], voidOf: () => null }]),
+    ]);
+    const withCut = (hostId: string) => ({ ...m.head, elements: { ...m.head.elements,
+      shaft: { kind: "zz.shaft", id: "shaft", version: 1, authoredRev: {}, hostId } as unknown as BimElement } });
+    const before = withCut("rafter");
+    const spec = { ...config, scope: "touched" } as const;
+    withPackSet(PackSet.create([ARCHITECTURE_ADDON, STRUCTURAL_ADDON, pack]), () => {
+      expect(inspect(before)).toMatchObject([{ subject: "joint/unknown" }]);
+      const expected = inspect(m.head);
+      expect(expected).toMatchObject([{ subject: "joint/high", message: expect.stringMatching(/gap of 30 mm/) }]);
+      expect(evaluateClashes(m.head, spec, ["shaft"], before)).toEqual(expected);
+      expect(evaluateClashes(withCut("other"), spec, ["shaft"], sliceModel(before, { all: true }))).toEqual(expected);
+      expect(evaluateClashes(m.head, spec, ["shaft"], withCut("other"))).toEqual([]);
+    });
   });
 
   it("reports an unavailable level instead of inferring a height or using a stale one", () => {
