@@ -1,5 +1,5 @@
 import { measure, measureIn, type Measure } from "@permitzip/bim-units";
-import { sha256HexOf } from "../authorship/canonical";
+import { payloadDigest, utf8Bytes } from "../authorship/canonical";
 import { canonicalJson } from "../canonical";
 import type { Command } from "../commands";
 import { resolveLevelRef } from "../levels";
@@ -90,8 +90,8 @@ function shape(level: string | undefined, outline: readonly Vec2[]): Shape | nul
 
 function shapeOf(el: BimElement, id: string, envelope = false): Shape | null {
   if (el.id !== id) return null;
-  if (envelope) return el.kind === "slab" ? shape(el.partition?.level, el.outline) : null;
-  if (el.kind === "room") return shape(el.partition?.level, el.outline);
+  if (envelope) return el.kind === "slab" ? shape(el.placement?.levelId ?? el.partition?.level, el.outline) : null;
+  if (el.kind === "room") return shape(el.placement?.levelId ?? el.partition?.level, el.outline);
   // Derived/bounded spaces can depend on records outside the selected evidence.
   if (el.kind === "space" && el.bounds.kind === "outline") return shape(el.levelId, el.bounds.outline);
   return null;
@@ -103,10 +103,10 @@ export function designOptionSelectedIds(brief: DesignOptionBrief): readonly stri
 
 export function designOptionBriefDigest(brief: DesignOptionBrief): string {
   const { title, sources, envelopeId, program } = brief;
-  return `sha256:${sha256HexOf(canonicalJson({ title, sources, envelopeId, levelIds: brief.levelIds ?? [],
+  return payloadDigest(utf8Bytes(canonicalJson({ title, sources, envelopeId, levelIds: brief.levelIds ?? [],
     program: program.map(({ id, label, minimumArea, priority, retainOutline }) =>
       ({ id, label, minimumArea: { kind: minimumArea.kind, value: minimumArea.value }, priority, retainOutline: retainOutline === true })),
-  }))}`;
+  })));
 }
 
 /** Plan-outline scope only, read by ID. No note, private value, room name, or source file is inspected. */

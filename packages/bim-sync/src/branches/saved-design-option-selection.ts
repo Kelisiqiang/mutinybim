@@ -1,9 +1,9 @@
-import { canonicalJson, isBranchId, sha256HexOf } from "@permitzip/bim-kernel";
+import { CONTENT_DIGEST_RE, canonicalJson, isBranchId, payloadDigest, utf8Bytes } from "@permitzip/bim-kernel";
 import { z } from "zod";
 import type { CatalogOptionPairComparison, CatalogOptionPairPin, CatalogOptionPairSpec, SavedDesignOptionCatalog } from "./saved-design-option-catalog";
 
 const text = (max: number) => z.string().trim().min(1).max(max);
-const digest = z.string().regex(/^sha256:[0-9a-f]{64}$/);
+const digest = z.string().regex(CONTENT_DIGEST_RE);
 const revision = z.number().int().nonnegative();
 const pin = z.strictObject({ branchId: text(64).refine(isBranchId), versionId: text(160), revision });
 const selection = z.strictObject({ batchId: digest, left: pin, right: pin });
@@ -24,7 +24,7 @@ export type SavedOptionSelectionRequest = z.input<typeof request>;
 export type SavedOptionSelection = z.infer<typeof decision>;
 type Unavailable = { readonly state: "not_available" };
 const stop = (): Unavailable => ({ state: "not_available" });
-const hash = (value: unknown) => `sha256:${sha256HexOf(canonicalJson(value))}`;
+const hash = (value: unknown) => payloadDigest(utf8Bytes(canonicalJson(value)));
 const key = (baseModelId: string, pair: CatalogOptionPairSpec) => hash({ baseModelId, pair });
 const exact = (a: CatalogOptionPairPin, b: CatalogOptionPairPin) => a.branchId === b.branchId && a.versionId === b.versionId && a.revision === b.revision;
 const ordered = (pair: CatalogOptionPairSpec): CatalogOptionPairSpec =>
@@ -66,8 +66,10 @@ export class InMemorySavedOptionSelectionStore implements SavedOptionSelectionSt
   }
 }
 
+const MAX_SELECTION_CHARS = 16_384;
+
 function verifiedRecord(row: StoredOptionSelection, modelId: string, id: string): SavedOptionSelection | null {
-  if (row.baseModelId !== modelId || row.id !== id || row.serialized.length > 16_384) return null;
+  if (row.baseModelId !== modelId || row.id !== id || row.serialized.length > MAX_SELECTION_CHARS) return null;
   const parsed = decision.safeParse(JSON.parse(row.serialized));
   if (!parsed.success) return null;
   const { digest: actual, ...body } = parsed.data;
@@ -101,7 +103,10 @@ export class SavedDesignOptionSelections<Principal> {
       const body = decisionBody.parse({ ...wanted, selection: actual, id, baseModelId, comparisonDigest: hash(evidence),
         briefDigest, frozenBase, format: "mutiny.native-option-selection.v1", standing: "recorded_selection_only",
         recordedBy: verified.actorId, recordedAt: this.now() });
-      const row = await this.store.append({ baseModelId, id, serialized: canonicalJson({ ...body, digest: hash(body) }) + "\n" });
+      const serialized = canonicalJson({ ...body, digest: hash(body) }) + "\n";
+      // A pair is append-only. Reject an unreadable record before reserving its key.
+      if (serialized.length > MAX_SELECTION_CHARS) return stop();
+      const row = await this.store.append({ baseModelId, id, serialized });
       const recorded = verifiedRecord(row, baseModelId, id);
       if (!recorded || recorded.comparisonDigest !== body.comparisonDigest || recorded.briefDigest !== body.briefDigest ||
         canonicalJson(recorded.frozenBase) !== canonicalJson(body.frozenBase)) return stop();

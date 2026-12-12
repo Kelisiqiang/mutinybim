@@ -1,4 +1,4 @@
-import { canonicalJson, designOptionBriefProblem, designOptionBriefDigest, isBranchId, sha256HexOf } from "@permitzip/bim-kernel";
+import { CONTENT_DIGEST_RE, canonicalJson, designOptionBriefProblem, designOptionBriefDigest, isBranchId, payloadDigest, utf8Bytes } from "@permitzip/bim-kernel";
 import { z } from "zod";
 import type { SyncClient } from "../client";
 import { readSavedDesignOptions, type SavedDesignOptionsSpec } from "./saved-design-options";
@@ -7,7 +7,7 @@ type Reader = Pick<SyncClient, "confirmedModel" | "request">;
 type VerifiedReview = Extract<Awaited<ReturnType<typeof readSavedDesignOptions>>, { state: "review" }>;
 
 const text = (max: number) => z.string().min(1).max(max).refine((value) => value.trim().length > 0);
-const taggedDigest = z.string().regex(/^sha256:[0-9a-f]{64}$/);
+const taggedDigest = z.string().regex(CONTENT_DIGEST_RE);
 const pin = z.strictObject({ versionId: text(160), revision: z.number().int().nonnegative() });
 const saved = pin.extend({ savedBy: text(160) });
 const recipeSchema = z.strictObject({ id: text(120), version: text(64), constraintPolicy: text(160) });
@@ -33,7 +33,7 @@ const maxChars = 32_768;
 
 export type SavedDesignOptionRecipe = z.infer<typeof recipeSchema>;
 export type SavedDesignOptionBatchReceipt = z.infer<typeof receiptSchema>;
-const digestOf = (value: unknown) => `sha256:${sha256HexOf(canonicalJson(value))}`;
+const digestOf = (value: unknown) => payloadDigest(utf8Bytes(canonicalJson(value)));
 const stop = (reason: string) => ({ state: "not_reviewed" as const, reason });
 const hasOutlines = (evidence: VerifiedReview["outlineEvidence"]) => evidence.status === "measured" &&
   !!evidence.basis.envelope && evidence.basis.frame !== null && evidence.program.every((row) => row.shape !== null);

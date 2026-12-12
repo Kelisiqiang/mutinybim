@@ -197,6 +197,21 @@ test("durably retains two native option rounds and reopens exact history without
     expect(await catalog.publish("owner", modelId, second.serialized)).toMatchObject({ state: "published", entry: { id: second.receipt.digest } });
     expect(store.snapshot()).toHaveLength(2);
     expect(await catalog.list("guest", modelId)).toEqual([]);
+    // A run of inaccessible records must not trigger an unbounded scan for visible results.
+    const recent = store.snapshot()[0]!;
+    let visited = 0;
+    const bounded = new SavedDesignOptionCatalog({
+      find: store.find.bind(store), append: store.append.bind(store),
+      async *entries() {
+        for (let i = 0; i < 50; i++) {
+          visited++;
+          yield recent;
+        }
+      },
+    }, async (_principal: string, exact) => exact === modelId
+      ? { actorId: jordan.id, canPublish: false, reader: guestBase.client } : null);
+    expect(await bounded.list("guest", modelId)).toEqual([]);
+    expect(visited).toBe(20);
     expect(await catalog.open("guest", modelId, first.receipt.digest)).toEqual({ state: "not_available" });
     const choose = ({ branchId, saved }: typeof first.receipt.options[number]) => ({ branchId, versionId: saved.versionId, revision: saved.revision });
     const firstPair = { batchId: first.receipt.digest, left: choose(first.receipt.options[0]!), right: choose(first.receipt.options[1]!) };
@@ -209,6 +224,10 @@ test("durably retains two native option rounds and reopens exact history without
     expect(await selections.record("owner", modelId, forgedActor)).toEqual({ state: "not_available" });
     expect(await selections.record("owner", modelId, { ...accepted, winner: choose(second.receipt.options[0]!) }))
       .toEqual({ state: "not_available" });
+    // Escapes can exceed the stored record limit even inside the individual field limits.
+    const escaped = { ...accepted, rationale: "\u0001".repeat(1200), unresolvedQuestions: Array(8).fill("\u0001".repeat(240)) };
+    expect(await selections.record("owner", modelId, escaped)).toEqual({ state: "not_available" });
+    expect(decisions.snapshot()).toHaveLength(0);
     const recorded = await selections.record("owner", modelId, accepted);
     expect(recorded).toMatchObject({ state: "recorded", record: { standing: "recorded_selection_only", winner: firstPair.right,
       rationale: accepted.rationale, unresolvedQuestions: accepted.unresolvedQuestions, recordedBy: avery.id, recordedAt: "2026-01-02T00:00:00.000Z",

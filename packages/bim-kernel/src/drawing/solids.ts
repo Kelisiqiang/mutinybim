@@ -1,4 +1,5 @@
 import type { ViewCategory } from "../documents";
+import { beamDimensions } from "../elements/read";
 import { perp, sub, tiltedZ, unit, type Tilt } from "../geometry";
 import { kindRowOf } from "../kinds/rows";
 import type { KindSolidShape } from "../registry/kind-row-faces";
@@ -154,7 +155,7 @@ export function elementSolid(model: ModelState, el: BimElement, floorMm: number)
         const f = l ? model.elements[l.elementId] : undefined;
         return f?.kind === "run_fitting" && f.family !== undefined;
       });
-      const piece = el.domain !== "conduit" && fromLibrary ? straightPiece(model.elements, el) : null;
+      const piece = fromLibrary ? straightPiece(model.elements, el) : null;
       const s = piece ? lift(piece.start, z) : a;
       const e = piece ? lift(piece.end, z) : b;
       // A riser is turned the way the elbows into it turn it.
@@ -175,7 +176,7 @@ export function elementSolid(model: ModelState, el: BimElement, floorMm: number)
       const centerline = el.ports.map((port) => [lift(port.position, z), center] as const);
       const size = el.ports[0]?.size;
       const pieces: Piece[] = [];
-      if (el.domain !== "conduit" && el.family !== undefined) {
+      if (el.family !== undefined) {
         for (const tube of fittingBody(model.elements, el).tubes) {
           const rings = tube.rings.map((r) => ({ ...r, center: lift(r.center, z) }));
           for (let i = 0; i + 1 < rings.length; i++) {
@@ -295,8 +296,8 @@ export function elementSolid(model: ModelState, el: BimElement, floorMm: number)
       if (len < 1e-6) return null;
       const u = { x: d.x / len, y: d.y / len };
       const n = perp(u);
-      const halfW = 100;
-      const depth = 400;
+      const { widthMm, depthMm: depth } = beamDimensions(model.elements, el);
+      const halfW = widthMm / 2;
       const p = el.placement?.kind === "line" ? el.placement : null;
       const startOff = p?.startOffsetMm ?? 0;
       const endOff = p?.endOffsetMm ?? 0;

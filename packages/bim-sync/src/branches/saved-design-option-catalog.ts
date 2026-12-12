@@ -1,4 +1,4 @@
-import { branchModelId, canonicalJson, compareNativeDesignOptionPair, type DesignOptionPairDelta } from "@permitzip/bim-kernel";
+import { CONTENT_DIGEST_RE, branchModelId, canonicalJson, compareNativeDesignOptionPair, type DesignOptionPairDelta } from "@permitzip/bim-kernel";
 import type { SyncClient } from "../client";
 import { decodeSavedDesignOptionBatch, reopenSavedDesignOptionBatch, type SavedDesignOptionBatchReceipt } from "./saved-design-option-batch";
 
@@ -37,6 +37,8 @@ export interface SavedOptionBatchCatalogStore {
 export class InMemorySavedOptionBatchCatalogStore implements SavedOptionBatchCatalogStore {
   private readonly models = new Map<string, Map<string, StoredOptionBatch>>();
 
+  private readonly ordered = new Map<string, StoredOptionBatch[]>();
+
   constructor(restored: readonly StoredOptionBatch[] = []) {
     for (const row of restored) this.insert(row);
   }
@@ -48,6 +50,9 @@ export class InMemorySavedOptionBatchCatalogStore implements SavedOptionBatchCat
     const saved = Object.freeze({ ...row });
     model.set(row.id, saved);
     this.models.set(row.baseModelId, model);
+    const rows = this.ordered.get(row.baseModelId) ?? [];
+    rows.push(saved);
+    this.ordered.set(row.baseModelId, rows);
     return saved;
   }
 
@@ -60,8 +65,8 @@ export class InMemorySavedOptionBatchCatalogStore implements SavedOptionBatchCat
   }
 
   async *entries(baseModelId: string): AsyncIterable<StoredOptionBatch> {
-    const rows = [...(this.models.get(baseModelId)?.values() ?? [])];
-    yield* rows.reverse();
+    const rows = this.ordered.get(baseModelId) ?? [];
+    for (let i = rows.length - 1; i >= 0; i--) yield rows[i]!;
   }
 
   /** For the host's storage only, never a public model snapshot or API response. */
@@ -149,7 +154,7 @@ export class SavedDesignOptionCatalog<Principal> {
   }
 
   private async openGranted(principal: Principal, baseModelId: string, id: string, base: OptionBatchCatalogGrant): Promise<Opened | Unavailable> {
-    if (!/^sha256:[0-9a-f]{64}$/.test(id)) return no();
+    if (!CONTENT_DIGEST_RE.test(id)) return no();
     const row = await this.store.find(baseModelId, id);
     if (!row || row.baseModelId !== baseModelId || row.id !== id) return no();
     const verified = await this.verify(principal, base, baseModelId, row.serialized, id);
@@ -204,17 +209,24 @@ export class SavedDesignOptionCatalog<Principal> {
     } catch { return null; }
   }
 
-  /** No hidden counts, titles, actors, branch IDs or listing gaps are reported. */
+  /** Return the accessible records in the newest 20 entries. Never expose hidden titles, counts or branches.
+   * Older receipts remain accessible by their exact ID through open, with the same read checks. */
   async list(principal: Principal, baseModelId: string): Promise<readonly SavedOptionBatchCatalogEntry[]> {
     try {
       const base = await this.grant(principal, baseModelId);
       if (!base) return [];
       const visible: SavedOptionBatchCatalogEntry[] = [];
+      let remaining = 20;
       for await (const row of this.store.entries(baseModelId)) {
-        if (row.baseModelId !== baseModelId) continue;
+        // Count inaccessible and malformed entries too, before reopening any version history.
+        remaining--;
+        if (row.baseModelId !== baseModelId) {
+          if (!remaining) break;
+          continue;
+        }
         const verified = await this.verify(principal, base, baseModelId, row.serialized, row.id).catch(() => null);
         if (verified) visible.push(summary(row, verified.receipt));
-        if (visible.length === 20) break;
+        if (!remaining) break;
       }
       return visible;
     } catch { return []; }
