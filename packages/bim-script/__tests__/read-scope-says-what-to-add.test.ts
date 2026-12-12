@@ -20,7 +20,7 @@ import { installFirstPartyAddOns } from "@permitzip/bim-first-party";
 import { createShowcaseDemoModel } from "@permitzip/bim-first-party/seed";
 import { DEFAULT_SETTINGS, asRevision, executeCommand, gatedRecordFeatures, withUpgradePolicy, type BimElement, type Command, type ModelState } from "@permitzip/bim-kernel";
 import { PROTOCOL_FEATURES } from "@permitzip/bim-sync";
-import { defineScript, equipment, plumbing, runScript, sliceModel, units, type ScriptContext, type ScriptDefinition, type ScriptOutput } from "@permitzip/bim-script";
+import { checks, defineScript, equipment, plumbing, runScript, sliceModel, units, type ScriptContext, type ScriptDefinition, type ScriptOutput } from "@permitzip/bim-script";
 import smallOffice from "../examples/small-office";
 
 installFirstPartyAddOns();
@@ -125,6 +125,38 @@ describe("an edit to a part whose script's reads leave out levels (LT-01, DL-02)
     const slice = sliceModel(model, { kinds: ["view"] }, [], FEATURES);
     expect(Object.values(slice.elements).some((e) => e.kind === "level")).toBe(false);
   });
+});
+
+it("previews edits to connected Showcase parts when reads omit runs (#870)", async () => {
+  const model = createShowcaseDemoModel("showcase");
+  const script = defineScript({
+    kind: "layout",
+    reads: { levels: true, kinds: ["part"] },
+    parameters: {},
+    run(ctx) {
+      ctx.note({ publicNote: "Check the fan and diffuser connections." });
+      for (const id of ["ef-1", "sd-1"]) {
+        ctx.edit({ type: "move_elements", ids: [id], delta: { x: 0, y: 0 } });
+      }
+    },
+  });
+  expect((await run(model, script)).kind).toBe("edits");
+});
+
+it("flags partial clash counts and leaves whole-model reports alone (#870)", async () => {
+  const model = createShowcaseDemoModel("showcase");
+  const count = (reads: ScriptDefinition["manifest"]["reads"]) => run(model, defineScript({
+    kind: "layout",
+    reads,
+    parameters: {},
+    run(ctx) {
+      ctx.report("Count", checks.clashes(ctx, { ruleset: "coordination" }).length);
+    },
+  }));
+  const partial = await count({ kinds: ["part"] });
+  expect(partial.report).toContainEqual({ label: "Clash check scope", value: expect.stringContaining("reads: { all: true }") });
+  const full = await count({ all: true });
+  expect(full.report).toEqual([{ label: "Count", value: expect.any(Number) }]);
 });
 
 describe("an edit to a run whose script's reads leave out run_fitting", () => {

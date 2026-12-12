@@ -360,9 +360,12 @@ export function sliceModel(
         }
       }
     };
+    const linkedRunIds: string[] = [];
     for (const el of Object.values(elements)) {
       if (el.kind === "part") {
         addPartAndDeps(el.id, false);
+        // Collect before adding runs so a part brings only its immediate connections.
+        for (const link of Object.values(el.links ?? {})) linkedRunIds.push(link.elementId);
       } else if (el.kind === "run_segment") {
         if (el.links.start) addPartAndDeps(el.links.start.elementId, true);
         if (el.links.end) addPartAndDeps(el.links.end.elementId, true);
@@ -374,7 +377,6 @@ export function sliceModel(
     // segments on a fitting's ports), so an edit on it is never refused for an open "is connected to
     // dcw-wc1-f1, which is no longer there" issue the slice made up (a script that read
     // `run_segment` but not `run_fitting`). One hop only: what the links name, not the whole network.
-    const linkedRunIds: string[] = [];
     for (const el of Object.values(elements)) {
       if (el.kind === "run_segment") {
         if (el.links.start) linkedRunIds.push(el.links.start.elementId);

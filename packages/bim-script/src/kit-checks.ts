@@ -450,7 +450,11 @@ export const checks = {
   clashes(ctx: ScriptContext, spec: ClashCheckSpec = {}): readonly Finding[] {
     const raw = toRawOptions(spec);
     return onWorkingWithTouched(ctx, "checks.clashes", (model, touchedIds) => {
-      const all = evaluateClashes(model, raw, touchedIds, sliceOf(ctx));
+      const slice = sliceOf(ctx);
+      const all = evaluateClashes(model, raw, touchedIds, slice);
+      if (slice && !slice.complete && !slice.reads.all) {
+        ctx.report("Clash check scope", "This script reads only part of the model. Clashes with omitted elements can be missed. Set reads: { all: true } to include the whole model.");
+      }
       return spec.maxFindings !== undefined ? all.slice(0, Math.max(1, Math.min(100, Math.round(spec.maxFindings)))) : all;
     });
   },
