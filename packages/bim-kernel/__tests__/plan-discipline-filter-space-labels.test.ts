@@ -17,6 +17,7 @@ import {
   leftOutOfDisciplineView,
   listDisciplines,
   paperToModel,
+  planAutoPartMarks,
   planCommit,
   withUpgradePolicy,
   type Command,
@@ -81,6 +82,39 @@ describe("plans drawn for a discipline", () => {
     m = ok(m, { type: "set_view_properties", viewId: "v-all", props: { hiddenCategories: ["rooms"] } });
     expect(texts(m, "v-all")).not.toContain("TOILET ROOM");
     expect(texts(m, "v-all")).not.toContain("101");
+  });
+
+  it("moves a label off a reentrant corner and picks both printed lines when only space labels are on", () => {
+    // This L has its vertex average exactly on the notch at (3000, 3000).
+    let m: ModelState = { modelId: "corner", revision: 0 as ModelState["revision"], elements: {}, connections: [], settings: DEFAULT_SETTINGS };
+    m = ok(m, { type: "create_level", levelId: "L1", name: "Level 1", elevationMm: 0 });
+    const outline = [
+      { x: 0, y: 0 }, { x: 6000, y: 0 }, { x: 6000, y: 3000 },
+      { x: 3000, y: 3000 }, { x: 3000, y: 6000 }, { x: 0, y: 6000 },
+    ];
+    m = ok(m, { type: "create_space", spaces: [{ spaceId: "lobby", levelId: "L1", name: "Lobby", number: "205", outline }] });
+    m = ok(m, { type: "create_view", viewId: "v-all", name: "Level 1", viewType: "floor_plan",
+      props: { level: "Level 1", scale: 48, hiddenCategories: ["part_marks", "run_labels"] },
+      crop: { min: { x: -500, y: -500 }, max: { x: 6500, y: 6500 } },
+    });
+    const view = m.elements["v-all"];
+    if (view?.kind !== "view") throw new Error("no plan");
+    const { scene, frame } = buildViewScene(m, view.id);
+    const hit = planAutoPartMarks(m, view, frame).find((mark) => mark.partId === "lobby");
+    if (!hit) throw new Error("missing lobby hit");
+    const { x, y } = paperToModel(frame, hit.at);
+    expect(x > 0 && x < 6000 && y > 0 && y < 6000 && Math.min(x, y) < 3000).toBe(true);
+    const baselines = scene.primitives.flatMap((p) => p.kind === "text" && (p.text === "205" || p.text === "LOBBY") ? [p.at] : []);
+    expect(baselines).toHaveLength(2);
+    for (const at of baselines) {
+      expect(at.x).toBeCloseTo(hit.at.x);
+      expect(at.y).toBeGreaterThan(hit.box.min.y);
+      expect(at.y).toBeLessThan(hit.box.max.y);
+    }
+    m = ok(m, { type: "set_view_properties", viewId: "v-all", props: { hiddenCategories: ["space_labels"] } });
+    const hidden = m.elements["v-all"];
+    if (hidden?.kind !== "view") throw new Error("no plan");
+    expect(planAutoPartMarks(m, hidden, frame).some((mark) => mark.partId === "lobby")).toBe(false);
   });
 
   it("keeps a concave space's default label inside its outline and leaves convex anchors put", () => {
