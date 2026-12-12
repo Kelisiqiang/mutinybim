@@ -15,6 +15,19 @@ describe("source intake review", () => {
     expect(JSON.stringify(out)).not.toContain("secret-root");
   });
 
+  it("does not select a known match when a possible second match was not checked", () => {
+    const review = reviewSourceIntake({
+      mounts: [{ id: "survey", pinnedFileIds: ["plan"], candidates: [
+        { id: "checked", status: "available" }, { id: "later", status: "not-checked" },
+      ] }],
+      requests: [{ id: "one", mountId: "survey", fileId: "plan", destination: "Review/Plan.dxf", transfer: "link" }],
+      occupiedAliases: [],
+    });
+    expect(review.mounts[0]).toMatchObject({ status: "not-checked" });
+    expect(review.mounts[0]).not.toHaveProperty("candidateId");
+    expect(review.rows[0]).toMatchObject({ status: "source-unavailable" });
+  });
+
   it("rejects duplicate, occupied and overlapping path aliases row by row and leaves unrelated rows ready", () => {
     const destinations = ["Civil/Plan.dxf", "civil/plan.DXF", "Reserved/Note.txt", "Bundle", "bundle/sheet.pdf",
       "Safe/Review.txt", "Aux.txt", "A/../escape", "Unpinned.txt", "Unavailable.txt"];

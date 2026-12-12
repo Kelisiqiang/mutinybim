@@ -4,7 +4,7 @@ import path from "node:path";
 import { canonicalize, reviewSourceIntake, sha256HexOf, sourceAliasKey, type SourceIntakeReview } from "@permitzip/bim-kernel";
 import { drawings } from "@permitzip/bim-mcp-packs";
 import { hashBytes, osCode, probeCandidate, readBounded, readManifest, readPin, SourceIntakeError,
-  withinOrSame, type Manifest, type Mount } from "./source-intake-probe";
+  SourceReadBudget, SourceReadBudgetError, withinOrSame, type Manifest, type Mount, type SourceReadLimits } from "./source-intake-probe";
 
 type Binding = Pick<Mount, "id" | "sentinel" | "files"> & { readonly root: string; readonly candidateId: string };
 type Alias = {
@@ -61,7 +61,7 @@ async function subdirectory(store: string, name: "receipts" | "objects", create 
   return child;
 }
 
-async function readLedger(store: string, projectId: string): Promise<Ledger> {
+async function readLedger(store: string, projectId: string, budget?: SourceReadBudget): Promise<Ledger> {
   const aliases = new Map<string, ActiveAlias>();
   const bindings = new Map<string, Binding>();
   const directory = await subdirectory(store, "receipts");
@@ -73,7 +73,7 @@ async function readLedger(store: string, projectId: string): Promise<Ledger> {
     const file = path.join(directory!, name);
     if (name !== sequenceName(i + 1) || !(await lstat(file)).isFile()) return fail("The private receipt history is incomplete.");
     try {
-      const { receipt, ...body } = JSON.parse((await readBounded(file, MAX_RECEIPT_BYTES)).toString("utf8")) as Entry;
+      const { receipt, ...body } = JSON.parse((await readBounded(file, MAX_RECEIPT_BYTES, budget)).toString("utf8")) as Entry;
       if (body.projectId !== projectId) return fail("This private receipt store belongs to a different project.");
       if (body.ordinal !== i + 1 || body.parent !== head || receipt !== digest("source-intake-receipt-v1", body)) {
         return fail("The private receipt history does not match its saved fingerprints.");
@@ -134,7 +134,7 @@ async function checkStore(manifest: Manifest): Promise<string> {
   }
 }
 
-async function prepare(manifest: Manifest, store: string, ledger: Ledger) {
+async function prepare(manifest: Manifest, store: string, ledger: Ledger, budget?: SourceReadBudget) {
   assertUnique(manifest.mounts.map(({ id }) => id), "logical mount");
   const proofs = new Map<string, Binding>();
   const identityChanged: string[] = [];
@@ -147,7 +147,7 @@ async function prepare(manifest: Manifest, store: string, ledger: Ledger) {
     if (changed) identityChanged.push(mount.id);
     const candidates = [];
     for (const candidate of mount.candidates) {
-      const probe = changed ? { status: "wrong" as const } : await probeCandidate(mount, candidate, store);
+      const probe = changed ? { status: "wrong" as const } : await probeCandidate(mount, candidate, store, budget);
       candidates.push({ id: candidate.id, status: probe.status });
       if (probe.root) proofs.set(`${mount.id}/${candidate.id}`, {
         id: mount.id, root: probe.root, candidateId: candidate.id, sentinel: mount.sentinel, files: mount.files,
@@ -167,14 +167,15 @@ async function prepare(manifest: Manifest, store: string, ledger: Ledger) {
   }
   const approval = digest("source-intake-preview-v1", { manifest, store, head: ledger.head, review, verified: Array.from(verified.values()) });
   const preview = { ...review, approval, bindingChanges: changes.map(({ id, candidateId }) => ({ id, candidateId })), identityChanged };
-  return { preview, verified, changes };
+  const complete = witnesses.every(({ candidates }) => candidates.every(({ status }) => status !== "not-checked"));
+  return { preview, verified, changes, complete };
 }
 
 function confirm(expected: string | undefined, actual: string): void {
   if (expected !== actual) fail("Nothing was recorded. Review the current plan and pass its exact digest with --approve-digest.");
 }
 
-async function prepareAliasFiles(review: SourceIntakeReview, verified: ReadonlyMap<string, Binding>) {
+async function prepareAliasFiles(review: SourceIntakeReview, verified: ReadonlyMap<string, Binding>, budget?: SourceReadBudget) {
   const additions: Alias[] = [];
   const copies = new Map<string, Buffer>();
   const ready = review.rows.filter(({ status }) => status === "ready");
@@ -184,9 +185,9 @@ async function prepareAliasFiles(review: SourceIntakeReview, verified: ReadonlyM
     // Recheck every pin before any receipt or object is written, including
     // files that did not have an alias in this batch.
     for (const binding of verified.values()) {
-      await readPin(binding.root, binding.sentinel);
+      await readPin(binding.root, binding.sentinel, budget);
       for (const file of binding.files) {
-        const bytes = await readPin(binding.root, file);
+        const bytes = await readPin(binding.root, file, budget);
         if (copyPins.has(`${binding.id}/${file.id}`) && !copies.has(file.sha256)) {
           if ((copiedBytes += bytes.length) > MAX_COPY_BATCH_BYTES) return fail("The copies exceed 256 MiB. Preview smaller batches.");
           copies.set(file.sha256, bytes);
@@ -215,7 +216,8 @@ async function saveCopies(store: string, projectId: string, copies: ReadonlyMap<
     const info = await optionalInfo(file);
     if (info && !info.isFile()) return fail("A private copy's storage path is not a regular file.");
     const stored = await localStore({}, projectId, sha, bytes, "application/octet-stream");
-    if (stored.existed && hashBytes(await readBounded(file)) !== sha) {
+    // Apply reserves this bounded read for every copy before touching the store.
+    if (stored.existed && hashBytes(await readBounded(file, bytes.length)) !== sha) {
       return fail("The stored object does not match its hash. It was not overwritten.");
     }
   }
@@ -243,10 +245,19 @@ async function verifyAlias(store: string, ledger: Ledger, name?: string) {
   return { ...result, status: "verified" };
 }
 
-export async function runLocalSourceIntake(action: string, manifestFile: string, options: ReadonlyMap<string, string>) {
-  const manifest = await readManifest(manifestFile);
+export async function runLocalSourceIntake(action: string, manifestFile: string, options: ReadonlyMap<string, string>, limits?: SourceReadLimits) {
+  const budget = ["health", "preview", "apply"].includes(action) ? new SourceReadBudget(limits) : undefined;
+  try { return await executeLocalSourceIntake(action, manifestFile, options, budget); }
+  catch (error) {
+    if (error instanceof SourceReadBudgetError && action !== "apply") return { status: "not-checked", reason: error.message };
+    throw error;
+  }
+}
+
+async function executeLocalSourceIntake(action: string, manifestFile: string, options: ReadonlyMap<string, string>, budget?: SourceReadBudget) {
+  const manifest = await readManifest(manifestFile, budget);
   const store = await checkStore(manifest);
-  const ledger = await readLedger(store, manifest.projectId);
+  const ledger = await readLedger(store, manifest.projectId, budget);
   for (const { root } of ledger.bindings.values()) {
     let actual = root;
     try { actual = await realpath(root); } catch { /* The recorded inactive binding still counts. */ }
@@ -276,14 +287,23 @@ export async function runLocalSourceIntake(action: string, manifestFile: string,
       reverses: event.receipt, approvedPlan: approval, bindings: [], additions: [], removals });
     return { status: "reversed-aliases", receipt, reverses, rows };
   }
-  const plan = await prepare(manifest, store, ledger);
+  const plan = await prepare(manifest, store, ledger, budget);
+  if (!plan.complete) {
+    const error = new SourceReadBudgetError();
+    if (action === "apply") throw error;
+    const { mounts, rows, identityChanged } = plan.preview;
+    return { status: "not-checked", reason: error.message, mounts, rows, bindingChanges: [], identityChanged };
+  }
   if (action === "health") return { status: "source-health", mounts: plan.preview.mounts, bindingChanges: plan.preview.bindingChanges,
     identityChanged: plan.preview.identityChanged };
   if (action === "preview") return plan.preview;
   if (action !== "apply") return fail("Choose source health, preview, apply, history, verify, undo-preview or undo.");
   confirm(options.get("approve-digest"), plan.preview.approval);
-  const { additions, copies } = await prepareAliasFiles(plan.preview, plan.verified);
+  const { additions, copies } = await prepareAliasFiles(plan.preview, plan.verified, budget);
   if (!additions.length && !plan.changes.length) return fail("No exact binding or eligible alias was found to record.");
+  // Reserve the largest possible bounded readback before any object or receipt
+  // writes, including when another normal apply publishes a copy in the meantime.
+  for (const bytes of copies.values()) budget?.reserve(bytes.length + 1, 1);
   await saveCopies(store, manifest.projectId, copies);
   const receipt = await append(store, { ordinal, parent: ledger.head, projectId: manifest.projectId, kind: "apply",
     approvedPlan: plan.preview.approval, bindings: plan.changes, additions, removals: [] });

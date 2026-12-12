@@ -29,7 +29,7 @@ Prefix each relative file path with its declared root, with forward slashes. Roo
 }
 ```
 
-The sample digests are placeholders. `health` distinguishes a disconnected or inaccessible root, a missing pinned file under a reachable root, wrong bytes, an exact read-only or writable root, and multiple exact candidates. It does not prefer writable over read-only, pick among multiple candidates, or silently change an established mount's sentinel.
+The sample digests are placeholders. `health` distinguishes a disconnected or inaccessible root, a missing pinned file under a reachable root, wrong bytes, an exact read-only or writable root, and multiple exact candidates. When the local read limit prevents a complete inventory, it reports Not checked; a candidate it has not verified cannot be ruled out. It does not prefer writable over read-only, pick among multiple candidates, or silently change an established mount's sentinel.
 
 ## Review, approve and reverse
 
@@ -49,4 +49,4 @@ An alias is a logical project destination, not an operating-system symlink or an
 
 Undo appends a receipt withdrawing aliases still owned by that original apply receipt. It leaves the binding, old receipts, copies and originals untouched. To change the binding, declare another root under the same logical source, verify the same sentinel and expected file hashes, then review and apply the new plan. The store is append-only from the command, not a signed log or hosted access-control mechanism.
 
-Local bounds are 1 MiB per manifest, 64 MiB per pinned input file, and 256 MiB of unique copied bytes per batch. Receipt publishing requires a local filesystem that supports hard links for atomic create-without-replace. If publishing a receipt loses a concurrent race, immutable copy objects may already exist, but no aliases are created by the failed operation.
+Local bounds are 1 MiB per manifest, 64 MiB per pinned input file, and 256 MiB of unique copied bytes per batch. Health, preview and apply share a per-command review limit of 512 MiB and 2,048 content-read attempts across the manifest, receipts and source inventory. Apply counts its second read of every approved pin and reserves readback for possible existing copies before writing. An incomplete review reports Not checked, exits nonzero and has no approval digest. If an apply exceeds the limit, nothing is recorded. Review a smaller batch instead. Receipt publishing requires a local filesystem that supports hard links for atomic create-without-replace. If publishing a receipt loses a concurrent race, immutable copy objects may already exist, but no aliases are created by the failed operation.

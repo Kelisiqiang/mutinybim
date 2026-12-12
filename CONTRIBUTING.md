@@ -161,8 +161,12 @@ Every calculation must:
    on the shape. For kernel changes this saves a lot of rework. To work on an
    existing issue, comment `/claim` on it (see [Claiming an issue](#claiming-an-issue)).
 2. Keep pull requests small and focused. One idea per pull request.
-3. **Open pull request limit:** Each contributor may keep at most **3 ready-for-review**,
-   **3 draft**, and **5 total** open pull requests at once. Keep speculative or
+3. **Open pull request limit:** The default is **3 ready for review**, **3 drafts**
+   and **5 total** per contributor. Under the [extended limits](.github/pr-governance.json),
+   `5hyycjb77y` and `ReverseZoom2151` can each have **6 ready for review**, **6 drafts**
+   and **10 total**. Both sets of limits exclude drafts opened before 7 December
+   2026 at 00:00 UTC while they remain drafts. Maintainers and bots are exempt.
+   Queue limits do not change review or merge permissions. Keep speculative or
    stacked work-in-progress branches on your fork until earlier pull requests land.
    New pull requests opened above this limit are closed automatically with a note
    so the review queue stays manageable.
@@ -174,13 +178,50 @@ Every calculation must:
    - you added or updated tests that fail without your change;
    - you named any performance budget your change touches;
    - feature pull requests wire the capability into the Showcase project (`npm run demo`), unify it with `@permitzip/bim-script` (`npm run docs`), and exercise the script API against a locally running `bim-devserver` and local `mutinybim-mcp` server to verify end-to-end behavior.
+
+   A useful regression test proves the bug and guards against false positives. The missing-wall-base tests in `packages/bim-lint/__tests__/wall-junctions.test.ts` (in the `describe` block "explicit wall base attachments in default lint (#561)") are one example: they build a wall on Level 2 with an explicit slab support (`baseSurface: { to: "floor", elementId: "slab" }`), next to a wall whose base is selected automatically. The control assertion expects no findings at all, so automatic base selection and a valid cross-storey target stay clear:
+
+   ```ts
+   const m = buildBase();
+   expect(check(m.head)).toEqual([]);
+   ```
+
+   Then the test deletes the explicit support and expects exactly one warning on that wall, at the wall start, without the wall itself moving:
+
+   ```ts
+   m.ok({ type: "delete_elements", ids: ["slab"], policy: "disconnect" });
+   expect(check(m.head)).toEqual([
+     expect.objectContaining({
+       rule: "wall-junction-base-target",
+       severity: "warning",
+       elementIds: ["slab", "wall"],
+     }),
+   ]);
+   ```
+
+   Run just that file while you work:
+
+   ```bash
+   npx jest --runInBand packages/bim-lint/__tests__/wall-junctions.test.ts
+   ```
+
+   (Abbreviated from the tests in that file; the full version also asserts the wall element itself is unchanged after the delete, and the finding's position.)
    Note: fast DCO and proof-pack checks run on drafts, while heavy CI jobs
    (unit tests, Docker builds, perf gate) run automatically once a pull request
    is marked **Ready for review**.
 6. **Two-stage review:** Once CI is green on a ready pull request, a trusted
-   reviewer or discipline lead reviews it (see [GOVERNANCE.md](GOVERNANCE.md)
-   and `.github/pr-governance.json`). Their approval moves the pull request to
-   `ready-to-merge` for final maintainer review and merge.
+   reviewer, domain owner, or discipline lead reviews it (see
+   [GOVERNANCE.md](GOVERNANCE.md) and `.github/pr-governance.json`). Their
+   approval moves the pull request to `ready-to-merge` for final maintainer
+   review and merge (or direct peer merge for scoped benchmark domains owned in
+   `.github/CODEOWNERS`).
+   Note on fork pull requests: GitHub runs `pull_request_review` with a
+   read-only token on PRs from forks, so `needs-review` may not flip to
+   `ready-to-merge` immediately after you submit an approval. Check that your
+   review appears on the PR, covers the latest commit, and CI is green — the
+   label syncs on the next sweep (or immediately if an eligible reviewer
+   comments `/ready`). Do not submit a duplicate review just to change the
+   label.
 7. **Stale pull requests:** Pull requests with no activity for 7 days receive a
    check-in notice and the `stale` label. Draft pull requests close 7 days after
    that notice (14 days total idle); ready pull requests close 23 days after that
@@ -209,7 +250,7 @@ Every calculation must:
 | `needs licensed review` | Needs review by a licensed professional in the discipline. |
 | `kernel gap` | Must be fixed in the shared kernel, not worked around in an add-on. |
 | `discipline: architecture` · `structural` · `civil` · `fire protection` · `mechanical` · `electrical` · `plumbing` | Which trade it serves. |
-| `area: kernel` · `add-on` · `scripting` · `sheets` · `viewer` · `model-server` · `docs` · `perf` | Which part of the code it touches. |
+| `area: kernel` · `add-on` · `scripting` · `sheets` · `viewer` · `model-server` · `docs` · `perf` · `benchmarks` | Which part of the code it touches. |
 
 ## Claiming an issue
 

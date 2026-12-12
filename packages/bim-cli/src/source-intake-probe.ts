@@ -36,6 +36,36 @@ export interface Manifest {
 
 export class SourceIntakeError extends Error {}
 
+export class SourceReadBudgetError extends SourceIntakeError {
+  constructor() {
+    super("Not checked: the local source review read limit was reached. Nothing was recorded. Review fewer or smaller files.");
+  }
+}
+
+export interface SourceReadLimits {
+  readonly bytes: number;
+  readonly files: number;
+}
+
+const REVIEW_READ_LIMITS = { bytes: 512 * 1024 * 1024, files: 2048 };
+
+/** One shared limit for the whole review. Count attempts before opening, and bytes before allocating. */
+export class SourceReadBudget {
+  private bytes: number;
+  private files: number;
+
+  constructor(limits: SourceReadLimits = REVIEW_READ_LIMITS) {
+    this.bytes = limits.bytes;
+    this.files = limits.files;
+  }
+
+  reserve(bytes: number, files: number): void {
+    if (this.bytes < bytes || this.files < files) throw new SourceReadBudgetError();
+    this.bytes -= bytes;
+    this.files -= files;
+  }
+}
+
 const message = (text: string): never => { throw new SourceIntakeError(text); };
 export const osCode = (error: unknown) =>
   typeof error === "object" && error !== null && "code" in error ? error.code : undefined;
@@ -71,11 +101,14 @@ function pin(value: unknown): SourcePin {
   return { path: file, sha256: raw.sha256 };
 }
 
-export async function readManifest(file: string): Promise<Manifest> {
+export async function readManifest(file: string, budget?: SourceReadBudget): Promise<Manifest> {
   const base = path.dirname(path.resolve(file));
   let raw: unknown;
-  try { raw = JSON.parse((await readBounded(file, MAX_MANIFEST_BYTES)).toString("utf8")); }
-  catch { return message("The local source intake manifest is not readable as JSON, or exceeds 1 MiB."); }
+  try { raw = JSON.parse((await readBounded(file, MAX_MANIFEST_BYTES, budget)).toString("utf8")); }
+  catch (error) {
+    if (error instanceof SourceReadBudgetError) throw error;
+    return message("The local source intake manifest is not readable as JSON, or exceeds 1 MiB.");
+  }
   const input = record(raw);
   return {
     projectId: id(input.projectId), store: path.resolve(base, text(input.store)),
@@ -105,12 +138,16 @@ export function withinOrSame(root: string, value: string): boolean {
 }
 
 /** Cap the read even if the file grows between stat and read; never open a write handle. */
-export async function readBounded(file: string, limit = MAX_SOURCE_BYTES): Promise<Buffer> {
+export async function readBounded(file: string, limit = MAX_SOURCE_BYTES, budget?: SourceReadBudget): Promise<Buffer> {
+  budget?.reserve(0, 1);
   if (!(await stat(file)).isFile()) return message("A pinned source is not a regular file.");
   const handle = await open(file, "r");
   try {
     const info = await handle.stat();
+    if (info.size > limit && budget) throw new SourceReadBudgetError();
     if (!info.isFile() || info.size > limit) return message("A pinned source is not a regular file, or is above the local read limit.");
+    // One extra byte detects a file that grew after the size check.
+    budget?.reserve(info.size + 1, 0);
     const buffer = Buffer.alloc(info.size + 1);
     let total = 0;
     while (total < buffer.length) {
@@ -123,17 +160,17 @@ export async function readBounded(file: string, limit = MAX_SOURCE_BYTES): Promi
   } finally { await handle.close(); }
 }
 
-export async function readPin(root: string, file: SourcePin): Promise<Buffer> {
+export async function readPin(root: string, file: SourcePin, budget?: SourceReadBudget): Promise<Buffer> {
   const physical = await realpath(path.join(root, ...file.path.split("/")));
   if (!withinOrSame(root, physical)) return message("A pinned file is outside its declared root.");
-  const bytes = await readBounded(physical);
+  const bytes = await readBounded(physical, undefined, budget);
   if (hashBytes(bytes) !== file.sha256) return message("A source does not match its saved hash.");
   return bytes;
 }
 
 export type CandidateProbe = { readonly status: SourceCandidateStatus; readonly root?: string };
 
-export async function probeCandidate(mount: Mount, candidate: Candidate, store: string): Promise<CandidateProbe> {
+export async function probeCandidate(mount: Mount, candidate: Candidate, store: string, budget?: SourceReadBudget): Promise<CandidateProbe> {
   let root: string;
   try {
     root = await realpath(candidate.root);
@@ -141,8 +178,9 @@ export async function probeCandidate(mount: Mount, candidate: Candidate, store: 
   } catch { return { status: "disconnected" }; }
   if (withinOrSame(root, store) || withinOrSame(store, root)) return { status: "wrong" };
   try {
-    for (const pin of [mount.sentinel, ...mount.files]) await readPin(root, pin);
+    for (const pin of [mount.sentinel, ...mount.files]) await readPin(root, pin, budget);
   } catch (error) {
+    if (error instanceof SourceReadBudgetError) return { status: "not-checked" };
     const code = osCode(error);
     return { status: code === "ENOENT" || code === "ENOTDIR" ? "missing" : code ? "disconnected" : "wrong" };
   }
