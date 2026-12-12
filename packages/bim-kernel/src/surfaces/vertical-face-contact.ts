@@ -30,6 +30,7 @@ interface Patch {
 }
 
 const AREA_EPS = 1e-5; // mm², numerical noise only. The vertical tolerance never grows a footprint.
+const COORD_EPS = 1e-3; // mm, the precision model coordinates are stored at (`round` in ../geometry).
 function signedArea(poly: Polygon): number {
   const origin = poly[0];
   return origin ? signedPolygonArea(poly.map(p => ({ x: p.x - origin.x, y: p.y - origin.y }))) : 0;
@@ -131,6 +132,20 @@ function underside(model: ModelState, el: BimElement): Patch[] | null {
 }
 
 /**
+ * The strip that stored coordinates alone can leave along the edges of `poly`:
+ * two edges drawn on one line can miss each other by `COORD_EPS`. That much
+ * area is neither a cover nor a gap in one.
+ */
+function roundingStrip(poly: Polygon): number {
+  let perimeter = 0;
+  poly.forEach((p, i) => {
+    const q = poly[(i + 1) % poly.length]!;
+    perimeter += Math.hypot(q.x - p.x, q.y - p.y);
+  });
+  return AREA_EPS + perimeter * COORD_EPS;
+}
+
+/**
  * Compare a named top face with the underside above it. The caller resolves the
  * members and rules out unresolved cuts. No area in common means no height to
  * compare. On each clipped patch the difference is affine, so the extreme
@@ -144,6 +159,8 @@ export function measureVerticalFaceContact(model: ModelState, lower: BimElement,
   let uncoveredCorner: VerticalFaceContact["uncoveredCorner"] = null;
   let full = true;
   for (const head of heads) {
+    const strip = roundingStrip(head.outline);
+    const witnesses: FaceContactWitness[] = [];
     let covered = 0;
     for (const face of faces) {
       const common = clipPolygonToConvex(head.outline, face.outline);
@@ -153,14 +170,17 @@ export function measureVerticalFaceContact(model: ModelState, lower: BimElement,
       for (const point of common) {
         const top = head.elevation(point), bottom = face.elevation(point);
         if (top === undefined || bottom === undefined || !Number.isFinite(bottom - top)) return null;
-        const w = { point: { x: point.x, y: point.y }, elevation: qty("length", top, "mm"), distance: qty("length", bottom - top, "mm") };
-        if (!low || w.distance < low.distance) low = w;
-        if (!high || w.distance > high.distance) high = w;
+        witnesses.push({ point: { x: point.x, y: point.y }, elevation: qty("length", top, "mm"), distance: qty("length", bottom - top, "mm") });
       }
     }
     const missing = area(head.outline) - covered;
     if (missing < -AREA_EPS) return null;
-    if (missing > AREA_EPS) {
+    // Edges that only touch share no face: there is no height to compare.
+    if (covered > strip) for (const w of witnesses) {
+      if (!low || w.distance < low.distance) low = w;
+      if (!high || w.distance > high.distance) high = w;
+    }
+    if (missing > strip) {
       full = false;
       const corner = head.outline.find(p => !faces.some(face => pointInPolygon(p, face.outline, 1e-6)));
       if (corner && !uncoveredCorner) {

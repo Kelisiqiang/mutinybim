@@ -91,6 +91,30 @@ describe("explicit column head contact (#984)", () => {
     expect(inspect(m.head).find(f => f.subject === "joint/high")!.message).toMatch(/gap of 13\.2 mm/);
   });
 
+  it.each([30, 37.3, 61])("treats edges that meet at %s degrees as meeting, within the stored coordinate precision", (deg) => {
+    // The post is 120 mm deep and the beam 120 mm wide on the same axis: two head edges lie on the beam's edges.
+    const a = (deg * Math.PI) / 180, along = { x: Math.cos(a), y: Math.sin(a) }, side = { x: -along.y, y: along.x };
+    const beam = (shift: number) => {
+      const m = post(deg);
+      const at = (t: number) => ({ x: along.x * t + side.x * shift, y: along.y * t + side.y * shift });
+      const line = { kind: "line", start: at(-2000), end: at(2000) };
+      m.ok({ type: "create_element", kind: "beam", elementId: "rafter", levelId: "L2", placement: line, size: { widthMm: 120, depthMm: 300 } });
+      m.ok({ type: "set_element_placement", elementId: "rafter", placement: { ...line, levelId: "L2",
+        startOffsetMm: -3000, endOffsetMm: -3000, lateral: "center", vertical: "bottom" } });
+      m.ok(mark);
+      return m.head;
+    };
+    const flush = beam(0);
+    expect(measure(flush).coverage).toBe("full");
+    expect(inspect(flush)).toEqual([]);
+    // A real 1 mm overhang is still incomplete cover, and a beam beside the post covers nothing.
+    expect(measure(beam(1)).coverage).toBe("partial");
+    expect(inspect(beam(1)).map(f => f.subject)).toEqual(["joint/coverage"]);
+    const beside = beam(120);
+    expect(measure(beside)).toMatchObject({ coverage: "none", low: null, high: null });
+    expect(inspect(beside).map(f => f.message)).toEqual([expect.stringMatching(/does not cover/)]);
+  });
+
   it("measures a ridge inside the head and handles a rotated footprint", () => {
     const m = roof(0.5, 980, -40, "gable");
     m.ok(mark);
