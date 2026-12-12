@@ -252,7 +252,7 @@ export function compactClashFinding(f: Finding): CompactClashFinding {
   return { rule: f.rule, severity: f.severity, elements: f.elementIds, level: f.at.level, message: f.message, ...(f.subject ? { subject: f.subject } : {}) };
 }
 
-const PARTIAL_CLASH_WARNING = "This script reads only part of the model. Clashes with omitted elements can be missed. Set reads: { all: true } to include the whole model.";
+const PARTIAL_CLASH_WARNING = "Clashes with omitted elements can be missed. To check the whole model, use reads: { all: true } without a level or zone filter.";
 const warnedContexts = new WeakSet<ScriptContext>();
 
 /** Formats clash findings into a summary, compact, or full report for scripts and `bim_run_script`. */
@@ -269,7 +269,7 @@ export function evaluateClashReport(model: ModelState, options: RawClashReportOp
   }
   const report = {
     scope, detail, total: all.length, by_severity: bySeverity, by_rule: byRule,
-    ...(input && "format" in input && !input.complete && !input.reads.all ? { warning: PARTIAL_CLASH_WARNING } : {}),
+    ...(input && "format" in input && !input.complete ? { warning: PARTIAL_CLASH_WARNING } : {}),
   };
   if (detail === "summary") return { ...report, shown: 0 };
   const sliced = all.slice(0, maxFindings);
@@ -458,7 +458,7 @@ export const checks = {
     return onWorkingWithTouched(ctx, "checks.clashes", (model, touchedIds) => {
       const slice = sliceOf(ctx);
       const all = evaluateClashes(model, raw, touchedIds, slice);
-      if (slice && !slice.complete && !slice.reads.all && !warnedContexts.has(ctx)) {
+      if (slice && !slice.complete && !warnedContexts.has(ctx)) {
         ctx.report("Clash check scope", PARTIAL_CLASH_WARNING);
         warnedContexts.add(ctx);
       }

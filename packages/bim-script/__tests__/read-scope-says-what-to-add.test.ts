@@ -142,6 +142,21 @@ it("previews edits to connected Showcase parts when reads omit runs (#870)", asy
   expect((await run(model, script)).kind).toBe("edits");
 });
 
+it("can raise a fan read by ID when its discharge ends at another part (#870)", async () => {
+  const model = createShowcaseDemoModel("showcase");
+  const script = defineScript({
+    kind: "layout", reads: { ids: ["ef-1"] }, parameters: {},
+    run(ctx) {
+      ctx.note({ publicNote: "Raise the exhaust fan." });
+      ctx.edit({ type: "move_elements", ids: ["ef-1"], delta: { x: 0, y: 0 }, dzMm: 50 });
+    },
+  });
+  expect((await run(model, script)).kind).toBe("edits");
+  const slice = sliceModel(model, script.manifest.reads);
+  expect(slice.elements["gv-1"]?.kind).toBe("part");
+  expect(slice.elements["ea-l2-s2"]).toBeUndefined();
+});
+
 it("keeps deleted runs out of part reads and still refuses a broken link (#870)", async () => {
   const model = createShowcaseDemoModel("showcase");
   const duct = model.elements["ea-l2-s1"];
