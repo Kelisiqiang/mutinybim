@@ -73,7 +73,7 @@ function factOf(el: Extract<BimElement, { kind: "determination" }>): DesignFactP
     ...(d.unit !== undefined ? { unit: d.unit } : {}), evidence };
 }
 
-function currentFacts(model: ModelState): Map<string, DesignFactPin[]> {
+function currentFacts(model: ModelState) {
   const records = elementsOfKind(model.elements, "determination").filter(isDeterminationRecord);
   const superseded = new Set(records.flatMap((record) => record.determination.supersedes ? [record.determination.supersedes] : []));
   const result = new Map<string, DesignFactPin[]>();
@@ -86,12 +86,12 @@ function currentFacts(model: ModelState): Map<string, DesignFactPin[]> {
     result.set(key, values);
   }
   for (const values of result.values()) values.sort((a, b) => cmp(a.id, b.id));
-  return result;
+  return { facts: result, superseded };
 }
 
 /** Facts a script can cite from its authorized saved Storybook input, with no approval standing. */
 export function savedDesignFactEvidence(model: ModelState, fact: DesignFactKey): readonly DesignFactPin[] {
-  return currentFacts(model).get(factId(fact)) ?? [];
+  return currentFacts(model).facts.get(factId(fact)) ?? [];
 }
 
 function artifactPin(el: BimElement | undefined): DesignArtifactPin {
@@ -141,7 +141,8 @@ export function reviewNativeDesignVariance(baseline: ModelState, detailed: Model
     throw new Error("The retained feasibility revision does not match the exact frozen gate.");
   }
   if (gate.gate.stageId !== "feasibility" || gate.gate.purpose !== "stage") throw new Error("Select a frozen feasibility stage, not a gate for another stage or purpose.");
-  const before = currentFacts(baseline), after = currentFacts(detailed);
+  const { facts: before } = currentFacts(baseline);
+  const { facts: after, superseded } = currentFacts(detailed);
   const keys = new Set<string>();
   if (!selected.length || selected.length > 200) throw new Error("Select one to 200 native facts for variance review.");
   const rows = selected.map(({ fact, affectedIds, removalId }) => {
@@ -158,7 +159,7 @@ export function reviewNativeDesignVariance(baseline: ModelState, detailed: Model
         throw new Error("A removal needs a saved determination for this exact fact with direct, pinned document evidence.");
       }
       removal = factOf(el);
-      if (removal.status !== "recorded" || elementsOfKind(detailed.elements, "determination").some((record) => record.determination.supersedes === el.id)) {
+      if (removal.status !== "recorded" || superseded.has(el.id)) {
         throw new Error("A draft or superseded removal is not a recorded deletion.");
       }
     }
