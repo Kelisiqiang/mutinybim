@@ -50,17 +50,18 @@ describe("door_detailer.forced_door_alarm", () => {
   });
 
   it("egress errors are unchanged: a door that also breaks an egress property keeps its error, beside the warning", () => {
-    // A fail-safe strike on STR-1 is released at rest; here the exit switch is on the wrong input as well.
-    const out = ours(model({ electrifiedLock: "fail_safe" }, WRONG_INPUT));
+    // Use a supported set so both findings come from the same checked opening.
+    const access = { outsidePlate: "exit_request_input" };
+    const out = ours(model({}, { ...access, ...WRONG_INPUT }));
     expect(out.map((f) => [f.rule, f.severity, f.message])).toEqual([
-      [E, "error", "D-1: STR-1 model fails SecureAtRest (strike released at rest) in its starting state; set HW-1 (+2 more)."],
+      [E, "error", "D-1: STR-1 model fails AuthorizedRelease (strike released without a card or inside exit) in 2 steps: outside plate, controller releases strike; set HW-1."],
       [A, "warning", "D-1: STR-1 model fails NoFalseForcedDoorAlarm (forced-door alarm on a normal exit) in 1 step: inside exit; set HW-1."],
     ]);
-    // The same error, with the same finding id, as the door without the wiring fault: the alarm isn't one of its "+2 more".
-    const alone = ours(model({ electrifiedLock: "fail_safe" }));
+    // Adding the warning must leave the original error and finding ID intact.
+    const alone = ours(model({}, access));
     expect(alone.map((f) => [f.rule, f.message])).toEqual([[E, out[0]!.message]]);
     expect(findingId(E, out[0]!.elementIds, [], out[0]!.subject)).toBe(findingId(E, alone[0]!.elementIds, [], alone[0]!.subject));
-    expect([out[0]!.subject, out[1]!.subject]).toEqual(["HW-1/STR-1:AuthorizedRelease,FailSecureOnPowerLoss,SecureAtRest", "HW-1/STR-1:NoFalseForcedDoorAlarm"]);
+    expect([out[0]!.subject, out[1]!.subject]).toEqual(["HW-1/STR-1:AuthorizedRelease", "HW-1/STR-1:NoFalseForcedDoorAlarm"]);
   });
 
   it("a door whose only fault is an egress one gets no alarm warning", () => {
