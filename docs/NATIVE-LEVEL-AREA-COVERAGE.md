@@ -22,3 +22,30 @@ independent reference and formal witness are not a proof of this rollup.
 
 No changes are made to the model. This does not infer a floor's boundary,
 regulatory floor area, structural capacity or which spaces should count.
+
+## Check two slabs in Showcase
+
+Use the saved entry apron on Level 1 and the terrace on Level 2. Their
+footprints overlap, so the plan projection is smaller than the sum of
+the two slab areas. These two slabs cover only the exterior areas named
+here. The Level 2 main slab has circular penetrations outside the scope
+of the rectangular measurement.
+
+```ts
+import { building, defineScript } from "@permitzip/bim-script";
+
+export default defineScript({
+  kind: "layout",
+  reads: { levels: true, ids: ["slab-l1-apron", "slab-l2-terrace"] },
+  parameters: {},
+  run(ctx) {
+    ctx.report("Entry apron and terrace", building.levelAreaCoverage(ctx, {
+      datumLevelId: "L1",
+      levels: [
+        { levelId: "L1", role: "ordinary", slabIds: ["slab-l1-apron"], roomIds: [] },
+        { levelId: "L2", role: "ordinary", slabIds: ["slab-l2-terrace"], roomIds: [] },
+      ],
+    }));
+  },
+});
+```
