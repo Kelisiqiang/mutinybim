@@ -10,7 +10,7 @@ import { FLEX_DOMAIN, ROUTING_PLUS_EVERY_RUN_FEATURE, branchClosedMessage, eleme
 import type { Actor, BimElement, Command, CommandRequest, Connection, DisplayContext, DuctInsulation, ElementId, FittingChoice, FittingSlot, IntakeChoice, Level, ModelState, ParamDef, ParamValue, PartInstance, PartMount, PartTypeDefinition, PartTypeElement, RouteEndpoint, RouteJoin, RunFitting, RunPoint, RunSegment, RunSize, SelectionScopeKind, SystemKind, Vec2, WorkFrame, ReferenceSnapCandidates } from '@permitzip/bim-kernel'
 import type { DesignLimitSources } from '@permitzip/bim-kernel/policy'
 import type { CommitOutcome, ConnectionStatus, Presence, SaveState, ScheduleClientPort, ServerMessage, SyncClient } from '@permitzip/bim-sync'
-import type { CategoryView, LoadedReference, ModelViewer3D, Pick, ReferenceItemProperties, ViewerColors, ViewerStats } from '@permitzip/bim-viewer-3d'
+import type { CategoryView, LoadedReference, ModelViewer3D, Pick, ReferenceItemProperties, ViewerColors, ViewerStats, VisualAssetDecoderConfig } from '@permitzip/bim-viewer-3d'
 import type { EditorHostCapabilities, EditorReferencesPort } from '@permitzip/bim-editor-host'
 import { unavailableWords } from '@permitzip/bim-editor/host/unavailable'
 import type { RevitElementParameters, RevitParametersResponse, UnplacedElementsResponse, UnplacedElementView } from '../contracts/building-model/revit-parameters-contract'
@@ -676,6 +676,7 @@ export class ModelSession {
     private readonly references?: EditorReferencesPort,
     /** Where the host says a missing service can be connected, for that plain message. */
     private readonly capabilities?: EditorHostCapabilities | null,
+    private readonly visualAssetDecoderConfig?: VisualAssetDecoderConfig,
   ) {}
 
   /** Why linked models can't be shown here, in words a person can act on. */
@@ -687,6 +688,15 @@ export class ModelSession {
   setViewerColors(colors: Partial<ViewerColors>): void {
     this.viewerColors = colors
     this.viewer?.setColors(colors)
+  }
+
+  private createViewer(viewerModule: ViewerModule): ModelViewer3D {
+    return new viewerModule.ModelViewer3D(this.container, {
+      workerUrl: '/api/building-model/fragments-worker',
+      visualAssetDecoderConfig: this.visualAssetDecoderConfig,
+      onStats: (stats) => this.events.onStats(stats),
+      colors: this.viewerColors,
+    })
   }
 
   async open(config: SessionConfig): Promise<void> {
@@ -708,11 +718,7 @@ export class ModelSession {
     this.viewerModule = viewerModule
     this.syncModule = sync
     try {
-      this.viewer = new viewerModule.ModelViewer3D(this.container, {
-        workerUrl: '/api/building-model/fragments-worker',
-        onStats: (stats) => this.events.onStats(stats),
-        colors: this.viewerColors,
-      })
+      this.viewer = this.createViewer(viewerModule)
       this.viewer.setDisplayContext(this.displayContext)
       this.viewer.setCategoryView(this.categoryView)
       this.events.onViewerError?.(null)
@@ -751,11 +757,7 @@ export class ModelSession {
   retry3d(): ModelViewer3D | null {
     if (this.disposed || this.viewer || !this.viewerModule) return this.viewer
     try {
-      this.viewer = new this.viewerModule.ModelViewer3D(this.container, {
-        workerUrl: '/api/building-model/fragments-worker',
-        onStats: (stats) => this.events.onStats(stats),
-        colors: this.viewerColors,
-      })
+      this.viewer = this.createViewer(this.viewerModule)
       this.viewer.setDisplayContext(this.displayContext)
       this.viewer.setCategoryView(this.categoryView)
       this.events.onViewerError?.(null)
