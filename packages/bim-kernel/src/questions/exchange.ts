@@ -1,15 +1,16 @@
 import { z } from "zod";
-import { canonicalBytes, payloadDigest } from "../authorship/canonical";
+import { canonicalBytes, CONTENT_DIGEST_RE, payloadDigest } from "../authorship/canonical";
 import { documentEvidenceOf } from "../graph/document-evidence";
 import type { ModelState } from "../types";
 import { questionAt } from "./element";
-import { questionRepliesIn } from "./records";
+import { questionThread } from "./thread";
 
 const digest = z.string().regex(/^sha256:[a-f0-9]{64}$/);
 const word = z.string().trim().min(1).max(200);
 const revision = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
 const page = z.number().int().min(1).max(10_000);
-const pdfPin = z.object({ sourceDigest: digest, locatorDigest: digest, page }).strict();
+const sourceDigest = z.string().regex(CONTENT_DIGEST_RE);
+const pdfPin = z.object({ sourceDigest, locatorDigest: digest, page }).strict();
 const subject = z.object({ id: word, version: revision }).strict();
 const questionPin = subject.extend({ modelId: word, status: word });
 const envelope = z.object({
@@ -52,7 +53,7 @@ function selectedSubject(model: Pick<ModelState, "elements">, id: string) {
 function pdfPins(question: NonNullable<ReturnType<typeof questionAt>>) {
   return (question.evidence ?? []).map((raw) => {
     const item = documentEvidenceOf(raw);
-    if (item?.locator.kind !== "pdf_page" || item.reading !== "direct" || !digest.safeParse(item.digest).success) return undefined;
+    if (item?.locator.kind !== "pdf_page" || item.reading !== "direct" || !sourceDigest.safeParse(item.digest).success) return undefined;
     return { sourceDigest: item.digest, locatorDigest: seal(item), page: item.locator.page };
   });
 }
@@ -99,8 +100,8 @@ export function reviewQuestionExchangeReply(
   if (model.modelId !== packet.question.modelId) throw new Error("The issue packet belongs to a different model.");
   const q = questionAt(model.elements, packet.question.id);
   if (!q) throw new Error("The original question is not available in this saved model.");
-  if (questionRepliesIn(model.elements).some((reply) => reply.reply.questionId === q.id &&
-    reply.reply.externalRefs?.some((ref) => ref.provider === EXCHANGE_RESPONSE_PROVIDER && ref.ref === observed))) return { status: "duplicate" };
+  if (questionThread(model.elements, q.id)?.entries.some((entry) => entry.kind === "reply" &&
+    entry.record.reply.externalRefs?.some((ref) => ref.provider === EXCHANGE_RESPONSE_PROVIDER && ref.ref === observed))) return { status: "duplicate" };
   if (q.version !== packet.question.version || q.status !== packet.question.status ||
     !q.anchor.elementIds.some((id) => id === packet.subject.id) ||
     selectedSubject(model, packet.subject.id).version !== packet.subject.version ||
