@@ -1,14 +1,18 @@
 import {
   activeClassRegistry,
+  beamDimensions,
   classSolidsOf,
   columnVerticalSpan,
+  flatSlabTopOffsetMm,
   wallBaseAtMm,
-  ductOuterSize,
+  runOuterSize,
   mountedGeometry,
   mountedPositions,
   mountPoint,
   partConvexPieces,
   partGeometryReady,
+  partHollowPrisms,
+  partThroughRings,
   partLabelOf,
   partToWorld,
   placedIntakePrimitives,
@@ -16,6 +20,7 @@ import {
   runLabel,
   sizeHeight,
   sizeWidth,
+  sweepWitnessPrisms,
   widthAxisFor,
   type BimElement,
   type ClassSolidPart,
@@ -25,6 +30,8 @@ import {
   type ResolvedPrimitive,
   type RunPoint,
   type RunSize,
+  type SweepState,
+  type Vec3,
 } from "@permitzip/bim-kernel";
 import { areaConvexPieces, isConvexRing } from "./geometry/area-pieces";
 import { aabbOfPoints, boxConvex, hullConvex, loftConvex, p3, prismConvex, type Aabb, type Convex, type P3 } from "./geometry/convex";
@@ -37,7 +44,7 @@ type Elements = ModelState["elements"];
  * narrow phase (built only for candidate pairs).
  *
  * Runs use their outside envelope: the sheet-metal size plus an external
- * wrap (`ductOuterSize`), the face other work has to clear. A modeled part is
+ * wrap (`runOuterSize`), the face other work has to clear. A modeled part is
  * tested by its real solid: the convex pieces of the same mesh the screen and
  * sheets draw (`partConvexPieces`), so a pipe through an air handler's hollow
  * is clear. Its feature boxes are only the broad-phase box. Simple parts, and
@@ -195,6 +202,35 @@ function modeledPartPieces(type: PartTypeElement, el: PartInstance, z: number): 
   return out;
 }
 
+/** Narrow phase metadata shares the lifetime of the spatial index's cached pieces.
+ * Only a proved through extrusion (no attached solids) can occupy a host opening. */
+const hollowBodies = new WeakMap<readonly Convex[], readonly (readonly P3[])[]>();
+export function boreEntries(pieces: readonly Convex[]): readonly (readonly P3[])[] {
+  return hollowBodies.get(pieces) ?? [];
+}
+export function isHollowBody(pieces: readonly Convex[]): boolean {
+  return hollowBodies.has(pieces);
+}
+
+function prismPlacement(part: PartInstance, baseMm: number) {
+  const place = (point: Vec3) => {
+    const [x, y, z] = mountPoint(part.mount, point);
+    const world = partToWorld(part, { x, y });
+    return p3(world.x, world.y, z + baseMm);
+  };
+  return place;
+}
+
+function placePrisms(prisms: readonly (readonly [readonly Vec3[], readonly Vec3[]])[], part: PartInstance, baseMm: number): Convex[] {
+  const place = prismPlacement(part, baseMm);
+  return prisms.map(([start, end]) => loftConvex(start.map(place), end.map(place)));
+}
+
+/** Place the exact witness prisms in the model's coordinate frame. */
+export function sweepWitnessPieces(state: SweepState, part: PartInstance, baseMm: number): Convex[] {
+  return placePrisms(sweepWitnessPrisms(state), part, baseMm);
+}
+
 /** Convex hull of plan points (counter-clockwise). */
 export function convexHull2(points: ReadonlyArray<{ readonly x: number; readonly y: number }>): Array<{ x: number; y: number }> {
   const pts = [...points].map((q) => ({ x: q.x, y: q.y })).sort((a, b) => a.x - b.x || a.y - b.y);
@@ -239,6 +275,10 @@ function classSolidConvexes(parts: readonly ClassSolidPart[]): Convex[] {
     const s = part.shape;
     if (s.form === "prism" && s.outline.length >= 3) {
       out.push(prismConvex(s.outline, s.z0, s.z1));
+    } else if (s.form === "run") {
+      // A straight run of one cross-section (a track, a shaft): its section swept from `a` to `b`, as a run segment is.
+      const along = sub3(s.b, s.a);
+      if (len3(along) >= 1e-6) out.push(loftConvex(ring(s.a, along, s.size), ring(s.b, along, s.size)));
     } else if (s.form === "prisms") {
       for (const b of s.blocks) {
         if (b.outline.length < 3) continue;
@@ -295,12 +335,67 @@ function pointWithinWall(x: number, y: number, z: number, w: WallBody): boolean 
   return along >= -t && along <= w.length + t && Math.abs(across) <= w.half + t && z >= w.baseZ - t && z <= w.topZ + t;
 }
 
-/** True when a class body part stays in the wall: every corner of its outline, at its bottom and its top. Other forms are kept. */
+/** True when a class body part stays in the wall: every corner of its outline, at its bottom and its top, or of a run's section at both its ends. Other forms are kept. */
 function partWithinWall(part: ClassSolidPart, w: WallBody): boolean {
   const s = part.shape;
   if (s.form === "prism") return s.outline.every((q) => pointWithinWall(q.x, q.y, s.z0, w) && pointWithinWall(q.x, q.y, s.z1, w));
   if (s.form === "prisms") return s.blocks.every((b) => b.outline.every((q) => pointWithinWall(q.x, q.y, tiltedZAt(b.z0, b.tilt0, q), w) && pointWithinWall(q.x, q.y, tiltedZAt(b.z1, b.tilt1, q), w)));
+  if (s.form === "run") {
+    const along = sub3(s.b, s.a);
+    if (len3(along) < 1e-6) return true;
+    return [...ring(s.a, along, s.size), ...ring(s.b, along, s.size)].every((q) => pointWithinWall(q.x, q.y, q.z, w));
+  }
   return false;
+}
+
+/**
+ * A run's pieces outside the host wall box `[0, w.length] x [-w.half, w.half] x [w.baseZ, w.topZ]`: its
+ * centreline is clipped to the box and its section swept along what is left on either side (none, one
+ * or two pieces). A track that starts in the wall and runs into the room keeps only its length in the
+ * room, so a duct in the wall is the wall's clash alone, as `prismOutsideWall` does for prisms.
+ */
+function runOutsideWall(a: RunPoint, b: RunPoint, size: RunSize, w: WallBody, out: Convex[]): void {
+  const along = sub3(b, a);
+  const length = len3(along);
+  if (length < 1e-6) return;
+  const toLocal = (q: RunPoint): [number, number, number] => {
+    const rx = q.x - w.start.x;
+    const ry = q.y - w.start.y;
+    return [rx * w.u.x + ry * w.u.y, ry * w.u.x - rx * w.u.y, q.z];
+  };
+  const p = toLocal(a);
+  const q = toLocal(b);
+  const lo = [0, -w.half, w.baseZ];
+  const hi = [w.length, w.half, w.topZ];
+  // Liang-Barsky: the part of a..b inside the box is [t0, t1], empty when t0 >= t1.
+  let t0 = 0;
+  let t1 = 1;
+  for (let i = 0; i < 3; i++) {
+    const p0 = p[i]!;
+    const d = q[i]! - p0;
+    if (Math.abs(d) < 1e-12) {
+      if (p0 < lo[i]! || p0 > hi[i]!) {
+        t0 = 1;
+        t1 = 0;
+        break;
+      }
+      continue;
+    }
+    const ta = (lo[i]! - p0) / d;
+    const tb = (hi[i]! - p0) / d;
+    t0 = Math.max(t0, Math.min(ta, tb));
+    t1 = Math.min(t1, Math.max(ta, tb));
+  }
+  const at = (t: number): RunPoint => ({ x: a.x + along.x * t, y: a.y + along.y * t, z: a.z + along.z * t });
+  const piece = (from: number, to: number) => {
+    if ((to - from) * length > 1e-3) out.push(loftConvex(ring(at(from), along, size), ring(at(to), along, size)));
+  };
+  if (t0 >= t1) {
+    piece(0, 1);
+    return;
+  }
+  piece(0, t0);
+  piece(t1, 1);
 }
 
 interface WallLocalPoint {
@@ -389,6 +484,8 @@ function classSolidConvexesOutsideWall(parts: readonly ClassSolidPart[], w: Wall
     const s = part.shape;
     if (s.form === "prism" && s.outline.length >= 3) {
       prismOutsideWall(s.outline, s.z0, s.z1, w, out);
+    } else if (s.form === "run") {
+      runOutsideWall(s.a, s.b, s.size, w, out);
     } else if (s.form === "prisms") {
       for (const b of s.blocks) {
         if (b.outline.length < 3) continue;
@@ -414,7 +511,7 @@ export function elementShape(elements: Elements, el: BimElement, levelElevationB
       const b = { x: el.end.x, y: el.end.y, z: el.end.z + z };
       const along = sub3(b, a);
       if (len3(along) < 1e-6) return null;
-      const outer = el.domain === "duct" ? ductOuterSize(el.size, el.insulation) : el.size;
+      const outer = runOuterSize(el.size, el.insulation);
       return {
         role: "mep",
         box: lineBox(a, b, halfExtent(outer)),
@@ -424,7 +521,7 @@ export function elementShape(elements: Elements, el: BimElement, levelElevationB
     case "run_fitting": {
       const z = levelElevation(elements, el.levelId);
       const center = { x: el.position.x, y: el.position.y, z: el.position.z + z };
-      const ports = el.ports.map((port) => ({ at: { x: port.position.x, y: port.position.y, z: port.position.z + z }, size: el.domain === "duct" ? ductOuterSize(port.size, el.insulation) : port.size }));
+      const ports = el.ports.map((port) => ({ at: { x: port.position.x, y: port.position.y, z: port.position.z + z }, size: runOuterSize(port.size, el.insulation) }));
       if (ports.length === 0) return null;
       let box: Aabb | null = null;
       for (const port of ports) {
@@ -455,8 +552,20 @@ export function elementShape(elements: Elements, el: BimElement, levelElevationB
       if (!box) return null;
       const category = type.definition.category;
       const role: BodyRole = category === "mechanical_equipment" || category === "electrical_equipment" || category === "plumbing_fixture" ? "equipment" : "mep";
-      if (type.definition.model && partGeometryReady()) return { role, box, pieces: () => modeledPartPieces(type, el, z) };
-      return { role, box, pieces: () => partPieces(el, resolved.prims, z, el.mount) };
+      return { role, box, pieces: () => {
+        if (type.definition.model) {
+          const shell = partHollowPrisms(type.definition, el.values);
+          if (shell?.length) {
+            const pieces = placePrisms(shell, el, z);
+            const extras = placedIntakePrimitives(type, el);
+            if (extras.length === 0) hollowBodies.set(pieces, partThroughRings(shell).map(([entry]) => entry.map(prismPlacement(el, z))));
+            else pieces.push(...partPieces(el, extras, z));
+            return pieces;
+          }
+          if (partGeometryReady()) return modeledPartPieces(type, el, z);
+        }
+        return partPieces(el, resolved.prims, z, el.mount);
+      } };
     }
     case "duct_segment": {
       const named = levelElevationByName(el.partition?.level ?? "");
@@ -538,8 +647,8 @@ export function elementShape(elements: Elements, el: BimElement, levelElevationB
           return { role: "structure", ...(named === null ? { layer: el.partition?.level ?? "" } : {}), box: aabbOfPoints(pieces.flatMap((c) => c.points)), pieces: () => pieces };
         }
       }
-      const depth = 400;
-      const halfW = 100;
+      const { widthMm, depthMm: depth } = beamDimensions(elements, el);
+      const halfW = widthMm / 2;
       const vAlign = p?.vertical ?? "top";
       const zShift = vAlign === "bottom" ? depth : vAlign === "center" ? depth / 2 : 0;
       const zTopStart = floor + (p?.startOffsetMm ?? 0) + zShift;
@@ -574,8 +683,8 @@ export function elementShape(elements: Elements, el: BimElement, levelElevationB
     case "slab": {
       const outline = el.outline;
       if (outline.length < 3) return null;
-      // Its top is its level's floor and its thickness hangs below, as the kernel's slab face, sections and the 3D view place it.
-      const { floorMm: top, layer } = placedFloor(elements, el, levelElevationByName);
+      const { floorMm, layer } = placedFloor(elements, el, levelElevationByName);
+      const top = floorMm + flatSlabTopOffsetMm(el);
       const bottom = top - el.thickness;
       const holes = el.placement?.kind === "area" ? (el.placement.holes ?? []).filter((h) => h.length >= 3) : [];
       let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;

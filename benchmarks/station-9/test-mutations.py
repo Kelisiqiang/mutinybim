@@ -92,7 +92,50 @@ with TemporaryDirectory() as tmp:
         return e
 
     # Baselines.
-    case("engine output checked as --output", 0, {"bay.door-sizes": "PASS", "bay.doors-in-envelope": "PASS", "bay.net-wall-area": "PASS"}, output=ENV)
+    case("engine output including the genuine GV007 split checked as --output", 0, {"bay.door-sizes": "PASS", "bay.doors-in-envelope": "PASS", "bay.net-wall-area": "PASS"}, output=ENV)
+
+    def bay_pieces(b):
+        return [(s, x) for s in b["surfaces"] if s["category"] == "exterior_wall"
+                for x in s.get("subSurfaces", []) if x["elementId"] in door_ids()]
+
+    def swap_ids(e, b):
+        (_, left), (_, right) = bay_pieces(b)[:2]
+        left["elementId"], right["elementId"] = right["elementId"], left["elementId"]
+    case("two bay door identities swapped without changing count or totals", 1,
+         {"bay.doors-in-envelope": "PASS", "bay.net-wall-area": "PASS", "bay.door-host-placement": "FAIL"},
+         output=out(swap_ids), has="not on its saved exterior wall")
+
+    def move_piece(e, b):
+        _, door = bay_pieces(b)[0]
+        for vertex in door["verticesMm"]:
+            vertex[0] += 300
+    case("one bay opening shifted along its saved host without changing size", 1,
+         {"bay.door-sizes": "PASS", "bay.doors-in-envelope": "PASS", "bay.net-wall-area": "PASS", "bay.door-host-placement": "FAIL"},
+         output=out(move_piece), has="different opening position or dimensions")
+
+    # Reordering a door's corners from [0,1,2,3] to [0,2,1,3] keeps the same four points but crosses the
+    # outline into a bow tie with no area. Starting at another corner or walking the loop backwards is fine.
+    def cross_corners(e, b):
+        _, door = bay_pieces(b)[0]
+        v = door["verticesMm"]
+        door["verticesMm"] = [v[0], v[2], v[1], v[3]]
+    case("one bay door's corners reordered into a crossed loop", 1,
+         {"bay.door-sizes": "PASS", "bay.doors-in-envelope": "PASS", "bay.net-wall-area": "PASS", "bay.door-host-placement": "FAIL"},
+         output=out(cross_corners), has="crossed order")
+
+    def rotate_and_reverse_corners(e, b):
+        (_, first), (_, second) = bay_pieces(b)[:2]
+        first["verticesMm"] = first["verticesMm"][1:] + first["verticesMm"][:1]
+        second["verticesMm"] = second["verticesMm"][::-1]
+    case("bay door corners starting at another corner or walked backwards", 0,
+         {"bay.door-host-placement": "PASS"}, output=out(rotate_and_reverse_corners))
+
+    def wrong_parent_reference(e, b):
+        (_, door), (other, _) = bay_pieces(b)[:2]
+        door["hostSurfaceId"] = other["id"]
+    case("correct polygon and element on a different claimed analytical wall", 1,
+         {"bay.doors-in-envelope": "PASS", "bay.door-host-placement": "FAIL"},
+         output=out(wrong_parent_reference), has="not on its saved exterior wall")
 
     # Section 2: checks that passed on incomplete evidence.
     case("four door rows removed", 1, {"bay.door-sizes": "FAIL", "bay.doors-in-envelope": "FAIL", "bay.net-wall-area": "FAIL"},
@@ -190,6 +233,42 @@ with TemporaryDirectory() as tmp:
 
     case("split fragment has no vertices", 1, has="need coplanar rectangular vertices",
          output=out(lambda e, b: split(e)[1][1].pop("verticesMm")))
+
+    # Split a pinned bay door and its own wall into adjoining rectangles along their common x span.
+    # This preserves aperture/host extent and area, so generic geometry passes. The named saved-placement check
+    # must still catch that this particular scheduled door, unlike GV007, should have exactly one piece.
+    def split_bay_door(_e, b):
+        wall, door = bay_pieces(b)[0]
+        assert wall["subSurfaces"] == [door]
+        assert len({v[1] for entry in (wall, door) for v in entry["verticesMm"]}) == 1
+        xs = [v[0] for v in door["verticesMm"]]
+        seam = (min(xs) + max(xs)) / 2
+
+        def half(entry, limit):
+            vertices = [[limit(x, seam), y, z] for x, y, z in entry["verticesMm"]]
+            vx, vz = [v[0] for v in vertices], [v[2] for v in vertices]
+            width = max(vx) - min(vx)
+            assert width > 0
+            return {**entry, "verticesMm": vertices, "grossAreaM2": width * (max(vz) - min(vz)) / 1e6}
+
+        halves = []
+        for suffix, limit in (("", min), (":split-control", max)):
+            host = half(wall, limit)
+            part = half(door, limit)
+            xs = [v[0] for v in part["verticesMm"]]
+            origin = min(v[0] for v in host["verticesMm"])
+            part.update(id=door["id"] + suffix, hostSurfaceId=wall["id"] + suffix,
+                        widthMm=max(xs) - min(xs), alongStartMm=min(xs) - origin, alongEndMm=max(xs) - origin)
+            host.update(id=wall["id"] + suffix, subSurfaces=[part], netAreaM2=host["grossAreaM2"] - part["grossAreaM2"])
+            halves.append(host)
+        assert math.isclose(sum(h["grossAreaM2"] for h in halves), wall["grossAreaM2"])
+        assert math.isclose(sum(h["subSurfaces"][0]["grossAreaM2"] for h in halves), door["grossAreaM2"])
+        i = b["surfaces"].index(wall)
+        b["surfaces"][i:i + 1] = halves
+
+    case("a geometrically valid split still fails the named scheduled bay door placement check", 1,
+         {"cross.openings": "PASS", "bay.doors-in-envelope": "PASS", "bay.net-wall-area": "PASS",
+          "bay.door-host-placement": "FAIL"}, output=out(split_bay_door), has="has 2 pieces", absent="OUTPUT INVALID")
     # A copied surface record (same id, same sub-surfaces) must not slip through as a second face.
     def dup_surface(e, b):
         su = next(s for s in b["surfaces"] if s.get("subSurfaces"))

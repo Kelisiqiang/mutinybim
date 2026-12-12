@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { asElementId, type ModelState } from "@permitzip/bim-kernel";
+import { asElementId, projectModelForAudience, type ModelState } from "@permitzip/bim-kernel";
 import {
   exportTo,
   type ExportedArtifact,
@@ -38,11 +38,14 @@ const MIME_EXTENSIONS: Readonly<Record<string, string>> = {
   "model/stl": ".stl",
   "application/x-step": ".ifc",
   "model/ifc": ".ifc",
+  "image/vnd.dwg": ".dwg",
+  "image/vnd.dxf": ".dxf",
 };
 
 function sanitizeFileName(raw: string, fallbackStem: string, mime: string): string {
   const ext = MIME_EXTENSIONS[mime] ?? "";
-  const cleaned = raw
+  const source = typeof raw === "string" ? raw : "";
+  const cleaned = source
     .normalize("NFKD")
     .replace(/[^A-Za-z0-9._ -]/g, "")
     .trim()
@@ -55,7 +58,7 @@ function sanitizeFileName(raw: string, fallbackStem: string, mime: string): stri
 }
 
 function defaultFileStem(model: ModelState, req: ScriptExportRequest): string {
-  const modelPart = (model.modelId || "model").replace(/[^A-Za-z0-9._-]/g, "-");
+  const modelPart = (typeof model.modelId === "string" && model.modelId ? model.modelId : "model").replace(/[^A-Za-z0-9._-]/g, "-");
   if (req.scope.kind === "elements") {
     if (req.scope.ids.length === 1) {
       const id = req.scope.ids[0]!;
@@ -71,12 +74,24 @@ function defaultFileStem(model: ModelState, req: ScriptExportRequest): string {
     const name = lv && lv.kind === "level" ? lv.name : req.scope.levelId;
     return `${modelPart}-${name}`;
   }
+  if (req.scope.kind === "view") {
+    const v = model.elements[req.scope.viewId];
+    const name = v && v.kind === "view" ? v.name : req.scope.viewId;
+    return `${modelPart}-${name}`;
+  }
+  if (req.scope.kind === "sheet") {
+    const s = model.elements[req.scope.sheetId];
+    const name = s && s.kind === "sheet" ? s.number : req.scope.sheetId;
+    return `${modelPart}-${name}`;
+  }
   return modelPart;
 }
 
 function toKernelScope(scope: ScriptExportRequest["scope"]): ExportScope {
   if (scope.kind === "model") return { kind: "model" };
   if (scope.kind === "level") return { kind: "level", levelId: asElementId(scope.levelId) };
+  if (scope.kind === "view") return { kind: "view", viewId: asElementId(scope.viewId) };
+  if (scope.kind === "sheet") return { kind: "sheet", sheetId: asElementId(scope.sheetId) };
   return { kind: "elements", ids: scope.ids.map((id) => asElementId(id)) };
 }
 
@@ -90,6 +105,15 @@ async function ensureTargetLoaded(target: string): Promise<void> {
       // Non-fatal: exportTo will report a clear unknown-target error if IFC is unavailable.
     }
   }
+  if (target === "dwg" || target === "dxf" || target.endsWith(".dwg") || target.endsWith(".dxf")) {
+    try {
+      // Built-in DWG/DXF target registration when @permitzip/bim-cad is installed.
+      const modName = "@permitzip/bim-cad";
+      await import(modName);
+    } catch {
+      // Non-fatal: exportTo will report a clear unknown-target error if CAD export is unavailable.
+    }
+  }
 }
 
 /**
@@ -97,6 +121,10 @@ async function ensureTargetLoaded(target: string): Promise<void> {
  * Runs each queued export through `EXPORT_TARGET_POINT` (`glb`, `obj`, `stl`, `ifc`,
  * or any registered add-on export target), hashes the output, and invokes `opts.persist`
  * when supplied so the host can return a download link or local file path.
+ *
+ * Every request is built before any is persisted, so a request the target refuses
+ * (an unknown target, a scope it can't write) stops the batch with no file written,
+ * and the refusal's "Nothing was written" stays true (#800).
  */
 export async function exportScriptRequests(
   model: ModelState,
@@ -107,10 +135,13 @@ export async function exportScriptRequests(
   const timeStamp = opts.timeStamp ?? new Date().toISOString();
   const project = opts.project ?? { id: model.modelId || "model", name: model.modelId || "Building Model" };
   const out: ScriptExportedFile[] = [];
+  // Exported files leave the model's audience: export the outside-reader projection (no private notes).
+  const shared = projectModelForAudience(model);
+  const built: { readonly req: ScriptExportRequest; readonly artifact: ExportedArtifact }[] = [];
   for (const req of requests) {
     await ensureTargetLoaded(req.target);
     const artifact = exportTo(req.target, {
-      model,
+      model: shared,
       project,
       timeStamp,
       scope: toKernelScope(req.scope),
@@ -120,8 +151,13 @@ export async function exportScriptRequests(
         ...(req.centerAtOrigin !== undefined ? { centerAtOrigin: req.centerAtOrigin } : {}),
         ...(req.unit !== undefined ? { unit: req.unit } : {}),
         ...(req.upAxis !== undefined ? { upAxis: req.upAxis } : {}),
+        ...(req.version !== undefined ? { version: req.version } : {}),
+        ...(req.mode !== undefined ? { mode: req.mode } : {}),
       },
     });
+    built.push({ req, artifact });
+  }
+  for (const { req, artifact } of built) {
     const bytes = artifact.bytes;
     const mime = artifact.row.mediaType;
     const sha256 = createHash("sha256").update(bytes).digest("hex");
