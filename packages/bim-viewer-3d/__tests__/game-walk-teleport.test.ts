@@ -1,0 +1,179 @@
+/**
+ * @jest-environment jsdom
+ */
+import * as THREE from "three";
+import { GameWalkController } from "../src/game-walk";
+import { ModelViewer3D } from "../src/viewer";
+import { WalkMotion } from "../src/walk";
+
+function makeFloorMesh(w: number, d: number, cx: number, cy: number, cz: number): THREE.Mesh {
+  const geo = new THREE.BoxGeometry(w, 0.2, d);
+  const mat = new THREE.MeshBasicMaterial();
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.set(cx, cy - 0.1, cz);
+  mesh.updateMatrixWorld(true);
+  return mesh;
+}
+
+function viewerRig(floorMesh: THREE.Mesh) {
+  const canvas = document.createElement("canvas");
+  document.body.appendChild(canvas);
+  const perspective = new THREE.PerspectiveCamera(45, 4 / 3, 0.1, 5000);
+  const ortho = new THREE.OrthographicCamera(-8, 8, 6, -6, -5000, 5000);
+  const nativeRoot = new THREE.Group();
+  nativeRoot.add(floorMesh);
+  const referenceRoot = new THREE.Group();
+  const massingGroup = new THREE.Group();
+
+  const viewer = Object.create(ModelViewer3D.prototype) as ModelViewer3D;
+  const fragments = { update: jest.fn(async () => {}) };
+  Object.assign(viewer, {
+    mode: "3d",
+    projection: "perspective",
+    paused: false,
+    disposed: false,
+    perspective,
+    orthoView: ortho,
+    container: canvas,
+    renderer: { domElement: canvas },
+    pointerClaims: new Set(),
+    passThroughListeners: new Set(),
+    cameraListeners: new Set(),
+    cameraSettledListeners: new Set(),
+    zoomFloor: 1,
+    walk: new WalkMotion(),
+    walkOn: false,
+    walkListeners: new Set(),
+    gameWalk: new GameWalkController(),
+    gameWalkOn: false,
+    pendingTeleport: null,
+    gameWalkListeners: new Set(),
+    releaseGameWalkMode: null,
+    cameraModeListeners: new Set(),
+    activeCameraMode: null,
+    activeCameraRelease: null,
+    walkStep: new THREE.Vector3(),
+    walkForward: new THREE.Vector3(),
+    walkRight: new THREE.Vector3(),
+    fragments,
+    nativeRoot,
+    referenceRoot,
+    siteContextRenderer: { massingGroup },
+    scene: new THREE.Scene(),
+    references: new Map(),
+    palette: { css: () => "orange" },
+  });
+
+  const controls = viewer["makeControls"](perspective);
+  viewer["controls"] = controls;
+  void controls.setLookAt(20, 15, 20, 0, 0, 0, false);
+  controls.update(0);
+
+  return { viewer, controls, perspective, gameWalk: viewer["gameWalk"] as GameWalkController };
+}
+
+describe("walk mode teleportCamera (#903)", () => {
+  it("keeps gameWalkOn true and controls disabled when teleportCamera is called while walking", () => {
+    const floor = makeFloorMesh(20, 20, 0, 0, 0);
+    const { viewer, controls, perspective, gameWalk } = viewerRig(floor);
+    const events: boolean[] = [];
+    viewer.onGameWalkChange((active) => events.push(active));
+
+    viewer.setGameWalk(true);
+    expect(viewer.gameWalking()).toBe(true);
+    expect(gameWalk.isActive()).toBe(true);
+    expect(controls.enabled).toBe(false);
+    expect(events).toEqual([true]);
+
+    // Teleport while already walking: kernel (3000, 2000, 1650) -> scene (3, 1.65, -2)
+    viewer.teleportCamera(3000, 2000, 1650, 90, 0);
+
+    expect(viewer.gameWalking()).toBe(true);
+    expect(gameWalk.isActive()).toBe(true);
+    expect(controls.enabled).toBe(false);
+    expect(events).toEqual([true]);
+    expect(perspective.position.x).toBeCloseTo(3, 3);
+    expect(perspective.position.y).toBeCloseTo(1.65, 2);
+    expect(perspective.position.z).toBeCloseTo(-2, 3);
+
+    viewer.setGameWalk(false);
+    expect(viewer.gameWalking()).toBe(false);
+    expect(gameWalk.isActive()).toBe(false);
+    expect(controls.enabled).toBe(true);
+    expect(events).toEqual([true, false]);
+  });
+
+  it("snaps an in-flight teleportCamera to its destination when walk starts mid-flight", () => {
+    // Floor only covers the destination room around scene (3, 0, -2), NOT the mid-flight path from (20, 15, 20)
+    const floor = makeFloorMesh(4, 4, 3, 0, -2);
+    const { viewer, controls, perspective, gameWalk } = viewerRig(floor);
+
+    // Start teleport from orbit (20, 15, 20) -> kernel (3000, 2000, 1650) = scene (3, 1.65, -2)
+    viewer.teleportCamera(3000, 2000, 1650, 0, 0);
+    controls.update(1 / 60);
+
+    // Confirm camera is still mid-flight (far from destination)
+    expect(perspective.position.distanceTo(new THREE.Vector3(3, 1.65, -2))).toBeGreaterThan(5);
+
+    // Enter walk mode mid-flight: must snap to destination floor instead of dropping from mid-flight
+    viewer.setGameWalk(true);
+    expect(viewer.gameWalking()).toBe(true);
+    expect(perspective.position.x).toBeCloseTo(3, 3);
+    expect(perspective.position.y).toBeCloseTo(1.65, 2);
+    expect(perspective.position.z).toBeCloseTo(-2, 3);
+
+    for (let i = 0; i < 30; i++) {
+      gameWalk.step(1 / 30);
+    }
+    expect(perspective.position.y).toBeCloseTo(1.65, 2);
+    viewer.setGameWalk(false);
+  });
+
+  it("lands on the destination floor even with an off-centre orbit pin", () => {
+    const { viewer, controls, perspective, gameWalk } = viewerRig(makeFloorMesh(4, 4, 3, 0, -2));
+    viewer.setOrbitPoint([10, 0, 0]);
+    controls.update(0);
+    viewer.teleportCamera(3000, 2000, 1650);
+    controls.update(1 / 60);
+    viewer.setGameWalk(true);
+    for (let i = 0; i < 30; i++) gameWalk.step(1 / 30);
+    expect(perspective.position.x).toBeCloseTo(3, 3);
+    expect(perspective.position.z).toBeCloseTo(-2, 3);
+    expect(perspective.position.y).toBeCloseTo(1.65, 2);
+    viewer.setGameWalk(false);
+  });
+
+  it("clears the pending teleport when the pinned orbit finishes moving", () => {
+    const { viewer, controls, perspective } = viewerRig(makeFloorMesh(4, 4, 3, 0, -2));
+    viewer.setOrbitPoint([10, 0, 0]);
+    controls.update(0);
+    viewer.teleportCamera(3000, 2000, 1650);
+    expect(viewer["pendingTeleport"]).not.toBeNull();
+    for (let i = 0; i < 300; i++) controls.update(1 / 60);
+    expect(viewer["pendingTeleport"]).toBeNull();
+    expect(perspective.position.x).toBeCloseTo(3, 3);
+    expect(perspective.position.z).toBeCloseTo(-2, 3);
+  });
+
+  it("honours a newer walk drop during a teleport", () => {
+    const { viewer, controls, perspective } = viewerRig(makeFloorMesh(4, 4, 8, 0, 1));
+    viewer.teleportCamera(3000, 2000, 1650);
+    controls.update(1 / 60);
+    viewer.dropIntoGameWalk({ x: 8, y: 0, z: 1 }, { x: 8, y: 0, z: 0 });
+    expect(perspective.position.x).toBeCloseTo(8, 3);
+    expect(perspective.position.z).toBeCloseTo(1, 3);
+    viewer.setGameWalk(false);
+  });
+
+  it("keeps the current eye when manual navigation interrupts a teleport", () => {
+    const { viewer, controls, perspective } = viewerRig(makeFloorMesh(4, 4, 3, 0, -2));
+    viewer.teleportCamera(3000, 2000, 1650);
+    controls.update(1 / 60);
+    const eye = perspective.position.clone();
+    controls.dispatchEvent({ type: "controlstart" });
+    viewer.setGameWalk(true);
+    expect(perspective.position.x).toBeCloseTo(eye.x, 3);
+    expect(perspective.position.z).toBeCloseTo(eye.z, 3);
+    viewer.setGameWalk(false);
+  });
+});
