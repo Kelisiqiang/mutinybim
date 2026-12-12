@@ -150,11 +150,14 @@ it("flags partial clash counts and leaves whole-model reports alone (#870)", asy
     reads,
     parameters: {},
     run(ctx) {
+      checks.clashes(ctx, { ruleset: "coordination" });
       ctx.report("Count", checks.clashes(ctx, { ruleset: "coordination" }).length);
     },
   }));
   const partial = await count({ kinds: ["part"] });
   expect(partial.report).toContainEqual({ label: "Clash check scope", value: expect.stringContaining("reads: { all: true }") });
+  expect(partial.report).toHaveLength(2);
+  expect(partial.report?.[1]).toEqual({ label: "Count", value: expect.any(Number) });
   const full = await count({ all: true });
   expect(full.report).toEqual([{ label: "Count", value: expect.any(Number) }]);
 });

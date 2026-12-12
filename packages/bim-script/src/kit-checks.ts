@@ -425,6 +425,9 @@ export function evaluateOpenEnds(model: ModelState, spec: OpenEndsSpec = {}, tou
   return { scope, total: visible.length, runEnds, partConnectors, intentionalCount, byDomain, summary };
 }
 
+// Leave room for the caller’s findings when a script checks multiple scopes.
+const warnedPartialClashes = new WeakSet<ScriptContext>();
+
 export const checks = {
   /**
    * Segments and fittings that reach no equipment: by default no part joined
@@ -452,7 +455,8 @@ export const checks = {
     return onWorkingWithTouched(ctx, "checks.clashes", (model, touchedIds) => {
       const slice = sliceOf(ctx);
       const all = evaluateClashes(model, raw, touchedIds, slice);
-      if (slice && !slice.complete && !slice.reads.all) {
+      if (slice && !slice.complete && !slice.reads.all && !warnedPartialClashes.has(ctx)) {
+        warnedPartialClashes.add(ctx);
         ctx.report("Clash check scope", "This script reads only part of the model. Clashes with omitted elements can be missed. Set reads: { all: true } to include the whole model.");
       }
       return spec.maxFindings !== undefined ? all.slice(0, Math.max(1, Math.min(100, Math.round(spec.maxFindings)))) : all;
