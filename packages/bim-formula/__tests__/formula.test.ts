@@ -344,4 +344,31 @@ describe("formula language", () => {
     expect(formulaEngine.compile("round({supply}, 1)", tempSchema)).toMatchObject({ ok: false, errors: [expect.objectContaining({ code: "unit_mismatch" })] });
     expect(formulaEngine.compile("round({supply}, 1 in)", tempSchema)).toMatchObject({ ok: false, errors: [expect.objectContaining({ code: "unit_mismatch" })] });
   });
+
+  it("rounds Fahrenheit half steps away from zero without moving nearby values", () => {
+    const formula = compile("round({supply_temp}, 1 °F)");
+    for (const [input, want] of [[72.5, 73], [-20.5, -21], [0.5, 1], [-0.5, -1], [72.49999999, 72], [-20.49999999, -20]] as const) {
+      const row = rowFromRecord({ supply_temp: qty("temperature", input, "degF") });
+      expect(quantityOf(formulaEngine.evaluateRow(formula, row))).toBeCloseTo(qty("temperature", want, "degF"), 9);
+    }
+  });
+
+  it("binds rounded literals as temperatures or differences according to context", () => {
+    const row = rowFromRecord({ supply_temp: qty("temperature", 70, "degF") });
+    const absolute = compile("if(true, round(72.4 °F, 1 °F), {supply_temp})");
+    const relative = compile("{supply_temp} + round(2.4 °F, 1 °F)");
+    const mixed = compile("round(72.4 °F, 1 °C)", T.degF);
+    expect(quantityOf(formulaEngine.evaluateRow(absolute, row))).toBeCloseTo(qty("temperature", 72, "degF"), 9);
+    expect(quantityOf(formulaEngine.evaluateRow(relative, row))).toBeCloseTo(qty("temperature", 72, "degF"), 9);
+    expect(quantityOf(formulaEngine.evaluateRow(mixed, row))).toBeCloseTo(qty("temperature", 22, "degC"), 9);
+  });
+
+  it("applies nested signs to literals before conversion and only negates differences otherwise", () => {
+    const row = rowFromRecord({ supply_temp: qty("temperature", 70, "degF") });
+    const twice = compile("if(true, -(-10 °F), {supply_temp})");
+    expect(quantityOf(formulaEngine.evaluateRow(twice, row))).toBeCloseTo(qty("temperature", 10, "degF"), 9);
+    expect(refuse("-round(2.4 °F, 1 °F)", T.degF)[0]?.code).toBe("unit_mismatch");
+    const difference = compile("{supply_temp} + -round(2.4 °F, 1 °F)");
+    expect(quantityOf(formulaEngine.evaluateRow(difference, row))).toBeCloseTo(qty("temperature", 68, "degF"), 9);
+  });
 });
