@@ -100,12 +100,12 @@ it("keeps the opaque control opaque on import and export", () => {
   expect(convert(output).parts.some((p) => p.look === "glazing")).toBe(false);
 });
 
-it("exports an inherited right-swing pane and leaves an opaque instance on the same type opaque", () => {
+it.each(["SINGLE_SWING_RIGHT", "   "])("exports inherited glazing with operation %j and leaves an opaque instance on the same type opaque", (operation) => {
   const m = twoLevels("typed-glazing");
   m.ok({ type: "create_element", elementId: "wall", kind: "wall", levelId: "L1", size: { thicknessMm: 200, heightMm: 3000 },
     placement: { kind: "line", start: { x: 0, y: 0 }, end: { x: 6000, y: 0 } } });
   m.ok({ type: "create_element_type", typeId: "type", name: "Glazed", forKinds: ["opening"],
-    values: { [KEY]: true, "architecture.door_operation": "SINGLE_SWING_RIGHT" } });
+    values: { [KEY]: true, "architecture.door_operation": operation } });
   for (const mark of ["Clear", "Opaque"]) {
     m.ok({ type: "create_hosted", elementId: mark, mark, kind: "opening", openingType: "door", hostId: "wall", typeId: "type",
       s: mark === "Clear" ? 1900 : 4100, side: -1, size: { widthMm: 900, heightMm: 2100 },

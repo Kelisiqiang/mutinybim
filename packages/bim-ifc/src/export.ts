@@ -1235,7 +1235,8 @@ export function exportIfc(opts: IfcExportOptions): IfcExportResult {
       if (el.width > 0 && el.height > 0 && depth > 0) {
         if (el.openingType === "door" && elementTypeValue(els, el, "architecture.glazed_leaf") === true) {
           const operation = elementTypeValue(els, el, "architecture.door_operation");
-          if (!operation || (typeof operation === "string" && /^SINGLE_SWING_(LEFT|RIGHT)$/i.test(operation.trim()))) {
+          // Blank operations fall back to the handing or default swing in Architecture.
+          if (typeof operation !== "string" || !operation.trim() || /^SINGLE_SWING_(LEFT|RIGHT)$/i.test(operation.trim())) {
             const parts = classSolidsOf(el, { elements: els, floorMm: 0 }, registry);
             if (parts) body = geo.glazedOpening(parts, { ...el.position, z: wallBase + sill }, angle);
           }
