@@ -194,6 +194,12 @@ const ABOUT: readonly Omit<KitExample, "source">[] = [
     topics: ["mechanical details", "drafting", "detail view", "rtu curb", "exhaust fan", "louver", "callout", "hatch", "cad"],
   },
   {
+    name: "column-head-contact",
+    title: "Check a post under a sloping rafter",
+    builds: "A flat post head meets a sloping underside at its centre. Separate markers show the gap and overlap at opposite edges.",
+    topics: ["column head", "post", "rafter", "timber joint", "sloped beam", "junctions"],
+  },
+  {
     name: "terrain-wall-contact",
     title: "Check terrain against an exterior wall",
     builds: "Checks a 50 mm setback in the terrain along one stretch of wall and a 150 mm dip below a sloping design line along another.",

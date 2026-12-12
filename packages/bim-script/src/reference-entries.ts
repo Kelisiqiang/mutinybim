@@ -1141,6 +1141,13 @@ export default defineScript({
     topics: ["column", "structure", "architecture", "height", "top level", "top offset", "steel"],
   },
   {
+    name: "building.columnHeadContact",
+    summary: "Save a geometry check across the full head of a column or post under a named beam, roof (including a rafter modeled as a sloping roof) or flat slab. The optional vertical clearance defaults to zero. Read both members, their levels and types, and struct.column_head_contact. Run checks.clashReport with junctions for gap, overlap, incomplete coverage or unavailable geometry. Uses section geometry. Does not size, cut, move or certify the members. See the column-head-contact example.",
+    signature: "columnHeadContact(ctx: ScriptContext, spec: { readonly columnId: string; readonly targetId: string; readonly clearance?: Measure; readonly id?: string }): string",
+    example: KIT_EXAMPLE_SOURCES["column-head-contact"]!,
+    topics: ["column head", "post to rafter", "timber joint", "column to beam", "post contact", "sloped beam", "column head clearance", "roof contact", "column to slab", "junctions", "gap", "overlap"],
+  },
+  {
     name: "building.beam",
     summary: "A structural beam from `from` to `to` (top aligned to `level` + optional `baseOffset`) with rectangular `width`/`depth` or AISC `section`, `grade`, `elasticModulus` (E), `camber`, and `mark`; returns its id.",
     signature: "beam(ctx: ScriptContext, spec: { readonly level: string; readonly from: PlanPoint; readonly to: PlanPoint; readonly width?: Measure; readonly depth?: Measure; readonly section?: string; readonly grade?: string; readonly elasticModulus?: Measure; readonly camber?: Measure; readonly mark?: string; readonly baseOffset?: Measure; readonly typeId?: string; readonly classId?: string; readonly material?: string; readonly values?: Readonly<Record<string, number | string | boolean>>; readonly id?: string }): string",
@@ -2483,7 +2490,7 @@ export default defineScript({
   },
   {
     name: "checks.clashReport",
-    summary: "Structured clash and clearance report with severity/rule totals and configurable verbosity (detail: 'summary' | 'compact' | 'full'). Use types: ['junctions'] and detail: 'full' for stair arrivals and wall junctions with marker coordinates in feet. The architecture.stair_arrival warning names the stair and slab. For bim_run_script edit previews request clashes: { types: ['junctions'], detail: 'full' } (scope defaults to 'touched'). Unbound stairs emit no warning. Use checks.stairArrival for positive evidence.",
+    summary: "Structured clash and clearance report with severity/rule totals and configurable verbosity (detail: 'summary' | 'compact' | 'full'). Use types: ['junctions'] and detail: 'full' for stair arrivals, wall junctions and explicit column head contacts with marker coordinates in feet. The architecture.stair_arrival warning names the stair and slab. For bim_run_script edit previews request clashes: { types: ['junctions'], detail: 'full' } (scope defaults to 'touched'). Unbound stairs emit no warning. Use checks.stairArrival for positive evidence.",
     signature:
       'clashReport(ctx: ScriptContext, spec?: ClashCheckSpec & { detail?: "summary" | "compact" | "full" }): ClashReport',
     example: route(`${DUCTS}\n    const report = checks.clashReport(ctx, { types: ["hard", "self", "clearance"], detail: "compact", maxFindings: 15 });\n    ctx.report("clashes", report);`),

@@ -152,6 +152,15 @@ describe("examples: every showcase script runs through the core tools", () => {
     expect(report?.map(({ label, value }) => label === "Wall top under the gable" ? "profile" : (value as ClashReport).total)).toEqual([1, 0, "profile", 0]);
   }, 120_000);
 
+  it("column-head-contact saves a check and reports both edges of the post", async () => {
+    const { model, report } = await run("column-head-contact");
+    const rule = "struct.column_head_contact";
+    expect(ofKind(model, rule)).toHaveLength(1);
+    const saved = evaluateClashReport(model, { types: ["junctions"], detail: "full", toleranceIn: 2 / 25.4 });
+    expect(saved.by_rule).toEqual({ [rule]: 2 });
+    expect(report).toEqual([{ label: "Post edges", value: saved }]);
+  }, 120_000);
+
   it("terrain-wall-contact distinguishes a lateral gap from a low point in the grade", async () => {
     const { model, report } = await run("terrain-wall-contact");
     expect(report).toEqual([

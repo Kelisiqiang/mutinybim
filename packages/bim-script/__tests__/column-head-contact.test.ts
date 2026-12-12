@@ -1,0 +1,154 @@
+/** @jest-environment node */
+// SPDX-License-Identifier: Apache-2.0
+import { installFirstPartyAddOns } from "@permitzip/bim-first-party";
+import { measureVerticalFaceContact, type ModelState } from "@permitzip/bim-kernel";
+import { to } from "@permitzip/bim-units";
+import { twoLevels } from "../../bim-kernel/__tests__/a13a-fixtures";
+import { evaluateClashes, sliceAsModel, sliceModel } from "../src";
+
+installFirstPartyAddOns();
+
+const kind = "struct.column_head_contact";
+const mark = { type: "struct.create_column_head_contact", id: "joint", columnId: "post", targetId: "rafter" };
+const config = { types: ["junctions"], toleranceIn: 2 / 25.4 } as const;
+const inspect = (model: ModelState) => evaluateClashes(model, config);
+const measure = (m: ModelState) => measureVerticalFaceContact(m, m.elements.post!, m.elements.rafter!)!;
+
+function post(rotationDeg = 0) {
+  const m = twoLevels();
+  m.ok({ type: "set_model_unit_system", unitSystem: "metric", expected: "imperial" });
+  m.ok({ type: "create_element", kind: "column", elementId: "post", levelId: "L1",
+    placement: { kind: "point", position: { x: 0, y: 0 }, rotationDeg }, size: { widthMm: 80, depthMm: 120, heightMm: 1000 } });
+  return m;
+}
+
+function roof(rise = 0.79, offset = 921, x0 = -40, form = "shed", rotationDeg = 0) {
+  const m = post(rotationDeg);
+  const outline = [{ x: x0, y: -100 }, { x: x0 + 80, y: -100 }, { x: x0 + 80, y: 100 }, { x: x0, y: 100 }];
+  m.ok({ type: "create_element", elementId: "rafter", kind: "architecture.roof", levelId: "L1",
+    placement: { kind: "area", outline }, size: { thicknessMm: 160 },
+    values: { "architecture.base_offset_mm": offset, "architecture.roof_form": form,
+      "architecture.slope_direction_deg": 90, "architecture.slope_rise": rise } });
+  return m;
+}
+
+describe("explicit column head contact (#984)", () => {
+  it("reports both 47.4 mm edges despite a flush centre, only when named", () => {
+    const m = roof();
+    const before = m.head.elements;
+    expect(inspect(m.head)).toEqual([]);
+    m.ok(mark);
+    expect(m.head.elements.post).toEqual(before.post);
+    expect(m.head.elements.rafter).toEqual(before.rafter);
+    const findings = inspect(m.head);
+    expect(findings).toHaveLength(2);
+    expect(new Set(findings.map(f => f.id)).size).toBe(2);
+    for (const [direction, sign] of [["gap", 1], ["overlap", -1]] as const) {
+      const f = findings.find(item => item.message.includes(direction))!;
+      expect(f).toMatchObject({ rule: kind, severity: "warning", elementIds: ["joint", "post", "rafter"] });
+      expect(f.message).toMatch(/47\.4.*mm/);
+      expect(f.message).toMatch(/tolerance 2/);
+      expect(f.at.y_ft * 304.8).toBeCloseTo(sign * 60, 2);
+      expect(f.at.z_ft * 304.8).toBeCloseTo(1000, 2);
+    }
+    expect(evaluateClashes(m.head, { ...config, toleranceIn: 47.4 / 25.4 })).toEqual([]);
+    expect(evaluateClashes(m.head, { types: ["hard"] })).toEqual([]);
+  });
+
+  it("checks a native beam using its section underside and follows cross-level edits", () => {
+    const m = post();
+    const line = { kind: "line", start: { x: 0, y: -500 }, end: { x: 0, y: 500 } };
+    m.ok({ type: "create_element", kind: "beam", elementId: "rafter", levelId: "L2", placement: line,
+      size: { widthMm: 80, depthMm: 160 } });
+    m.ok({ type: "set_element_placement", elementId: "rafter", placement: { ...line, levelId: "L2",
+      startOffsetMm: -3395, endOffsetMm: -2605, lateral: "center", vertical: "bottom" } });
+    m.ok(mark);
+    const result = measure(m.head);
+    expect(result.coverage).toBe("full");
+    expect(to(result.low!.distance, "mm")).toBeCloseTo(-47.4);
+    expect(to(result.high!.distance, "mm")).toBeCloseTo(47.4);
+    const touched = (id: string) => evaluateClashes(m.head, { ...config, scope: "touched" }, [id]);
+    for (const id of ["post", "rafter", "L1", "L2", "joint"]) expect(touched(id)).toEqual(inspect(m.head));
+    expect(touched("unrelated")).toEqual([]);
+    m.ok({ type: "update_level", levelId: "L2", elevationMm: 4100 });
+    expect(touched("L2")).toEqual([expect.objectContaining({ message: expect.stringMatching(/gap.*147\.4/) })]);
+  });
+
+  it("measures a ridge inside the head and handles a rotated footprint", () => {
+    const m = roof(0.5, 980, -40, "gable");
+    m.ok(mark);
+    const { low, high } = measure(m.head);
+    expect(high!.point.y).toBeCloseTo(0);
+    expect(to(high!.distance, "mm")).toBeCloseTo(30);
+    expect(to(low!.distance, "mm")).toBeCloseTo(0);
+    const rotated = roof(0.79, 921, -40, "shed", 90);
+    rotated.ok(mark);
+    expect(measure(rotated.head).coverage).toBe("partial");
+    expect(to(measure(rotated.head).high!.distance, "mm")).toBeCloseTo(31.6);
+  });
+
+  it.each([[-10, "partial"], [40, "none"], [200, "none"]] as const)("checks coverage at x=%s without extending an underside", (x, coverage) => {
+    const m = roof(0, 1000, x, "flat");
+    m.ok(mark);
+    expect(measure(m.head).coverage).toBe(coverage);
+    expect(inspect(m.head)).toEqual([expect.objectContaining({ subject: "joint/coverage" })]);
+    const marker = inspect(m.head)[0]!.at;
+    expect(marker.z_ft * 304.8).toBeCloseTo(1000, 2);
+    if (coverage === "partial") expect(marker.x_ft * 304.8).toBeCloseTo(-40, 2);
+    if (coverage === "none") expect(measure(m.head)).toMatchObject({ low: null, high: null });
+  });
+
+  it("allows a deliberate clearance and a flush contact, without inferring one", () => {
+    for (const clearanceMm of [0, 30]) {
+      const m = roof(0, 1000 + clearanceMm, -40, "flat");
+      m.ok({ ...mark, clearanceMm });
+      expect(inspect(m.head)).toEqual([]);
+    }
+  });
+
+  it("finds missing material inside the head even when all four corners touch", () => {
+    const m = post();
+    const square = (r: number) => [{ x: -r, y: -r }, { x: r, y: -r }, { x: r, y: r }, { x: -r, y: r }];
+    m.ok({ type: "update_level", levelId: "L2", elevationMm: 1200 });
+    m.ok({ type: "create_element", kind: "slab", elementId: "rafter", levelId: "L2",
+      placement: { kind: "area", outline: square(1000), holes: [square(20)] }, size: { thicknessMm: 200 } });
+    m.ok(mark);
+    expect(inspect(m.head)).toEqual([expect.objectContaining({ subject: "joint/coverage" })]);
+  });
+
+  it("reports an unavailable level instead of inferring a height or using a stale one", () => {
+    const m = roof();
+    m.ok(mark);
+    const elements = { ...m.head.elements };
+    delete elements.L1;
+    expect(inspect({ ...m.head, elements })).toEqual([expect.objectContaining({ subject: "joint/unknown" })]);
+  });
+
+  it("reports a missing column and stops checking once the contact itself is deleted", () => {
+    const m = roof();
+    m.ok(mark);
+    m.ok({ type: "delete_elements", ids: ["post"], policy: "disconnect" });
+    expect(inspect(m.head)).toEqual([expect.objectContaining({ subject: "joint/missing" })]);
+    m.ok({ type: "delete_elements", ids: ["joint"], policy: "disconnect" });
+    expect(inspect(m.head)).toEqual([]);
+  });
+
+  it("distinguishes an incomplete read from a deleted target", () => {
+    const m = roof();
+    m.ok(mark);
+    const slice = sliceModel(m.head, { levels: true, kinds: [kind, "column"] });
+    expect(() => evaluateClashes(sliceAsModel(slice), config, [], slice)).toThrow(/rafter.*reads.ids/);
+    const full = sliceModel(m.head, { levels: true, kinds: [kind, "column", "architecture.roof"] });
+    expect(evaluateClashes(sliceAsModel(full), config, [], full)).toEqual(inspect(m.head));
+    m.ok({ type: "delete_elements", ids: ["rafter"], policy: "disconnect" });
+    expect(evaluateClashes(m.head, { ...config, scope: "touched" }, ["rafter"])).toEqual([
+      expect.objectContaining({ subject: "joint/missing", elementIds: ["joint", "post", "rafter"] }),
+    ]);
+  });
+
+  it("refuses a wrong kind and a negative clearance", () => {
+    const m = roof();
+    expect(m.submit({ ...mark, targetId: "post" }).ok).toBe(false);
+    expect(m.submit({ ...mark, clearanceMm: -1 }).ok).toBe(false);
+  });
+});

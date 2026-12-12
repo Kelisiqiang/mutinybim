@@ -1,0 +1,154 @@
+// SPDX-License-Identifier: Apache-2.0
+import { qty, type Quantity } from "@permitzip/bim-units";
+import { clipPolygonToConvex, pointInPolygon, signedPolygonArea } from "../drawing/polygon-clip";
+import { planeOf } from "../drawing/projection";
+import { elementSolid } from "../drawing/solids";
+import { areaHolesProblem } from "../placement/area-holes";
+import { areaConvexPieces, isConvexRing } from "../placement/area-pieces";
+import type { RunPoint } from "../routing/types";
+import type { BimElement, ModelState, Vec2 } from "../types";
+import { elementLevel, surfaceFaceRow } from "./faces";
+
+export interface FaceContactWitness {
+  readonly point: Vec2;
+  readonly elevation: Quantity<"length">;
+  /** Underside minus head elevation. Positive is an air gap. */
+  readonly distance: Quantity<"length">;
+}
+
+export interface VerticalFaceContact {
+  readonly coverage: "full" | "partial" | "none";
+  readonly uncoveredCorner: Pick<FaceContactWitness, "point" | "elevation"> | null;
+  readonly low: FaceContactWitness | null;
+  readonly high: FaceContactWitness | null;
+}
+
+type Polygon = readonly Vec2[];
+interface Patch {
+  readonly outline: Polygon;
+  elevation(p: Vec2): number | undefined;
+}
+
+const AREA_EPS = 1e-5; // mm², numerical noise only. The vertical tolerance never grows a footprint.
+function signedArea(poly: Polygon): number {
+  const origin = poly[0];
+  return origin ? signedPolygonArea(poly.map(p => ({ x: p.x - origin.x, y: p.y - origin.y }))) : 0;
+}
+const area = (poly: Polygon) => Math.abs(signedArea(poly));
+
+/** Keep short edges and concavities. A display tolerance could erase a narrow gap. */
+function pieces(poly: Polygon, holes: readonly Polygon[] = []): Polygon[] | null {
+  const signed = signedArea(poly);
+  if (!holes.length && Math.abs(signed) > AREA_EPS && isConvexRing(poly)) {
+    return [signed < 0 ? [...poly].reverse() : poly];
+  }
+  const parts = areaConvexPieces(poly, holes);
+  const a = Math.abs(signed) - holes.reduce((sum, hole) => sum + area(hole), 0);
+  return a > AREA_EPS && Math.abs(parts.reduce((sum, p) => sum + area(p), 0) - a) <= AREA_EPS ? parts : null;
+}
+
+function plane(ring: readonly RunPoint[]): Patch | null {
+  const eq = planeOf(ring.map(p => ({ u: p.x, v: p.y, near: p.z })));
+  if (!eq) return null;
+  const elevation = ({ x, y }: Vec2) => eq.a * x + eq.b * y + eq.c;
+  if (ring.some(p => !(Math.abs(elevation(p) - p.z) <= 1e-6))) return null;
+  return { outline: ring, elevation };
+}
+
+/** Use the same prisms as section drawings, including rotated and built-up heads. */
+function caps(model: ModelState, el: BimElement, side: "r0" | "r1"): Patch[] | null {
+  const level = elementLevel(model.elements, el);
+  if (!level) return null;
+  const solid = elementSolid(model, el, level.elevationMm);
+  if (!solid?.pieces.length || solid.mesh || solid.centerline) return null;
+  const result: Patch[] = [];
+  for (const piece of solid.pieces) {
+    const face = plane(piece[side]);
+    if (!face || piece.smooth || piece.r0.some((p, i) => {
+      const q = piece.r1[i];
+      return !q || p.x !== q.x || p.y !== q.y || !(q.z > p.z);
+    })) return null;
+    const polygons = pieces(face.outline);
+    if (!polygons) return null;
+    for (const outline of polygons) {
+      // Stacked parts do not define a single exposed face by projection.
+      if (result.some(other => area(clipPolygonToConvex(outline, other.outline)) > AREA_EPS)) return null;
+      result.push({ outline, elevation: face.elevation });
+    }
+  }
+  return result;
+}
+
+function underside(model: ModelState, el: BimElement): Patch[] | null {
+  const row = surfaceFaceRow(el.kind);
+  if (!row) return caps(model, el, "r0");
+  const footprint = row.footprint(el, model.elements);
+  if (!footprint) return null;
+  const elevation = (p: Vec2) => row.faceAt(el, model.elements, p)?.underside;
+  if (el.kind === "slab") {
+    if (!Number.isFinite(el.thickness) || el.thickness <= 0) return null;
+    const p = el.placement;
+    if (p && (p.kind !== "area" || p.slope || (p.offsetMm ?? 0) !== 0 || (p.vertical ?? "top") !== "top")) return null;
+    if (areaHolesProblem(footprint, p?.holes)) return null;
+    return pieces(footprint, p?.holes)?.map(outline => ({ outline, elevation })) ?? null;
+  }
+  const domain = pieces(footprint);
+  if (!domain) return null;
+  const facets = row.planarFacets?.(el, model.elements);
+  if (!facets?.length) return null;
+  if (facets.length === 1 && facets[0] === footprint) return domain.map(outline => ({ outline, elevation }));
+  // Facets may extend past the actual material. Clip to the authored footprint first.
+  const result: Patch[] = [];
+  for (const facet of facets) {
+    const polygons = pieces(facet);
+    if (!polygons) return null;
+    for (const part of domain) for (const polygon of polygons) {
+      const outline = clipPolygonToConvex(part, polygon);
+      if (area(outline) > AREA_EPS) result.push({ outline, elevation });
+    }
+  }
+  const total = result.reduce((sum, patch) => sum + area(patch.outline), 0);
+  return Math.abs(total - area(footprint)) <= AREA_EPS ? result : null;
+}
+
+/**
+ * Compare a named top face with the underside above it. The caller resolves the
+ * members and rules out unresolved cuts. No area in common means no height to
+ * compare. On each clipped patch the difference is affine, so the extreme
+ * values occur at vertices, including intersections with internal ridges.
+ */
+export function measureVerticalFaceContact(model: ModelState, lower: BimElement, upper: BimElement): VerticalFaceContact | null {
+  const heads = caps(model, lower, "r1");
+  const faces = underside(model, upper);
+  if (!heads || !faces) return null;
+  let low: FaceContactWitness | null = null, high: FaceContactWitness | null = null;
+  let uncoveredCorner: VerticalFaceContact["uncoveredCorner"] = null;
+  let full = true;
+  for (const head of heads) {
+    let covered = 0;
+    for (const face of faces) {
+      const common = clipPolygonToConvex(head.outline, face.outline);
+      const a = area(common);
+      if (a <= AREA_EPS) continue;
+      covered += a;
+      for (const point of common) {
+        const top = head.elevation(point), bottom = face.elevation(point);
+        if (top === undefined || bottom === undefined || !Number.isFinite(bottom - top)) return null;
+        const w = { point: { x: point.x, y: point.y }, elevation: qty("length", top, "mm"), distance: qty("length", bottom - top, "mm") };
+        if (!low || w.distance < low.distance) low = w;
+        if (!high || w.distance > high.distance) high = w;
+      }
+    }
+    const missing = area(head.outline) - covered;
+    if (missing < -AREA_EPS) return null;
+    if (missing > AREA_EPS) {
+      full = false;
+      const corner = head.outline.find(p => !faces.some(face => pointInPolygon(p, face.outline, 1e-6)));
+      if (corner && !uncoveredCorner) {
+        const { x, y } = corner;
+        uncoveredCorner = { point: { x, y }, elevation: qty("length", head.elevation(corner)!, "mm") };
+      }
+    }
+  }
+  return { coverage: !low ? "none" : full ? "full" : "partial", uncoveredCorner, low, high };
+}
