@@ -54,6 +54,13 @@ describe("access levels against card-reader doors", () => {
     expect(r.notes).toEqual([]);
   });
 
+  it("lists every level in input order and counts a repeated door only once per level", () => {
+    const levels = [STAFF, { name: "Evenings", doors: ["D-1", "D-1"] }, { name: "Visitors", doors: ["D-1"] }];
+    const r = openings.accessGaps(model, levels);
+    expect(r.readerDoors.find((d) => d.elementId === "D-1")?.levels).toEqual(["Staff, weekdays", "Evenings", "Visitors"]);
+    expect(r.readerDoors.find((d) => d.elementId === "D-2")?.levels).toEqual(["Staff, weekdays"]);
+  });
+
   it("a door whose security type doesn't say whether it has a reader is listed as unclear, not guessed", () => {
     const r = openings.accessGaps(model, [STAFF]);
     expect(r.unclear).toEqual([{ elementId: "D-5", mark: "D-5", securityType: "SEC-INTERLOCK", levels: [], reader: "Project-specific" }]);

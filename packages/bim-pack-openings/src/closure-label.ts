@@ -53,8 +53,10 @@ export interface ClosureRatingLabel {
 
 function closureOf(op: DoorOperation): ClosureKind {
   if (op.leaves === "unreadable") return "unreadable";
-  if (op.op === null || /SWING/.test(op.op)) return "hinged";
   if (op.op === "ROLLINGUP") return "rolling";
+  // Only classify names recognized by doorOperation's exact single/pair lists.
+  if (op.leaves === "not_checked") return "other";
+  if (op.op === null || /SWING/.test(op.op)) return "hinged";
   if (/SLIDING/.test(op.op)) return "sliding";
   return "other";
 }

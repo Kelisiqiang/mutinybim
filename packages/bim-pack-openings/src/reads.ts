@@ -8,7 +8,8 @@
  * A read sees only what the script's reads bring. An element outside them is absent from the model the read gets,
  * which a read can't tell apart from an element that doesn't exist, so a refusal for an absent element names both.
  */
-import type { BimElement, ModelState, PackReadDef, PackRefusal } from "@permitzip/bim-pack/runtime";
+import { elementsOfKind } from "@permitzip/bim-kernel";
+import type { ModelState, PackReadDef, PackRefusal } from "@permitzip/bim-pack/runtime";
 import { z } from "zod";
 import { doorOf } from "./door-facts";
 import { openings } from "./script-api";
@@ -78,8 +79,8 @@ interface ReadScope {
 const absent = (noun: string, elementId: string, reads: string) =>
   `${noun[0]!.toUpperCase()}${noun.slice(1)} ${elementId} isn't in what this script reads (${reads}), or there's no ${noun} ${elementId} in the model.`;
 
-const hasCatalog = (model: ModelState) => Object.values(model.elements).some((el: BimElement) => el.kind === "service_catalog");
-const hasOpening = (model: ModelState) => Object.values(model.elements).some((el: BimElement) => el.kind === "opening");
+const hasCatalog = (model: ModelState) => elementsOfKind(model.elements, "service_catalog").length > 0;
+const hasOpening = (model: ModelState) => elementsOfKind(model.elements, "opening").length > 0;
 
 export const OPENINGS_READS: readonly PackReadDef[] = [
   {

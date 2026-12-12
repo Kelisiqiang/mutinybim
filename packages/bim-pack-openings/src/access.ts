@@ -8,7 +8,7 @@
  * (project-specific, TBD, a code the library doesn't hold) is listed as unclear rather than guessed. A door that names
  * no security type isn't a reader door here.
  */
-import type { BimElement, ModelState } from "@permitzip/bim-kernel";
+import { elementsOfKind, type ModelState } from "@permitzip/bim-kernel";
 import { doorOf, type Door } from "./door-facts";
 import { LIBRARY_KEYS } from "./ids";
 import { SECURITY_TYPES } from "./library/data";
@@ -68,12 +68,18 @@ const byMark = (a: AccessDoor, b: AccessDoor) => a.mark.localeCompare(b.mark) ||
 /** The model's reader doors against the access levels given; reads only, never edits. */
 export function accessGaps(model: ModelState, levels: readonly AccessLevelInput[]): AccessGaps {
   const namedBy = new Map<string, string[]>();
-  for (const level of levels) for (const id of new Set(level.doors)) namedBy.set(id, [...(namedBy.get(id) ?? []), level.name]);
+  for (const level of levels) {
+    for (const id of new Set(level.doors)) {
+      const names = namedBy.get(id);
+      if (names) names.push(level.name);
+      else namedBy.set(id, [level.name]);
+    }
+  }
 
   const readerDoors: AccessDoor[] = [];
   const unclear: UnclearDoor[] = [];
   const states = new Map<string, ReaderState>();
-  for (const el of Object.values(model.elements) as BimElement[]) {
+  for (const el of elementsOfKind(model.elements, "opening")) {
     const door = doorOf(el);
     if (!door) continue;
     const state = readerOf(door);

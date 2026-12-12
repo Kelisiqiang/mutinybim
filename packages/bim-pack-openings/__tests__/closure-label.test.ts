@@ -6,7 +6,7 @@
  */
 import { runPackLint, withPackSet } from "@permitzip/bim-pack";
 import type { BimElement, ModelState } from "@permitzip/bim-kernel";
-import { CLOSURE_SCHEDULE_COLUMNS, DOOR_SCHEDULE, OPENINGS_READS, RULE_IDS, closureLabelOf, openings, openingsShowcaseCommands } from "../src";
+import { CLOSURE_SCHEDULE_COLUMNS, DOOR_SCHEDULE, OPENINGS_READS, OPENINGS_SCRIPT_ENTRIES, RULE_IDS, closureLabelOf, openings, openingsShowcaseCommands } from "../src";
 import { saveTable } from "./fixtures/rating-table";
 import { apply, door, emptyModel, level, openingsSet, saveSet, setValues, wall } from "./helpers/model";
 
@@ -37,6 +37,9 @@ describe("a closure's kind comes from the door's operation", () => {
     ["ROLLINGUP", "rolling", "ROLLINGUP"],
     ["SLIDING_TO_LEFT", "sliding", "SLIDING_TO_LEFT"],
     ["DOUBLE_DOOR_SLIDING", "sliding", "DOUBLE_DOOR_SLIDING"],
+    ["DOUBLE_DOOR_SINGLE_SWING_OPPOSITE_LEFT", "hinged", "DOUBLE_DOOR_SINGLE_SWING_OPPOSITE_LEFT"],
+    ["NOT_A_SWING", "other", "NOT_A_SWING"],
+    ["DOUBLE_DOOR_SLIDING_UNKNOWN", "other", "DOUBLE_DOOR_SLIDING_UNKNOWN"],
     ["REVOLVING", "other", "REVOLVING"],
   ])("%j reads as %s", (op, closure, operation) => {
     const label = labelOf(oneDoor(op === undefined ? {} : { "architecture.door_operation": op }));
@@ -58,6 +61,15 @@ describe("a closure's kind comes from the door's operation", () => {
     const label = labelOf(oneDoor({}));
     expect(label).toMatchObject({ closure: "hinged", operation: null });
     expect(label?.schedule.swing).toBe("");
+  });
+
+  it("the script read and reference distinguish unreadable operations from a missing operation", () => {
+    const entry = OPENINGS_SCRIPT_ENTRIES.find((e) => e.name === "openings.closureLabel");
+    expect(entry?.signature).toContain('"unreadable"');
+    expect(entry?.summary).toContain("unreadable");
+    expect(read(oneDoor({ "architecture.door_operation": false }), { elementId: "D-1" })).toMatchObject({
+      closure: "unreadable", operation: null, schedule: { swing: "unreadable (false)" },
+    });
   });
 });
 

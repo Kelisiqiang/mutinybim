@@ -17,7 +17,7 @@ import * as data from "./library/data";
 import { openingInputOf, usesLibrary } from "./rules/library";
 import { openingsShowcaseCommands, type ShowcaseOptions } from "./showcase";
 import { RULE_BASIS, TIERS, sortFindings, tierOf, type Citation, type Tier } from "./tiers";
-import { closureLabelOf, type ClosureRatingLabel } from "./closure-label";
+import { CLOSURE_KINDS, closureLabelOf, type ClosureRatingLabel } from "./closure-label";
 
 /** A library record found by its code, with the table it came from. */
 /** A rule's tier, the rules its "not checked" stands for (null when it isn't one), and its citation slot. */
@@ -172,8 +172,8 @@ export const OPENINGS_SCRIPT_ENTRIES: readonly OpeningsScriptEntry[] = [
   },
   {
     name: "openings.closureLabel",
-    summary: "A door's rating label and its door-schedule cells in one shape, whatever way it opens: hinged, rolling, sliding or other. The rating is read the way the rating rule reads it, and the cells use the door hardware schedule's column ids. Null for an element that isn't a door.",
-    signature: 'closureLabel(model: ModelState, doorId: string): { elementId; closure: "hinged" | "rolling" | "sliding" | "other"; operation; hostId; rating; schedule } | null',
+    summary: "Returns a door's rating label and hardware schedule cells. The closure is hinged, rolling, sliding or other. An operation stored as a non-text value is unreadable. Returns null for an element that isn't a door.",
+    signature: `closureLabel(model: ModelState, doorId: string): { elementId; closure: ${CLOSURE_KINDS.map((kind) => JSON.stringify(kind)).join(" | ")}; operation; hostId; rating; schedule } | null`,
     example: 'const l = openings.closureLabel(model, "op-door-5");\nreturn l ? l.closure + " " + l.schedule.mark + ": " + l.schedule.fire_rating : null;',
     topics: ["fire rating", "rolling door", "door schedule"],
   },
