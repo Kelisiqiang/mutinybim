@@ -65,7 +65,7 @@ function afterString(text: string, opening: number): number {
 }
 
 /** Split records at semicolons outside strings and replace comments with a token separator. */
-function* statements(text: string): Generator<string> {
+function* statements(text: string, strictData: boolean): Generator<string> {
   const delimiter = /[;']|\/(?=\*)/g;
   let start = 0;
   let prefix = "";
@@ -86,6 +86,7 @@ function* statements(text: string): Generator<string> {
       prefix = "";
     }
   }
+  if (strictData && (prefix + text.slice(start)).trim()) throw new Error("STEP: unterminated statement");
 }
 
 class Cursor {
@@ -163,22 +164,30 @@ class Cursor {
   }
 }
 
-/** Parse a Part 21 file's schema line and DATA section. Strict mode refuses skipped or duplicate data statements. */
+/** Strict mode requires one exchange and refuses duplicate schema declarations or skipped data statements. */
 export function readStep(text: string, strictData = false): StepFile {
   let schemas: string[] = [];
   const entities = new Map<number, ReadEntity>();
   const head = /^\s*#(\d+)\s*=\s*([A-Z][A-Z0-9_]*)\s*/i;
   let inData = false;
   let endedData = false;
-  for (const statement of statements(text)) {
+  let endedFile = false;
+  for (const statement of statements(text, strictData)) {
+    if (endedFile) throw new Error("STEP: extra statement after END-ISO-10303-21");
     if (endedData) {
-      if (statement.trim() === "END-ISO-10303-21") return { schemas, entities };
-      if (statement.trim()) throw new Error("STEP: extra sections after DATA");
+      if (statement.trim() !== "END-ISO-10303-21") throw new Error("STEP: extra sections after DATA");
+      endedFile = true;
       continue;
     }
     if (!inData) {
       if (statement.trim() === "DATA") inData = true;
-      const schema = /^\s*FILE_SCHEMA\s*\(\s*\(([^)]*)\)\s*\)/.exec(statement);
+      const schema = strictData
+        ? /^\s*FILE_SCHEMA\s*\(\s*\(\s*('[^']+'(?:\s*,\s*'[^']+')*)\s*\)\s*\)\s*$/.exec(statement)
+        : /^\s*FILE_SCHEMA\s*\(\s*\(([^)]*)\)\s*\)/.exec(statement);
+      if (strictData && /^\s*FILE_SCHEMA\b/i.test(statement)) {
+        if (!schema) throw new Error("STEP: invalid FILE_SCHEMA");
+        if (schemas.length) throw new Error("STEP: repeated FILE_SCHEMA");
+      }
       if (schema?.[1]) schemas = [...schema[1].matchAll(/'([^']*)'/g)].map((m) => m[1] ?? "");
       continue;
     }
@@ -202,6 +211,7 @@ export function readStep(text: string, strictData = false): StepFile {
     if (strictData && cursor.i !== statement.length) throw new Error(`STEP: unexpected data after #${id}`);
     entities.set(id, { id, type: (match[2] ?? "").toUpperCase(), args });
   }
+  if (endedFile) return { schemas, entities };
   throw new Error(endedData ? "STEP: missing END-ISO-10303-21;" : inData ? "STEP: DATA section is missing its closing ENDSEC;" : "STEP: no DATA section");
 }
 

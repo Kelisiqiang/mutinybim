@@ -1,4 +1,5 @@
 import { asCeiling, ceilingReference, ceilingSlope } from "../ceilings/read";
+import { beamDimensions } from "../elements/read";
 import { perp, sub, tiltedZ, unit, type Tilt } from "../geometry";
 import { hostSolidBlocks } from "../hosting/voids";
 import { classSolidsOf, hasClassSolids, type ClassSolidPart } from "../kinds/class-solids-point";
@@ -10,6 +11,7 @@ import type { DetailLevel } from "../part-model/schema";
 import { mountedPositions } from "../part-mount";
 import { placedGeometry, placedIntakePrimitives } from "../part-placed";
 import { localBounds, partToWorld, resolveGeometry, type ResolvedPrimitive } from "../parts";
+import { flatSlabTopOffsetMm } from "../placement/slab-top";
 import { wallBodyProfile } from "../placement/surface-bind";
 import { columnVerticalSpan } from "../placement/top-tie";
 import { activeClassRegistry } from "../registry";
@@ -23,6 +25,7 @@ import type { RunPoint, RunSize } from "../routing/types";
 import { serviceById } from "../services/registry";
 import { elementValues } from "../store";
 import type { BimElement, ElementId, ModelState, PartInstance, PartTypeElement, Vec2 } from "../types";
+import { meshIdSample, type MeshExclusion, type MeshSceneFacts } from "./mesh-manifest";
 import type { ExportScope } from "./target-point";
 
 /**
@@ -96,6 +99,10 @@ export interface ExportMeshScene {
   readonly triangleCount: number;
   readonly vertexCount: number;
   readonly centered: boolean;
+}
+
+export interface CollectedExportMeshScene extends ExportMeshScene {
+  readonly facts: MeshSceneFacts;
 }
 
 const DEFAULT_WALL_HEIGHT_MM = 10 * 304.8;
@@ -177,25 +184,18 @@ class MeshBuilder {
     this.idx.push(a, b, c);
   }
 
-  addFlatTriangle(ax: number, ay: number, az: number, bx: number, by: number, bz: number, cx: number, cy: number, cz: number): void {
-    const ux = bx - ax;
-    const uy = by - ay;
-    const uz = bz - az;
-    const vx = cx - ax;
-    const vy = cy - ay;
-    const vz = cz - az;
-    let nx = uy * vz - uz * vy;
-    let ny = uz * vx - ux * vz;
-    let nz = ux * vy - uy * vx;
-    const len = Math.hypot(nx, ny, nz);
-    if (len < 1e-9) return;
-    nx /= len;
-    ny /= len;
-    nz /= len;
-    const i0 = this.addVertex(ax, ay, az, nx, ny, nz);
-    const i1 = this.addVertex(bx, by, bz, nx, ny, nz);
-    const i2 = this.addVertex(cx, cy, cz, nx, ny, nz);
-    this.idx.push(i0, i1, i2);
+  /** Index each planar cap separately. Duplicated bridge points share
+   * vertices, while side faces keep their own normals at the crease. */
+  capVertex(normal: RunPoint): (p: RunPoint) => number {
+    const vertices = new Map<string, number>();
+    return (p) => {
+      const key = [p.x, p.y, p.z].join(",");
+      const known = vertices.get(key);
+      if (known !== undefined) return known;
+      const i = this.addVertex(p.x, p.y, p.z, normal.x, normal.y, normal.z);
+      vertices.set(key, i);
+      return i;
+    };
   }
 
   addFlatQuad(a: RunPoint, b: RunPoint, c: RunPoint, d: RunPoint): void {
@@ -406,23 +406,16 @@ function appendPrism(builder: MeshBuilder, rawOutline: readonly Vec2[], rawHoles
   const tris = triangulatePolygon2(merged);
   if (tris.length === 0) return;
 
-  // Top & bottom caps
+  // The plane gradient fixes one normal for every triangle on this cap.
+  const top = builder.capVertex(unit3(p3(-(tilt1?.rise.x ?? 0), -(tilt1?.rise.y ?? 0), 1)));
+  const bottom = builder.capVertex(unit3(p3(tilt0?.rise.x ?? 0, tilt0?.rise.y ?? 0, -1)));
+  const hi = (p: Vec2) => top(p3(p.x, p.y, tiltedZ(z1, tilt1, p)));
+  const lo = (p: Vec2) => bottom(p3(p.x, p.y, tiltedZ(z0, tilt0, p)));
   for (let i = 0; i < tris.length; i += 3) {
-    const a = merged[tris[i] as number] as Vec2;
-    const b = merged[tris[i + 1] as number] as Vec2;
-    const c = merged[tris[i + 2] as number] as Vec2;
-    // Top cap (CCW looking down from +Z)
-    builder.addFlatTriangle(
-      a.x, a.y, tiltedZ(z1, tilt1, a),
-      b.x, b.y, tiltedZ(z1, tilt1, b),
-      c.x, c.y, tiltedZ(z1, tilt1, c),
-    );
-    // Bottom cap (CW looking down = outward -Z)
-    builder.addFlatTriangle(
-      a.x, a.y, tiltedZ(z0, tilt0, a),
-      c.x, c.y, tiltedZ(z0, tilt0, c),
-      b.x, b.y, tiltedZ(z0, tilt0, b),
-    );
+    const a = merged[tris[i]!]!, b = merged[tris[i + 1]!]!, c = merged[tris[i + 2]!]!;
+    if (Math.abs((b.x-a.x)*(c.y-a.y) - (b.y-a.y)*(c.x-a.x)) < 1e-9) continue;
+    builder.addTriangle(hi(a), hi(b), hi(c));
+    builder.addTriangle(lo(a), lo(c), lo(b));
   }
 
   // Outer walls (outer is CCW, so going a -> b puts outward normal to the right)
@@ -502,24 +495,18 @@ function appendLoft(builder: MeshBuilder, r0: Ring, r1: Ring, radialSegments: nu
     }
   }
 
-  if (cap0) {
-    // End 0 faces -axis (reverse winding of ring0)
-    const c = r0.center;
-    for (let i = 0; i < n; i++) {
-      const a = ring0[(i + 1) % n] as RunPoint;
-      const b = ring0[i] as RunPoint;
-      builder.addFlatTriangle(c.x, c.y, c.z, a.x, a.y, a.z, b.x, b.y, b.z);
-    }
-  }
-  if (cap1) {
-    // End 1 faces +axis
-    const c = r1.center;
-    for (let i = 0; i < n; i++) {
-      const a = ring1[i] as RunPoint;
-      const b = ring1[(i + 1) % n] as RunPoint;
-      builder.addFlatTriangle(c.x, c.y, c.z, a.x, a.y, a.z, b.x, b.y, b.z);
-    }
-  }
+  const cap = (center: RunPoint, rim: readonly RunPoint[], reverse: boolean) => {
+    const a = sub3(rim[0]!, center), b = sub3(rim[1]!, center);
+    const normal = reverse ? cross3(b, a) : cross3(a, b);
+    if (Math.hypot(normal.x, normal.y, normal.z) < 1e-9) return;
+    const vertex = builder.capVertex(unit3(normal));
+    const middle = vertex(center);
+    const ids = rim.map(vertex);
+    if (reverse) ids.reverse();
+    for (let i = 0; i < n; i++) builder.addTriangle(middle, ids[i]!, ids[(i+1) % n]!);
+  };
+  if (cap0) cap(r0.center, ring0, true);
+  if (cap1) cap(r1.center, ring1, false);
 }
 
 /**
@@ -914,6 +901,7 @@ const NON_GEOMETRIC_KERNEL_KINDS: ReadonlySet<string> = new Set([
   "rule",
   "requirement_state",
   "observation",
+  "issued_artifact",
   "construction_stage",
   "riser_segment",
 ]);
@@ -929,7 +917,11 @@ function appendElementGeometry(
   creaseAngleDeg: number,
   warn: (msg: string) => void,
 ): AppendOutcome {
-  const floorMm = levelElevation(model, "levelId" in el && typeof el.levelId === "string" ? el.levelId : undefined);
+  const recordLevelId = "levelId" in el && typeof el.levelId === "string" ? el.levelId : undefined;
+  // Authored walls and beams carry their floor on the line placement, not a
+  // flat levelId. Their body profiles and beam end offsets are floor-relative.
+  const lineLevelId = (el.kind === "wall" || el.kind === "beam") && el.placement?.kind === "line" ? el.placement.levelId : undefined;
+  const floorMm = levelElevation(model, recordLevelId ?? lineLevelId);
 
   if (el.kind === "part_type") {
     appendPartTypeDefinition(builder, el, detail, radialSegments, creaseAngleDeg, warn);
@@ -986,7 +978,8 @@ function appendElementGeometry(
     case "slab": {
       if (el.outline.length < 3 || !(el.thickness > 0)) return "handled";
       const holes = el.placement?.kind === "area" && el.placement.holes ? el.placement.holes : [];
-      appendPrism(builder, el.outline, holes, floorMm - el.thickness, floorMm);
+      const top = floorMm + flatSlabTopOffsetMm(el);
+      appendPrism(builder, el.outline, holes, top - el.thickness, top);
       return "handled";
     }
     case "ceiling": {
@@ -1024,8 +1017,8 @@ function appendElementGeometry(
       if (len < 1e-6) return "handled";
       const u = { x: d.x / len, y: d.y / len };
       const n = perp(u);
-      const halfW = 100;
-      const depth = 400;
+      const { widthMm, depthMm: depth } = beamDimensions(model.elements, el);
+      const halfW = widthMm / 2;
       const p = el.placement?.kind === "line" ? el.placement : null;
       const startOff = p?.startOffsetMm ?? 0;
       const endOff = p?.endOffsetMm ?? 0;
@@ -1137,7 +1130,7 @@ function appendElementGeometry(
   }
 }
 
-function selectElementsForScope(model: ModelState, scope: ExportScope, warn: (msg: string) => void): BimElement[] {
+function selectElementsForScope(model: ModelState, scope: ExportScope, warn: (msg: string) => void, missing: (id: ElementId) => void): BimElement[] {
   if (scope.kind === "elements") {
     const seen = new Set<ElementId>();
     const out: BimElement[] = [];
@@ -1147,6 +1140,7 @@ function selectElementsForScope(model: ModelState, scope: ExportScope, warn: (ms
       const el = model.elements[id];
       if (!el || ("deleted" in el && el.deleted)) {
         warn(`Element "${id}" was not found in the model.`);
+        missing(id);
         continue;
       }
       out.push(el);
@@ -1172,7 +1166,7 @@ function selectElementsForScope(model: ModelState, scope: ExportScope, warn: (ms
  * Extract a deterministic, high-detail 3D mesh scene for `scope` in `model`.
  * Every position is in millimetres (right-handed Z-up) with outward normals.
  */
-export function extractExportScene(model: ModelState, scope: ExportScope, options: ExportMeshOptions = {}): ExportMeshScene {
+export function extractExportScene(model: ModelState, scope: ExportScope, options: ExportMeshOptions = {}): CollectedExportMeshScene {
   const detail: ExportDetail = options.detail === "coarse" || options.detail === "medium" ? options.detail : "fine";
   const radialSegments = radialSegmentsFor(detail);
   const creaseAngleDeg = typeof options.creaseAngleDeg === "number" && Number.isFinite(options.creaseAngleDeg) ? options.creaseAngleDeg : 38;
@@ -1182,7 +1176,16 @@ export function extractExportScene(model: ModelState, scope: ExportScope, option
     warnings.push(msg);
   };
 
-  const selected = selectElementsForScope(model, scope, warn);
+  const excluded = new Map<MeshExclusion, ReturnType<typeof meshIdSample>>();
+  const exclude = (reason: MeshExclusion, id: ElementId): void => {
+    let sample = excluded.get(reason);
+    if (!sample) {
+      sample = meshIdSample();
+      excluded.set(reason, sample);
+    }
+    sample.add(id);
+  };
+  const selected = selectElementsForScope(model, scope, warn, (id) => exclude("missing", id));
   const materialMap = new Map<string, number>();
   const materials: ExportMaterial[] = [];
 
@@ -1206,6 +1209,8 @@ export function extractExportScene(model: ModelState, scope: ExportScope, option
   };
 
   const nodes: ExportMeshNode[] = [];
+  const included = meshIdSample();
+  let typeDefinitions = 0;
   let skippedPlanned = 0;
   let skippedNoGeometry = 0;
   let skippedNoProvider = 0;
@@ -1224,17 +1229,23 @@ export function extractExportScene(model: ModelState, scope: ExportScope, option
     if (!built) {
       if (outcome === "planned") {
         skippedPlanned += 1;
+        exclude("planned", el.id);
       } else if (outcome === "no_provider") {
         skippedNoProvider += 1;
         noProviderKindSet.add(el.kind);
+        exclude("no-provider", el.id);
       } else if (outcome === "handled") {
         skippedNoGeometry += 1;
+        exclude("no-geometry", el.id);
       } else if (scope.kind === "elements") {
         // An element the caller explicitly named produced no 3D mesh.
         skippedNoGeometry += 1;
+        exclude(outcome === "bare_opening" ? "void-only" : "non-physical", el.id);
       }
       continue;
     }
+    included.add(el.id);
+    if (el.kind === "part_type") typeDefinitions += 1;
     const materialIndex = getMaterialIndex(el);
     for (let i = 0; i < built.positions.length; i += 3) {
       const x = built.positions[i] ?? 0;
@@ -1284,10 +1295,12 @@ export function extractExportScene(model: ModelState, scope: ExportScope, option
       ? { min: [minX, minY, minZ], max: [maxX, maxY, maxZ] }
       : null;
 
+  let originMm: MeshSceneFacts["originMm"] = boundsMm ? [0, 0, 0] : null;
   if (shouldCenter && boundsMm) {
     const cx = (boundsMm.min[0] + boundsMm.max[0]) / 2;
     const cy = (boundsMm.min[1] + boundsMm.max[1]) / 2;
     const cz = boundsMm.min[2];
+    originMm = [cx, cy, cz];
     finalNodes = nodes.map((node) => {
       const shifted = new Float32Array(node.positions.length);
       for (let i = 0; i < node.positions.length; i += 3) {
@@ -1319,5 +1332,13 @@ export function extractExportScene(model: ModelState, scope: ExportScope, option
     triangleCount,
     vertexCount,
     centered: shouldCenter && boundsMm !== null,
+    facts: {
+      detail,
+      centered: shouldCenter && boundsMm !== null,
+      originMm,
+      sourceFrame: nodes.length === 0 ? "empty" : typeDefinitions === 0 ? "model" : typeDefinitions === nodes.length ? "part-type-local" : "mixed",
+      included: included.read(),
+      excluded: [...excluded].sort(([a], [b]) => a.localeCompare(b)).map(([reason, sample]) => ({ reason, ...sample.read() })),
+    },
   };
 }

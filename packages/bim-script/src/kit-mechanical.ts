@@ -5,6 +5,7 @@ import {
   insulationLabel,
   len3,
   lengthText,
+  MARK_MAX_LENGTH,
   runInsulationSchema,
   runNeighbours,
   sameInsulation,
@@ -13,6 +14,7 @@ import {
   sub3,
   unitSystemOf,
   type Command,
+  type DiagramHints,
   type DuctMaterial,
   type LinerSurface,
   type MepSystem,
@@ -538,6 +540,124 @@ export interface DesignDayLoadsResult {
   readonly issues: readonly { readonly severity: string; readonly message: string }[];
   readonly detail: unknown;
   readonly raw: ReturnType<ScriptContext["calc"]>;
+}
+
+export interface BuildingEnvelopeScheduleSpec {
+  readonly spaceIds?: readonly string[];
+  readonly unitId?: string;
+  readonly indoorCoolingF?: number;
+  readonly indoorHeatingF?: number;
+}
+
+export interface BuildingEnvelopeScheduleResult {
+  readonly ok: boolean;
+  readonly grossExtWallFt2: number;
+  readonly glazingFt2: number;
+  readonly overallWwrPct: number;
+  readonly roofFt2: number;
+  readonly groundSlabFt2: number;
+  readonly totalUaBtuhPerF: number;
+  readonly assemblies: readonly Record<string, unknown>[];
+  readonly byOrientation: readonly Record<string, unknown>[];
+  readonly surfaces?: readonly Record<string, unknown>[];
+  readonly spaceAssumptions: readonly Record<string, unknown>[];
+  readonly simulationBasis: Record<string, unknown> | null;
+  readonly totals: Record<string, unknown> | null;
+  readonly issues: readonly { readonly severity: string; readonly message: string }[];
+  readonly raw: ReturnType<ScriptContext["calc"]>;
+}
+
+export interface SpaceThermalLoadsSpec {
+  /** Single space id (or pass `spaceIds` for several spaces at once). */
+  readonly spaceId?: string;
+  /** Multiple space ids to update with the same thermal load basis. */
+  readonly spaceIds?: readonly string[];
+  /** Lighting power density (`power_per_area`, e.g. `units.of("power_per_area", 0.64, "W/ft2")`), or `null` to clear and revert to the space use's ASHRAE 90.1 allowance. */
+  readonly lightingPowerDensity?: Measure | null;
+  /** Plug / equipment load density (`power_per_area`, e.g. `units.of("power_per_area", 0.75, "W/ft2")`), or `null` to clear and revert to the space use's plug-load density. */
+  readonly plugLoadDensity?: Measure | null;
+  /** Design-day infiltration rate (`air_change_rate`, e.g. `units.of("air_change_rate", 0.35, "ACH")`, or plain ACH number), or `null` to clear. */
+  readonly infiltration?: Measure | number | null;
+  /** Cooling thermostat setpoint (`temperature`, e.g. `units.of("temperature", 75, "degF")`), or `null` to clear. */
+  readonly coolingSetpoint?: Measure | null;
+  /** Heating thermostat setpoint (`temperature`, e.g. `units.of("temperature", 70, "degF")`), or `null` to clear. */
+  readonly heatingSetpoint?: Measure | null;
+}
+
+export interface SpaceThermalLoadsResult {
+  readonly spaceIds: readonly string[];
+  readonly updated: Readonly<Record<string, number | null>>;
+}
+
+export type MechanicalLinkMemberRef =
+  | string
+  | PlacedPart
+  | { readonly elementId: string; readonly connector?: string }
+  | { readonly part: PlacedPart; readonly connector?: string };
+
+export interface MechanicalLinkDesignSpec {
+  readonly kind?: "flow" | "return" | "bypass" | "control" | "signal";
+  readonly service?: string;
+  readonly label?: string;
+  readonly pipeSize?: string;
+  readonly ductSize?: string;
+  readonly flowGpm?: number;
+  readonly gpm?: number;
+  readonly flowCfm?: number;
+  readonly cfm?: number;
+  readonly dashed?: boolean;
+  readonly [key: string]: unknown;
+}
+
+export interface LinkMechanicalSystemsSpec {
+  /** Upstream source equipment id or `PlacedPart` (e.g. DOAS, Chiller, Boiler, BMS Controller). */
+  readonly sourceId: string | PlacedPart;
+  /** Optional output connector/port id on the source equipment (e.g. `"supply"`, `"chw_out"`, `"control_out"`). */
+  readonly sourcePort?: string;
+  /** Downstream equipment members (ids, `PlacedPart` handles, or `{ elementId/part, connector? }`). */
+  readonly members: readonly MechanicalLinkMemberRef[];
+  /** Optional explicit link role (defaults to `"branch"`; `"feeder"` is valid for single-member feeds). */
+  readonly role?: string;
+  /** Optional human-readable link description (max 120 chars). */
+  readonly description?: string;
+  /** Optional mechanical logical/control design payload (flat fields stored under `design.mechanical`, or adapter-keyed record). */
+  readonly design?: MechanicalLinkDesignSpec | Readonly<Record<string, Readonly<Record<string, unknown>>>>;
+  /** Optional deterministic link id (defaults to `ctx.id("mlink")`). */
+  readonly id?: string;
+}
+
+export interface LinkMechanicalSystemsResult {
+  readonly linkId: string;
+  readonly adapter: "mechanical";
+  readonly sourceId: string;
+  readonly sourcePort?: string;
+  readonly role?: string;
+  readonly members: readonly { readonly elementId: string; readonly connector?: string }[];
+}
+
+export type MechanicalSchematicViewKind = "hydronic_schematic" | "hvac_system_schematic";
+
+export interface CreateMechanicalSchematicViewSpec {
+  /** Live mechanical diagram kind (`"hydronic_schematic"` or `"hvac_system_schematic"`). */
+  readonly kind: MechanicalSchematicViewKind;
+  /** Optional human-readable view name (defaults to `"Hydronic Schematic"` or `"HVAC System Schematic"`). */
+  readonly name?: string;
+  /** Optional deterministic view id (defaults to `ctx.id("mview")`). */
+  readonly id?: string;
+  /** Draw composable internal part sections cutaway inside equipment blocks (default `true`). */
+  readonly showInternalSections?: boolean;
+  /** Draw logical control and signal interlock links alongside flow paths (default `true`). */
+  readonly showControls?: boolean;
+  /** Optional subsystem scope filter (e.g. system id, equipment mark, or subsystem tag; max 40 chars). */
+  readonly systemScope?: string;
+  /** Optional additional diagram hints (`compact`, `maxWidthMm`, `phaseScope`, etc.). */
+  readonly hints?: Partial<DiagramHints>;
+}
+
+export interface CreateMechanicalSchematicViewResult {
+  readonly viewId: string;
+  readonly name: string;
+  readonly kind: MechanicalSchematicViewKind;
 }
 
 export const mechanical = {
@@ -1465,7 +1585,7 @@ export const mechanical = {
             service: "heat_gain",
             basis: "calc",
             source,
-            mark: `TH-${num}`.slice(0, 40),
+            mark: `TH-${num}`.slice(0, MARK_MAX_LENGTH),
             note,
             values,
           });
@@ -1492,6 +1612,270 @@ export const mechanical = {
       issues: res.run.issues.map((i) => ({ severity: i.severity, message: i.message })),
       detail: res.run.detail,
       raw: res,
+    };
+  },
+
+  /**
+   * Extract the EnergyPlus 26.1-synced Building Envelope & Fenestration Schedule
+   * (ASHRAE 90.1-2019 Climate Zone prescriptive checks, cardinal orientation WWR,
+   * U-factors, effective R-values, SHGC, EnergyPlus construction names) and
+   * per-space HVAC Load Assumptions (LPD, EPD, occupancy, infiltration ACH, OA,
+   * setpoints, site design days, and compiled `epJSON` digest).
+   */
+  envelopeSchedule(ctx: ScriptContext, spec: BuildingEnvelopeScheduleSpec = {}): BuildingEnvelopeScheduleResult {
+    const inputs: Record<string, unknown> = {
+      ...(spec.spaceIds !== undefined ? { space_ids: [...spec.spaceIds] } : {}),
+      ...(spec.unitId !== undefined ? { unit_id: spec.unitId } : {}),
+      ...(spec.indoorCoolingF !== undefined ? { indoor_cooling_f: spec.indoorCoolingF } : {}),
+      ...(spec.indoorHeatingF !== undefined ? { indoor_heating_f: spec.indoorHeatingF } : {}),
+    };
+    const res = ctx.calc({ calc: "mech.building_envelope_summary", inputs });
+    if (!res.ok) {
+      return {
+        ok: false,
+        grossExtWallFt2: 0,
+        glazingFt2: 0,
+        overallWwrPct: 0,
+        roofFt2: 0,
+        groundSlabFt2: 0,
+        totalUaBtuhPerF: 0,
+        assemblies: [],
+        byOrientation: [],
+        surfaces: [],
+        spaceAssumptions: [],
+        simulationBasis: null,
+        totals: null,
+        issues: [{ severity: "error", message: res.reason }],
+        raw: res,
+      };
+    }
+    const val = (k: string): number => {
+      const v = res.run.values.find((row) => row.key === k)?.value;
+      return typeof v === "number" ? v : 0;
+    };
+    const detailRec = asRecord(res.run.detail);
+    return {
+      ok: true,
+      grossExtWallFt2: val("gross_ext_wall_ft2"),
+      glazingFt2: val("glazing_ft2"),
+      overallWwrPct: val("overall_wwr_pct"),
+      roofFt2: val("roof_ft2"),
+      groundSlabFt2: val("ground_slab_ft2"),
+      totalUaBtuhPerF: val("total_ua_btuh_per_f"),
+      assemblies: Array.isArray(detailRec?.assemblies) ? (detailRec.assemblies as Record<string, unknown>[]) : [],
+      byOrientation: Array.isArray(detailRec?.byOrientation) ? (detailRec.byOrientation as Record<string, unknown>[]) : [],
+      surfaces: Array.isArray(detailRec?.surfaces) ? (detailRec.surfaces as Record<string, unknown>[]) : [],
+      spaceAssumptions: Array.isArray(detailRec?.spaceAssumptions) ? (detailRec.spaceAssumptions as Record<string, unknown>[]) : [],
+      simulationBasis: asRecord(detailRec?.simulationBasis),
+      totals: asRecord(detailRec?.totals),
+      issues: res.run.issues.map((i) => ({ severity: i.severity, message: i.message })),
+      raw: res,
+    };
+  },
+
+  /**
+   * Configures per-space thermal internal-load overrides (lighting power density,
+   * plug/equipment load density, infiltration ACH, and cooling/heating setpoints)
+   * using typed `bim-units` measures via `set_element_values` (`mechanical.*`).
+   * Pass `null` for any field to clear the override and fall back to the space
+   * use's ASHRAE 90.1-2019 LPD / plug-load density.
+   */
+  setSpaceThermalLoads(ctx: ScriptContext, spec: SpaceThermalLoadsSpec): SpaceThermalLoadsResult {
+    const ids = [...new Set([...(spec.spaceId ? [spec.spaceId] : []), ...(spec.spaceIds ?? [])])];
+    if (ids.length === 0) {
+      throw new ScriptRunError("mechanical.setSpaceThermalLoads requires spaceId or spaceIds.");
+    }
+    const round3 = (v: number): number => Math.round(v * 1000) / 1000;
+    const values: Record<string, number | null> = {};
+
+    if (spec.lightingPowerDensity !== undefined) {
+      if (spec.lightingPowerDensity === null) {
+        values["mechanical.lighting_w_per_m2"] = null;
+      } else {
+        const v = measureIn(spec.lightingPowerDensity, "W/m2");
+        if (!Number.isFinite(v) || v < 0) throw new ScriptRunError("lightingPowerDensity must be a non-negative power_per_area measure.");
+        values["mechanical.lighting_w_per_m2"] = round3(v);
+      }
+    }
+    if (spec.plugLoadDensity !== undefined) {
+      if (spec.plugLoadDensity === null) {
+        values["mechanical.plug_load_w_per_m2"] = null;
+      } else {
+        const v = measureIn(spec.plugLoadDensity, "W/m2");
+        if (!Number.isFinite(v) || v < 0) throw new ScriptRunError("plugLoadDensity must be a non-negative power_per_area measure.");
+        values["mechanical.plug_load_w_per_m2"] = round3(v);
+      }
+    }
+    if (spec.infiltration !== undefined) {
+      if (spec.infiltration === null) {
+        values["mechanical.infiltration_ach"] = null;
+      } else {
+        const v = typeof spec.infiltration === "number" ? spec.infiltration : measureIn(spec.infiltration, "ACH");
+        if (!Number.isFinite(v) || v < 0) throw new ScriptRunError("infiltration must be a non-negative ACH number or air_change_rate measure.");
+        values["mechanical.infiltration_ach"] = round3(v);
+      }
+    }
+    if (spec.coolingSetpoint !== undefined) {
+      if (spec.coolingSetpoint === null) {
+        values["mechanical.cooling_setpoint_c"] = null;
+      } else {
+        const v = measureIn(spec.coolingSetpoint, "degC");
+        if (!Number.isFinite(v)) throw new ScriptRunError("coolingSetpoint must be a temperature measure.");
+        values["mechanical.cooling_setpoint_c"] = round3(v);
+      }
+    }
+    if (spec.heatingSetpoint !== undefined) {
+      if (spec.heatingSetpoint === null) {
+        values["mechanical.heating_setpoint_c"] = null;
+      } else {
+        const v = measureIn(spec.heatingSetpoint, "degC");
+        if (!Number.isFinite(v)) throw new ScriptRunError("heatingSetpoint must be a temperature measure.");
+        values["mechanical.heating_setpoint_c"] = round3(v);
+      }
+    }
+
+    if (Object.keys(values).length === 0) {
+      throw new ScriptRunError(
+        "mechanical.setSpaceThermalLoads requires at least one thermal parameter (lightingPowerDensity, plugLoadDensity, infiltration, coolingSetpoint, or heatingSetpoint).",
+      );
+    }
+
+    ctx.edit({
+      type: "set_element_values",
+      elementIds: ids,
+      values,
+    });
+
+    return { spaceIds: ids, updated: values };
+  },
+
+  /**
+   * Queues a logical or control mechanical `create_service_link` (`adapter: "mechanical"`)
+   * connecting upstream source equipment (DOAS, Chiller, Boiler, BMS Controller) to
+   * downstream equipment (AHU coils, VAV reheat, terminal units) in one line.
+   */
+  linkSystems(ctx: ScriptContext, spec: LinkMechanicalSystemsSpec): LinkMechanicalSystemsResult {
+    const rawSourceId = typeof spec.sourceId === "string" ? spec.sourceId : spec.sourceId.id;
+    const sourceId = rawSourceId.trim();
+    if (!sourceId) {
+      throw new ScriptRunError("mechanical.linkSystems requires a non-empty `sourceId`.");
+    }
+    if (!Array.isArray(spec.members) || spec.members.length === 0) {
+      throw new ScriptRunError("mechanical.linkSystems requires at least one downstream member in `members`.");
+    }
+
+    const members = spec.members.map((entry, idx): { readonly elementId: string; readonly connector?: string } => {
+      if (typeof entry === "string") {
+        const id = entry.trim();
+        if (!id) throw new ScriptRunError(`mechanical.linkSystems: members[${idx}] must be a non-empty element id.`);
+        return { elementId: id };
+      }
+      if ("connector" in entry && typeof entry.connector === "function") {
+        return { elementId: entry.id };
+      }
+      if ("part" in entry) {
+        const connector = entry.connector?.trim();
+        return {
+          elementId: entry.part.id,
+          ...(connector ? { connector } : {}),
+        };
+      }
+      const elementId = entry.elementId.trim();
+      if (!elementId) throw new ScriptRunError(`mechanical.linkSystems: members[${idx}].elementId must be non-empty.`);
+      const connector = entry.connector?.trim();
+      return {
+        elementId,
+        ...(connector ? { connector } : {}),
+      };
+    });
+
+    const sourcePort = spec.sourcePort?.trim() || undefined;
+    const role = spec.role?.trim() || undefined;
+    const description = spec.description?.trim().slice(0, 120) || undefined;
+    const linkId = spec.id?.trim() || ctx.id("mlink");
+
+    let design: Record<string, Record<string, unknown>> | undefined;
+    if (spec.design) {
+      const raw = spec.design as Record<string, unknown>;
+      const mechSub = asRecord(raw.mechanical);
+      if (mechSub !== null) {
+        const out: Record<string, Record<string, unknown>> = {};
+        for (const [k, v] of Object.entries(raw)) {
+          const rec = asRecord(v);
+          if (rec !== null) out[k] = { ...rec };
+        }
+        if (Object.keys(out).length > 0) design = out;
+      } else if (Object.keys(raw).length > 0) {
+        design = { mechanical: { ...raw } };
+      }
+    }
+
+    ctx.edit({
+      type: "create_service_link",
+      linkId,
+      adapter: "mechanical",
+      sourceId,
+      ...(sourcePort ? { sourcePort } : {}),
+      members,
+      ...(role ? { role } : {}),
+      ...(description ? { description } : {}),
+      ...(design ? { design } : {}),
+    });
+
+    return {
+      linkId,
+      adapter: "mechanical",
+      sourceId,
+      ...(sourcePort ? { sourcePort } : {}),
+      ...(role ? { role } : {}),
+      members,
+    };
+  },
+
+  /**
+   * Creates a live composable mechanical schematic view (`"hydronic_schematic"` or
+   * `"hvac_system_schematic"`) via `create_view` with optional `showInternalSections`,
+   * `showControls`, and `systemScope` diagram hints.
+   */
+  createSchematicView(ctx: ScriptContext, spec: CreateMechanicalSchematicViewSpec): CreateMechanicalSchematicViewResult {
+    if (spec.kind !== "hydronic_schematic" && spec.kind !== "hvac_system_schematic") {
+      throw new ScriptRunError(
+        `mechanical.createSchematicView: kind must be "hydronic_schematic" or "hvac_system_schematic" (got "${String(spec.kind)}").`,
+      );
+    }
+    const defaultName = spec.kind === "hydronic_schematic" ? "Hydronic Schematic" : "HVAC System Schematic";
+    const name = spec.name?.trim() || defaultName;
+    const viewId = spec.id?.trim() || ctx.id("mview");
+    const systemScope = spec.systemScope?.trim();
+    if (systemScope !== undefined && systemScope.length > 40) {
+      throw new ScriptRunError(`mechanical.createSchematicView: systemScope must be at most 40 characters (got ${systemScope.length}).`);
+    }
+
+    const hints: DiagramHints = {
+      ...(spec.hints ?? {}),
+      ...(spec.showInternalSections !== undefined ? { showInternalSections: spec.showInternalSections } : {}),
+      ...(spec.showControls !== undefined ? { showControls: spec.showControls } : {}),
+      ...(systemScope ? { systemScope } : {}),
+    };
+
+    ctx.edit({
+      type: "create_view",
+      viewId,
+      name,
+      viewType: "detail",
+      props: {
+        discipline: "mechanical",
+        diagram: {
+          kind: spec.kind,
+          ...(Object.keys(hints).length > 0 ? { hints } : {}),
+        },
+      },
+    });
+
+    return {
+      viewId,
+      name,
+      kind: spec.kind,
     };
   },
 };

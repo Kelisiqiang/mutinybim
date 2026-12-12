@@ -2,6 +2,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { readStep } from "@permitzip/bim-ifc";
 import { checkPinnedIfcIds, MAX_PINNED_IDS_BYTES } from "../ifc-ids-check";
 import { issueSyntheticIfc } from "./ids-fixtures/issued-example";
 
@@ -59,6 +60,21 @@ it("distinguishes a missing Name from an unreadable or ambiguous STEP record", (
   expect(check(encode(text.replace(door, () => `${door}\n${door}`)))).toMatchObject({ status: "not-checked", code: "unreadable-ifc" });
   expect(check(encode(text.replace(door, () => `${door}\n${door.replace(/^#\d+/, "#99900")}`)))).toMatchObject({ status: "not-checked", code: "unreadable-ifc", reason: expect.stringContaining("GlobalId") });
   expect(check(encode(text.replace("FILE_SCHEMA(('IFC4X3_ADD2'))", "FILE_SCHEMA(('IFC4'))")))).toMatchObject({ status: "not-checked", code: "unsupported-ifc" });
+});
+
+it("refuses a second exchange or a repeated schema even when the matching door and both file pins are valid", () => {
+  const { text } = issueSyntheticIfc(["Entrée & Est"]);
+  const other = issueSyntheticIfc(["Wrong name"]).text;
+  const header = "FILE_SCHEMA(('IFC4X3_ADD2'));";
+  expect(text).toContain(header);
+  for (const ambiguous of [
+    text + other,
+    text.replace(header, header + header),
+    text.replace(header, "FILE_SCHEMA(('IFC4'));" + header),
+  ]) expect(check(encode(ambiguous))).toMatchObject({ status: "not-checked", code: "unreadable-ifc" });
+  expect(() => readStep(text + "unfinished", true)).toThrow("unterminated statement");
+  expect(readStep(text + other)).toEqual(readStep(text));
+  expect(check(encode(text + " \r\n"))).toMatchObject({ status: "pass", checked: 1 });
 });
 
 it("counts every failure but keeps a bounded GlobalId sample", () => {
