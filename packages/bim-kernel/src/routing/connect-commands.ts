@@ -499,11 +499,13 @@ function stretchToSide(model: ModelState, cmd: Extract<ConnectCommand, { type: "
   // An end stopping just short of the trunk (a gap under the shortest straight piece): a piece that short isn't made,
   // so the end is pulled back along itself and one piece of the shortest length runs on into the trunk. Same line, one edit.
   const short = model.settings.minStraightMm - t;
-  if (short > model.settings.connectorToleranceMm && Math.abs(info.position.z - trunkZ) <= 1 && Math.abs(out.z) < 1e-6) {
+  if (short > 1e-3 && Math.abs(info.position.z - trunkZ) <= 1 && Math.abs(out.z) < 1e-6) {
     const pieceLength = Math.hypot(piece.end.x - piece.start.x, piece.end.y - piece.start.y, piece.end.z - piece.start.z);
-    if (pieceLength - short >= model.settings.minStraightMm - 1e-3) {
+    // A sub-tolerance drag is refused even when the remaining gap needs a legal straight.
+    const backoff = Math.max(short, model.settings.connectorToleranceMm);
+    if (pieceLength - backoff >= model.settings.minStraightMm - 1e-3) {
       const chain = new Chain(model, exec);
-      const back = chain.attempt({ type: "drag_run", elementId: piece.id, grip: cmd.from.port === "start" ? "start" : "end", delta: { x: r3(-out.x * short), y: r3(-out.y * short), z: 0 } });
+      const back = chain.attempt({ type: "drag_run", elementId: piece.id, grip: cmd.from.port === "start" ? "start" : "end", delta: { x: r3(-out.x * backoff), y: r3(-out.y * backoff), z: 0 } });
       if (back.ok) {
         const on = chain.attempt({ ...base, points: [hit] });
         if (on.ok) return chain.result(`Continued into the ${runLabel(model.elements, trunk)} with a tap (the end was ${lengthText(t, unitSystemOf(model))} short of it)`);

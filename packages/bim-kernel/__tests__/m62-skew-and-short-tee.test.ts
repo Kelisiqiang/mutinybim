@@ -38,6 +38,17 @@ describe("a branch 30 mm short of a main", () => {
     expect(validateModel(m.head)).toEqual([]);
   });
 
+  it.each([149.5, 149.8, 150])("joins a gap of %s mm at the minimum straight threshold", (gap) => {
+    const m = metric();
+    m.ok({ type: "route_run", idPrefix: "main", levelId: "lvl-1", domain: "pipe", size: COPPER(2), elevationMm: 2700, system: CW, points: [{ x: 0, y: 1000 }, { x: 3000, y: 1000 }] });
+    m.ok({ type: "route_run", idPrefix: "br", levelId: "lvl-1", domain: "pipe", size: COPPER(1), elevationMm: 2700, system: CW, points: [{ x: 1500, y: 0 }, { x: 1500, y: 1000 - gap }] });
+    m.ok({ type: "stretch_to_side", from: { elementId: "br-s1", port: "end" }, onto: "main-s1", idPrefix: "tap" });
+    expect(m.seg("br-s1").end.y).toBeLessThanOrEqual(850);
+    if (gap === 150) expect(m.seg("br-s1").end.y).toBe(850);
+    expect(m.fits().filter((f) => f.host !== undefined)).toHaveLength(1);
+    expect(validateModel(m.head)).toEqual([]);
+  });
+
   it("can continue the start port without moving the branch's far end", () => {
     const m = metric();
     m.ok({ type: "route_run", idPrefix: "main", levelId: "lvl-1", domain: "pipe", size: COPPER(2), elevationMm: 2700, system: CW, points: [{ x: 0, y: 1000 }, { x: 3000, y: 1000 }] });

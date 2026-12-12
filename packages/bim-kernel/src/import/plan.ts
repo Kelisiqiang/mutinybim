@@ -167,7 +167,23 @@ function planInScope(source: ImportSource, opts: PlanImportOptions): IfcImportPl
   const storeyLevel = new Map<string, Level>();
   const levelsAdded: string[] = [];
   const levelName = (name: string) => name.trim().toLowerCase();
-  const taken = new Set(levels.map((l) => levelName(l.name)));
+  const taken = new Set<string>();
+  const nextSuffix = new Map<string, number>();
+  const firstBySource = new Map<string, Level>();
+  const firstByName = new Map<string, Level>();
+  const heightBuckets = new Map<number, number[]>();
+  const bucketOf = (mm: number) => Math.floor(mm / LEVEL_MATCH_MM);
+  const indexLevel = (level: Level, index: number, named: boolean) => {
+    const name = levelName(level.name);
+    taken.add(name);
+    if (named && !firstByName.has(name)) firstByName.set(name, level);
+    if (level.source && !firstBySource.has(level.source.storeyId)) firstBySource.set(level.source.storeyId, level);
+    const bucket = bucketOf(level.elevationMm);
+    const entries = heightBuckets.get(bucket);
+    if (entries) entries.push(index);
+    else heightBuckets.set(bucket, [index]);
+  };
+  levels.forEach((level, index) => indexLevel(level, index, true));
   const bySourceId = new Map(source.storeys.map((s) => [s.sourceId, s]));
   const sourceDatums = new Map<string, { bottom: number; top: number; assigned: Map<ElementId, number> }>();
   for (const storey of source.storeys) {
@@ -196,16 +212,36 @@ function planInScope(source: ImportSource, opts: PlanImportOptions): IfcImportPl
       return (assigned === undefined || storey.elevationMm - assigned <= LEVEL_MATCH_MM) &&
         (!exact || levelName(exact.name) !== key || Math.abs(storey.elevationMm - exact.elevationMm) <= LEVEL_MATCH_MM);
     };
-    const matchByHeight = () => distinctDatums
-      ? levels.filter(atHeight).sort((a, b) =>
-          distance(a) - distance(b) ||
-          Number(levelName(b.name) === key) - Number(levelName(a.name) === key) ||
-          (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
-        )[0]
-      : levels.find(atHeight);
+    const matchByHeight = () => {
+      // Only this bucket and its neighbours can be within tolerance. Ordinary
+      // matches keep the model's original order even across bucket boundaries.
+      const centre = bucketOf(storey.elevationMm);
+      let best: Level | undefined;
+      let first = Infinity;
+      for (const bucket of [centre - 1, centre, centre + 1]) {
+        for (const index of heightBuckets.get(bucket) ?? []) {
+          const level = levels[index];
+          if (!level || !atHeight(level)) continue;
+          if (!distinctDatums) {
+            if (index < first) {
+              first = index;
+              best = level;
+            }
+            break;
+          }
+          if (best) {
+            const order = distance(level) - distance(best) ||
+              Number(levelName(best.name) === key) - Number(levelName(level.name) === key);
+            if (order > 0 || (order === 0 && level.id >= best.id)) continue;
+          }
+          best = level;
+        }
+      }
+      return best;
+    };
     const match =
-      levels.find((l) => l.source?.storeyId === storey.sourceId) ??
-      (distinctDatums ? undefined : levels.find((l) => levelName(l.name) === key)) ??
+      firstBySource.get(storey.sourceId) ??
+      (distinctDatums ? undefined : firstByName.get(key)) ??
       matchByHeight();
     if (match) {
       storeyLevel.set(storey.sourceId, match);
@@ -216,15 +252,20 @@ function planInScope(source: ImportSource, opts: PlanImportOptions): IfcImportPl
       continue;
     }
     const baseName = storey.name.trim() || `Level at ${Math.round(storey.elevationMm)} mm`;
+    const baseKey = levelName(baseName);
     let name = baseName;
-    if (taken.has(levelName(name))) {
+    // A generated label must never claim another incoming storey's real name,
+    // even when that storey comes later in elevation order.
+    if (taken.has(baseKey) || (key !== baseKey && sourceDatums.has(baseKey))) {
       const label = source.label.trim().slice(0, 96);
-      for (let occurrence = 1; taken.has(levelName(name)); occurrence++) {
+      let occurrence = nextSuffix.get(baseKey) ?? 1;
+      do {
         const suffix = ` (${label})${occurrence === 1 ? "" : ` ${occurrence}`}`;
         name = `${baseName.slice(0, 120 - suffix.length)}${suffix}`;
-      }
+        occurrence++;
+      } while (taken.has(levelName(name)) || sourceDatums.has(levelName(name)));
+      nextSuffix.set(baseKey, occurrence);
     }
-    taken.add(levelName(name));
     const level: Level = {
       id: importElementId(opts.sourceKey, storey.sourceId),
       kind: "level",
@@ -237,6 +278,7 @@ function planInScope(source: ImportSource, opts: PlanImportOptions): IfcImportPl
     push(level);
     storeyLevel.set(storey.sourceId, level);
     datum?.assigned.set(level.id, storey.elevationMm);
+    indexLevel(level, levels.length, levelName(name) === key);
     levels.push(level);
     levelsAdded.push(name);
   }
@@ -246,9 +288,15 @@ function planInScope(source: ImportSource, opts: PlanImportOptions): IfcImportPl
     if (direct) return direct;
     const z = p.geometry.bounds?.min.z;
     if (z === undefined) return null;
-    let best: Level | null = null;
-    for (const l of byElevation) if (l.elevationMm <= z + LEVEL_MATCH_MM) best = l;
-    return best ?? byElevation[0] ?? null;
+    // Upper bound keeps the last level at a tied height, as in the ordered scan.
+    let lo = 0;
+    let hi = byElevation.length;
+    while (lo < hi) {
+      const mid = Math.floor((lo + hi) / 2);
+      if ((byElevation[mid] as Level).elevationMm <= z + LEVEL_MATCH_MM) lo = mid + 1;
+      else hi = mid;
+    }
+    return byElevation[Math.max(0, lo - 1)] ?? null;
   };
 
   const reviewedPipeSlopeGroups = new Set(opts.reviewedPipeSlopeGroups);

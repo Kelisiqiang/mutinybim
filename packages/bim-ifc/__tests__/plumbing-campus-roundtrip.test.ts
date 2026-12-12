@@ -8,13 +8,13 @@ const SOURCE = { sourceId: "foreign-plumbing", label: "Synthetic plumbing", disc
 const PLAN = { referenceId: "foreign-plumbing", sourceKey: "foreign-plumbing", ...SOURCE };
 
 /** A foreign campus has repeated storey and system names but separate occurrences. */
-function foreignCampus(worksElevationMm = 7000) {
+function foreignCampus(worksElevationMm = 7000, plantName = "Ground") {
   const t = IfcText.start();
-  function storey(key: string, origin: readonly [number, number, number]) {
+  function storey(key: string, origin: readonly [number, number, number], name = "Ground") {
     const buildingPlacement = t.place(null, t.axis3(origin));
     const building = t.add("IFCBUILDING", `${t.guid()},$,'${key}',$,$,#${buildingPlacement},$,$,.ELEMENT.,$,$,$`);
     const placement = t.place(buildingPlacement, t.axis3([0, 0, 0]));
-    const level = t.add("IFCBUILDINGSTOREY", `${t.guid()},$,'Ground',$,$,#${placement},$,$,.ELEMENT.,0.`);
+    const level = t.add("IFCBUILDINGSTOREY", `${t.guid()},$,'${name}',$,$,#${placement},$,$,.ELEMENT.,0.`);
     t.add("IFCRELAGGREGATES", [t.guid(), "$", "$", "$", "#" + t.project, "(#" + building + ")"].join(","));
     t.add("IFCRELAGGREGATES", [t.guid(), "$", "$", "$", "#" + building, "(#" + level + ")"].join(","));
     t.storeyPlacements.set(key, placement);
@@ -22,7 +22,7 @@ function foreignCampus(worksElevationMm = 7000) {
   }
   storey("Annex", [0, 0, 0]);
   storey("Works", [18000, 0, worksElevationMm]);
-  storey("Plant", [42000, 0, 13000]);
+  storey("Plant", [42000, 0, 13000], plantName);
   const sweep = () => t.body([t.extrude(t.circle(22.225 / 2), 3000, t.axis3([0, 0, 0], [1, 0, 0], [0, 1, 0]))]);
   const pipe = (building: string, name: string, y: number) => t.product(building, "IFCPIPESEGMENT", name, [100, y, 500], sweep(), ".RIGIDSEGMENT.");
   const a = pipe("Annex", "Annex editable", 0);
@@ -83,6 +83,42 @@ it("lands foreign plumbing on the exact floors when storey and system names repe
   expect(new Set([a.systemId, b.systemId, c.systemId]).size).toBe(3);
   const levels = Object.values(landed.model.elements).filter((record): record is Level => record.kind === "level");
   expect(levels.map((level) => level.name)).toEqual(["Ground", "Ground (Synthetic plumbing)", "Ground (Synthetic plumbing) 2"]);
+});
+
+it("reserves a later storey's real name before naming a repeated Ground floor", () => {
+  const { plan, model, row } = planned(foreignCampus(7000, "  GROUND (Synthetic plumbing)  "));
+  expect(plan.report.levelsAdded).toEqual(["Ground (Synthetic plumbing) 2", "GROUND (Synthetic plumbing)"]);
+  const landed = withUpgradePolicy(() => true, () => landImport(model, plan.records));
+  expect(landed.dropped).toEqual([]);
+  for (const [name, elevationMm] of [["Works editable", 7000], ["Plant editable", 13000]] as const) {
+    const evidence = row(name);
+    const pipe = evidence?.outcome === "converted" ? landed.model.elements[evidence.elementId] : undefined;
+    if (pipe?.kind !== "run_segment") throw new Error(`Missing pipe: ${name}`);
+    expect(landed.model.elements[pipe.levelId]).toMatchObject({ kind: "level", elevationMm });
+    expect(pipe.start.z).toBe(500);
+  }
+});
+
+it("keeps the first host level within tolerance for a unique storey across height buckets", () => {
+  const { plan, row } = planned(foreignCampus(7000, "Plant"), hostModel([
+    { id: "first", name: "Raised", elevationMm: 13050 },
+    { id: "closer", name: "Lower", elevationMm: 12999 },
+  ]));
+  const evidence = row("Plant editable");
+  if (evidence?.outcome !== "converted") throw new Error("Missing plant pipe.");
+  expect(plan.records.find((r) => r.id === evidence.elementId)).toMatchObject({ levelId: "first", start: { z: 450 } });
+});
+
+it("uses the last level at the tolerance boundary for a product without a storey", () => {
+  const t = IfcText.start();
+  t.wall("Unassigned", "Loose wall", [0, 0], 6000, 200, 3000);
+  const { plan } = planned(t.text(), hostModel([
+    { id: "above", name: "Above", elevationMm: 51 },
+    { id: "first", name: "First", elevationMm: 50 },
+    { id: "last", name: "Last", elevationMm: 50 },
+    { id: "below", name: "Below", elevationMm: -100 },
+  ]));
+  expect(plan.records.find((r) => r.kind === "wall")).toMatchObject({ placement: { levelId: "last", startOffsetMm: -50 } });
 });
 
 it("keeps a foreign material omission and unrecognized fitting as separate linked object findings", () => {
