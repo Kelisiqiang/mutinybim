@@ -1,7 +1,10 @@
 import type { SystemKind } from "../parts";
 import type { Vec2 } from "../types";
+import { normalizeWorkingAngleDeg } from "../work-frame";
 import { DEFAULT_PIPE_TURN_ANGLES, pipeTurnAngles, planStepsFor, turnAnglesWords } from "./pipe/turn-angles";
 import type { RunDomain, RunPoint, RunSize } from "./types";
+import { activePackSet } from "../packs/scope";
+import { fittingFamilies } from "./fittings/library";
 
 /**
  * The angles routed runs may take.
@@ -33,14 +36,39 @@ export function routeSnapHeadings(): number[] {
   return [...out].sort((a, b) => a - b);
 }
 
-/** Why leg `i` (vector `v`, not plumb) can't head that way in plan, or null. `angles`: the pipe's turns (45° and 90° when absent). */
-export function ductLegPlanIssue(i: number, v: RunPoint, pipe: boolean, angles: readonly number[] = DEFAULT_PIPE_TURN_ANGLES): string | null {
+/** Why leg `i` (vector `v`, not plumb) can't head that way in plan, or null. `angles`: the pipe's turns (45° and 90° when absent). `workFrameDeg`: active working angle (0 when absent). */
+export function ductLegPlanIssue(i: number, v: RunPoint, pipe: boolean, angles: readonly number[] = DEFAULT_PIPE_TURN_ANGLES, workFrameDeg = 0): string | null {
   if (!pipe) return null;
   const deg = (((Math.atan2(v.y, v.x) * 180) / Math.PI) + 360) % 360;
   const steps = planStepsFor(angles);
-  if (headingOnSteps(deg, steps)) return null;
-  if (steps.length === 1 && steps[0] === 45) return `Leg ${i + 1} runs at ${deg.toFixed(0)}°; draw pipe east-west, north-south or at 45°`;
-  return `Leg ${i + 1} runs at ${deg.toFixed(0)}°; this run's pipe elbows turn ${turnAnglesWords(angles)}, so draw it at a multiple of ${turnAnglesWords(steps)} from east-west`;
+  const frame = Number.isFinite(workFrameDeg) ? normalizeWorkingAngleDeg(workFrameDeg) : 0;
+  const relDeg = (((deg - frame) % 360) + 360) % 360;
+  if (headingOnSteps(relDeg, steps)) return null;
+  if (Math.abs(frame) > 1e-6 && headingOnSteps(deg, steps)) return null;
+  // Nearly on a legal heading (a point a hair off line): say how far off, since a rounded "180°" reads as legal.
+  const nearRel = nearestStepHeading(relDeg, steps);
+  const off = Math.abs(relDeg - nearRel);
+  const nearWorld = (((nearRel + frame) % 360) + 360) % 360;
+  const nearLabel = Math.abs(frame) > 1e-6 ? `${(Math.round(nearWorld * 100) / 100)}°` : `${(nearWorld % 360).toFixed(0)}°`;
+  const at = off < 1 ? `${deg.toFixed(2)}°, ${off.toFixed(2)}° off ${nearLabel}` : `${deg.toFixed(0)}°`;
+  const fix = off < 1 ? `; line its points up on ${nearLabel}` : "";
+  if (Math.abs(frame) > 1e-6) {
+    const shownFrame = Math.round(frame * 100) / 100;
+    if (steps.length === 1 && steps[0] === 45) return `Leg ${i + 1} runs at ${at}; draw pipe square to the working angle (${shownFrame}°) or at 45°${fix}`;
+    return `Leg ${i + 1} runs at ${at}; this run's pipe elbows turn ${turnAnglesWords(angles)}, so draw it at a multiple of ${turnAnglesWords(steps)} from the working angle (${shownFrame}°)${fix}`;
+  }
+  if (steps.length === 1 && steps[0] === 45) return `Leg ${i + 1} runs at ${at}; draw pipe east-west, north-south or at 45°${fix}`;
+  return `Leg ${i + 1} runs at ${at}; this run's pipe elbows turn ${turnAnglesWords(angles)}, so draw it at a multiple of ${turnAnglesWords(steps)} from east-west${fix}`;
+}
+
+/** The heading on `steps` nearest `deg` (0 to 360°). */
+function nearestStepHeading(deg: number, steps: readonly number[]): number {
+  let best = Number.NaN;
+  for (const step of steps) {
+    const h = Math.round(deg / step) * step;
+    if (Number.isNaN(best) || Math.abs(deg - h) < Math.abs(deg - best)) best = h;
+  }
+  return Number.isNaN(best) ? deg : best;
 }
 
 function headingOnSteps(deg: number, steps: readonly number[]): boolean {
@@ -50,21 +78,44 @@ function headingOnSteps(deg: number, steps: readonly number[]): boolean {
   });
 }
 
-/** True when a routed segment's plan heading is one routing makes. `angles`: a pipe's turns (45° and 90° when absent). */
-export function planHeadingOk(domain: "duct" | "pipe" | "conduit", d: RunPoint, angles: readonly number[] = DEFAULT_PIPE_TURN_ANGLES): boolean {
-  if (domain === "duct") return true;
-  return headingOnSteps((Math.atan2(d.y, d.x) * 180) / Math.PI + 360, planStepsFor(angles));
+/**
+ * Elbows of `domain` made to any angle in the set in force: the sharpest
+ * turn they make, or null when no such family is in force. A domain whose
+ * add-on makes its turns that way (field bends) heads any way in plan.
+ */
+export function anyAngleTurnLimit(domain: RunDomain): number | null {
+  if (domain === "pipe") return null;
+  return activePackSet().memo(`kernel.any_angle_turn#${domain}`, () => {
+    let most: number | null = null;
+    for (const f of fittingFamilies()) {
+      if (f.domain !== domain || f.angles !== "any") continue; // only turning fittings say what they turn
+      const max = f.maxTurnDeg ?? MAX_DUCT_TURN_DEG;
+      most = most === null ? max : Math.max(most, max);
+    }
+    return most;
+  });
+}
+
+/** True when a routed segment's plan heading is one routing makes. `angles`: a pipe's turns (45° and 90° when absent). `workFrameDeg`: active working angle (0 when absent). */
+export function planHeadingOk(domain: RunDomain, d: RunPoint, angles: readonly number[] = DEFAULT_PIPE_TURN_ANGLES, workFrameDeg = 0): boolean {
+  if (domain === "duct" || domain === "profile") return true;
+  if (anyAngleTurnLimit(domain) !== null) return true;
+  const deg = (((Math.atan2(d.y, d.x) * 180) / Math.PI) + 360) % 360;
+  const steps = planStepsFor(angles);
+  const frame = Number.isFinite(workFrameDeg) ? normalizeWorkingAngleDeg(workFrameDeg) : 0;
+  const relDeg = (((deg - frame) % 360) + 360) % 360;
+  return headingOnSteps(relDeg, steps) || (Math.abs(frame) > 1e-6 && headingOnSteps(deg, steps));
 }
 
 /** The elbow angle for a turn of `turn` degrees at point `at`, or the reason no elbow makes it. `angles`: a pipe's turns (45° and 90° when absent). */
-export function elbowTurnFor(pipe: boolean, turn: number, tolDeg: number, at: number, angles: readonly number[] = DEFAULT_PIPE_TURN_ANGLES): number | string {
+export function elbowTurnFor(pipe: boolean, turn: number, tolDeg: number, at: number, angles: readonly number[] = DEFAULT_PIPE_TURN_ANGLES, maxTurnDeg: number = MAX_DUCT_TURN_DEG): number | string {
   if (pipe) {
     let best: number | null = null;
     for (const a of angles) if (Math.abs(turn - a) <= tolDeg && (best === null || Math.abs(turn - a) < Math.abs(turn - best))) best = a;
     if (best === null) return `The turn at point ${at} is ${turn.toFixed(0)}°; this run's pipe elbows turn ${turnAnglesWords(angles)}`;
     return best;
   }
-  if (turn > MAX_DUCT_TURN_DEG + 0.5) return `The turn at point ${at} is ${turn.toFixed(0)}°; an elbow turns at most ${MAX_DUCT_TURN_DEG}°, so turn it in two elbows with a straight piece between`;
+  if (turn > maxTurnDeg + 0.5) return `The turn at point ${at} is ${turn.toFixed(0)}°; an elbow turns at most ${maxTurnDeg}°, so turn it in two elbows with a straight piece between`;
   return Math.round(turn * 100) / 100;
 }
 
@@ -80,12 +131,16 @@ export interface RunAngleConstraintsInput {
   readonly size?: RunSize | undefined;
   /** Optional explicit override of discrete elbow turn angles (degrees), e.g. `[45, 90]`. */
   readonly discreteTurnAngles?: readonly number[] | undefined;
+  /** Optional active working angle (degrees, counter-clockwise from model +X) to shift legal plan headings. */
+  readonly workFrameDeg?: number | undefined;
 }
 
 /** Legal heading and turn-angle constraints for a routed run. */
 export interface LegalRunAngles {
   /** True when fittings allow arbitrary plan headings (not restricted to discrete steps). */
   readonly allowsAnyAngle: boolean;
+  /** The plan frame can rotate even when the turns themselves are discrete. */
+  readonly arbitraryHeadings?: true;
   /** Allowed discrete elbow turn angles (degrees, ascending). Empty when `allowsAnyAngle` is true. */
   readonly turnAnglesDeg: readonly number[];
   /** Plan heading step divisors (degrees, descending). Empty when `allowsAnyAngle` is true. */
@@ -94,6 +149,8 @@ export interface LegalRunAngles {
   readonly headingsDeg: readonly number[];
   /** Maximum turn a single elbow can make (degrees). */
   readonly maxTurnDeg: number;
+  /** Working angle already folded into `headingsDeg` (set only when a non-zero `workFrameDeg` was requested). */
+  readonly workFrameDeg?: number;
 }
 
 const round3Mm = (v: number): number => Math.round(v * 1000) / 1000 || 0;
@@ -130,6 +187,11 @@ function unitVec2(v: Vec2): Vec2 | null {
   return { x: v.x / l, y: v.y / l };
 }
 
+function shiftHeadings(headings: readonly number[], byDeg: number): readonly number[] {
+  if (!Number.isFinite(byDeg) || Math.abs(byDeg) < 1e-6) return headings;
+  return [...new Set(headings.map((h) => Math.round(normalizeDeg(h + byDeg) * 1e6) / 1e6))].sort((a, b) => a - b);
+}
+
 /**
  * Compute the legal snapping headings and elbow turns for any run, system and fitting set.
  * Domains whose fittings turn to any angle allow arbitrary headings unless `discreteTurnAngles`
@@ -137,6 +199,15 @@ function unitVec2(v: Vec2): Vec2 | null {
  * families in force (`pipeTurnAngles` / `planStepsFor`).
  */
 export function legalRunAngles(input: RunAngleConstraintsInput): LegalRunAngles {
+  const base = modelAxisRunAngles(input);
+  const frame = input.workFrameDeg !== undefined && Number.isFinite(input.workFrameDeg) ? normalizeWorkingAngleDeg(input.workFrameDeg) : 0;
+  if (Math.abs(frame) < 1e-6) return base;
+  return { ...base, headingsDeg: shiftHeadings(base.headingsDeg, frame), workFrameDeg: frame };
+}
+
+function modelAxisRunAngles(input: RunAngleConstraintsInput): LegalRunAngles {
+  if (input.domain === "profile") return { allowsAnyAngle: false, arbitraryHeadings: true, turnAnglesDeg: [90],
+    planStepsDeg: [], headingsDeg: routeSnapHeadings(), maxTurnDeg: 90 };
   if (input.discreteTurnAngles && input.discreteTurnAngles.length > 0) {
     const turns = [...new Set(input.discreteTurnAngles.filter((a) => Number.isFinite(a) && a > 0 && a <= 180))].sort((a, b) => a - b);
     if (turns.length > 0) {
@@ -158,7 +229,7 @@ export function legalRunAngles(input: RunAngleConstraintsInput): LegalRunAngles 
       turnAnglesDeg: [],
       planStepsDeg: [],
       headingsDeg: routeSnapHeadings(),
-      maxTurnDeg: MAX_DUCT_TURN_DEG,
+      maxTurnDeg: anyAngleTurnLimit(input.domain) ?? MAX_DUCT_TURN_DEG,
     };
   }
   const turns = input.domain === "pipe" ? pipeTurnAngles(input.systemKind, input.size?.shape === "pipe" ? input.size : undefined) : DEFAULT_PIPE_TURN_ANGLES;
@@ -189,12 +260,12 @@ export function effectiveSnapHeadings(legal: LegalRunAngles, mode: RouteSnapMode
   if (mode === "90") return [0, 90, 180, 270];
   if (mode === "45") {
     const h45 = headingsForSteps([45]);
-    if (legal.allowsAnyAngle) return h45;
+    if (legal.allowsAnyAngle || legal.arbitraryHeadings) return h45;
     const filtered = h45.filter((h) => legal.headingsDeg.some((l) => angularDiffDeg(h, l) < 0.05));
     return filtered.length > 0 ? filtered : legal.headingsDeg;
   }
   if (mode === "free") {
-    return legal.allowsAnyAngle ? null : legal.headingsDeg;
+    return legal.allowsAnyAngle || legal.arbitraryHeadings ? null : legal.headingsDeg;
   }
   return legal.headingsDeg;
 }
@@ -202,7 +273,7 @@ export function effectiveSnapHeadings(legal: LegalRunAngles, mode: RouteSnapMode
 /** Effective work-frame angle for snapping: discrete-angle runs keep model axes unless the frame itself sits on a legal step. */
 function effectiveFrameDeg(legal: LegalRunAngles, workFrameDeg = 0): number {
   if (!Number.isFinite(workFrameDeg) || Math.abs(workFrameDeg) < 1e-6) return 0;
-  if (legal.allowsAnyAngle) return workFrameDeg;
+  if (legal.allowsAnyAngle || legal.arbitraryHeadings) return workFrameDeg;
   return headingOnSteps(normalizeDeg(workFrameDeg), legal.planStepsDeg) ? workFrameDeg : 0;
 }
 
@@ -309,8 +380,8 @@ export function planOrthogonalLRoute(input: OrthogonalLRouteInput): readonly Vec
     return pts.length > 0 ? pts : null;
   }
 
-  // Free start and free target: orthogonal 2-leg L-bend aligned with the active frame.
-  const frameDeg = input.legal ? effectiveFrameDeg(input.legal, input.workFrameDeg) : (input.workFrameDeg ?? 0);
+  // Free start and free target: orthogonal 2-leg L-bend aligned with the active working frame.
+  const frameDeg = input.workFrameDeg !== undefined && Number.isFinite(input.workFrameDeg) ? normalizeWorkingAngleDeg(input.workFrameDeg) : 0;
   const rad = (frameDeg * Math.PI) / 180;
   const cos = Math.cos(rad);
   const sin = Math.sin(rad);
@@ -343,6 +414,8 @@ export interface SnapRouteWaypointInput {
   readonly mode: RouteSnapMode;
   readonly gridMm: number;
   readonly workFrameDeg?: number | undefined;
+  /** When true, discrete-angle runs snap relative to `workFrameDeg` instead of falling back to model axes. */
+  readonly honorWorkFrame?: boolean | undefined;
   /** Previous leg heading (or connector outward vector) used to enforce legal elbow turns. */
   readonly incomingDir?: Vec2 | undefined;
   /** When true, the first leg must leave straight along `incomingDir` (e.g. a branch takeoff or part connector). */
@@ -372,7 +445,12 @@ export interface SnapRouteWaypointResult {
  * illegal heading that the kernel would refuse.
  */
 export function snapRouteWaypoint(input: SnapRouteWaypointInput): SnapRouteWaypointResult {
-  const { from, raw, legal, mode, gridMm } = input;
+  const { from, raw, mode, gridMm } = input;
+  // Headings folded onto a working angle by `legalRunAngles` go back onto model axes; the frame is applied once below.
+  const legalShift = input.legal.workFrameDeg ?? 0;
+  const legal: LegalRunAngles = Math.abs(legalShift) < 1e-6 ? input.legal : { ...input.legal, headingsDeg: shiftHeadings(input.legal.headingsDeg, -legalShift) };
+  const honorFrame = input.honorWorkFrame === true || Math.abs(legalShift) > 1e-6;
+  const requestedFrame = input.workFrameDeg ?? (Math.abs(legalShift) > 1e-6 ? legalShift : undefined);
   const autoL = input.autoLRoute ?? "when_blocked";
   const minLeg = Math.max(1, input.minLegMm ?? 152.4);
   const dx = raw.x - from.x;
@@ -403,7 +481,9 @@ export function snapRouteWaypoint(input: SnapRouteWaypointInput): SnapRouteWaypo
     }
   }
 
-  const frameDeg = effectiveFrameDeg(legal, input.workFrameDeg ?? 0);
+  const frameDeg = honorFrame
+    ? (requestedFrame !== undefined && Number.isFinite(requestedFrame) ? normalizeWorkingAngleDeg(requestedFrame) : 0)
+    : effectiveFrameDeg(legal, requestedFrame ?? 0);
   const rawModelDeg = normalizeDeg((Math.atan2(dy, dx) * 180) / Math.PI);
   const headings = effectiveSnapHeadings(legal, mode);
 
