@@ -2,7 +2,7 @@ import { stringifyToolJson } from "../answers";
 import { createHash } from "node:crypto";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { DEFAULT_SETTINGS, MAX_EDIT_BATCH_STEPS, assistantSelectionContextSchema, branchAcceptsEdits, commandSchema, modelSetupHostPacks, canonicalJson, checkAssistantSelection, draftElements, elementCount, elementLevel, elementValues, executeCommand, gatedRecordFeatures, hostedIds, isDeterminationRecord, recordsOfKinds, slabCutKinds, surfaceBoundPlacement, withUpgradePolicy, type AssistantSelectionContext, type BimElement, type BranchRef, type Command, type LinkedSurfaceSource, type ModelState } from "@permitzip/bim-kernel";
+import { DEFAULT_SETTINGS, MAX_EDIT_BATCH_STEPS, assistantSelectionContextSchema, branchAcceptsEdits, commandSchema, modelSetupHostPacks, canonicalJson, checkAssistantSelection, draftElements, elementCount, elementLevel, elementValues, executeCommand, gatedRecordFeatures, hostedIds, inInterest, isDeterminationRecord, partitionOf, recordsOfKinds, slabCutKinds, surfaceBoundPlacement, withUpgradePolicy, type AssistantSelectionContext, type BimElement, type BranchRef, type Command, type LinkedSurfaceSource, type ModelState } from "@permitzip/bim-kernel";
 import { contentHashOf, makeItem, scriptItemSchema, scriptReadsSchema, type ScriptItem, type ScriptReads } from "@permitzip/bim-library";
 import { PackSet, withModelStatePacks, withPackSet } from "@permitzip/bim-kernel/packs";
 import {
@@ -20,6 +20,7 @@ import {
   analyzeScriptOutputImpacts,
   checkScriptOutput,
   checkScriptSource,
+  clashLevelName,
   commandFields,
   commandNamed,
   evaluateClashReport,
@@ -62,6 +63,7 @@ import {
 } from "@permitzip/bim-script";
 import { PROTOCOL_FEATURES } from "@permitzip/bim-sync";
 import { CHANGING_TOOL, READ_ONLY_TOOL } from "../annotations";
+import { interestOf } from "../area";
 import { elicitationApproval, type ApprovalIo, type ApprovalProposal } from "../approvals";
 import {
   NO_BRANCHES_MESSAGE,
@@ -572,8 +574,53 @@ interface SurfaceReadScope {
   readonly touchedIds?: readonly string[];
   /** A checks script can request the readers of a slab or a specific level. */
   readonly selectedIds?: readonly string[];
+  /** The storey a post-edit report names, and the ids that report is limited to. */
+  readonly reportLevel?: string;
+  readonly reportIds?: ReadonlySet<string>;
 }
 type ReadBoundSurfaces = (model: ModelState, subjects: Iterable<BimElement>, options: SurfaceReadScope) => Promise<ModelState>;
+
+/**
+ * A beam in the edit area can be named by a contact on the storey below.
+ * Only a post-edit report for another storey may look up those contacts.
+ * The runner's input slice and the saved-revision cache stay scoped as before.
+ */
+function reportLevelContacts(
+  args: ModelArgs, base: ModelState, model: ModelState, rules: ReturnType<typeof junctionInputRules>, options: SurfaceReadScope,
+) {
+  if (!args.level || !options.reportLevel || options.reportLevel === args.level || !rules.length) return;
+  const level = clashLevelName(model, options.reportLevel);
+  if (!level || level === args.level) return;
+  const area = interestOf(level, args.zone);
+  const touched = options.reportIds;
+  const changed = options.touchedIds ?? [];
+  const kinds = touched && new Set<string | undefined>([...touched].map(id => (model.elements[id] ?? base.elements[id])?.kind));
+  const relevant = rules.filter(({ reads }) => !kinds || !reads || reads.some(kind => kinds.has(kind)));
+  if (!relevant.length) return;
+
+  return (full: ModelState, dependencies: Record<string, BimElement>) => withModelStatePacks(model, () => {
+    // Resolve indirect inputs (e.g. a new hosted cut) against the preview.
+    const elements = draftElements(full.elements);
+    for (const id of changed) {
+      const edited = model.elements[id];
+      if (edited) elements[id] = edited;
+      else if (base.elements[id]) delete elements[id];
+    }
+    const after = { ...full, elements };
+    for (const rule of relevant) {
+      for (const subject of recordsOfKinds(full.elements, rule.kinds)) {
+        if (model.elements[subject.id] || base.elements[subject.id] || !inInterest(partitionOf(subject), area)) continue;
+        const ids = rule.dependencyIds(after, subject);
+        if (touched && !ids.some(id => touched.has(id))) continue;
+        dependencies[subject.id] = subject;
+        for (const id of ids) {
+          const input = elements[id];
+          if (input && !model.elements[id] && !base.elements[id]) dependencies[id] = input;
+        }
+      }
+    }
+  });
+}
 
 /** A scoped session cannot tell whether an absent surface was deleted or is on another storey. */
 function scopedSurfaceReader(helpers: ScriptToolHelpers, extra: unknown, args: ModelArgs, base: ModelState): ReadBoundSurfaces | undefined {
@@ -657,7 +704,8 @@ function scopedSurfaceReader(helpers: ScriptToolHelpers, extra: unknown, args: M
         }
       }
     });
-    if (!needed.size && !arrivalSubjects.length) return model;
+    const readContacts = reportLevelContacts(args, base, model, junctions, options);
+    if (!needed.size && !arrivalSubjects.length && !readContacts) return model;
     const dependencies: Record<string, BimElement> = {};
     const add = (dep: BimElement) => {
       if (!model.elements[dep.id] && !base.elements[dep.id]) dependencies[dep.id] = dep;
@@ -673,6 +721,11 @@ function scopedSurfaceReader(helpers: ScriptToolHelpers, extra: unknown, args: M
       if (target?.kind === "wall") collect(target);
     }
     const resolveInputs = (full: ModelState) => {
+      if (readContacts) {
+        readContacts(full, dependencies);
+        // A newly loaded contact wall can itself name an off-storey roof, slab or wall.
+        for (const element of Object.values(dependencies)) if (element.kind === "wall") collect(element);
+      }
       if (arrivalSubjects.length) {
         // Overlay only preview writes. Deleted elements stay deleted even when
         // a stair on a different storey still names them.
@@ -724,7 +777,7 @@ function scopedSurfaceReader(helpers: ScriptToolHelpers, extra: unknown, args: M
       }
     };
     if (snapshot) resolveInputs(snapshot);
-    if ([...needed].some(id => model.elements[id]?.kind !== "wall" && !read.has(id))) {
+    if ((readContacts && !snapshot) || [...needed].some(id => model.elements[id]?.kind !== "wall" && !read.has(id))) {
       // Name the branch this run is on. Without it the host opens the thread's active branch.
       const whole = { project_id: args.project_id, model_id: args.model_id, ...(args.branch !== undefined ? { branch: args.branch } : {}) };
       await helpers.withModel(extra, whole, async (session) => {
@@ -979,7 +1032,9 @@ async function checked(helpers: ScriptToolHost, run: RunOnModel, clashOptions?: 
               if (run.readSurfaces && (!clashOptions.types?.length || clashOptions.types.includes("junctions"))) {
                 const ids = clashOptions.scope === "touched" ? (clashOptions.ids?.length ? clashOptions.ids : touchedIds) : undefined;
                 const subjects = ids ? ids.flatMap(id => after.elements[id] ?? []) : elementValues(after.elements);
-                model = await run.readSurfaces(after, subjects, { includeSlabSubjects: ids !== undefined, touchedIds });
+                model = await run.readSurfaces(after, subjects, {
+                  includeSlabSubjects: ids !== undefined, touchedIds, reportLevel: clashOptions.level, reportIds: ids && new Set(ids),
+                });
               }
               return withModelStatePacks(model, () => evaluateClashReport(model, clashOptions, touchedIds, run.head));
             };

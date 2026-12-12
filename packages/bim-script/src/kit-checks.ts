@@ -5,7 +5,7 @@ import {
   DEFAULT_SETTINGS,
   buildHistoryGraph,
   collapseHistoryRows,
-  elementValues,
+  elementsOfKind,
   openEndsOf,
   recordsOfKinds,
   rebaseCommands as kernelRebaseCommands,
@@ -157,8 +157,18 @@ function allowedRules(types: readonly ClashType[] | undefined): ReadonlySet<stri
 export function junctionInputRules() {
   return activeLintRules().flatMap(rule =>
     rule.coordinationGroup === "junctions" && rule.kinds && rule.dependencyIds
-      ? [{ kinds: rule.kinds, dependencyIds: rule.dependencyIds, requiresArrivalSlab: rule.id === STAIR_ARRIVAL_RULE }]
+      ? [{ kinds: rule.kinds, reads: rule.reads, dependencyIds: rule.dependencyIds, requiresArrivalSlab: rule.id === STAIR_ARRIVAL_RULE }]
       : []);
+}
+
+function reportLevel(model: ModelState, ref: string) {
+  const q = ref.trim().toLowerCase();
+  return elementsOfKind(model.elements, "level").find(el => el.id.toLowerCase() === q || el.name.toLowerCase() === q);
+}
+
+/** Match the same level by id or name when loading a scoped report and filtering its findings. */
+export function clashLevelName(model: ModelState, ref: string): string {
+  return reportLevel(model, ref)?.name ?? ref.trim();
 }
 
 /** Runs `@permitzip/bim-lint` on `model` with configurable clash types, severity, scope, tolerances and cap. */
@@ -223,14 +233,7 @@ export function evaluateClashes(model: ModelState, options: RawClashReportOption
   const minRank = options.minSeverity ? SEVERITY_RANK[options.minSeverity] : 2;
   const previous = touched && input && (!rules || rules.has(STAIR_ARRIVAL_RULE))
     ? previousArrivalReaders(model, input.elements, touched) : undefined;
-  let wantedLevel: string | null = null;
-  if (options.level) {
-    const q = options.level.trim().toLowerCase();
-    const matched = elementValues(model.elements).find(
-      (el) => el.kind === "level" && (el.id.toLowerCase() === q || el.name.toLowerCase() === q),
-    );
-    wantedLevel = matched?.kind === "level" ? matched.name.toLowerCase() : q;
-  }
+  const wantedLevel = options.level ? clashLevelName(model, options.level).toLowerCase() : null;
   return raw.filter((f) => {
     if (rules && !rules.has(f.rule)) return false;
     if (SEVERITY_RANK[f.severity] > minRank) return false;
@@ -399,14 +402,7 @@ export function evaluateOpenEnds(model: ModelState, spec: OpenEndsSpec = {}, tou
   if (scope === "touched" && (!ids || ids.length === 0)) {
     return { scope, total: 0, runEnds: [], partConnectors: [], intentionalCount: 0, byDomain: {}, summary: "No open run ends or unconnected part connectors" };
   }
-  let wantedLevelId: string | null = null;
-  if (spec.level) {
-    const q = spec.level.trim().toLowerCase();
-    const matched = elementValues(model.elements).find(
-      (el) => el.kind === "level" && (el.id.toLowerCase() === q || el.name.toLowerCase() === q),
-    );
-    wantedLevelId = matched?.kind === "level" ? matched.id : spec.level;
-  }
+  const wantedLevelId = spec.level ? reportLevel(model, spec.level)?.id ?? spec.level : null;
   const all = openEndsOf(model.elements, {
     ...(ids && ids.length > 0 ? { ids: ids as readonly ElementId[] } : {}),
     ...(spec.domains && spec.domains.length > 0 ? { domains: spec.domains } : {}),

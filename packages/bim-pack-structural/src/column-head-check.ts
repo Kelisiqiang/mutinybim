@@ -79,7 +79,8 @@ export const COLUMN_HEAD_CONTACT_RULE: RuleDef = {
     const model = ctx.model;
     const post = model.elements[c.columnId], target = model.elements[c.targetId];
     const column = isLiveElement(post) && post.kind === "column" ? post : null;
-    const level = ctx.levelNameOf(column ?? target ?? el);
+    // The contact retains the column's storey even after the column is deleted.
+    const level = ctx.levelNameOf(column ?? el);
     const ft = (mm: number) => to(qty("length", mm, "mm"), "ft");
     const emit = (issue: string, message: string, witness?: Pick<FaceContactWitness, "point" | "elevation"> | null) => {
       const point = witness?.point ?? column?.position ?? (target && anchorOf(target));
