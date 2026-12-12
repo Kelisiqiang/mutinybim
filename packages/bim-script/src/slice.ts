@@ -360,12 +360,17 @@ export function sliceModel(
         }
       }
     };
-    const linkedRunIds: string[] = [];
+    const addRun = (id: string) => {
+      if (elements[id]) return;
+      const linked = model.elements[id];
+      if (isLiveElement(linked) && (linked.kind === "run_segment" || linked.kind === "run_fitting")) elements[id] = linked;
+    };
     for (const el of Object.values(elements)) {
       if (el.kind === "part") {
         addPartAndDeps(el.id, false);
-        // Collect before adding runs so a part brings only its immediate connections.
-        for (const link of Object.values(el.links ?? {})) linkedRunIds.push(link.elementId);
+        // Moving a part can also edit its attached run. Include it before the
+        // one-hop pass below so validation can see the run's far connection.
+        for (const link of Object.values(el.links ?? {})) addRun(link.elementId);
       } else if (el.kind === "run_segment") {
         if (el.links.start) addPartAndDeps(el.links.start.elementId, true);
         if (el.links.end) addPartAndDeps(el.links.end.elementId, true);
@@ -379,20 +384,15 @@ export function sliceModel(
     // `run_segment` but not `run_fitting`). One hop only: what the links name, not the whole network.
     for (const el of Object.values(elements)) {
       if (el.kind === "run_segment") {
-        if (el.links.start) linkedRunIds.push(el.links.start.elementId);
-        if (el.links.end) linkedRunIds.push(el.links.end.elementId);
+        if (el.links.start) addRun(el.links.start.elementId);
+        if (el.links.end) addRun(el.links.end.elementId);
         // And the branch fittings it hosts: without them an edit on the run is refused for an open
         // "lists a branch into-…-f2 that isn't on it" issue (MutinyBench RJ-03: a script that read the
         // Level 2 branch by id to tie a lavatory into it).
-        linkedRunIds.push(...el.branches);
+        for (const id of el.branches) addRun(id);
       } else if (el.kind === "run_fitting") {
-        for (const p of el.ports) if (p.link) linkedRunIds.push(p.link.elementId);
+        for (const p of el.ports) if (p.link) addRun(p.link.elementId);
       }
-    }
-    for (const id of linkedRunIds) {
-      if (elements[id]) continue;
-      const linked = model.elements[id];
-      if (linked?.kind === "run_segment" || linked?.kind === "run_fitting") elements[id] = linked;
     }
   }
   // Walk explicit references even across storeys. A levels catalogue alone

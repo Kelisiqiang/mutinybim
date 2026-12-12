@@ -135,12 +135,27 @@ it("previews edits to connected Showcase parts when reads omit runs (#870)", asy
     parameters: {},
     run(ctx) {
       ctx.note({ publicNote: "Check the fan and diffuser connections." });
-      for (const id of ["ef-1", "sd-1"]) {
-        ctx.edit({ type: "move_elements", ids: [id], delta: { x: 0, y: 0 } });
-      }
+      ctx.edit({ type: "move_elements", ids: ["sd-1"], delta: { x: 100, y: 0 } });
+      ctx.edit({ type: "move_elements", ids: ["ef-1"], delta: { x: 0, y: 0 }, dzMm: 50 });
     },
   });
   expect((await run(model, script)).kind).toBe("edits");
+});
+
+it("keeps deleted runs out of part reads and still refuses a broken link (#870)", async () => {
+  const model = createShowcaseDemoModel("showcase");
+  const duct = model.elements["ea-l2-s1"];
+  if (duct?.kind !== "run_segment") throw new Error("Missing exhaust duct.");
+  const broken = { ...model, elements: { ...model.elements, [duct.id]: { ...duct, deleted: true as const } } };
+  const reads = { ids: ["ef-1"] };
+  expect(sliceModel(broken, reads).elements[duct.id]).toBeUndefined();
+  await expect(run(broken, defineScript({
+    kind: "layout", reads, parameters: {},
+    run(ctx) {
+      ctx.note({ publicNote: "Check fan connection." });
+      ctx.edit({ type: "move_elements", ids: ["ef-1"], delta: { x: 0, y: 0 } });
+    },
+  }))).rejects.toThrow(/ea-l2-s1, which is no longer there/);
 });
 
 it("flags partial clash counts and leaves whole-model reports alone (#870)", async () => {
@@ -150,13 +165,18 @@ it("flags partial clash counts and leaves whole-model reports alone (#870)", asy
     reads,
     parameters: {},
     run(ctx) {
-      ctx.report("Count", checks.clashes(ctx, { ruleset: "coordination" }).length);
+      ctx.report("Summary", checks.clashReport(ctx, { detail: "summary" }));
+      checks.clashes(ctx);
+      ctx.report("Count", checks.clashes(ctx).length);
     },
   }));
   const partial = await count({ kinds: ["part"] });
+  expect(partial.report?.[0]?.value).toMatchObject({ warning: expect.stringContaining("reads: { all: true }") });
+  expect(partial.report?.filter(r => r.label === "Clash check scope")).toHaveLength(1);
   expect(partial.report).toContainEqual({ label: "Clash check scope", value: expect.stringContaining("reads: { all: true }") });
   const full = await count({ all: true });
-  expect(full.report).toEqual([{ label: "Count", value: expect.any(Number) }]);
+  expect(full.report?.[0]?.value).not.toHaveProperty("warning");
+  expect(full.report?.map(r => r.label)).toEqual(["Summary", "Count"]);
 });
 
 describe("an edit to a run whose script's reads leave out run_fitting", () => {

@@ -2366,6 +2366,7 @@ export interface ClashCheckSpec {
   readonly skipRules?: readonly string[];
 }
 export interface ClashReport {
+  readonly warning?: string;
   readonly scope: "touched" | "level" | "all";
   readonly detail: "summary" | "compact" | "full";
   readonly total: number;

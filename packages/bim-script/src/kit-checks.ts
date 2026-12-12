@@ -124,6 +124,7 @@ export interface CompactClashFinding {
 }
 
 export interface ClashReport {
+  readonly warning?: string;
   readonly scope: ClashScope;
   readonly detail: ClashDetailLevel;
   readonly total: number;
@@ -251,6 +252,9 @@ export function compactClashFinding(f: Finding): CompactClashFinding {
   return { rule: f.rule, severity: f.severity, elements: f.elementIds, level: f.at.level, message: f.message, ...(f.subject ? { subject: f.subject } : {}) };
 }
 
+const PARTIAL_CLASH_WARNING = "This script reads only part of the model. Clashes with omitted elements can be missed. Set reads: { all: true } to include the whole model.";
+const warnedContexts = new WeakSet<ScriptContext>();
+
 /** Formats clash findings into a summary, compact, or full report for scripts and `bim_run_script`. */
 export function evaluateClashReport(model: ModelState, options: RawClashReportOptions = {}, touchedIds: readonly string[] = [], input?: ModelSlice | ModelState): ClashReport {
   const scope: ClashScope = options.scope ?? "all";
@@ -263,12 +267,14 @@ export function evaluateClashReport(model: ModelState, options: RawClashReportOp
     bySeverity[f.severity] += 1;
     byRule[f.rule] = (byRule[f.rule] ?? 0) + 1;
   }
-  if (detail === "summary") {
-    return { scope, detail, total: all.length, shown: 0, by_severity: bySeverity, by_rule: byRule };
-  }
+  const report = {
+    scope, detail, total: all.length, by_severity: bySeverity, by_rule: byRule,
+    ...(input && "format" in input && !input.complete && !input.reads.all ? { warning: PARTIAL_CLASH_WARNING } : {}),
+  };
+  if (detail === "summary") return { ...report, shown: 0 };
   const sliced = all.slice(0, maxFindings);
   const findings = detail === "full" ? sliced : sliced.map(compactClashFinding);
-  return { scope, detail, total: all.length, shown: findings.length, by_severity: bySeverity, by_rule: byRule, findings };
+  return { ...report, shown: findings.length, findings };
 }
 
 function toRawOptions(spec: ClashCheckSpec & { readonly detail?: ClashDetailLevel }): RawClashReportOptions {
@@ -452,8 +458,9 @@ export const checks = {
     return onWorkingWithTouched(ctx, "checks.clashes", (model, touchedIds) => {
       const slice = sliceOf(ctx);
       const all = evaluateClashes(model, raw, touchedIds, slice);
-      if (slice && !slice.complete && !slice.reads.all) {
-        ctx.report("Clash check scope", "This script reads only part of the model. Clashes with omitted elements can be missed. Set reads: { all: true } to include the whole model.");
+      if (slice && !slice.complete && !slice.reads.all && !warnedContexts.has(ctx)) {
+        ctx.report("Clash check scope", PARTIAL_CLASH_WARNING);
+        warnedContexts.add(ctx);
       }
       return spec.maxFindings !== undefined ? all.slice(0, Math.max(1, Math.min(100, Math.round(spec.maxFindings)))) : all;
     });
