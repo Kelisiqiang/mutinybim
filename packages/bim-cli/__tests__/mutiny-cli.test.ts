@@ -271,6 +271,24 @@ describe("mutiny export ifc and render sheet", () => {
     expect((await mutiny("export", "ifc", file, "--schema", "IFC2X3", "--out", output)).code).toBe(2);
   });
 
+  it("refuses to silently drop surrounding site massing in the bounded IFC4 profile", async () => {
+    const source = at("interchange.model.json");
+    if (!existsSync(source)) expect((await mutiny("new", source, "--example", "ifc-interchange-architecture")).code).toBe(0);
+    const model = modelAt(source);
+    const site = model.elements.site;
+    if (site?.kind !== "site") throw new Error("Missing synthetic site.");
+    const file = at("interchange-massing.model.json");
+    const output = at("interchange-massing.ifc");
+    const visualContext = { surroundingMassing: [{
+      id: "adjacent", outline: [{ x: 0, y: 0 }, { x: 4000, y: 0 }, { x: 0, y: 4000 }], heightMm: 3000,
+    }] };
+    writeFileSync(file, JSON.stringify({ ...model, elements: { ...model.elements, site: { ...site, visualContext } } }));
+    const result = await mutiny("export", "ifc", file, "--schema", "IFC4", "--out", output);
+    expect(result.code).toBe(1);
+    expect(result.err).toMatch(/site data beyond the local.shared transform/);
+    expect(existsSync(output)).toBe(false);
+  });
+
   it("refuses an IFC 4.3-only door operation even though the default writer supports it", async () => {
     if (!existsSync(at("interchange.model.json"))) expect((await mutiny("new", at("interchange.model.json"), "--example", "ifc-interchange-architecture")).code).toBe(0);
     const model = modelAt(at("interchange.model.json"));

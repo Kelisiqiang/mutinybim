@@ -50,7 +50,7 @@ export function assertIfc4ArchitectureSource(model: ModelState): void {
   if (walls.length === 0) reject("The bounded profile needs a wall on a named storey.");
   for (const el of rows) {
     if (el.kind === "site") {
-      if (el.id !== "site" || el.crs || el.location || el.climate || el.designConditions?.length) reject(`${el.id} has site data beyond the local/shared transform in this profile.`);
+      if (el.id !== "site" || el.crs || el.location || el.climate || el.visualContext || el.designConditions?.length) reject(`${el.id} has site data beyond the local/shared transform in this profile.`);
       continue;
     }
     if (el.kind === "level" || NON_PRODUCT.has(el.kind)) continue;
