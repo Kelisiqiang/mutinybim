@@ -1,6 +1,6 @@
 /** @jest-environment node */
 // SPDX-License-Identifier: Apache-2.0
-import { asRevision, canonicalJson, costReportDigest, DEFAULT_SETTINGS, fundingMapDigest, planCommit, reviewFundingScope, takeoffWithContributors,
+import { asRevision, canonicalJson, costReportDigest, DEFAULT_SETTINGS, fundingMapDigest, planCommit, reviewFundingScope, takeoffContribution, takeoffWithContributors,
   withUpgradePolicy, type CostReport, type FundingMap, type ModelState } from "../src";
 
 function fixture() {
@@ -108,4 +108,17 @@ test("keeps the approved budget fixed while a pinned supplement changes only det
   expect(() => reviewFundingScope(m, estimate, pin(a), { ...budgetPin, report: { ...budget, revision: "changed" } })).toThrow("pinned report");
   const otherScope = { ...budget, scope: { ...budget.scope, scopeId: "other" } };
   expect(() => reviewFundingScope(m, estimate, pin(a), { report: otherScope, digest: costReportDigest(otherScope) })).toThrow("different projects, scopes, or amount bases");
+});
+
+
+test("looks up only the named contributor for each measured line and preserves external evidence digests", () => {
+  const { m, map, estimatePin, measured } = fixture();
+  for (const { elementId, value } of measured.contributors) {
+    expect(takeoffContribution(m.elements, elementId, measured.key)?.value).toBe(value);
+  }
+  expect(takeoffContribution(m.elements, "ground", measured.key)).toBeUndefined();
+  expect(takeoffContribution(m.elements, "review-wall", "missing")).toBeUndefined();
+  const row = map.assignments[0]!;
+  const updated = { ...row, evidence: { ...row.evidence!, digest: "sha384:" + "a".repeat(96) } };
+  expect(reviewFundingScope(m, estimatePin, pin({ ...map, assignments: [updated] })).counts.splitReview).toBe(1);
 });

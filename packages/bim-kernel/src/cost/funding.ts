@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 import { addMoney, zeroMoney, type MoneyAmount } from "@permitzip/bim-units";
 import { z } from "zod";
-import { canonicalBytes, payloadDigest } from "../authorship/canonical";
-import { takeoffWithContributors } from "../qto/takeoff";
+import { canonicalBytes, CONTENT_DIGEST_RE, payloadDigest } from "../authorship/canonical";
+import { takeoffContribution } from "../qto/takeoff";
 import type { ModelState } from "../types";
 import { elementsAabb } from "../view3d";
 import { readPinnedCostReport, reconcileCostReports, type PinnedCostReport } from "./reconciliation";
 
 const label = z.string().min(1).max(240).refine((value) => value === value.trim() && !/\p{Cc}/u.test(value));
-const digest = z.string().regex(/^sha256:[a-f0-9]{64}$/u);
+const digest = z.string().regex(CONTENT_DIGEST_RE);
 const where = z.strictObject({ id: label, revision: label, digest, sourceLine: label });
 const quantity = z.strictObject({ kind: z.literal("model"), key: z.string().min(1).max(512),
   objects: z.array(z.strictObject({ id: label, version: z.number().int().nonnegative() })).min(1).max(100) });
@@ -80,7 +80,6 @@ export function reviewFundingScope(model: ModelState, estimatePin: PinnedCostRep
     assigned.set(row.sourceLine, row);
   }
   if (seenQuantity.size > 500) throw new Error("Review at most 500 exact native quantity contributors in one funding scope.");
-  const rowsByKey = new Map(seenQuantity.size ? takeoffWithContributors(model.elements).map((row) => [row.key, row]) : []);
   const rows = [...estimate.lines].sort((a, b) => byText(a.sourceLine, b.sourceLine)).map((row) => {
     const source = { sourceLine: row.sourceLine, category: row.category, line: row.line, amount: row.amount };
     const assignment = assigned.get(row.sourceLine);
@@ -92,13 +91,12 @@ export function reviewFundingScope(model: ModelState, estimatePin: PinnedCostRep
     }
     const expected = [...basis.objects].sort((a, b) => byText(a.id, b.id));
     const ordered = expected.map((object) => object.id);
-    const type = rowsByKey.get(basis.key);
     if (!row.objectIds?.length || [...row.objectIds].sort(byText).join("\u0000") !== ordered.join("\u0000")) {
       throw new Error(`The estimate and funding map give different native objects at ${row.sourceLine}.`);
     }
-    const byId = new Map(type?.contributors.map((contributor) => [contributor.elementId, contributor.value]));
+    const type = takeoffContribution(model.elements, ordered[0]!, basis.key);
     const contributors = expected.map(({ id, version }) => {
-      const object = live(model, id), value = byId.get(id);
+      const object = live(model, id), value = takeoffContribution(model.elements, id, basis.key)?.value;
       if (!object || object.version !== version || value === undefined) throw new Error(`The saved version or measured quantity for ${id} is not available in ${row.sourceLine}.`);
       return { id, version, value };
     });

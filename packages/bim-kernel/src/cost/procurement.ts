@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 import { z } from "zod";
-import { canonicalBytes, payloadDigest } from "../authorship/canonical";
+import { canonicalBytes, CONTENT_DIGEST_RE, payloadDigest } from "../authorship/canonical";
 import { reconcileCostReports, type PinnedCostReport } from "./reconciliation";
 
 const label = z.string().min(1).max(240).refine((value) => value === value.trim() && !/\p{Cc}/u.test(value));
-const digest = z.string().regex(/^sha256:[a-f0-9]{64}$/u);
+const digest = z.string().regex(CONTENT_DIGEST_RE);
 const source = z.strictObject({ id: label, revision: label, digest, sourceLine: label });
 const event = z.discriminatedUnion("timing", [
   z.strictObject({ timing: z.literal("planned"), date: z.iso.date() }),

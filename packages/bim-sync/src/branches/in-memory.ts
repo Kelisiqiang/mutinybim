@@ -205,6 +205,7 @@ export class InMemoryBranchHost {
       store: registry,
       line: (id) => hostOf().line(id),
       ...(opts.acts ? { acts: opts.acts } : {}),
+      upgradePolicy: async (targetLineageId) => (await hostOf().servedLineage(targetLineageId)).sequencer.upgradePolicy(),
       lander: async (targetLineageId, actor, fromLineageId) => {
         const host = hostOf();
         const target = await host.servedLineage(targetLineageId);
@@ -369,12 +370,14 @@ export class InMemoryBranchHost {
           if (hasOpenChild) {
             throw new BranchRefusal("This branch has open child copies forked from it. Close or merge them before rebasing.");
           }
-          const mainHeadModel = await parent.store.head();
+          const [mainHeadModel, branchHeadModel] = await Promise.all([parent.store.head(), store.head()]);
           const computed = await computeBranchRebase({
             branch: current,
             mainHeadModel,
+            branchHeadModel,
             mainHistory: parentHistory,
             branchHistory: ownHistory,
+            upgradePolicy: sequencer.upgradePolicy(),
             ...(resolutions && resolutions.length > 0 ? { resolutions } : {}),
             actor: {
               id: who.actorId,
@@ -398,6 +401,7 @@ export class InMemoryBranchHost {
           const ownNext = computed.ownChangeset ? [computed.ownChangeset] : [];
           await store.replaceBranchState(computed.model, ownNext);
           this.ownLog.set(modelId, ownNext);
+          await this.lineageOptions.checkpoints?.clear?.(modelId);
           const updated = await this.registry.rebase(modelId, computed.baseRevision);
           this.changed("edit");
           return {

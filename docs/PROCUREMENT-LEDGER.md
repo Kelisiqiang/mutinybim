@@ -19,8 +19,7 @@ the ledger. If its budget line or event changes, create a separately reviewed
 item instead of silently reusing the key. Planned or estimated time windows
 are not completed milestones or payable obligations.
 
-Run `npm run example -- procurement-only-ledger` for the read-only example
-and see Showcase G-903 for the public synthetic review without amounts.
+Run `npm run example -- procurement-only-ledger` to review a synthetic ledger without changing the model.
 
 ## Purchase quantities, phase bounds and repeated local keys
 
