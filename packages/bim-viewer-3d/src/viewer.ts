@@ -382,6 +382,7 @@ export class ModelViewer3D {
   /** Grounded first-person walkthrough controller (gravity, stair-stepping, wall collision, pointer lock). */
   private readonly gameWalk = new GameWalkController();
   private gameWalkOn = false;
+  private pendingTeleport: { readonly eye: THREE.Vector3; readonly target: THREE.Vector3 } | null = null;
   private releaseGameWalkMode: (() => void) | null = null;
   private readonly gameWalkListeners = new Set<(active: boolean) => void>();
   private paused = false;
@@ -725,9 +726,13 @@ export class ModelViewer3D {
     });
     // "sleep": the first frame with no movement after moving (a zoom or orbit has eased out, or an instant move landed).
     controls.addEventListener("sleep", () => {
+      this.pendingTeleport = null;
       this.syncCameraEnclosureLighting(true);
       if (this.cameraMode() === "camera-tools") return;
       for (const listener of this.cameraSettledListeners) listener();
+    });
+    controls.addEventListener("controlstart", () => {
+      this.pendingTeleport = null;
     });
     return controls;
   }
@@ -3302,6 +3307,21 @@ export class ModelViewer3D {
     for (const listener of this.gameWalkListeners) listener(false);
   }
 
+  private startGameWalkSession(): void {
+    this.gameWalk.setSpeedScale(this.walk.speedScale);
+    this.gameWalk.start(
+      this.perspective,
+      this.renderer.domElement,
+      () => [this.nativeRoot, this.referenceRoot, this.siteContextRenderer.massingGroup],
+      () => {
+        const rel = this.releaseGameWalkMode;
+        this.finishGameWalk();
+        rel?.();
+      },
+      (direction) => this.setWalkSpeed(Math.pow(10, Math.log10(this.walk.speedScale) + direction * WALK_SPEED_WHEEL_LOG_STEP)),
+    );
+  }
+
   /**
    * Toggle grounded first-person architectural walkthrough mode (gravity,
    * floor & stair stepping, wall collision slide, pointer-lock mouse look,
@@ -3312,22 +3332,22 @@ export class ModelViewer3D {
     if (next === this.gameWalkOn) return;
     if (next) {
       if (this.projection !== "perspective") this.setProjection("perspective");
+      if (this.pendingTeleport) {
+        const { eye, target } = this.pendingTeleport;
+        this.pendingTeleport = null;
+        // A walk drop or saved view can replace the destination without firing controlstart or sleep.
+        const end = new THREE.Vector3();
+        if (this.controls.getTarget(end, true).equals(target) && this.controls.getPosition(end, true).distanceTo(eye) < 1e-6) {
+          void this.controls.setFocalOffset(0, 0, 0, false);
+          void this.controls.setLookAt(eye.x, eye.y, eye.z, target.x, target.y, target.z, false);
+          this.controls.update(0);
+        }
+      }
       this.releaseCameraMode();
       this.releaseGameWalkMode = this.claimCameraMode("game-walk", () => this.finishGameWalk());
       this.gameWalkOn = true;
       this.controls.enabled = false;
-      this.gameWalk.setSpeedScale(this.walk.speedScale);
-      this.gameWalk.start(
-        this.perspective,
-        this.renderer.domElement,
-        () => [this.nativeRoot, this.referenceRoot, this.siteContextRenderer.massingGroup],
-        () => {
-          const rel = this.releaseGameWalkMode;
-          this.finishGameWalk();
-          rel?.();
-        },
-        (direction) => this.setWalkSpeed(Math.pow(10, Math.log10(this.walk.speedScale) + direction * WALK_SPEED_WHEEL_LOG_STEP)),
-      );
+      this.startGameWalkSession();
       this.renderDirty = true;
       for (const listener of this.gameWalkListeners) listener(true);
       return;
@@ -3365,23 +3385,17 @@ export class ModelViewer3D {
     const dy = Math.sin(pitchRad);
     const dz = -Math.cos(yawRad) * Math.cos(pitchRad);
     if (this.gameWalkOn) {
+      this.pendingTeleport = null;
+      this.gameWalk.stop(false);
       this.perspective.position.set(sx, sy, sz);
       this.perspective.lookAt(sx + dx, sy + dy, sz + dz);
-      this.gameWalk.stop();
-      this.gameWalk.setSpeedScale(this.walk.speedScale);
-      this.gameWalk.start(
-        this.perspective,
-        this.renderer.domElement,
-        () => [this.nativeRoot, this.referenceRoot, this.siteContextRenderer.massingGroup],
-        () => {
-          const rel = this.releaseGameWalkMode;
-          this.finishGameWalk();
-          rel?.();
-        },
-        (direction) => this.setWalkSpeed(Math.pow(10, Math.log10(this.walk.speedScale) + direction * WALK_SPEED_WHEEL_LOG_STEP)),
-      );
+      this.startGameWalkSession();
     } else {
-      void this.controls.setLookAt(sx, sy, sz, sx + dx * 4, sy + dy * 4, sz + dz * 4, true);
+      const target = new THREE.Vector3(sx + dx * 4, sy + dy * 4, sz + dz * 4);
+      this.pendingTeleport = { eye: new THREE.Vector3(sx, sy, sz), target };
+      // An off-centre orbit pin leaves a focal offset that setLookAt alone would preserve.
+      void this.controls.setFocalOffset(0, 0, 0, true);
+      void this.controls.setLookAt(sx, sy, sz, target.x, target.y, target.z, true);
     }
     this.renderDirty = true;
   }

@@ -576,7 +576,7 @@ export class GameWalkController {
   }
 
   /** Exit walkthrough mode, release pointer lock, and unbind all listeners. */
-  stop(): void {
+  stop(notifyExit = true): void {
     if (!this.active) return;
     this.active = false;
     this.heldKeys.clear();
@@ -612,7 +612,7 @@ export class GameWalkController {
     this.collidersDirty = true;
     this.groundSettled = false;
 
-    exitCb?.();
+    if (notifyExit) exitCb?.();
   }
 
   isActive(): boolean {
