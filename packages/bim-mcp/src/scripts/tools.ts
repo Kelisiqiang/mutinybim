@@ -2,9 +2,9 @@ import { stringifyToolJson } from "../answers";
 import { createHash } from "node:crypto";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { DEFAULT_SETTINGS, MAX_EDIT_BATCH_STEPS, assistantSelectionContextSchema, branchAcceptsEdits, commandSchema, modelSetupHostPacks, canonicalJson, checkAssistantSelection, draftElements, elementCount, elementLevel, elementValues, executeCommand, gatedRecordFeatures, hostedIds, inInterest, isDeterminationRecord, partitionOf, recordsOfKinds, slabCutKinds, surfaceBoundPlacement, withUpgradePolicy, type AssistantSelectionContext, type BimElement, type BranchRef, type Command, type LinkedSurfaceSource, type ModelState } from "@permitzip/bim-kernel";
+import { DEFAULT_SETTINGS, MAX_EDIT_BATCH_STEPS, assistantSelectionContextSchema, branchAcceptsEdits, commandSchema, modelSetupHostPacks, canonicalJson, checkAssistantSelection, draftElements, elementCount, elementLevel, elementValues, executeCommand, gatedRecordFeatures, HOST_VOID_POINT, hostedIds, inInterest, isDeterminationRecord, partitionOf, recordsOfKinds, slabCutKinds, surfaceBoundPlacement, withUpgradePolicy, type AssistantSelectionContext, type BimElement, type BranchRef, type Command, type LinkedSurfaceSource, type ModelState } from "@permitzip/bim-kernel";
 import { contentHashOf, makeItem, scriptItemSchema, scriptReadsSchema, type ScriptItem, type ScriptReads } from "@permitzip/bim-library";
-import { PackSet, withModelStatePacks, withPackSet } from "@permitzip/bim-kernel/packs";
+import { PackSet, activePackSet, withModelStatePacks, withPackSet } from "@permitzip/bim-kernel/packs";
 import {
   CLASH_DETAIL_LEVELS,
   CLASH_SCOPES,
@@ -630,6 +630,11 @@ function scopedSurfaceReader(helpers: ScriptToolHelpers, extra: unknown, args: M
   const junctionKinds = new Set<string>(junctions.flatMap(rule => rule.kinds));
   // An unbound stair can still have off-area inputs for another pack's junction rule.
   const otherJunctionKinds = new Set<string>(junctions.flatMap(rule => rule.requiresArrivalSlab ? [] : rule.kinds));
+  // A junction of these kinds reads what `dependencyIds` names and nothing else. A stair arrival also looks up its readers.
+  const arrivalKinds = new Set<string>(junctions.flatMap(rule => rule.requiresArrivalSlab ? rule.kinds : []));
+  const namedInputKinds = new Set<string>([...otherJunctionKinds].filter(kind => !arrivalKinds.has(kind)));
+  // A registered cut can be hosted on these kinds from outside the area.
+  const cutHostKinds = withModelStatePacks(base, () => new Set<string>(activePackSet().items(HOST_VOID_POINT).flatMap(row => row.hostKinds)));
   // The slice and the host preview share one immutable snapshot. Cache the
   // resolved inputs per subject until the preview changes its references.
   let snapshot: ModelState | undefined;
@@ -777,7 +782,20 @@ function scopedSurfaceReader(helpers: ScriptToolHelpers, extra: unknown, args: M
       }
     };
     if (snapshot) resolveInputs(snapshot);
-    if ((readContacts && !snapshot) || [...needed].some(id => model.elements[id]?.kind !== "wall" && !read.has(id))) {
+    // A junction whose named inputs are all in this slice has nothing to read outside the area.
+    const here = new Set<string>();
+    if (!snapshot && !arrivalSubjects.length) withModelStatePacks(model, () => {
+      for (const id of needed) {
+        const known = model.elements[id];
+        if (!known || read.has(id) || !namedInputKinds.has(known.kind)) continue;
+        const ids = junctions.flatMap(rule => rule.kinds.includes(known.kind) ? rule.dependencyIds(model, known) : []);
+        if (ids.every(key => {
+          const input = model.elements[key];
+          return input !== undefined && !cutHostKinds.has(input.kind);
+        })) here.add(id);
+      }
+    });
+    if ((readContacts && !snapshot) || [...needed].some(id => model.elements[id]?.kind !== "wall" && !read.has(id) && !here.has(id))) {
       // Name the branch this run is on. Without it the host opens the thread's active branch.
       const whole = { project_id: args.project_id, model_id: args.model_id, ...(args.branch !== undefined ? { branch: args.branch } : {}) };
       await helpers.withModel(extra, whole, async (session) => {

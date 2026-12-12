@@ -10,24 +10,26 @@ import { createLocalHost, startInMemoryModelServer } from "../src/local";
 
 installFirstPartyAddOns();
 
-function place(elementId: string, x: number, gap: number) {
+function place(elementId: string, x: number, gap: number, levelId: "L1" | "L2" = "L2") {
   // The column head is 1,000 mm above Level 1. Level 2 is at 4,000 mm.
+  const offset = levelId === "L2" ? gap - 3000 : gap + 1000;
   return { type: "set_element_placement", elementId, placement: {
-    kind: "line", levelId: "L2", start: { x, y: -500 }, end: { x, y: 500 },
-    startOffsetMm: gap - 3000, endOffsetMm: gap - 3000, lateral: "center", vertical: "bottom",
+    kind: "line", levelId, start: { x, y: -500 }, end: { x, y: 500 },
+    startOffsetMm: offset, endOffsetMm: offset, lateral: "center", vertical: "bottom",
   } } as const;
 }
 
-async function open(scenario: "raise" | "remove-beam" | "missing-post" = "raise") {
+/** `beamLevel` "L1" puts each beam on its post's storey. `kinds` is what the script reads. */
+async function open(scenario: "raise" | "raise-post" | "remove-beam" | "missing-post" = "raise", beamLevel: "L1" | "L2" = "L2", kinds: readonly string[] = ["beam"]) {
   const m = twoLevels("scoped-column-junctions");
   m.ok({ type: "set_model_unit_system", unitSystem: "metric", expected: "imperial" });
   for (const [suffix, x, gap] of [["", 0, 0], ["-other", 2000, 80]] as const) {
     const columnId = "post" + suffix, targetId = "beam" + suffix;
     m.ok({ type: "create_element", kind: "column", elementId: columnId, levelId: "L1",
       placement: { kind: "point", position: { x, y: 0 } }, size: { widthMm: 80, depthMm: 120, heightMm: 1000 } });
-    m.ok({ type: "create_element", kind: "beam", elementId: targetId, levelId: "L2",
+    m.ok({ type: "create_element", kind: "beam", elementId: targetId, levelId: beamLevel,
       placement: { kind: "line", start: { x, y: -500 }, end: { x, y: 500 } }, size: { widthMm: 80, depthMm: 160 } });
-    m.ok(place(targetId, x, gap));
+    m.ok(place(targetId, x, gap, beamLevel));
     m.ok({ type: "struct.create_column_head_contact", id: "joint" + suffix, columnId, targetId });
   }
   if (scenario === "missing-post") m.ok({ type: "delete_elements", ids: ["post"], policy: "disconnect" });
@@ -38,8 +40,10 @@ async function open(scenario: "raise" | "remove-beam" | "missing-post" = "raise"
     elements[id] = { ...el, partition: { ...el.partition!, zone: "Z2" } };
   }
   await models.seed({ ...m.head, elements });
-  const edit = scenario === "remove-beam" ? { type: "delete_elements", ids: ["beam"], policy: "disconnect" } as const : place("beam", 0, 30);
-  const reads = { levels: true, kinds: ["beam"] };
+  const edit = scenario === "remove-beam" ? { type: "delete_elements", ids: ["beam"], policy: "disconnect" } as const
+    : scenario === "raise-post" ? { type: "set_element_placement", elementId: "post", placement: { kind: "point", levelId: "L1", position: { x: 0, y: 0 }, offsetMm: 30, rotationDeg: 0 } } as const
+    : place("beam", 0, 30, beamLevel);
+  const reads = { levels: true, kinds: [...kinds] };
   const source = `import { defineScript } from "@permitzip/bim-script";
 export default defineScript({ kind: "layout", reads: ${JSON.stringify(reads)}, parameters: {},
   run(ctx) { ctx.edit(${JSON.stringify(edit)}); } });`;
@@ -109,4 +113,19 @@ it("does no extra read for the default storey or a report without junctions", as
     await env.report("Level 2", "Level 1", { types: ["hard"] });
     expect(env.access.mock.calls.map(([, args]) => args.level)).toEqual(["Level 2", "Level 2", "Level 2"]);
   } finally { await env.close(); }
+});
+
+it("reads nothing outside the area when the contact and both members are in it", async () => {
+  const loaded = await open("raise", "L1");
+  try {
+    expect(await loaded.report("Level 1")).toMatchObject({ total: 1, findings: [{ subject: "joint/high", message: expect.stringMatching(/gap of 30 mm/) }] });
+    expect(await loaded.report("Level 1", undefined, { scope: "all" })).toMatchObject({ total: 2 });
+    expect(loaded.access.mock.calls.map(([, args]) => args.level)).toEqual(["Level 1", "Level 1"]);
+  } finally { await loaded.close(); }
+  // A beam on the storey above is outside the area: the wider read still finds it.
+  const above = await open("raise-post", "L2", ["column"]);
+  try {
+    expect(await above.report("Level 1")).toMatchObject({ total: 1, findings: [{ subject: "joint/low", message: expect.stringMatching(/30 mm above the underside/) }] });
+    expect(above.access.mock.calls.map(([, args]) => args.level)).toEqual(["Level 1", undefined]);
+  } finally { await above.close(); }
 });
