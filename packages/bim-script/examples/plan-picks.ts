@@ -5,7 +5,7 @@ const at = (x: number, y: number) => ({ x: units.mm(x), y: units.mm(y) });
 
 export default defineScript({
   kind: "layout",
-  reads: { levels: true },
+  reads: { all: true },
   parameters: {},
   run(ctx) {
     ctx.label("Review overlapping walls on a plan");
