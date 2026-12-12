@@ -123,6 +123,9 @@ describe("createShowcaseDemoModel", () => {
     expect(view.tags.map((t) => t.elementId).sort()).toEqual(["p001-takeoff-branch-s1", "p001-takeoff-main-s1"]);
     const proof = sheetProof(model, "sheet-p001", { projectName: "MutinyBIM Showcase" });
     expect(proof.findings.filter((f) => f.kind === "collision")).toEqual([]);
+    // The P-101 riser selects systems by service, independent of plan group visibility.
+    const riser = model.elements["view-plumb-riser-water"];
+    expect(riser?.kind === "view" && riser.props?.diagram?.hints?.hidden).toContain(branch.systemId);
     // Kept to that one view: every piece is in a group hidden everywhere else.
     const group = model.elements["group-p001-short-takeoff"];
     expect(group?.kind === "organization" && group.entry.type === "group" && group.entry.defaultVisibility).toBe("hide");

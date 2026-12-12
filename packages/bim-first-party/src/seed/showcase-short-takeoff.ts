@@ -7,6 +7,7 @@ const IN = 25.4;
 const X0 = 270_000;
 const Y = 250_000;
 
+export const SHORT_TAKEOFF_SYSTEM = "sys-p001-short-takeoff";
 export const SHORT_TAKEOFF_MAIN = "p001-takeoff-main";
 export const SHORT_TAKEOFF_BRANCH = "p001-takeoff-branch";
 export const SHORT_TAKEOFF_JOIN = "p001-takeoff-join";
@@ -20,7 +21,7 @@ export const SHORT_TAKEOFF_VIEWPORT = "vp-p001-short-takeoff";
  * Synthetic, on its own system, far outside the campus and hidden in every other view.
  */
 export function showcaseShortTakeoffRuns(): readonly Command[] {
-  const system = { id: "sys-p001-short-takeoff", kind: "domestic_cold_water" as const, name: "Short takeoff demo" };
+  const system = { id: SHORT_TAKEOFF_SYSTEM, kind: "domestic_cold_water" as const, name: "Short takeoff demo" };
   return [
     {
       type: "route_run",
