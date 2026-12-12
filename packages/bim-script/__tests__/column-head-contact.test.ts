@@ -74,6 +74,23 @@ describe("explicit column head contact (#984)", () => {
     expect(touched("L2")).toEqual([expect.objectContaining({ message: expect.stringMatching(/gap.*147\.4/) })]);
   });
 
+  it.each([[0, "full"], [40, "partial"]] as const)("reads a steel beam's underside at its bottom flange, %s mm off the post", (y, coverage) => {
+    const m = post();
+    const line = { kind: "line", start: { x: -500, y }, end: { x: 500, y } };
+    m.ok({ type: "create_element_type", typeId: "w16", name: "W16x26", forKinds: ["beam"], values: { "struct.section": "W16x26" } });
+    m.ok({ type: "create_element", kind: "beam", elementId: "rafter", levelId: "L2", classId: "struct.beam_steel", typeId: "w16", placement: line });
+    // The flange is 139.7 mm wide. Its underside is 10 mm above the centre of the head and rises 80 mm over 1 m.
+    m.ok({ type: "set_element_placement", elementId: "rafter", placement: { ...line, levelId: "L2",
+      startOffsetMm: -3030, endOffsetMm: -2950, lateral: "center", vertical: "bottom" } });
+    m.ok(mark);
+    const result = measure(m.head);
+    expect(result.coverage).toBe(coverage);
+    expect(to(result.low!.distance, "mm")).toBeCloseTo(6.8);
+    expect(to(result.high!.distance, "mm")).toBeCloseTo(13.2);
+    expect(inspect(m.head).map(f => f.subject).sort()).toEqual(coverage === "full" ? ["joint/high"] : ["joint/coverage", "joint/high"]);
+    expect(inspect(m.head).find(f => f.subject === "joint/high")!.message).toMatch(/gap of 13\.2 mm/);
+  });
+
   it("measures a ridge inside the head and handles a rotated footprint", () => {
     const m = roof(0.5, 980, -40, "gable");
     m.ok(mark);

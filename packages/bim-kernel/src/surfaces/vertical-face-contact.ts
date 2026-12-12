@@ -55,13 +55,32 @@ function plane(ring: readonly RunPoint[]): Patch | null {
   return { outline: ring, elevation };
 }
 
+/**
+ * True when `cover` lies over all of `face` and is nowhere behind it, seen from
+ * below for undersides (`r0`) and from above for heads (`r1`). Of two faces at
+ * the same height the earlier one stays.
+ */
+function hides(cover: Patch, face: Patch, side: "r0" | "r1", coverFirst: boolean): boolean {
+  const common = clipPolygonToConvex(face.outline, cover.outline);
+  if (area(common) < area(face.outline) - AREA_EPS) return false;
+  let beyond = false;
+  for (const p of common) {
+    const a = cover.elevation(p), b = face.elevation(p);
+    if (a === undefined || b === undefined) return false;
+    const out = side === "r0" ? b - a : a - b;
+    if (out < -1e-6) return false;
+    if (out > 1e-6) beyond = true;
+  }
+  return beyond || coverFirst;
+}
+
 /** Use the same prisms as section drawings, including rotated and built-up heads. */
 function caps(model: ModelState, el: BimElement, side: "r0" | "r1"): Patch[] | null {
   const level = elementLevel(model.elements, el);
   if (!level) return null;
   const solid = elementSolid(model, el, level.elevationMm);
   if (!solid?.pieces.length || solid.mesh || solid.centerline) return null;
-  const result: Patch[] = [];
+  const faces: Patch[] = [];
   for (const piece of solid.pieces) {
     const face = plane(piece[side]);
     if (!face || piece.smooth || piece.r0.some((p, i) => {
@@ -70,12 +89,12 @@ function caps(model: ModelState, el: BimElement, side: "r0" | "r1"): Patch[] | n
     })) return null;
     const polygons = pieces(face.outline);
     if (!polygons) return null;
-    for (const outline of polygons) {
-      // Stacked parts do not define a single exposed face by projection.
-      if (result.some(other => area(clipPolygonToConvex(outline, other.outline)) > AREA_EPS)) return null;
-      result.push({ outline, elevation: face.elevation });
-    }
+    for (const outline of polygons) faces.push({ outline, elevation: face.elevation });
   }
+  // A stacked section shows one face per plan point: its lowest from below, its highest from above.
+  const result = faces.filter((face, i) => !faces.some((cover, j) => j !== i && hides(cover, face, side, j < i)));
+  // Parts that overlap without one covering the other do not define a single exposed face by projection.
+  if (result.some((face, i) => result.some((other, j) => j < i && area(clipPolygonToConvex(face.outline, other.outline)) > AREA_EPS))) return null;
   return result;
 }
 
