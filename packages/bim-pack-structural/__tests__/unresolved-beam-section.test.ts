@@ -6,6 +6,7 @@ import { BEAM_SECTION_UNRESOLVED_RULE } from "../src/pack";
 const beam = {
   id: "sample",
   kind: "beam",
+  classId: "struct.beam_steel",
   sectionName: "SYNTHETIC-UNKNOWN-260x310",
   start: { x: 0, y: 0 },
   end: { x: 6000, y: 0 },
@@ -19,7 +20,7 @@ const model = {
 describe("unresolved steel beam sections", () => {
   it("omits clash geometry instead of guessing section dimensions", () => {
     const solids = STEEL_BEAM_BODY.solids(beam, { elements: model.elements, floorMm: 0 });
-    expect(solids).toBeNull();
+    expect(solids).toEqual([]);
   });
 
   it("warns with the beam and unresolved section name", () => {

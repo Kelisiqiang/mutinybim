@@ -62,12 +62,11 @@ export function footingUnsupportedAll(model: ModelState): StructFinding[] {
 
 /** A steel beam whose section dimensions are unavailable for clash geometry. */
 export function beamSectionUnresolved(model: ModelState, el: BimElement): StructFinding | null {
-  if (el.kind !== "beam") return null;
+  if (el.kind !== "beam" || el.classId !== "struct.beam_steel") return null;
   const typeValue = elementTypeValue(model.elements, el, STRUCT_KEYS.section);
   const typeSection = typeof typeValue === "string" ? typeValue.trim() : "";
   const legacySection = el.sectionName.trim();
   if ((typeSection && sectionById(typeSection)) || (legacySection && sectionById(legacySection))) return null;
-  if (!typeSection && !legacySection && el.classId !== "struct.beam_steel") return null;
   const sectionName = typeSection || legacySection;
   const placement = el.placement?.kind === "line" ? el.placement : null;
   const levelId = placement?.levelId ?? "";

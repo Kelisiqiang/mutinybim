@@ -48,7 +48,7 @@ export const STEEL_BEAM_BODY: ClassSolidsRow = {
     const len = Math.hypot(dx, dy);
     if (len < 1e-3) return null;
     const sec = sectionOf(ctx.elements, el);
-    if (!sec) return null;
+    if (!sec) return [];
     const depth = to(sec.depth, "mm");
     const bf = to(sec.flangeWidth, "mm");
     const tf = Math.max(10, to(sec.flangeThickness, "mm"));
