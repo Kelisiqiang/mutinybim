@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import { CONTENT_DIGEST_RE } from "../../packages/bim-kernel/src/graph/document-evidence";
+import { CONTENT_DIGEST_RE } from "@permitzip/bim-kernel";
 import { stableJson } from "./fingerprint";
 import { feedbackTokenKeys, readFeedbackTokenCounts } from "./feedback-tokens";
 
