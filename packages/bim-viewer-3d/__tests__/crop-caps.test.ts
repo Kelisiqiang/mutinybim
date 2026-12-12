@@ -8,6 +8,7 @@ import { batchMeshSolids, type MeshBatch } from "../src/mesh-batches";
 import { DEFAULT_ELEVATIONS, type Solid } from "../src/native-geometry";
 import { prismsSolid } from "../src/prism-mesh";
 import { ModelViewer3D } from "../src/viewer";
+import { PlanarReflectionController } from "../src/planar-reflections";
 
 installFirstPartyAddOns();
 
@@ -26,6 +27,7 @@ function fixture() {
   const noop = () => undefined;
   Object.assign(view, {
     scene, nativeRoot, renderer, mode: "3d", visualStyle: "shaded", cutPlane: null, sectionPlanes: [], cropBoxPlanes: [],
+    planarReflectionController: new PlanarReflectionController(),
     cropOutline: { set: noop }, cameraListeners: [], fragments: { update: noop }, invalidateShadows: noop,
     nativeEntries: [], nativeEntriesByElement: new Map(), instanceSlotsByElement: new Map(), instanceLookup: new Map(),
     batchedIds: new Set(), material: () => material, palette: { edge: new THREE.LineBasicMaterial() },
