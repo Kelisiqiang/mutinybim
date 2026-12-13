@@ -8,8 +8,9 @@
  * the record again through the kind's own `create.make`, so the add-on's
  * rules check the move as they check a new stair, and the id stays.
  */
-import { asStair, stairGeometry } from "@permitzip/bim-pack-architecture";
-import { element, twoLevels } from "./a13a-fixtures";
+import { asRoof, asStair, stairGeometry } from "@permitzip/bim-pack-architecture";
+import type { BimElement } from "../src";
+import { element, Log, twoLevels } from "./a13a-fixtures";
 
 const line = (start: { x: number; y: number }, end: { x: number; y: number }) => ({ kind: "line" as const, levelId: "L1", start, end, startOffsetMm: 0, endOffsetMm: 0, lateral: "center" as const, vertical: "bottom" as const });
 
@@ -59,5 +60,24 @@ describe("set_element_placement on an add-on kind", () => {
     m.ok({ type: "set_element_phases", ids: ["repro-stair"], phaseCreated: "ph-new", phaseDemolished: "ph-later" });
     m.ok({ type: "set_element_placement", elementId: "repro-stair", placement: line({ x: 1000, y: 2000 }, { x: 1000, y: 8440 }) });
     expect(element(m.head, "repro-stair")).toMatchObject({ start: { x: 1000, y: 2000 }, groupId: "g-core", phaseCreated: "ph-new", phaseDemolished: "ph-later" });
+  });
+
+  it("keeps settings an IFC import stored on the record itself, not in its values", () => {
+    // As ROOF_IMPORT_RULE and STAIR_IMPORT_RULE write them: flat fields, no creation values.
+    const stamp = { version: 0, authoredRev: {}, provenance: { ifcGlobalId: "0Imported00000000000001", source: "ifc" } };
+    const stair = { ...stamp, id: "ifc-stair", kind: "architecture.stair", levelId: "L1", partition: { level: "Level 1", zone: "*", discipline: "architecture" }, start: { x: 0, y: 0 }, end: { x: 6440, y: 0 }, widthMm: 1100, risers: 24 };
+    const roof = { ...stamp, id: "ifc-roof", kind: "architecture.roof", levelId: "L2", partition: { level: "Level 2", zone: "*", discipline: "architecture" }, outline: [{ x: 0, y: 0 }, { x: 5000, y: 0 }, { x: 5000, y: 4000 }, { x: 0, y: 4000 }], thicknessMm: 300, baseOffsetMm: 1500 };
+    const start = twoLevels().head;
+    const m = new Log({ ...start, elements: { ...start.elements, "ifc-stair": stair as unknown as BimElement, "ifc-roof": roof as unknown as BimElement } });
+
+    m.ok({ type: "set_element_placement", elementId: "ifc-stair", placement: line({ x: 0, y: 3000 }, { x: 6440, y: 3000 }) });
+    const moved = asStair(element(m.head, "ifc-stair"));
+    expect(moved).toMatchObject({ start: { x: 0, y: 3000 }, widthMm: 1100, risers: 24 });
+    expect(moved && stairGeometry(moved, m.head.elements)?.risers).toBe(24);
+
+    const outline = [{ x: 1000, y: 0 }, { x: 6000, y: 0 }, { x: 6000, y: 4000 }, { x: 1000, y: 4000 }];
+    m.ok({ type: "set_element_placement", elementId: "ifc-roof", placement: { kind: "area", levelId: "L2", outline, offsetMm: 0, vertical: "bottom" } });
+    expect(asRoof(element(m.head, "ifc-roof"))).toMatchObject({ outline, thicknessMm: 300, baseOffsetMm: 1500 });
+    for (const id of ["ifc-stair", "ifc-roof"]) expect(element(m.head, id)).toMatchObject({ provenance: stamp.provenance });
   });
 });

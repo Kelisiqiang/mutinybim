@@ -365,7 +365,8 @@ type PlacementInput = z.infer<typeof geometricPlacementSchema>;
  * a new one. The record keeps its id; nothing that refers to it has to change. Null when `el` is not such a kind.
  */
 function replacedAddOnRecord(el: BimElement, p: PlacementInput, heightMm: number | undefined, elements: Readonly<Record<string, BimElement>>): BimElement | null {
-  const face = kindRowOf(el.kind)?.create;
+  const row = kindRowOf(el.kind);
+  const face = row?.create;
   if (!face || isCoreElement(el) || isClassifiedElement(el)) return null;
   const what = el.kind.replace(/^[a-z0-9_]+\./, "").replace(/_/g, " ");
   if (p.kind === "path" || !face.placements.includes(p.kind)) {
@@ -398,7 +399,14 @@ function replacedAddOnRecord(el: BimElement, p: PlacementInput, heightMm: number
   // A move is not a new element: its group and phases stay (`stampNewElements` only stamps new ids).
   const organization = { groupId: el.groupId, phaseCreated: el.phaseCreated, phaseDemolished: el.phaseDemolished };
   const kept = Object.fromEntries(Object.entries(organization).filter(([, v]) => v !== undefined));
-  return { ...made, ...kept, id: el.id, version: el.version, authoredRev: el.authoredRev };
+  // `make` only sees the record's values, and a record can keep settings outside them (an IFC import stores a base offset
+  // or a riser count as fields). No generic map leads from such a field back to a creation value, so each stored field the
+  // kind's shape names, other than its level and plan points, stays as it was; so does every field `make` does not write
+  // (where it came from, its class).
+  const stored = el as unknown as Readonly<Record<string, unknown>>;
+  const placing = (f: { readonly name: string; readonly form: string }): boolean => f.name === "levelId" || f.form === "point" || f.form === "points";
+  const settings = Object.fromEntries((row?.shape?.fields ?? []).filter((f) => !placing(f) && stored[f.name] !== undefined).map((f) => [f.name, stored[f.name]]));
+  return { ...el, ...made, ...settings, ...kept, id: el.id, version: el.version, authoredRev: el.authoredRev } as BimElement;
 }
 
 /** The command's placement with its level ids as element ids. */
