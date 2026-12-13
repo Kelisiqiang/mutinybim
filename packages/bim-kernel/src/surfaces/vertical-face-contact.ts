@@ -31,6 +31,9 @@ interface Patch {
 
 const AREA_EPS = 1e-5; // mm², numerical noise only. The vertical tolerance never grows a footprint.
 const COORD_EPS = 1e-3; // mm, the precision model coordinates are stored at (`round` in ../geometry).
+// The two members are stored separately. Rounding moves each up to COORD_EPS/√2
+// off a shared line, so edges drawn on that line can lie √2 × COORD_EPS apart.
+const ROUNDING_EPS = 2 * COORD_EPS;
 function signedArea(poly: Polygon): number {
   const origin = poly[0];
   return origin ? signedPolygonArea(poly.map(p => ({ x: p.x - origin.x, y: p.y - origin.y }))) : 0;
@@ -192,7 +195,7 @@ export function measureVerticalFaceContact(model: ModelState, lower: BimElement,
     // can reach far inside the head despite having less area than a thin strip.
     // Keep the original intersection vertices for all height measurements.
     if (covered > AREA_EPS && missing > AREA_EPS) {
-      const inner = clipPolygonToConvex(head.outline, head.outline, COORD_EPS);
+      const inner = clipPolygonToConvex(head.outline, head.outline, ROUNDING_EPS);
       const innerArea = area(inner);
       if (innerArea > AREA_EPS) {
         covered = faces.reduce((sum, face) => sum + area(clipPolygonToConvex(inner, face.outline)), 0);
@@ -207,7 +210,7 @@ export function measureVerticalFaceContact(model: ModelState, lower: BimElement,
     if (missing > AREA_EPS) {
       full = false;
       if (!uncoveredPoint) {
-        const point = head.outline.find(p => !faces.some(face => pointInPolygon(p, face.outline, COORD_EPS)))
+        const point = head.outline.find(p => !faces.some(face => pointInPolygon(p, face.outline, ROUNDING_EPS)))
           ?? interiorGap(head.outline, patches);
         if (point) {
           const top = head.elevation(point);

@@ -15,11 +15,11 @@ const config = { types: ["junctions"], toleranceIn: 2 / 25.4 } as const;
 const inspect = (model: ModelState) => evaluateClashes(model, config);
 const measure = (m: ModelState) => measureVerticalFaceContact(m, m.elements.post!, m.elements.rafter!)!;
 
-function post(rotationDeg = 0, widthMm = 80, depthMm = 120) {
+function post(rotationDeg = 0, widthMm = 80, depthMm = 120, position = { x: 0, y: 0 }) {
   const m = twoLevels();
   m.ok({ type: "set_model_unit_system", unitSystem: "metric", expected: "imperial" });
   m.ok({ type: "create_element", kind: "column", elementId: "post", levelId: "L1",
-    placement: { kind: "point", position: { x: 0, y: 0 }, rotationDeg }, size: { widthMm, depthMm, heightMm: 1000 } });
+    placement: { kind: "point", position, rotationDeg }, size: { widthMm, depthMm, heightMm: 1000 } });
   return m;
 }
 
@@ -114,6 +114,22 @@ describe("explicit column head contact (#984)", () => {
     const beside = beam(120);
     expect(measure(beside)).toMatchObject({ coverage: "none", low: null, high: null });
     expect(inspect(beside).map(f => f.message)).toEqual([expect.stringMatching(/does not cover/)]);
+  });
+
+  it.each([
+    ["full", { x: 1184.522, y: -1030.755 }, { x: -441.469, y: -1969.52 }, { x: 3022.633, y: 30.48 }],
+    ["none", { x: 1520.237, y: 1923.01 }, { x: -898.714, y: 664.991 }, { x: 2565.388, y: 2664.991 }],
+  ] as const)("reads coverage %s when the post and the beam are each rounded off one 30 degree line", (coverage, position, start, end) => {
+    // The beam runs along the post's 120 mm face, at an off-grid point and off its midpoint.
+    // Stored to 0.001 mm each, the edges meant to coincide lie more than 0.001 mm apart.
+    const m = post(30, 80, 120, position);
+    const line = { kind: "line", start, end };
+    m.ok({ type: "create_element", kind: "beam", elementId: "rafter", levelId: "L2", placement: line, size: { widthMm: 120, depthMm: 300 } });
+    m.ok({ type: "set_element_placement", elementId: "rafter", placement: { ...line, levelId: "L2",
+      startOffsetMm: -3000, endOffsetMm: -3000, lateral: "center", vertical: "bottom" } });
+    m.ok(mark);
+    expect(measure(m.head).coverage).toBe(coverage);
+    expect(inspect(m.head).map(f => f.subject)).toEqual(coverage === "full" ? [] : ["joint/coverage"]);
   });
 
   it.each(["missing", "covered"])("keeps a small %s triangle at a column corner", side => {
