@@ -18,7 +18,8 @@ import { danglingReferences, entityCounts, exportIfc, readStep, type StepToken }
 import { fieldText, lengthText, runNeighbours, type BimElement, type ModelState } from "@permitzip/bim-kernel";
 import { evaluateClashReport, KIT_EXAMPLES, KIT_EXAMPLE_SOURCES, sliceModel, type ClashReport } from "@permitzip/bim-script";
 import { OPT_IN_EXAMPLE_SOURCES } from "../../bim-script/src/examples.generated";
-import { runExample, type ExampleRun } from "../src/examples";
+import { createShowcaseDemoModel } from "@permitzip/bim-first-party/seed";
+import { runExample, runScriptThroughCoreTools, type ExampleRun } from "../src/examples";
 
 const REPO_ROOT = resolve(__dirname, "../../..");
 const DIR = resolve(__dirname, "../../bim-script/examples");
@@ -56,6 +57,21 @@ describe("examples: every showcase script runs through the core tools", () => {
     const { model: m } = await runExample(KIT_EXAMPLE_SOURCES[name] ?? "", { repoRoot: REPO_ROOT, modelId: name, start: "starter" });
     const named = ofKind(m, "level").filter((l) => field<string>(l, "name") === "Level 1");
     expect(named.map((l) => l.id)).toEqual(["level-1"]);
+  }, 120_000);
+
+  // S-301's basis note sends a person here: the read gives the Beam Schedule's typed frame its sections and E.
+  it("structural-load-path with showcase reads the Showcase frame on S-301 and changes nothing", async () => {
+    const start = createShowcaseDemoModel("showcase-demo");
+    const run = await runScriptThroughCoreTools(start, KIT_EXAMPLE_SOURCES["structural-load-path"] ?? "", { repoRoot: REPO_ROOT, apply: false, acceptReports: true, values: { showcase: true } });
+    expect(run.preview?.status).toBe("reported");
+    expect(run.model.revision).toBe(start.revision);
+    const report = run.preview?.report as { label: string; value: unknown }[];
+    const beams = report.find((r) => r.label === "Beam reactions (kips)")?.value as { beam: string; start: number; maxDeflectionIn: number | null }[];
+    const g2b4 = beams.find((b) => b.beam === "G2-B4");
+    expect(g2b4?.start).toBeGreaterThan(0);
+    expect(g2b4?.maxDeflectionIn).toBeGreaterThan(0);
+    expect(beams.filter((b) => (b.maxDeflectionIn ?? 0) > 0).length).toBeGreaterThanOrEqual(12);
+    expect((report.find((r) => r.label === "Footing loads (kips)")?.value as unknown[]).length).toBeGreaterThan(0);
   }, 120_000);
 
   it("undo-delete-keeps-phase inspects the untouched Showcase fixture without saving", async () => {
