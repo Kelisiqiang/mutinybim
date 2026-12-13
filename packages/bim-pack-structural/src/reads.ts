@@ -15,8 +15,12 @@ import { structuralLoadPath } from "./load-path";
 
 export const LOAD_PATH_READ_ID = "struct.load_path";
 
-/** The kinds the load path walk reads: levels, members, decks, footings (components) and equipment (parts). */
-export const LOAD_PATH_READ_KINDS = ["level", "beam", "column", "slab", "component", "part"] as const;
+/**
+ * The kinds the load path walk reads: levels, members, decks, footings (components), equipment (parts) and the
+ * types members take their section, E and weight from (`part_type`, `element_type`). The same kinds the beam,
+ * column and footing fields depend on (`READS_FRAME` in fields.ts).
+ */
+export const LOAD_PATH_READ_KINDS = ["level", "beam", "column", "slab", "component", "part", "part_type", "element_type"] as const;
 
 const LOAD_PATH_INPUT = z.strictObject({});
 
@@ -32,7 +36,7 @@ export const STRUCTURAL_READS: readonly PackReadDef[] = [
       const missing = scope ? LOAD_PATH_READ_KINDS.filter((kind) => !scope.holdsAll(kind)) : [];
       if (missing.length > 0) {
         return refuse(
-          `the load path adds up every beam, column, deck, footing and piece of equipment, and this script's reads don't bring every ${missing.join(", ")}. Add ${missing.map((k) => `"${k}"`).join(", ")} to reads.kinds (or read all).`,
+          `the load path adds up every beam, column, deck, footing and piece of equipment, with the types they take their section and weight from, and this script's reads don't bring every ${missing.join(", ")}. Add ${missing.map((k) => `"${k}"`).join(", ")} to reads.kinds (or read all).`,
         );
       }
       return structuralLoadPath(model);

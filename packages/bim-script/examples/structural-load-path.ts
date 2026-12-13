@@ -31,8 +31,9 @@ const kips = (n: number) => Math.round((n / 4448.2216) * 100) / 100;
 
 export default defineScript({
   kind: "layout",
-  // The load path reads every level, member, deck, footing (a component) and equipment part.
-  reads: { levels: true, kinds: ["level", "beam", "column", "slab", "component", "part"] },
+  // The load path reads every level, member, deck, footing (a component) and equipment part, and the types
+  // (element_type, part_type) members take their section, E and weight from.
+  reads: { levels: true, kinds: ["level", "beam", "column", "slab", "component", "part", "part_type", "element_type"] },
   parameters: {},
   run(ctx) {
     const ground = building.level(ctx, { name: "Level 1", elevation: ft(0) });

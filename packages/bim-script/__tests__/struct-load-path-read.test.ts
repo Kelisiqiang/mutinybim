@@ -8,14 +8,16 @@
  * Synthetic two-beam frame (no client data): two W16x26 beams span 20 ft on lines y = 0 and y = 14 ft, on four
  * W10x33 columns on 5 ft pad footings, carrying a 14 × 20 ft office floor deck that spans between them.
  */
-import { DEFAULT_SETTINGS, ELEMENTS_CREATE_FEATURE, WALLS_TOP_CONSTRAINT_FEATURE, executeCommand, withUpgradePolicy, type ModelState, type Revision } from "@permitzip/bim-kernel";
+import { DEFAULT_SETTINGS, ELEMENTS_CREATE_FEATURE, WALLS_TOP_CONSTRAINT_FEATURE, executeCommand, withUpgradePolicy, type BimElement, type ModelState, type Revision } from "@permitzip/bim-kernel";
 import { installFirstPartyAddOns } from "@permitzip/bim-first-party";
 import { structuralLoadPath, type LoadPathResult } from "@permitzip/bim-pack-structural";
 import { SERVER_FEATURES } from "@permitzip/bim-sync";
 import { building, defineScript, runScript, sliceModel, units, type ScriptOutput } from "../src";
 
 const FEATURES = [ELEMENTS_CREATE_FEATURE, WALLS_TOP_CONSTRAINT_FEATURE];
-const KINDS = ["level", "beam", "column", "slab", "component", "part"];
+/** Every kind the load path walk reads (the fields' READS_FRAME). */
+const KINDS = ["level", "beam", "column", "slab", "component", "part", "part_type", "element_type"];
+const UNTYPED = KINDS.filter((k) => k !== "part_type" && k !== "element_type");
 
 async function twoBeamFrame(): Promise<ModelState> {
   const empty: ModelState = { modelId: "two-beam-frame", revision: 0 as Revision, elements: {}, connections: [], settings: DEFAULT_SETTINGS };
@@ -70,6 +72,29 @@ async function twoBeamFrame(): Promise<ModelState> {
   return model;
 }
 
+/** The same frame with its sections and E on element types, not on the members (as the Showcase draws its frame). */
+async function typedFrame(): Promise<ModelState> {
+  const model = await twoBeamFrame();
+  const elements = { ...model.elements } as Record<string, BimElement>;
+  const types = {
+    beam: { id: "type-bm-w16x26", name: "Steel Beam - W16x26 (ASTM A992)", values: { "struct.section": "W16x26", "struct.elastic_modulus": 29000 } },
+    column: { id: "type-col-w10x33", name: "Steel Column - W10x33 (ASTM A992)", values: { "struct.section": "W10x33" } },
+  };
+  for (const [kind, t] of Object.entries(types)) {
+    elements[t.id] = { id: t.id, kind: "element_type", name: t.name, forKinds: [kind], values: t.values } as unknown as BimElement;
+  }
+  for (const el of Object.values(model.elements)) {
+    if (el.kind !== "beam" && el.kind !== "column") continue;
+    const own = { ...(el.values ?? {}) };
+    delete own["struct.section"];
+    delete own["struct.elastic_modulus"];
+    const type = types[el.kind];
+    // A beam drawn with a type is named for the type (create_element), not for its section.
+    elements[el.id] = { ...el, typeId: type.id, values: own, ...(el.kind === "beam" ? { sectionName: type.name } : {}) } as BimElement;
+  }
+  return { ...model, elements };
+}
+
 async function readLoadPath(model: ModelState, reads: Record<string, unknown>): Promise<ScriptOutput> {
   const script = defineScript({
     kind: "check",
@@ -110,10 +135,26 @@ describe("struct.load_path: the load path read from a script (#79)", () => {
     expect(JSON.parse(JSON.stringify(lp))).toEqual(JSON.parse(JSON.stringify(structuralLoadPath(model))));
   });
 
+  // Codex P1 on #1030: a frame whose section and E come from its element types (as the Showcase draws them). The
+  // walk reads the types, so the read asks for them like the fields do: without them the beams would lose their
+  // self-weight and deflection and the columns their section, with no warning.
+  it("reads a frame whose section and E come from its types, as the fields compute them", async () => {
+    const typed = await typedFrame();
+    const whole = structuralLoadPath(typed);
+    expect(whole.beams.every((b) => b.maxDeflection !== undefined && b.maxDeflection > 0)).toBe(true);
+    const out = await readLoadPath(typed, { kinds: KINDS });
+    const lp = reported(out);
+    expect(lp).toBeDefined();
+    expect(lp!.beams.map((b) => b.maxDeflection)).toEqual(whole.beams.map((b) => b.maxDeflection));
+    expect(JSON.parse(JSON.stringify(lp))).toEqual(JSON.parse(JSON.stringify(whole)));
+    // Reads that leave the types out are refused, not answered with untyped members.
+    await expect(readLoadPath(typed, { kinds: UNTYPED })).rejects.toThrow('Add "part_type", "element_type" to reads.kinds (or read all).');
+  });
+
   it("refuses, in words, when the script's reads don't bring every kind the walk adds up", async () => {
     const refused = readLoadPath(model, { kinds: ["beam"], levels: true });
     await expect(refused).rejects.toThrow(/the load path adds up every beam/);
-    await expect(refused).rejects.toThrow('Add "column", "slab", "component", "part" to reads.kinds (or read all).');
+    await expect(refused).rejects.toThrow('Add "column", "slab", "component", "part", "part_type", "element_type" to reads.kinds (or read all).');
   });
 
   it("refuses an input it doesn't take", async () => {
