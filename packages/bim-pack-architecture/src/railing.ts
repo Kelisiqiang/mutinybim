@@ -379,7 +379,7 @@ function carriedPath(path: readonly Vec2[], start: Vec2, end: Vec2): { readonly 
   if (segmentLength(first, start) <= 1 && segmentLength(last, end) <= 1) return { points: path, moved: false };
   const was = segmentLength(first, last);
   if (Math.abs(was - segmentLength(start, end)) > 1) {
-    return { refused: `A railing drawn through several points moves as a whole: give a start and end ${Math.round(was)} mm apart, as its ends are now, or draw it again` };
+    return { refused: "A railing drawn through several points moves as a whole: give a start and end as far apart as its ends are now, or draw it again" };
   }
   const turn = Math.atan2(end.y - start.y, end.x - start.x) - Math.atan2(last.y - first.y, last.x - first.x);
   const [c, s] = [Math.cos(turn), Math.sin(turn)];

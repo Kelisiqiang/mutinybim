@@ -103,7 +103,7 @@ describe("set_element_placement on an add-on kind", () => {
     expect(pathOf()).toEqual([{ x: 0, y: 0 }, { x: 1000, y: 0 }, { x: 1000, y: 3000 }, { x: 0, y: 3000 }]);
 
     expect(m.refused({ type: "set_element_placement", elementId: "rail-1", placement: line({ x: 0, y: 0 }, { x: 0, y: 5000 }) })).toBe(
-      "A railing drawn through several points moves as a whole: give a start and end 3000 mm apart, as its ends are now, or draw it again",
+      "A railing drawn through several points moves as a whole: give a start and end as far apart as its ends are now, or draw it again",
     );
     expect(pathOf()[3]).toEqual({ x: 0, y: 3000 });
   });
