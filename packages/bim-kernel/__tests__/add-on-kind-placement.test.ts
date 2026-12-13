@@ -80,4 +80,13 @@ describe("set_element_placement on an add-on kind", () => {
     expect(asRoof(element(m.head, "ifc-roof"))).toMatchObject({ outline, thicknessMm: 300, baseOffsetMm: 1500 });
     for (const id of ["ifc-stair", "ifc-roof"]) expect(element(m.head, id)).toMatchObject({ provenance: stamp.provenance });
   });
+  it("refuses a level that isn't one before the add-on draws anything", () => {
+    const m = twoLevels();
+    const outline = [{ x: 0, y: 0 }, { x: 5000, y: 0 }, { x: 5000, y: 4000 }, { x: 0, y: 4000 }];
+    m.ok({ type: "create_element", elementId: "roof-1", kind: "architecture.roof", levelId: "L2", placement: { kind: "area", outline } });
+    const area = (levelId: string) => ({ type: "set_element_placement", elementId: "roof-1", placement: { kind: "area", levelId, outline, offsetMm: 0, vertical: "bottom" } });
+    expect(m.refused(area("L9"))).toBe("A roof can't be placed on L9: it isn't a level in this model");
+    expect(m.refused(area("roof-1"))).toBe("A roof can't be placed on roof-1: it isn't a level in this model");
+    expect(element(m.head, "roof-1")).toMatchObject({ levelId: "L2" });
+  });
 });

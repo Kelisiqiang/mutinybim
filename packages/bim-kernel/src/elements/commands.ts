@@ -364,7 +364,7 @@ type PlacementInput = z.infer<typeof geometricPlacementSchema>;
  * placement and the record's values, size, type and label, so the add-on's rules check the move exactly as they check
  * a new one. The record keeps its id; nothing that refers to it has to change. Null when `el` is not such a kind.
  */
-function replacedAddOnRecord(el: BimElement, p: PlacementInput, heightMm: number | undefined, elements: Readonly<Record<string, BimElement>>): BimElement | null {
+function replacedAddOnRecord(reader: TrackedReader, el: BimElement, p: PlacementInput, heightMm: number | undefined): BimElement | null {
   const row = kindRowOf(el.kind);
   const face = row?.create;
   if (!face || isCoreElement(el) || isClassifiedElement(el)) return null;
@@ -378,6 +378,8 @@ function replacedAddOnRecord(el: BimElement, p: PlacementInput, heightMm: number
     (p.kind === "point" && (p.offsetMm !== 0 || p.topLevelId !== undefined)) ||
     (p.kind === "area" && (p.offsetMm !== 0 || p.slope !== undefined));
   if (offAxis) refuse("invalid_value", `A ${what}'s height, offsets and slope are set by the add-on that defines it; give only its level and plan points here`, [el.id]);
+  // As `checkPlacement` does for core kinds: an add-on may fall back to the id it was given, so check it is a level first.
+  if (reader.find(asElementId(p.levelId))?.kind !== "level") refuse("element_not_found", `A ${what} can't be placed on ${p.levelId}: it isn't a level in this model`, [el.id]);
   const rec = el as BimElement & { readonly values?: Readonly<Record<string, number | string | boolean>>; readonly typeId?: string; readonly label?: string; readonly widthMm?: unknown; readonly thicknessMm?: unknown; readonly heightMm?: unknown; readonly depthMm?: unknown };
   const sizeOf = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) && v > 0 ? v : undefined);
   const size = { widthMm: sizeOf(rec.widthMm), thicknessMm: sizeOf(rec.thicknessMm), heightMm: sizeOf(rec.heightMm), depthMm: sizeOf(rec.depthMm) };
@@ -392,7 +394,7 @@ function replacedAddOnRecord(el: BimElement, p: PlacementInput, heightMm: number
       ...(Object.keys(given).length > 0 ? { size: given } : {}),
       ...(typeof rec.label === "string" ? { label: rec.label } : {}),
     },
-    elements,
+    reader.model.elements,
   );
   if ("refused" in made) refuse("invalid_value", made.refused, [el.id]);
   if (made.kind !== el.kind) refuse("invalid_value", `The add-on that defines ${what}s made a ${made.kind.replace(/_/g, " ")} instead; nothing was moved`, [el.id]);
@@ -939,7 +941,7 @@ export function executeElementCommand(model: ModelState, command: ElementCommand
       case "set_element_placement": {
         const raw = reader.get(asElementId(command.elementId));
         if (command.placement !== null && !isCoreElement(raw)) {
-          const moved = replacedAddOnRecord(raw, command.placement, command.heightMm, model.elements);
+          const moved = replacedAddOnRecord(reader, raw, command.placement, command.heightMm);
           if (moved) {
             write(raw as never, moved as never);
             summary = `Placed ${command.elementId} again`;
