@@ -103,6 +103,27 @@ describe("walk mode teleportCamera (#903)", () => {
     expect(events).toEqual([true, false]);
   });
 
+  it("keeps walking after a teleport when a menu handles Escape, then exits on the next Escape", () => {
+    const { viewer, controls, gameWalk } = viewerRig(makeFloorMesh(20, 20, 0, 0, 0));
+    viewer.setGameWalk(true);
+    viewer.teleportCamera(3000, 2000, 1650);
+
+    const escape = () =>
+      new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true, cancelable: true });
+    document.addEventListener("keydown", (e) => e.preventDefault(), { once: true });
+    document.body.dispatchEvent(escape());
+    expect(viewer.gameWalking()).toBe(true);
+    expect(gameWalk.isActive()).toBe(true);
+    expect(controls.enabled).toBe(false);
+
+    const next = escape();
+    document.body.dispatchEvent(next);
+    expect(next.defaultPrevented).toBe(true);
+    expect(viewer.gameWalking()).toBe(false);
+    expect(gameWalk.isActive()).toBe(false);
+    expect(controls.enabled).toBe(true);
+  });
+
   it("snaps an in-flight teleportCamera to its destination when walk starts mid-flight", () => {
     // Floor only covers the destination room around scene (3, 0, -2), NOT the mid-flight path from (20, 15, 20)
     const floor = makeFloorMesh(4, 4, 3, 0, -2);

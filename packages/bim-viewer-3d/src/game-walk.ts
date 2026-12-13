@@ -774,6 +774,7 @@ export class GameWalkController {
         if (isEditableTarget(e.target)) return;
 
         if (e.code === "Escape") {
+          if (e.defaultPrevented) return;
           e.preventDefault();
           this.stop();
           return;
