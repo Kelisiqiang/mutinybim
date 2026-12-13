@@ -47,10 +47,21 @@ export interface ReadShapeOptions {
    * (`ImportTopCut`, see `top-cuts.ts`). For walls: a wall's body profile keeps a top that isn't level.
    */
   readonly topCuts?: boolean;
+  /**
+   * Read an outline with arcs in it (an IfcCompositeCurve of polylines and arcs of circles) as straight segments within
+   * `ARC_OUTLINE_MM` of each arc, and a circle profile the same way. For spaces only: a room's outline may follow an arc
+   * so; a ceiling, wall or slab keeps refusing a curved outline.
+   */
+  readonly arcOutlines?: boolean;
 }
 
 /** A footprint corner may stand this far outside its bounding box, mm. */
 const FOOTPRINT_IN_BOX_MM = 1;
+
+/** An arc read with `arcOutlines` is drawn as straight segments that stray from it by no more than this, mm. */
+export const ARC_OUTLINE_MM = 1;
+/** Segment ends in a composite curve meet to this, mm. */
+const CURVE_JOIN_MM = 1;
 
 /** Corners at the same height, or on the same upright face, to this, mm. */
 const MESH_PRISM_MM = 0.5;
@@ -120,6 +131,8 @@ export class GeometryReader {
   constructor(
     private readonly file: StepFile,
     private readonly scale: number,
+    /** Radians per one of the file's plane-angle unit (an arc's trim parameters are in it). */
+    private readonly angleScale: number = 1,
   ) {}
 
   entity(t: StepToken | undefined): ReadEntity | null {
@@ -331,7 +344,7 @@ export class GeometryReader {
         const local = compose(frame, this.axis2(e.args[1]));
         const dir = this.direction(e.args[2], { x: 0, y: 0, z: 1 });
         const length = (this.num(e.args[3]) ?? 0) * this.scale;
-        const profile = this.profile(e.args[0]);
+        const profile = this.profile(e.args[0], opts.arcOutlines === true);
         if (!profile) {
           out.unread ??= "a section that couldn't be read";
           return;
@@ -832,7 +845,7 @@ export class GeometryReader {
    * outlines cut through it, when every one was read. `outerBound`: the points are only the profile's outer bound (a
    * hollow section, a rounded rectangle, a rolled shape as its box).
    */
-  profile(t: StepToken | undefined): { points: { x: number; y: number }[]; rectangle?: { x: number; y: number }; circle?: { cx: number; cy: number; r: number }; holes?: { x: number; y: number }[][]; outerBound?: true; unread?: string } | null {
+  profile(t: StepToken | undefined, arcs = false): { points: { x: number; y: number }[]; rectangle?: { x: number; y: number }; circle?: { cx: number; cy: number; r: number }; holes?: { x: number; y: number }[][]; outerBound?: true; unread?: string } | null {
     const e = this.entity(t);
     if (!e) return null;
     const pos = this.axis2(e.args[2]);
@@ -864,18 +877,19 @@ export class GeometryReader {
       case "IFCCIRCLEHOLLOWPROFILEDEF": {
         const r = (this.num(e.args[3]) ?? 0) * this.scale;
         if (!(r > 0)) return null;
-        const points = Array.from({ length: 16 }, (_, i) => at(r * Math.cos((i * Math.PI) / 8), r * Math.sin((i * Math.PI) / 8)));
+        const n = arcs ? arcSteps(r, 2 * Math.PI) : 16;
+        const points = Array.from({ length: n }, (_, i) => at(r * Math.cos((i * 2 * Math.PI) / n), r * Math.sin((i * 2 * Math.PI) / n)));
         const c = at(0, 0);
         return { points, circle: { cx: c.x, cy: c.y, r }, ...(e.type === "IFCCIRCLEHOLLOWPROFILEDEF" ? { outerBound: true as const } : {}) };
       }
       case "IFCARBITRARYCLOSEDPROFILEDEF":
       case "IFCARBITRARYPROFILEDEFWITHVOIDS": {
         const curve = this.entity(e.args[2]);
-        const points = this.curvePoints(curve);
+        const points = this.curvePoints(curve, arcs);
         if (!points) return { points: [], unread: this.curveProblem(curve) };
         if (e.type !== "IFCARBITRARYPROFILEDEFWITHVOIDS") return { points };
         // Every hole read: they go with the outline. One that has arcs or isn't a closed line: the outline alone, and the reason.
-        const inner = e.args[3]?.kind === "list" ? e.args[3].items.map((item) => this.curvePoints(this.entity(item))) : [];
+        const inner = e.args[3]?.kind === "list" ? e.args[3].items.map((item) => this.curvePoints(this.entity(item), arcs)) : [];
         const holes = inner.filter((hole): hole is { x: number; y: number }[] => hole !== null);
         return holes.length === inner.length ? { points, holes } : { points, unread: OUTLINE_WITH_HOLES };
       }
@@ -886,10 +900,12 @@ export class GeometryReader {
 
   /**
    * A straight-edged closed curve's points (2D), in the order the curve runs through them, or null when it has arcs
-   * or isn't one this reads.
+   * or isn't one this reads. With `arcs`: an IfcCompositeCurve of polylines and arcs of circles too, each arc as
+   * straight segments within `ARC_OUTLINE_MM` of it.
    */
-  curvePoints(curve: ReadEntity | null): { x: number; y: number }[] | null {
+  curvePoints(curve: ReadEntity | null, arcs = false): { x: number; y: number }[] | null {
     if (!curve) return null;
+    if (curve.type === "IFCCOMPOSITECURVE") return arcs ? this.compositePoints(curve) : null;
     if (curve.type === "IFCPOLYLINE") {
       const pts = curve.args[0]?.kind === "list" ? curve.args[0].items : [];
       const out = pts.map((p) => this.point(p)).filter((p): p is ImportPoint => p !== null).map((p) => ({ x: p.x, y: p.y }));
@@ -914,11 +930,83 @@ export class GeometryReader {
     return null;
   }
 
+  /**
+   * A closed IfcCompositeCurve of polylines and trimmed circles, as one loop of points (the closing point left off).
+   * Each segment runs as its SameSense says; each must start where the one before it ends. Null for anything else.
+   */
+  private compositePoints(curve: ReadEntity): { x: number; y: number }[] | null {
+    const segments = curve.args[0]?.kind === "list" ? curve.args[0].items : [];
+    const out: { x: number; y: number }[] = [];
+    for (const ref of segments) {
+      const segment = this.entity(ref);
+      if (segment?.type !== "IFCCOMPOSITECURVESEGMENT") return null;
+      const run = this.segmentPoints(this.entity(segment.args[2]));
+      if (!run || run.length < 2) return null;
+      if (segment.args[1]?.kind === "enum" && segment.args[1].value === "F") run.reverse();
+      const last = out[out.length - 1];
+      const first = run[0] as { x: number; y: number };
+      if (last && Math.hypot(first.x - last.x, first.y - last.y) > CURVE_JOIN_MM) return null;
+      out.push(...(last ? run.slice(1) : run));
+    }
+    const start = out[0];
+    const end = out[out.length - 1];
+    if (!start || !end || out.length < 4 || Math.hypot(start.x - end.x, start.y - end.y) > CURVE_JOIN_MM) return null;
+    out.pop();
+    return out;
+  }
+
+  /** One composite-curve segment's points in its own direction: a polyline's, or a trimmed circle's as straight segments. */
+  private segmentPoints(e: ReadEntity | null): { x: number; y: number }[] | null {
+    if (e?.type === "IFCPOLYLINE") {
+      const pts = e.args[0]?.kind === "list" ? e.args[0].items : [];
+      const out = pts.map((p) => this.point(p));
+      return out.every((p): p is ImportPoint => p !== null) ? out.map((p) => ({ x: p.x, y: p.y })) : null;
+    }
+    if (e?.type !== "IFCTRIMMEDCURVE") return null;
+    const circle = this.entity(e.args[0]);
+    if (circle?.type !== "IFCCIRCLE") return null;
+    const frame = this.axis2(circle.args[0]);
+    // A circle in a plane turned over (its axis pointing down) runs the other way round in plan.
+    if (Math.abs(frame.z.z) < 1 - 1e-9) return null;
+    const turn = frame.z.z > 0 ? 1 : -1;
+    const r = (this.num(circle.args[1]) ?? 0) * this.scale;
+    if (!(r > 0)) return null;
+    const base = Math.atan2(frame.x.y, frame.x.x);
+    const master = e.args[4]?.kind === "enum" ? e.args[4].value : null;
+    const angle = (trim: StepToken | undefined): number | null => {
+      const items = trim?.kind === "list" ? trim.items : [];
+      const param = items.find((i) => i.kind === "typed" && i.type === "IFCPARAMETERVALUE");
+      const point = items.map((i) => this.point(i)).find((p): p is ImportPoint => p !== null);
+      const byPoint = point ? Math.atan2(point.y - frame.o.y, point.x - frame.o.x) : null;
+      const byParam = param ? base + turn * (this.num(param) ?? 0) * this.angleScale : null;
+      return master === "CARTESIAN" ? (byPoint ?? byParam) : (byParam ?? byPoint);
+    };
+    const a1 = angle(e.args[1]);
+    const a2 = angle(e.args[2]);
+    if (a1 === null || a2 === null) return null;
+    // SenseAgreement: from the first trim to the second the way the circle runs (anticlockwise in its own plane), or back.
+    const ccw = (e.args[3]?.kind === "enum" && e.args[3].value === "F" ? -1 : 1) * turn > 0;
+    const twoPi = 2 * Math.PI;
+    let sweep = ccw ? (((a2 - a1) % twoPi) + twoPi) % twoPi : -((((a1 - a2) % twoPi) + twoPi) % twoPi);
+    if (Math.abs(sweep) < 1e-9) sweep = ccw ? twoPi : -twoPi;
+    const n = arcSteps(r, Math.abs(sweep));
+    return Array.from({ length: n + 1 }, (_, i) => {
+      const a = a1 + (sweep * i) / n;
+      return { x: frame.o.x + r * Math.cos(a), y: frame.o.y + r * Math.sin(a) };
+    });
+  }
+
   /** Why `curvePoints` read nothing of an outline, in a report's words. */
   private curveProblem(curve: ReadEntity | null): string {
     const segments = curve?.type === "IFCINDEXEDPOLYCURVE" && curve.args[1]?.kind === "list" ? curve.args[1].items : null;
     return segments && !hasArcs(segments) ? "an outline whose segments don't join up" : "a curved outline";
   }
+}
+
+/** How many straight segments draw an arc of radius `r` (mm) through `sweep` radians within `ARC_OUTLINE_MM` of it. */
+function arcSteps(r: number, sweep: number): number {
+  const half = r > ARC_OUTLINE_MM ? Math.acos(1 - ARC_OUTLINE_MM / r) : Math.PI / 2;
+  return Math.max(Math.ceil(sweep / (2 * half)), Math.ceil(sweep / (Math.PI / 2)), 1);
 }
 
 function hasArcs(segments: readonly StepToken[] | null): boolean {
