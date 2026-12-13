@@ -121,3 +121,48 @@ test("requires both the selected artifact and the complete unchanged model when 
     expect(run(before, undefined)?.verdict).toBe("unchecked");
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
+
+test("a replacement request set rechecks an artifact without answering the original artifact check", async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "mutinybench-artifact-recheck-"));
+  const release = path.join(dir, "mutinybim-files", "release");
+  const sheets = { from: "mutinybim-files", path: "release/sheets.pdf", format: "pdf" } as const;
+  const original = { id: "OUT-02", model: "empty", artifact_expectations: [{ ...sheets, proof: { pages: 2 } }], require_unchanged_model: true };
+  const replacement = { ...original, artifact_expectations: [{ ...sheets, proof: { pages: 1 } }], require_unchanged_model: false };
+  const before = fingerprintModel({ revision: 1, elements: {}, settings: { name: "original" } });
+  const edited = fingerprintModel({ revision: 1, elements: {}, settings: { name: "edited" } });
+  try {
+    mkdirSync(release, { recursive: true });
+    const pdf = await PDFDocument.create(); pdf.addPage();
+    writeFileSync(path.join(release, "sheets.pdf"), await pdf.save());
+    const captured = await collectArtifacts(dir, artifactExpectations(original.artifact_expectations));
+    const run = (after: typeof before, requests: Record<string, unknown>[] | null, trace = true) => {
+      writeFileSync(path.join(dir, "summary.json"), JSON.stringify({
+        run_id: "artifact-recheck", request_id: original.id, rep: 1, request: original, attribution: "agent", reply: { text: "" }, artifacts: captured,
+        model: { before_fp: before.model_fp, after_fp: after.model_fp, diff: diffFingerprints(before, after) },
+      }));
+      writeFileSync(path.join(dir, "trace.jsonl"), trace
+        ? `${JSON.stringify({ type: "run_start", request: original, required_checks: ["artifacts[0]", "model.unchanged"] })}\n` : "");
+      return checkRun(dir, dir, { requests, requestsLabel: "reworded set" });
+    };
+    const status = (result: ReturnType<typeof run>, id: string) => result?.items.find((item) => item.id === id)?.status;
+
+    const rechecked = run(before, [replacement]);
+    expect(status(rechecked, "artifacts[0]")).toBe("fail");
+    expect(rechecked?.verdict).toBe("fail");
+    expect(rechecked?.recheck).toMatchObject({ from: "reworded set", verdict: "pass" });
+    expect(rechecked?.recheck?.items.map(({ id, status: s }) => [id, s])).toEqual([["recheck:artifacts[0]", "pass"]]);
+    expect(rechecked?.items.some((item) => item.id.startsWith("recheck:"))).toBe(false);
+
+    const fromSummary = run(before, [replacement], false);
+    expect(status(fromSummary, "artifacts[0]")).toBe("fail");
+
+    const sameRubric = run(before, [original]);
+    expect(status(sameRubric, "artifacts[0]")).toBe("fail");
+    expect(sameRubric?.recheck?.items.map(({ status: s }) => s)).toEqual(sameRubric?.items
+      .filter((item) => item.id === "artifacts[0]" || item.id === "model.unchanged").map(({ status: s }) => s));
+
+    const changed = run(edited, [replacement]);
+    expect(status(changed, "model.unchanged")).toBe("fail");
+    expect(changed?.required).toMatchObject({ missing: [], unchecked: [] });
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});

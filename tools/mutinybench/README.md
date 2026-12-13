@@ -47,6 +47,13 @@ model invariants such as “nothing else changed.” For file-only requests,
 full model fingerprint. If either model snapshot was unavailable, a valid
 file cannot turn that run into a pass.
 
+`check --requests` never changes what these two checks ask of a run. The
+file checks and `require_unchanged_model` always come from the request line
+the run was started with. If the other set's line declares its own, `check`
+runs them on the same captured bytes and writes them to `checks.json` under
+`recheck`, with ids starting `recheck:`. A recheck does not change the run's
+verdict and cannot answer the run's required checks.
+
 To try the same file request against a model-free writer and the no-op from
 the repository root on Bash:
 

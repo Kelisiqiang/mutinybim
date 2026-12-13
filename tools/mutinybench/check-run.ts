@@ -60,8 +60,33 @@ export interface CheckRunOptions {
   readonly requestsLabel: string | null;
 }
 
+/**
+ * Output-file and unchanged-model checks read with a replacement request set's lines. Kept apart from `items`:
+ * their ids start with `recheck:`, so they never answer a check the run's original request required.
+ */
+export interface Recheck {
+  readonly from: string;
+  readonly verdict: RunChecks["verdict"];
+  readonly counts: RunChecks["counts"];
+  readonly items: readonly CheckItem[];
+}
+
 /** A run's checks with how they cover the checks its request required when it started. */
-export type CheckedRun = RunChecks & { readonly required?: RequiredCoverage };
+export type CheckedRun = RunChecks & { readonly required?: RequiredCoverage; readonly recheck?: Recheck };
+
+/** `model.unchanged` when the request asks for it: the same saved revision and full model fingerprint. */
+function unchangedModelItems(request: Record<string, unknown>, summary: RunSummary): CheckItem[] {
+  if (request.require_unchanged_model !== true) return [];
+  const diff = summary.model.diff;
+  const item = { id: "model.unchanged", on: "model_diff", group: "nothing_else_changed", text: "The complete saved model and revision are unchanged." } as const;
+  const evidence = diff && summary.model.before_fp && summary.model.after_fp;
+  const changed = evidence && (diff.any_change || diff.revision[0] !== diff.revision[1] || summary.model.before_fp !== summary.model.after_fp);
+  return [{
+    ...item,
+    status: !evidence ? "unchecked" : changed ? "fail" : "pass",
+    reason: !evidence ? "The before and after models were not both captured." : changed ? "The model or its saved revision changed." : "The saved revision and the full model fingerprint match.",
+  }];
+}
 
 /**
  * The ids a run must answer: the ones saved in its trace when it started, else (a trace from before they
@@ -87,7 +112,10 @@ export function checkRun(runDir: string, requestDir: string, options: CheckRunOp
   const model = String(request.model ?? summary.request.model);
   const setup = request.setup_script ?? summary.request.setup_script;
   const baseFile = path.join(runDir, "_models", `${setup ? `${model}+setup-${summary.request_id}` : model}.model.json`);
-  const artifactItems = checkArtifacts(requestDir, artifactExpectations(request.artifact_expectations), summary.artifacts);
+  // Output files and the unchanged model count toward the run only as the run was started: a replacement
+  // line may keep `artifacts[0]` while changing what it proves, so it gets a separate recheck instead.
+  const original = (fromTrace ?? summary.request ?? {}) as Record<string, unknown>;
+  const artifactItems = checkArtifacts(requestDir, artifactExpectations(original.artifact_expectations), summary.artifacts);
   const modelItems = evaluateRun({
     request,
     base: readJson(baseFile) as never,
@@ -96,18 +124,14 @@ export function checkRun(runDir: string, requestDir: string, options: CheckRunOp
     calls: callFacts(events),
     reply: summary.reply.text,
   });
-  if (request.require_unchanged_model === true) {
-    const diff = summary.model.diff;
-    const item = { id: "model.unchanged", on: "model_diff", group: "nothing_else_changed", text: "The complete saved model and revision are unchanged." } as const;
-    const evidence = diff && summary.model.before_fp && summary.model.after_fp;
-    const changed = evidence && (diff.any_change || diff.revision[0] !== diff.revision[1] || summary.model.before_fp !== summary.model.after_fp);
-    modelItems.push({
-      ...item,
-      status: !evidence ? "unchecked" : changed ? "fail" : "pass",
-      reason: !evidence ? "The before and after models were not both captured." : changed ? "The model or its saved revision changed." : "The saved revision and the full model fingerprint match.",
-    } satisfies CheckItem);
-  }
+  modelItems.push(...unchangedModelItems(original, summary));
   const items = [...modelItems, ...artifactItems];
+  let recheck: Recheck | undefined;
+  if (fromSet && (fromSet.artifact_expectations !== undefined || fromSet.require_unchanged_model === true)) {
+    const rechecked = [...unchangedModelItems(fromSet, summary), ...checkArtifacts(requestDir, artifactExpectations(fromSet.artifact_expectations), summary.artifacts)]
+      .map((item) => ({ ...item, id: `recheck:${item.id}` }));
+    recheck = { from: options.requestsLabel ?? "request set", verdict: verdictOf(rechecked), counts: counts(rechecked), items: rechecked };
+  }
   const ordinaryVerdict = verdictOf(items);
   const requiredUnread = artifactItems.some((item) => item.status === "unchecked") ||
     modelItems.some((item) => item.status === "unchecked" && (item.id === "model.unchanged" ||
@@ -123,6 +147,7 @@ export function checkRun(runDir: string, requestDir: string, options: CheckRunOp
     counts: counts(items),
     items,
     required: requiredCoverage(requiredOf(start, fromTrace, request), items),
+    ...(recheck ? { recheck } : {}),
   };
 }
 
