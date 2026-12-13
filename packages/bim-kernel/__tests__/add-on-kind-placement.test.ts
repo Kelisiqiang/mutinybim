@@ -8,7 +8,7 @@
  * the record again through the kind's own `create.make`, so the add-on's
  * rules check the move as they check a new stair, and the id stays.
  */
-import { asRoof, asStair, stairGeometry } from "@permitzip/bim-pack-architecture";
+import { asRailing, asRoof, asStair, railingPath, stairGeometry } from "@permitzip/bim-pack-architecture";
 import type { BimElement } from "../src";
 import { element, Log, twoLevels } from "./a13a-fixtures";
 
@@ -88,5 +88,23 @@ describe("set_element_placement on an add-on kind", () => {
     expect(m.refused(area("L9"))).toBe("A roof can't be placed on L9: it isn't a level in this model");
     expect(m.refused(area("roof-1"))).toBe("A roof can't be placed on roof-1: it isn't a level in this model");
     expect(element(m.head, "roof-1")).toMatchObject({ levelId: "L2" });
+  });
+  it("moves a railing drawn through several points as a whole", () => {
+    const m = twoLevels();
+    const path = "0,0;0,-1000;3000,-1000;3000,0";
+    m.ok({ type: "create_element", elementId: "rail-1", kind: "architecture.railing", levelId: "L1", placement: { kind: "line", start: { x: 0, y: 0 }, end: { x: 3000, y: 0 } }, values: { "architecture.railing_path": path } });
+    const pathOf = () => railingPath(asRailing(element(m.head, "rail-1"))!);
+
+    m.ok({ type: "set_element_placement", elementId: "rail-1", placement: line({ x: 1000, y: 2000 }, { x: 4000, y: 2000 }) });
+    expect(pathOf()).toEqual([{ x: 1000, y: 2000 }, { x: 1000, y: 1000 }, { x: 4000, y: 1000 }, { x: 4000, y: 2000 }]);
+    expect(asRailing(element(m.head, "rail-1"))).toMatchObject({ start: { x: 1000, y: 2000 }, end: { x: 4000, y: 2000 } });
+
+    m.ok({ type: "set_element_placement", elementId: "rail-1", placement: line({ x: 0, y: 0 }, { x: 0, y: 3000 }) });
+    expect(pathOf()).toEqual([{ x: 0, y: 0 }, { x: 1000, y: 0 }, { x: 1000, y: 3000 }, { x: 0, y: 3000 }]);
+
+    expect(m.refused({ type: "set_element_placement", elementId: "rail-1", placement: line({ x: 0, y: 0 }, { x: 0, y: 5000 }) })).toBe(
+      "A railing drawn through several points moves as a whole: give a start and end 3000 mm apart, as its ends are now, or draw it again",
+    );
+    expect(pathOf()[3]).toEqual({ x: 0, y: 3000 });
   });
 });
