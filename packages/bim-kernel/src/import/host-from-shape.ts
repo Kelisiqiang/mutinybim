@@ -15,9 +15,11 @@ import type { ImportProduct } from "./types";
  * A door or window that no wall holds may stand in the cavity of a two-leaf wall, its middle in neither leaf (ArchiCAD
  * writes the outer leaf as pieces round the window and the inner leaf as one wall). It goes in the one wall on its level
  * that it stands in front of: parallel to it, its back face within `CAVITY_MM` of the wall's face, its width inside
- * the wall's length (leaving some beside it) and its middle between the wall's bottom and top. With several such
- * walls (both leaves whole) it stays linked: which one isn't clear, and a hole in each would be two holes the file
- * doesn't have. The decision taken in #927 (option 2); the 150 mm and the "exactly one" are still open there.
+ * the wall's length (leaving some beside it) and its middle between the wall's bottom and top, with another leaf (whole
+ * or in pieces) on its other side. With several such walls (both leaves whole) it stays linked: which one isn't clear,
+ * and a hole in each would be two holes the file doesn't have. Its depth and place are read in the wall's own direction
+ * (from its extrusions, or its box only when the wall runs along x or y). Option 2 suggested in #927; the 150 mm, the
+ * "exactly one" and the need for a second leaf wait on the maintainers there.
  */
 
 /** How far the middle of a door or window may be outside a wall's faces and still be in it (frames stand proud). */
@@ -49,7 +51,7 @@ export const CAVITY_LINKED_HOST = "the wall it stands in front of stays on the l
 /**
  * The wall a door or window is in, or why none: `linked` names the one wall it is in when that wall stays linked.
  * `standsOffMm` is set when it isn't in the wall but stands in front of it (a cavity): the gap between its back face
- * and the wall's face, 0 when it touches.
+ * and the wall's face, negative when it reaches into the wall.
  */
 export type HostFromShape =
   | { readonly sourceId: string; readonly wall: Wall; readonly standsOffMm?: number }
@@ -104,22 +106,29 @@ export function hostFinder(
     if ((x1 - x0 + 1) * (y1 - y0 + 1) > MAX_CELLS) return null;
     const near = new Set<WallEntry>(wide);
     for (let i = x0; i <= x1; i++) for (let j = y0; j <= y1; j++) for (const e of grid.get(`${i},${j}`) ?? []) near.add(e);
-    const z = (b.min.z + b.max.z) / 2;
+    const z = { min: b.min.z, max: b.max.z };
     const width = opening.overall.width ?? 0;
     const fronts: { sourceId: string; wall: Wall | null; off: number }[] = [];
-    for (const { product, level: on } of near) {
+    for (const entry of near) {
+      const { product, level: on } = entry;
       const w = product.geometry.bounds;
-      if (!w || on?.id !== own.id || z < w.min.z || z > w.max.z) continue;
+      const mid = (z.min + z.max) / 2;
+      if (!w || on?.id !== own.id || mid < w.min.z || mid > w.max.z) continue;
       const record = converted(product.sourceId);
       const wall = record?.kind === "wall" ? record : null;
-      const off = wall ? standsOff(wall, b, width, turn) : boxStandsOff(w, b, width, turn);
-      if (off !== null) fronts.push({ sourceId: product.sourceId, wall, off });
+      const frame = wall ? frameOfWall(wall) : frameOfBox(w);
+      const front = frame && standsInFront(frame, opening, width, turn);
+      if (!frame || !front) continue;
+      // Only in a cavity: a second leaf, or pieces of one, on its other side. A door hung in front of a plain room
+      // wall (a barn door) isn't cut into it.
+      const backed = [...near].some((o) => o !== entry && o.level?.id === own.id && behind(frame, front, z, o, converted));
+      if (backed) fronts.push({ sourceId: product.sourceId, wall, off: front.gap });
     }
     if (fronts.length === 0) return null;
     if (fronts.length > 1) return { reason: `${NO_HOST_IN_FILE}, and it stands in front of ${fronts.length} walls, so which one isn't clear` };
     const [one] = fronts;
     if (!one) return null;
-    return one.wall ? { sourceId: one.sourceId, wall: one.wall, standsOffMm: Math.max(0, Math.round(one.off)) } : { reason: CAVITY_LINKED_HOST, linked: one.sourceId };
+    return one.wall ? { sourceId: one.sourceId, wall: one.wall, standsOffMm: Math.round(one.off) } : { reason: CAVITY_LINKED_HOST, linked: one.sourceId };
   };
   return (opening) => {
     const b = opening.geometry.bounds;
@@ -194,47 +203,137 @@ function standsAgainst(box: NonNullable<ImportProduct["geometry"]["bounds"]>, ce
 type Box = NonNullable<ImportProduct["geometry"]["bounds"]>;
 type Turn = { readonly x: number; readonly y: number };
 
-/**
- * How far a door's or window's box stands in front of a converted wall's face (negative: it reaches into the wall,
- * its middle still outside), when it stands parallel to the wall, its middle outside the wall's body, its width
- * (`width`, or its box when larger) inside the wall's length leaving some beside it, within `CAVITY_MM`. Else null.
- */
-function standsOff(wall: Wall, box: Box, width: number, turn: Turn | null): number | null {
+/** A wall's line in plan: from `o` along `u` for `length`, `thickness` across it (`n` is `u` turned left). */
+interface Frame {
+  readonly o: Turn;
+  readonly u: Turn;
+  readonly length: number;
+  readonly thickness: number;
+}
+
+/** Where a shape lies in a wall's frame: `a` along the wall from its start, `c` across it (signed, left positive). */
+interface Span {
+  readonly aLo: number;
+  readonly aHi: number;
+  readonly cLo: number;
+  readonly cHi: number;
+}
+
+function frameOfWall(wall: Wall): Frame | null {
   const dx = wall.end.x - wall.start.x;
   const dy = wall.end.y - wall.start.y;
   const length = Math.hypot(dx, dy);
-  if (!(length > 0)) return null;
-  const ux = dx / length;
-  const uy = dy / length;
-  const sx = box.max.x - box.min.x;
-  const sy = box.max.y - box.min.y;
-  const extent = Math.abs(sx * ux) + Math.abs(sy * uy);
-  const depth = Math.abs(sx * uy) + Math.abs(sy * ux);
-  if (extent <= depth || (turn && !alignedWith(turn, ux, uy))) return null;
-  const at = { x: (box.min.x + box.max.x) / 2, y: (box.min.y + box.max.y) / 2 };
-  const along = (at.x - wall.start.x) * ux + (at.y - wall.start.y) * uy;
-  const across = Math.abs(-(at.x - wall.start.x) * uy + (at.y - wall.start.y) * ux);
-  return frontGap(along, across, Math.max(extent, width), depth, length, wall.thickness);
+  return length > 0 ? { o: wall.start, u: { x: dx / length, y: dy / length }, length, thickness: wall.thickness } : null;
 }
 
-/** `standsOff` for a wall that stays linked, read from its box: it runs along the box's longer side. */
-function boxStandsOff(wall: Box, box: Box, width: number, turn: Turn | null): number | null {
-  const alongX = wall.max.x - wall.min.x >= wall.max.y - wall.min.y;
-  const [lo, hi, alo, ahi] = alongX ? [wall.min.x, wall.max.x, wall.min.y, wall.max.y] : [wall.min.y, wall.max.y, wall.min.x, wall.max.x];
-  const [blo, bhi, clo, chi] = alongX ? [box.min.x, box.max.x, box.min.y, box.max.y] : [box.min.y, box.max.y, box.min.x, box.max.x];
-  const extent = bhi - blo;
-  const depth = chi - clo;
-  if (extent <= depth || (turn && !alignedWith(turn, alongX ? 1 : 0, alongX ? 0 : 1))) return null;
-  return frontGap((blo + bhi) / 2 - lo, Math.abs((clo + chi) / 2 - (alo + ahi) / 2), Math.max(extent, width), depth, hi - lo, ahi - alo);
+/** A wall that stays linked, read from its box: it runs along the box's longer side. */
+function frameOfBox(b: Box): Frame {
+  const alongX = b.max.x - b.min.x >= b.max.y - b.min.y;
+  return alongX
+    ? { o: { x: b.min.x, y: (b.min.y + b.max.y) / 2 }, u: { x: 1, y: 0 }, length: b.max.x - b.min.x, thickness: b.max.y - b.min.y }
+    : { o: { x: (b.min.x + b.max.x) / 2, y: b.min.y }, u: { x: 0, y: 1 }, length: b.max.y - b.min.y, thickness: b.max.x - b.min.x };
 }
 
-/** The gap from a box's back face to a wall's face, from its middle's place on the wall's axis; null when it doesn't stand in front of it. */
-function frontGap(along: number, across: number, width: number, depth: number, length: number, thickness: number): number | null {
-  if (along - width / 2 < -1 || along + width / 2 > length + 1 || width >= length - WALL_LEFT_MM) return null;
+/** Whether a frame runs along x or y, so a box's corners give a shape's true span in it. */
+function square(f: Frame): boolean {
+  return Math.abs(f.u.x) <= ALIGN_SIN || Math.abs(f.u.y) <= ALIGN_SIN;
+}
+
+/**
+ * A product's span in a frame, from its own shape (its extrusions' faces), else from its box's corners when the frame
+ * runs along x or y. Null otherwise: a turned box's corners would make a turned door look deep and near.
+ */
+function spanIn(f: Frame, p: ImportProduct): Span | null {
+  const ex = p.geometry.extrusions;
+  let points: readonly Turn[];
+  if (ex.length > 0) points = ex.flatMap((e) => [...e.base, ...e.base.map((q) => ({ x: q.x + e.along.x, y: q.y + e.along.y }))]);
+  else {
+    const b = p.geometry.bounds;
+    if (!b || !square(f)) return null;
+    points = [b.min, b.max, { x: b.min.x, y: b.max.y }, { x: b.max.x, y: b.min.y }];
+  }
+  return spanOf(f, points);
+}
+
+function spanOf(f: Frame, points: readonly Turn[]): Span | null {
+  if (points.length === 0) return null;
+  let aLo = Infinity;
+  let aHi = -Infinity;
+  let cLo = Infinity;
+  let cHi = -Infinity;
+  for (const q of points) {
+    const a = (q.x - f.o.x) * f.u.x + (q.y - f.o.y) * f.u.y;
+    const c = -(q.x - f.o.x) * f.u.y + (q.y - f.o.y) * f.u.x;
+    aLo = Math.min(aLo, a);
+    aHi = Math.max(aHi, a);
+    cLo = Math.min(cLo, c);
+    cHi = Math.max(cHi, c);
+  }
+  return { aLo, aHi, cLo, cHi };
+}
+
+/**
+ * How a door or window stands in front of a wall: parallel to it (its x axis, when known, and its own shape longer
+ * along the wall than across), its middle outside the wall's body, its width (`width`, or its shape when larger) inside
+ * the wall's length leaving some beside it, its back face within `CAVITY_MM` of the wall's face. `gap` is that
+ * distance (negative: it reaches into the wall), `side` the side it stands on (+1 left). Null when it doesn't.
+ */
+function standsInFront(f: Frame, p: ImportProduct, width: number, turn: Turn | null): { readonly gap: number; readonly side: 1 | -1; readonly span: Span } | null {
+  if (turn && !alignedWith(turn, f.u.x, f.u.y)) return null;
+  const span = spanIn(f, p);
+  if (!span) return null;
+  const extent = span.aHi - span.aLo;
+  if (extent <= span.cHi - span.cLo) return null;
+  const w = Math.max(extent, width);
+  const along = (span.aLo + span.aHi) / 2;
+  if (along - w / 2 < -1 || along + w / 2 > f.length + 1 || w >= f.length - WALL_LEFT_MM) return null;
+  const across = (span.cLo + span.cHi) / 2;
   // Its middle in the wall's body: the wall holds it, or it is turned or too wide for it; either way not a cavity.
-  if (across <= thickness / 2 + ACROSS_TOLERANCE_MM) return null;
-  const gap = across - thickness / 2 - depth / 2;
-  return gap <= CAVITY_MM ? gap : null;
+  if (Math.abs(across) <= f.thickness / 2 + ACROSS_TOLERANCE_MM) return null;
+  const side = across > 0 ? 1 : -1;
+  const gap = side > 0 ? span.cLo - f.thickness / 2 : -f.thickness / 2 - span.cHi;
+  return gap <= CAVITY_MM ? { gap, side, span } : null;
+}
+
+/** How far past a door's or window's ends and top and bottom a second leaf's piece may stop and still back it. */
+const BACKING_REACH_MM = 100;
+
+/**
+ * Whether another wall stands on a door's or window's far side from its wall, as the other leaf of a cavity: parallel,
+ * reaching at least to its middle and starting within `CAVITY_MM` of its front face, beside or round it (its ends,
+ * bottom or top within `BACKING_REACH_MM`): the outer leaf, whole or in pieces round it.
+ */
+function behind(
+  f: Frame,
+  front: { readonly side: 1 | -1; readonly span: Span },
+  z: { readonly min: number; readonly max: number },
+  other: WallEntry,
+  converted: (sourceId: string) => BimElement | null,
+): boolean {
+  const b = other.product.geometry.bounds;
+  if (!b || b.max.z < z.min - BACKING_REACH_MM || b.min.z > z.max + BACKING_REACH_MM) return false;
+  const record = converted(other.product.sourceId);
+  let q: Span | null;
+  if (record?.kind === "wall") {
+    const g = frameOfWall(record);
+    if (!g || Math.abs(g.u.x * f.u.y - g.u.y * f.u.x) > ALIGN_SIN) return false;
+    const n = { x: (-g.u.y * g.thickness) / 2, y: (g.u.x * g.thickness) / 2 };
+    const end = { x: g.o.x + g.u.x * g.length, y: g.o.y + g.u.y * g.length };
+    q = spanOf(f, [
+      { x: g.o.x + n.x, y: g.o.y + n.y }, { x: g.o.x - n.x, y: g.o.y - n.y },
+      { x: end.x + n.x, y: end.y + n.y }, { x: end.x - n.x, y: end.y - n.y },
+    ]);
+  } else {
+    q = spanIn(f, other.product);
+    if (q && q.aHi - q.aLo <= q.cHi - q.cLo) return false;
+  }
+  if (!q) return false;
+  const { span, side } = front;
+  // Across, measured away from the wall: the window from `near` to `far`, the other wall from `lo` to `hi`.
+  const [near, far] = side > 0 ? [span.cLo, span.cHi] : [-span.cHi, -span.cLo];
+  const [lo, hi] = side > 0 ? [q.cLo, q.cHi] : [-q.cHi, -q.cLo];
+  if (hi < (near + far) / 2 || lo > far + CAVITY_MM) return false;
+  return q.aHi >= span.aLo - BACKING_REACH_MM && q.aLo <= span.aHi + BACKING_REACH_MM;
 }
 
 function alignedWith(turn: Turn, ux: number, uy: number): boolean {

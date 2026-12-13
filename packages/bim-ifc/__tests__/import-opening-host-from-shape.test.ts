@@ -248,12 +248,14 @@ describe("a door or window the file puts in an element that isn't a wall", () =>
  * A two-leaf (cavity) wall: some exporters (ArchiCAD's Schependomlaan sample) write the outer leaf as pieces round a
  * window and the inner leaf as one wall, and stand the window in the cavity between them, its middle in neither leaf.
  * Such a window, with no link to a wall, goes in the one converted wall on its level that it stands parallel to and
- * within 150 mm of, whose length takes its width and whose height takes its middle (#927, option 2). The hole is cut
- * in that wall only. With none, or more than one, such wall it stays linked with the reason. Open question for the
- * maintainers: the 150 mm, and whether the thicker leaf should win when both leaves qualify (here it stays linked).
+ * within 150 mm of, whose length takes its width and whose height takes its middle, when another leaf (whole or in
+ * pieces) stands on its other side. The hole is cut in that wall only. With none, or more than one, such wall it stays
+ * linked with the reason. Option 2 suggested in #927; still open for the maintainers there: the 150 mm, whether the
+ * thicker leaf should win when both leaves qualify (here it stays linked), and the need for a second leaf.
  */
 describe("a door or window standing in the cavity of a two-leaf wall", () => {
   const NONE = "the file doesn't say which wall it is in, and it isn't inside a wall on its level, lined up with it";
+  const ONE_NOTE = "1 door or window: the file doesn't say which wall it is in, and it stands in a wall's cavity, so it was put in the leaf it stands in front of; check it";
 
   /** Inner leaf 214 thick on y = 0; outer leaf 100 thick on y = -230, in pieces round a 1200 × 1200 window at x 2400..3600, z 900..2100. */
   function cavityWall(f: IfcText, opts: { outerWhole?: boolean } = {}): void {
@@ -284,22 +286,34 @@ describe("a door or window standing in the cavity of a two-leaf wall", () => {
       expect(get(byName, name).kind).toBe("wall");
       expect(hostVoidsOf(landed.elements, get(byName, name).id)).toEqual([]);
     }
-    expect(notes).toEqual([
-      // 66 mm, in the importer's default units like its other notes.
-      "C: the file doesn't say which wall it is in, and it is in none, so it was put in the wall it stands 0'-2 5/8\" in front of, parallel to it; check it",
-    ]);
+    expect(notes).toEqual([ONE_NOTE]);
     expect(linked).toEqual([]);
   });
 
-  it("a door standing against a wall's face goes in it too", () => {
+  it("one note counts them all, not one note each", () => {
+    const f = IfcText.start();
+    f.storey("Level 1", 0);
+    for (let i = 0; i < 3; i++) {
+      wall(f, "Level 1", `Inner ${i}`, [0, i * 2000], 6000, 214, 3000);
+      wall(f, "Level 1", `Outer left ${i}`, [0, i * 2000 - 230], 2400, 100, 3000);
+      wall(f, "Level 1", `Outer right ${i}`, [3600, i * 2000 - 230], 2400, 100, 3000);
+      loose(f, "Level 1", "window", `C${i}`, [3000, i * 2000 - 230], 900, 1200, 1200, 0, 114);
+    }
+    const { byName, notes } = plan(f.text());
+    for (let i = 0; i < 3; i++) expect(get(byName, `C${i}`)).toMatchObject({ hostId: get(byName, `Inner ${i}`).id });
+    expect(notes).toEqual(["3 doors or windows: the file doesn't say which wall each is in, and each stands in a wall's cavity, so it was put in the leaf it stands in front of; check them"]);
+  });
+
+  it("a door hung in front of a plain wall, with no second leaf behind it, stays linked", () => {
     const f = IfcText.start();
     f.storey("Level 1", 0);
     wall(f, "Level 1", "Wall", [0, 0], 6000, 200, 3000);
-    // Its back face on the wall's face (y 100), its middle 60 mm outside it: more than the 25 mm a frame stands proud.
-    loose(f, "Level 1", "door", "D", [1500, 160], 0, 900, 2100, 0, 120);
-    const { byName, notes } = plan(f.text());
-    expect(get(byName, "D")).toMatchObject({ hostId: get(byName, "Wall").id, offset: 1500, width: 900 });
-    expect(notes).toEqual(["D: the file doesn't say which wall it is in, and it is in none, so it was put in the wall it stands against, parallel to it; check it"]);
+    // A barn door: its back face 50 mm from the wall's face, nothing on its other side.
+    loose(f, "Level 1", "door", "D", [1500, 210], 0, 900, 2100, 0, 120);
+    const { byName, landed, linked } = plan(f.text());
+    expect(byName.has("D")).toBe(false);
+    expect(hostVoidsOf(landed.elements, get(byName, "Wall").id)).toEqual([]);
+    expect(linked).toEqual([{ label: "Doors", reason: NONE, count: 1 }]);
   });
 
   it("stays linked when both leaves are whole and it stands within reach of each, and neither gets a hole", () => {
@@ -314,29 +328,33 @@ describe("a door or window standing in the cavity of a two-leaf wall", () => {
     for (const name of ["Inner leaf", "Outer leaf"]) expect(hostVoidsOf(landed.elements, get(byName, name).id)).toEqual([]);
   });
 
-  it("with a whole outer leaf more than 150 mm away, only the inner leaf gets the hole: the outer leaf stays solid across it", () => {
+  it("stays linked when the whole outer leaf is more than 150 mm beyond it: no cavity, and neither leaf gets a hole", () => {
     const f = IfcText.start();
     f.storey("Level 1", 0);
     wall(f, "Level 1", "Inner leaf", [0, 0], 6000, 214, 3000);
     // Outer leaf face at y -357: the window (y -177..-117) stands 10 mm from the inner leaf and 180 mm from the outer.
     wall(f, "Level 1", "Outer leaf", [0, -407], 6000, 100, 3000);
     loose(f, "Level 1", "window", "C", [3000, -147], 900, 1200, 1200, 0, 60);
-    const { byName, landed } = plan(f.text());
-    expect(get(byName, "C")).toMatchObject({ hostId: get(byName, "Inner leaf").id });
-    // Open question for the maintainers (#927): the outer leaf draws as solid brick in front of the window.
-    expect(hostVoidsOf(landed.elements, get(byName, "Outer leaf").id)).toEqual([]);
+    const { byName, landed, linked } = plan(f.text());
+    expect(byName.has("C")).toBe(false);
+    expect(linked).toEqual([{ label: "Windows", reason: NONE, count: 1 }]);
+    for (const name of ["Inner leaf", "Outer leaf"]) expect(hostVoidsOf(landed.elements, get(byName, name).id)).toEqual([]);
   });
 
-  it("stays linked when it stands free, more than 150 mm from a wall, turned across it, or wider than it", () => {
+  it("stays linked when it stands free, more than 150 mm from a wall, turned across it, or wider than it, even with a leaf behind", () => {
     const f = IfcText.start();
     f.storey("Level 1", 0);
     wall(f, "Level 1", "Long", [0, 0], 6000, 200, 3000);
     wall(f, "Level 1", "Short", [0, 5000], 1000, 200, 3000);
+    // Outer-leaf heads above the doors, and a sill below the window, each too short to take one.
+    wall(f, "Level 1", "Head far", [1050, -420], 900, 100, 900, 0, 2100);
+    wall(f, "Level 1", "Head across", [4050, -300], 900, 100, 900, 0, 2100);
+    wall(f, "Level 1", "Sill wide", [-100, 5330], 1200, 100, 900);
     loose(f, "Level 1", "door", "Free", [3000, 2000], 0, 900, 2100);
-    // Back face 151 mm in front of the wall's face (y 100).
-    loose(f, "Level 1", "door", "Far", [1500, 281], 0, 900, 2100);
+    // Back face 151 mm in front of the wall's face (y -100).
+    loose(f, "Level 1", "door", "Far", [1500, -311], 0, 900, 2100, 0, 120);
     // Its x axis across the wall, 40 mm in front of it.
-    loose(f, "Level 1", "door", "Across", [4500, 590], 0, 900, 2100, 90);
+    loose(f, "Level 1", "door", "Across", [4500, -590], 0, 900, 2100, 90);
     // 1200 wide in front of a 1000 long wall.
     loose(f, "Level 1", "window", "Wide", [500, 5170], 900, 1200, 1200);
     const { byName, linked } = plan(f.text());
@@ -344,12 +362,54 @@ describe("a door or window standing in the cavity of a two-leaf wall", () => {
     expect(linked).toEqual([{ label: "Doors", reason: NONE, count: 3 }, { label: "Windows", reason: NONE, count: 1 }]);
   });
 
+  it.each([10, 20, 30])("at %i degrees, reads its depth along the wall's own direction: in at 100 mm, not at 170 mm or more", (deg) => {
+    const a = (deg * Math.PI) / 180;
+    /** A point `along` the turned wall's axis and `across` to its right. */
+    const at = (along: number, across: number): [number, number] => [along * Math.cos(a) + across * Math.sin(a), along * Math.sin(a) - across * Math.cos(a)];
+    for (const [off, hosted] of [[230, true], [300, false], [500, false], [700, false]] as const) {
+      const f = IfcText.start();
+      f.storey("Level 1", 0);
+      wall(f, "Level 1", "Inner", [0, 0], 6000, 200, 3000, deg);
+      // The outer leaf in pieces either side of the window, in the window's line.
+      wall(f, "Level 1", "Outer left", at(0, off), 2400, 100, 3000, deg);
+      wall(f, "Level 1", "Outer right", at(3600, off), 2400, 100, 3000, deg);
+      // 1200 × 60, parallel to the wall, its middle `off` from the wall's axis: its back face `off` - 130 from the wall's face.
+      loose(f, "Level 1", "window", "W", at(3000, off), 900, 1200, 1200, deg, 60);
+      const { byName, linked } = plan(f.text());
+      if (hosted) expect(get(byName, "W")).toMatchObject({ hostId: get(byName, "Inner").id, offset: 3000 });
+      else {
+        expect(byName.has("W")).toBe(false);
+        expect(linked).toEqual([{ label: "Windows", reason: NONE, count: 1 }]);
+      }
+    }
+  });
+
+  it("a window standing in front of a wall in pieces doesn't count as one of its gaps' doors: the wall and its door still convert", () => {
+    const f = IfcText.start();
+    f.storey("Level 1", 0);
+    // One wall product in two pieces, 100 thick, with a door gap 1500..2400 that reaches its top; the door in the gap.
+    const items = [[0, 1500], [2400, 6000]].map(([x0, x1]) => f.extrude(f.rect(x1! - x0!, 100, [(x0! + x1!) / 2, 0]), 2700));
+    f.product("Level 1", "IFCWALL", "Pieces", [0, 0, 0], f.body(items), ".STANDARD.");
+    loose(f, "Level 1", "door", "D", [1950, 0], 0, 900, 2700, 0, 100);
+    // A window in the cavity in front of the second piece, with outer pieces either side of it.
+    wall(f, "Level 1", "Outer left", [0, -150], 3700, 100, 2700);
+    wall(f, "Level 1", "Outer right", [4700, -150], 1300, 100, 2700);
+    loose(f, "Level 1", "window", "W", [4200, -150], 900, 1000, 1200, 0, 60);
+    const { byName, landed, linked } = plan(f.text());
+    const pieces = get(byName, "Pieces");
+    expect(get(byName, "D")).toMatchObject({ hostId: pieces.id, offset: 1950 });
+    expect(get(byName, "W")).toMatchObject({ hostId: pieces.id, offset: 4200 });
+    expect(hostVoidsOf(landed.elements, pieces.id).map((v) => v.elementId).sort()).toEqual([get(byName, "D").id, get(byName, "W").id].sort());
+    expect(linked).toEqual([]);
+  });
+
   it("stays linked when the wall it stands in front of is on another level", () => {
     const f = IfcText.start();
     f.storey("Level 1", 0);
-    // A mezzanine level 1 m up: its wall stands 1000..4000, beside the door's middle.
+    // A mezzanine level 1 m up: its two leaves stand 1000..4000, beside the door's middle.
     f.storey("Mezzanine", 1000);
     wall(f, "Mezzanine", "Upper", [0, 0], 6000, 200, 3000);
+    wall(f, "Mezzanine", "Upper outer", [0, 330], 6000, 100, 3000);
     loose(f, "Level 1", "door", "D", [1500, 160], 0, 900, 2100, 0, 120);
     const { byName, linked } = plan(f.text(), hostModel([{ id: "L1", name: "Level 1", elevationMm: 0 }, { id: "L2", name: "Mezzanine", elevationMm: 1000 }]));
     expect(byName.has("Upper")).toBe(true);
@@ -362,6 +422,9 @@ describe("a door or window standing in the cavity of a two-leaf wall", () => {
     f.storey("Level 1", 0);
     const shape = f.body([f.extrude(f.polygon([[0, -100], [6000, -100], [6000, 3000], [5800, 3000], [5800, 100], [0, 100]]), 3000)]);
     f.product("Level 1", "IFCWALL", "Corner", [0, 0, 0], shape, ".STANDARD.");
+    // The outer leaf in pieces either side of the door, in its line.
+    wall(f, "Level 1", "Outer left", [0, -160], 1500, 100, 3000);
+    wall(f, "Level 1", "Outer right", [2500, -160], 3500, 100, 3000);
     loose(f, "Level 1", "door", "D", [2000, -160], 0, 900, 2100, 0, 120);
     const { byName, linked } = plan(f.text());
     expect(byName.has("D")).toBe(false);

@@ -554,11 +554,6 @@ const opening: ImportRuleDef = {
       position: roundPlan({ x: host.start.x + (dx / length) * offset, y: host.start.y + (dy / length) * offset }),
     };
     const sill = sillFromFile(p, ctx, b.min.z, host, level, plain);
-    // Not in the wall but standing in front of it (a cavity): said for each, with how far it stood (#927).
-    if (found && "standsOffMm" in found && found.standsOffMm !== undefined) {
-      const where = found.standsOffMm > 0 ? `stands ${lengthText(found.standsOffMm)} in front of` : "stands against";
-      ctx.note(`${p.tag?.trim() || p.name?.trim() || p.sourceId}: ${NO_HOST_IN_FILE}, and it is in none, so it was put in the wall it ${where}, parallel to it; check it`);
-    }
     return { ok: true, records: [sill === null ? plain : { ...plain, values: { ...plain.values, [OPENING_SILL_KEY]: sill } }] };
   },
 };
