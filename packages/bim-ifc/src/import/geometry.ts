@@ -83,6 +83,10 @@ const MESH_PRISM_MAX_FACES = 256;
 const MESH_MAX_PIECES = 20000;
 /** `ShapeReading.unread` for a mesh written as several solids (face sets), none of them the whole product. */
 export const SEPARATE_SOLIDS = "a mesh of several separate solids";
+/** Why a product stays linked when reading one of its items threw. */
+export const UNREADABLE_ITEM = "a shape that couldn't be read";
+/** A face set or shell read as one prism has at most this many corners, counted face by face. */
+const MESH_MAX_CORNERS = 100_000;
 /** A slot `slottedPrism` leaves out is no higher than this, mm, from its floor to its ceiling. */
 const MESH_SLOT_MM = 20;
 
@@ -98,6 +102,16 @@ export const IDENTITY: Frame = { o: { x: 0, y: 0, z: 0 }, x: { x: 1, y: 0, z: 0 
 const add = (a: ImportPoint, b: ImportPoint): ImportPoint => ({ x: a.x + b.x, y: a.y + b.y, z: a.z + b.z });
 const mul = (a: ImportPoint, k: number): ImportPoint => ({ x: a.x * k, y: a.y * k, z: a.z * k });
 const dot = (a: ImportPoint, b: ImportPoint): number => a.x * b.x + a.y * b.y + a.z * b.z;
+/** The smallest and largest of `values`, by a loop: spreading a long list into `Math.min` overflows the stack. */
+function range(values: readonly number[]): [number, number] {
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (const v of values) {
+    if (v < lo) lo = v;
+    if (v > hi) hi = v;
+  }
+  return [lo, hi];
+}
 const cross = (a: ImportPoint, b: ImportPoint): ImportPoint => ({ x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x });
 const norm = (a: ImportPoint): ImportPoint => {
   const l = Math.hypot(a.x, a.y, a.z);
@@ -336,7 +350,14 @@ export class GeometryReader {
   readRepresentation(rep: StepToken | undefined, frame: Frame, out: ShapeReading, opts: ReadShapeOptions = {}): void {
     const r = this.entity(rep);
     const items = r?.args[3]?.kind === "list" ? r.args[3].items : [];
-    for (const item of items) this.item(item, frame, out, 0, opts);
+    for (const item of items) {
+      // One item that can't be read (one too big to walk, say) leaves its product linked; it never stops the import.
+      try {
+        this.item(item, frame, out, 0, opts);
+      } catch {
+        out.unread ??= UNREADABLE_ITEM;
+      }
+    }
   }
 
   /** Representations to read: the Body ones (else Box, else every one). */
@@ -561,8 +582,7 @@ export class GeometryReader {
       if (l < MESH_PRISM_MM) return "a side face that isn't upright";
       const ux = (b.x - a.x) / l;
       const uy = (b.y - a.y) / l;
-      const lo = Math.min(...pts.map((p) => p.z));
-      const hi = Math.max(...pts.map((p) => p.z));
+      const [lo, hi] = range(pts.map((p) => p.z));
       if (!(hi - lo > MESH_PRISM_MM)) return "a flat face between its bottom and its top";
       const span = [[Infinity, -Infinity], [Infinity, -Infinity]] as [number, number][];
       for (const p of pts) {
@@ -732,6 +752,7 @@ export class GeometryReader {
   fitFaces(faces: readonly MeshFace[] | string, opts: ReadShapeOptions): ImportExtrusion | string | null {
     if (!opts.meshPrisms && !opts.meshPrismsAlong) return null;
     if (typeof faces === "string") return faces;
+    if (faces.reduce((n, f) => n + f.loops.reduce((m, loop) => m + loop.length, 0), 0) > MESH_MAX_CORNERS) return "too many faces";
     if (!closedMesh(faces)) return "faces that don't close round a solid";
     const fit = (set: readonly MeshFace[]) => (opts.meshPrisms ? GeometryReader.meshPrismOf(set) : meshPrismAlongOf(set));
     let prism = fit(faces);
@@ -779,8 +800,7 @@ export class GeometryReader {
       faces.push(loops);
     }
     const all = faces.flat(2);
-    const zMin = Math.min(...all.map((p) => p.z));
-    const zMax = Math.max(...all.map((p) => p.z));
+    const [zMin, zMax] = range(all.map((p) => p.z));
     if (!(zMax - zMin > MESH_SLOT_MM)) return null;
     const at = (z: number, level: number): boolean => Math.abs(z - level) <= MESH_PRISM_MM;
     const caps = (level: number) => faces.filter((loops) => loops.every((loop) => loop.every((p) => at(p.z, level))));
@@ -1081,20 +1101,74 @@ export class GeometryReader {
 }
 
 /**
- * A section outline that follows arcs, read by its size: a circle when every point is as far from the middle as the
- * others (within `ARC_OUTLINE_MM`), else the box around it in the profile's own plane, marked `outerBound` (the box
- * isn't its outline). Not for one with voids: it keeps its holes, as a hollow brep member does.
+ * A section outline that follows arcs, read by its size: a circle when it is one (`facetedCircle`), else the box
+ * around it in the profile's own plane, marked `outerBound` (the box isn't its outline), when that box stands for it
+ * (`boxesAs`: a rolled steel shape, or a rectangle with rounded corners). Anything else (a concrete L or T) keeps its
+ * outline, as a brep member's does, and its rule refuses it. Not for one with voids: it keeps its holes, as a hollow
+ * brep member does.
  */
 function arcSection(points: readonly { x: number; y: number }[]): { points: { x: number; y: number }[]; rectangle?: { x: number; y: number }; circle?: { cx: number; cy: number; r: number }; outerBound?: true } {
-  const xs = points.map((p) => p.x);
-  const ys = points.map((p) => p.y);
-  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  const circle = facetedCircle(points);
+  if (circle) return { points: [...points], circle };
+  const [x0, x1] = range(points.map((p) => p.x));
+  const [y0, y1] = range(points.map((p) => p.y));
+  if (!boxesAs(points, x1 - x0, y1 - y0)) return { points: [...points] };
+  return { points: [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }], rectangle: { x: x1 - x0, y: y1 - y0 }, outerBound: true };
+}
+
+/**
+ * An outline (in its own plane, in order round) that is a circle drawn in straight pieces: eight corners or more,
+ * every one as far from the middle of its box as the others (within `ARC_OUTLINE_MM` either way), and no piece
+ * straying more than `ARC_OUTLINE_MM` from the circle (r - sqrt(r^2 - (c/2)^2) for a piece c long), so an
+ * octagonal column is an octagon, not a circle. Else null.
+ */
+function facetedCircle(points: readonly { x: number; y: number }[]): { cx: number; cy: number; r: number } | null {
+  if (points.length < 8) return null;
+  const [x0, x1] = range(points.map((p) => p.x));
+  const [y0, y1] = range(points.map((p) => p.y));
   const cx = (x0 + x1) / 2;
   const cy = (y0 + y1) / 2;
-  const radii = points.map((p) => Math.hypot(p.x - cx, p.y - cy));
-  const r = (Math.min(...radii) + Math.max(...radii)) / 2;
-  if (Math.max(...radii) - Math.min(...radii) <= 2 * ARC_OUTLINE_MM && r > 0) return { points: [...points], circle: { cx, cy, r } };
-  return { points: [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }], rectangle: { x: x1 - x0, y: y1 - y0 }, outerBound: true };
+  const [rMin, rMax] = range(points.map((p) => Math.hypot(p.x - cx, p.y - cy)));
+  const r = (rMin + rMax) / 2;
+  if (!(r > 0) || rMax - rMin > 2 * ARC_OUTLINE_MM) return null;
+  const [, chord] = range(points.map((p, i) => {
+    const q = points[(i + 1) % points.length] as { x: number; y: number };
+    return Math.hypot(q.x - p.x, q.y - p.y);
+  }));
+  const sag = r - Math.sqrt(Math.max(0, r * r - (chord / 2) ** 2));
+  return sag <= ARC_OUTLINE_MM ? { cx, cy, r } : null;
+}
+
+/** A section whose box is at most this across, mm, and... */
+const ROLLED_MAX_NARROW_MM = 500;
+/** ...at most this deep, mm, is as big as a rolled steel shape (the heaviest W14 columns are about 455 x 570). */
+const ROLLED_MAX_DEEP_MM = 1200;
+/** A rolled shape's walls are at most this share of its box's narrow side (a W14x730 is 0.22; a concrete L 0.28). */
+const ROLLED_WALL_SHARE = 0.25;
+/** A section within this share of its box's area (a rectangle with rounded or cut corners) is read as its box. */
+const NEAR_RECTANGLE_SHARE = 0.03;
+
+/**
+ * Whether a member's section that isn't a rectangle (in its own plane, in order round) is read as its `width` x
+ * `depth` box: when it fills the box but for `NEAR_RECTANGLE_SHARE` (rounded or cut corners), or when it looks like a
+ * rolled steel shape (an I or H, a channel, an angle, a tee, with or without fillets): a box no bigger than a rolled
+ * shape's (`ROLLED_MAX_NARROW_MM` by `ROLLED_MAX_DEEP_MM`) and thin walls (twice its area over its perimeter, the
+ * thickness of a thin-walled section, at most `ROLLED_WALL_SHARE` of the box's narrow side). A concrete L column or
+ * T beam is neither: its box would add 80% or more to it, so it keeps its outline and stays linked.
+ */
+function boxesAs(outline: readonly { x: number; y: number }[], width: number, depth: number): boolean {
+  let twice = 0;
+  let perimeter = 0;
+  outline.forEach((p, i) => {
+    const q = outline[(i + 1) % outline.length] as { x: number; y: number };
+    twice += p.x * q.y - q.x * p.y;
+    perimeter += Math.hypot(q.x - p.x, q.y - p.y);
+  });
+  const area = Math.abs(twice) / 2;
+  if (!(area > 0 && width > 0 && depth > 0)) return false;
+  if (area >= (1 - NEAR_RECTANGLE_SHARE) * width * depth) return true;
+  const narrow = Math.min(width, depth);
+  return narrow <= ROLLED_MAX_NARROW_MM && Math.max(width, depth) <= ROLLED_MAX_DEEP_MM && (2 * area) / perimeter <= ROLLED_WALL_SHARE * narrow;
 }
 
 /** How many straight segments draw an arc of radius `r` (mm) through `sweep` radians within `ARC_OUTLINE_MM` of it. */
@@ -1214,9 +1288,7 @@ const TESSELLATED_PRISM_MAX_CHECKS = 5_000_000;
 function capPrismOf(merged: readonly MeshFace[], raw: readonly MeshFace[]): ImportExtrusion | string {
   const all = raw.flatMap((f) => f.loops.flat());
   if (all.length === 0) return "no faces";
-  const zs = all.map((p) => p.z);
-  const zMin = Math.min(...zs);
-  const zMax = Math.max(...zs);
+  const [zMin, zMax] = range(all.map((p) => p.z));
   if (!(zMax - zMin > 1)) return "flat";
   const at = (face: MeshFace, z: number) => face.loops.every((loop) => loop.every((p) => Math.abs(p.z - z) <= MESH_PRISM_MM));
   const bottoms = merged.filter((f) => at(f, zMin));
@@ -1257,11 +1329,12 @@ function capPrismOf(merged: readonly MeshFace[], raw: readonly MeshFace[]): Impo
 }
 
 /**
- * A member's mesh prism whose section isn't a rectangle (a rolled steel shape, a tube), read by its size as a
- * parametric section is: a faceted circle as that circle; else the box around the section square to the most of its
- * edges (the smallest such), marked `outerBound`. A rectangle (after points on its edges are dropped), a section
- * with four corners or fewer, or one with holes (a tube, whose hole a solid native member would lose) comes back as
- * it was.
+ * A member's mesh prism whose section isn't a rectangle, read by its size as a parametric section is: a faceted
+ * circle (`facetedCircle`) as that circle; else, when that box stands for it (`boxesAs`: a rolled steel shape, or a
+ * rectangle with rounded corners), the box around the section square to the most of its edges (the smallest such),
+ * marked `outerBound`. Anything else (a concrete L or T), a rectangle (after points on its edges are dropped), a
+ * section with four corners or fewer, or one with holes (a tube, whose hole a solid native member would lose) comes
+ * back as it was.
  */
 function sectionBox(prism: ImportExtrusion): ImportExtrusion {
   const base = prism.base;
@@ -1277,14 +1350,9 @@ function sectionBox(prism: ImportExtrusion): ImportExtrusion {
     const q = add(p, mul(o, -1));
     return { x: dot(q, u0), y: dot(q, v0) };
   });
-  // A faceted circle (a round tube): every corner as far from the middle as the others, to 1 mm. Read as that circle.
-  const cx = flat.reduce((sum, p) => sum + p.x, 0) / flat.length;
-  const cy = flat.reduce((sum, p) => sum + p.y, 0) / flat.length;
-  const radii = flat.map((p) => Math.hypot(p.x - cx, p.y - cy));
-  if (flat.length >= 8 && Math.max(...radii) - Math.min(...radii) <= 2 * ARC_OUTLINE_MM) {
-    const r = (Math.max(...radii) + Math.min(...radii)) / 2;
-    return { base: prism.base, along: prism.along, circle: { centre: add(o, add(mul(u0, cx), mul(v0, cy))), radius: r } };
-  }
+  // A faceted circle (a round bar): read as that circle.
+  const circle = facetedCircle(flat);
+  if (circle) return { base: prism.base, along: prism.along, circle: { centre: add(o, add(mul(u0, circle.cx), mul(v0, circle.cy))), radius: circle.r } };
   // The box square to the most of the section's edges (an I, a channel or an angle: all of them), the smallest of
   // those: an angle's smallest box can lie across it.
   const edgeLengths = flat.map((a, i) => {
@@ -1299,7 +1367,9 @@ function sectionBox(prism: ImportExtrusion): ImportExtrusion {
     const square = edgeLengths.reduce((sum, e) => (e.l > 0 && Math.abs(e.dx * c + e.dy * s) * Math.abs(-e.dx * s + e.dy * c) <= 1e-3 * e.l * e.l ? sum + e.l : sum), 0);
     const xs = flat.map((p) => p.x * c + p.y * s);
     const ys = flat.map((p) => -p.x * s + p.y * c);
-    const box = { c, s, x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
+    const [bx0, bx1] = range(xs);
+    const [by0, by1] = range(ys);
+    const box = { c, s, x0: bx0, x1: bx1, y0: by0, y1: by1 };
     const area = (box.x1 - box.x0) * (box.y1 - box.y0);
     if (!best || square > best.square + MESH_PRISM_MM || (Math.abs(square - best.square) <= MESH_PRISM_MM && area < best.area - 1e-6)) best = { square, area, ...box };
   }
@@ -1314,7 +1384,8 @@ function sectionBox(prism: ImportExtrusion): ImportExtrusion {
     const y = -p.x * s + p.y * c;
     return Math.min(Math.abs(x - x0), Math.abs(x - x1), Math.abs(y - y0), Math.abs(y - y1)) <= MESH_PRISM_MM;
   });
-  if (onBox) return prism;
+  // Only a box that stands for the section: else it keeps its outline and its rule refuses it, as an extruded one is.
+  if (onBox || !boxesAs(flat, width, height)) return prism;
   return { base: [at(x0, y0), at(x1, y0), at(x1, y1), at(x0, y1)], along: prism.along, rectangle: { x: width, y: height }, outerBound: true };
 }
 

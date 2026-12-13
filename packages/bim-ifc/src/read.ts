@@ -55,8 +55,10 @@ export function decodeStepString(body: string): string {
       out += String.fromCharCode(Number.parseInt(body.slice(i + 3, i + 5), 16));
       i += 4;
     } else if (ch === "\\" && body.startsWith("\\S\\", i) && i + 3 < body.length) {
-      out += String.fromCharCode(body.charCodeAt(i + 3) + 128);
-      i += 3;
+      // The character may itself be written doubled (`''` or `\\`): it is still one character.
+      const c = body.charAt(i + 3);
+      out += String.fromCharCode(c.charCodeAt(0) + 128);
+      i += (c === "'" || c === "\\") && body.charAt(i + 4) === c ? 4 : 3;
     } else if (ch === "\\" && body.charAt(i + 1) === "P" && body.charAt(i + 3) === "\\" && /[A-I]/.test(body.charAt(i + 2))) {
       i += 3;
     } else if (ch === "\\" && body.charAt(i + 1) === "\\") {

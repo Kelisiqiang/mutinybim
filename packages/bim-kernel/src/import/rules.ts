@@ -502,13 +502,15 @@ const beam: ImportRuleDef = {
 
 /**
  * Say, once per section, that a member came in as the box around its section: the file's section is a rolled shape
- * (I, H, channel, angle) or has rounded corners, and the reader took its size (`ImportExtrusion.outerBound`).
+ * (an I or H, a channel, an angle, a tee) or a rectangle with rounded or cut corners, and the reader took its size
+ * (`ImportExtrusion.outerBound`). The section is named as the record is: its profile's name, else its type's, else
+ * the product's ObjectType (Revit's "M_W-Wide Flange:W460X60:176883").
  */
 function sectionBoxNote(p: ImportProduct, ctx: ImportRuleContext, width: number, depth: number): void {
   if (!p.geometry.extrusions[0]?.outerBound) return;
-  const name = (p.sectionName ?? p.typeName)?.trim().slice(0, 80);
+  const name = (p.sectionName?.trim() || p.typeName?.trim() || p.objectType?.trim())?.slice(0, 80);
   const size = `${lengthText(width)} × ${lengthText(depth)}`;
-  ctx.note(`${name ? `Section "${name}"` : `A ${size} section`} isn't a rectangle in the file (a rolled shape, or one with rounded corners): its beams and columns came in as the ${size} box around it`);
+  ctx.note(`${name ? `Section "${name}"` : `A ${size} section`} isn't a rectangle in the file (a rolled steel shape, or a rectangle with rounded or cut corners): its beams and columns came in as the ${size} box around it`);
 }
 
 /** How deep a record's body is as the model draws it on its level, or null when it draws none. */

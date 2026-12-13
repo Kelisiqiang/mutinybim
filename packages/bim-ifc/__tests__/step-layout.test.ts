@@ -68,6 +68,16 @@ describe("STEP record layout", () => {
     expect(file.entities.get(1)?.args[0]).toEqual({ kind: "string", value: "Caf\u00e9 \u00c4tage" });
   });
 
+  it("reads \\S\\ before an apostrophe or a backslash, each written doubled, as one character", () => {
+    const file = readStep([
+      "ISO-10303-21;", "HEADER;", "FILE_SCHEMA(('IFC2X3'));", "ENDSEC;", "DATA;",
+      "#1=IFCMATERIAL('\\S\\''1 \\S\\\\\\x',$,$);",
+      "ENDSEC;", "END-ISO-10303-21;",
+    ].join("\n"));
+    // ' is 0x27 and \ is 0x5C: plus 128, the section sign and U with diaeresis.
+    expect(file.entities.get(1)?.args[0]).toEqual({ kind: "string", value: "\u00a71 \u00dcx" });
+  });
+
   it("accepts an empty DATA section", () => {
     expect(readStep("ISO-10303-21; HEADER; ENDSEC; DATA; ENDSEC; END-ISO-10303-21;").entities.size).toBe(0);
   });
