@@ -267,9 +267,16 @@ export function evaluateClashReport(model: ModelState, options: RawClashReportOp
     bySeverity[f.severity] += 1;
     byRule[f.rule] = (byRule[f.rule] ?? 0) + 1;
   }
+  // The host checks its own model, independently of the script's reads. A
+  // level filter (optionally narrowed to a zone) still limits an "all" report.
+  const warning = input && "format" in input && !input.complete
+    ? PARTIAL_CLASH_WARNING
+    : scope === "all" && options.level
+      ? "This report is limited to a level or zone. Remove the level and zone filters to check the whole model."
+      : undefined;
   const report = {
     scope, detail, total: all.length, by_severity: bySeverity, by_rule: byRule,
-    ...(input && "format" in input && !input.complete ? { warning: PARTIAL_CLASH_WARNING } : {}),
+    ...(warning ? { warning } : {}),
   };
   if (detail === "summary") return { ...report, shown: 0 };
   const sliced = all.slice(0, maxFindings);

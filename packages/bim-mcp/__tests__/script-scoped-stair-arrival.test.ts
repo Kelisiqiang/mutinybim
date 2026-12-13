@@ -7,7 +7,7 @@ import { HOST_VOID_POINT, type BimElement } from "@permitzip/bim-kernel";
 import { bindModelPacks, contribute, definePack, PACK_CONTRACT_VERSION, PackSet, unbindModelPacks } from "@permitzip/bim-kernel/packs";
 import type { ScriptReads } from "@permitzip/bim-library";
 import { LINT_RULE_POINT } from "@permitzip/bim-lint";
-import { building, checks, defineScript, RUNNER_CONTRACT, runScript, units, type ScriptRunRequest } from "@permitzip/bim-script";
+import { building, checks, defineScript, RUNNER_CONTRACT, runScript, units, type ClashReport, type ScriptRunRequest } from "@permitzip/bim-script";
 import { twoLevels } from "../../bim-kernel/__tests__/a13a-fixtures";
 import { createBimToolServer, LOCAL_SCHEMAS } from "../src";
 import { createLocalHost, startInMemoryModelServer } from "../src/local";
@@ -223,7 +223,7 @@ export default defineScript({ kind: "layout", reads: { all: true }, parameters: 
       project_id: "local", model_id: fixture.head.modelId, level, script: { source },
       clashes: { scope: "all", types: ["junctions"], detail: "full" },
     } });
-    const preview = JSON.parse((content as { text: string }[])[0]!.text) as Record<string, unknown>;
+    const preview = JSON.parse((content as { text: string }[])[0]!.text) as { status: string; clashes: ClashReport };
     expect(preview.status).toBe("previewed");
     return { clashes: preview.clashes, levels: access.mock.calls.map(([, args]) => args.level) };
   } finally {
@@ -262,6 +262,7 @@ it("loads another junction rule's off-area input even when the stair names no ar
   const whole = await previewUnboundStair(undefined, packs);
   expect(whole.clashes).toMatchObject({ total: 1, findings: [{ rule: id, elementIds: ["floor", "stair"] }] });
   const scoped = await previewUnboundStair("Level 1", packs);
-  expect(scoped.clashes).toEqual(whole.clashes);
+  expect(whole.clashes).not.toHaveProperty("warning");
+  expect(scoped.clashes).toEqual({ ...whole.clashes, warning: expect.stringContaining("level or zone") });
   expect(scoped.levels).toStrictEqual(["Level 1", undefined]);
 });
