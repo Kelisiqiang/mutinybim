@@ -9,13 +9,13 @@ node node_modules/tsx/dist/cli.mjs benchmarks/station-9/heavy/chain/run-chain.mt
 
 It writes `chain-model.json`, `chain-steps.json` and `chain-summary.json` (the element and unexplained counts) to the output folder. Exit codes: 0 matches `expected.json`, 1 differs, 3 setup error or a step refused on its first pass.
 
-When the counts move, find the commit that moved them:
+When the counts move, find a commit that moved them:
 
 ```bash
 node node_modules/tsx/dist/cli.mjs benchmarks/station-9/heavy/chain/bisect.mts <good> <bad> [--work <dir>]
 ```
 
-It rebuilds the chain on commits between a good and a later bad commit (a binary search along main's first-parent line) and prints the first commit whose element count or unexplained count differs from the good one's. Every probe runs this checkout's steps, `expected.json`, runner and public export in a scratch worktree, so only the engine changes between probes. Each probe is a full rebuild, plus `npm ci` in the scratch worktree when `package-lock.json` changed.
+It rebuilds the chain on commits between a good and a later bad commit (a binary search along main's first-parent line) and prints an adjacent change: a commit whose element count or unexplained count differs from the good one's while the commit before it has the good counts. It is not necessarily the first change: counts that move and move back inside the range are not seen, and when the two ends have the same counts it says "endpoints match; interior not checked" without rebuilding the commits between. Only a rebuild of every commit in the range could name the first. A rebuild that exits 1 (differs from `expected.json`) still counts, as long as it wrote a fresh `chain-summary.json`; one that wrote none is a setup error (exit 3). Every probe runs this checkout's steps, `expected.json`, runner and public export in a scratch worktree, so only the engine changes between probes. Each probe is a full rebuild, plus `npm ci` in the scratch worktree when `package-lock.json` changed.
 
 ## What runs today
 
