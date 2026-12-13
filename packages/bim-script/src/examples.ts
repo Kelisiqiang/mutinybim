@@ -310,6 +310,12 @@ const ABOUT: readonly Omit<KitExample, "source">[] = [
     topics: ["stair", "arrival", "slab", "opening", "junctions", "coordination"],
   },
   {
+    name: "stair-move",
+    title: "Move a stair or railing",
+    builds: "Moves a stair and a polyline railing with set_element_placement, then reads back the same ids, width, risers, group, phase and railing shape.",
+    topics: ["stair", "railing", "move", "set_element_placement", "placement", "group", "phase"],
+  },
+  {
     name: "drawing-evidence",
     title: "Exact drawing and worksheet evidence",
     builds: "Two distinct readings pinned to a synthetic PDF page region and worksheet cell. A separate OCR draft remains in the Storybook review queue.",

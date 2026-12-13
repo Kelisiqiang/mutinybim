@@ -980,7 +980,7 @@ function buildShowcase(modelId: string): ModelState {
       kind: "architecture.stair",
       elementId: "stair-main",
       levelId: "L1",
-      placement: { kind: "line", start: pt(31.8 * FT, 15.2 * FT), end: pt(31.8 * FT, 24.386 * FT) },
+      placement: { kind: "line", start: pt(30.8 * FT, 15.2 * FT), end: pt(30.8 * FT, 24.386 * FT) },
       size: { widthMm: Math.round(3.0 * FT) },
       values: {
         "architecture.arrival_slab": "slab-l2-main",
@@ -991,6 +991,14 @@ function buildShowcase(modelId: string): ModelState {
         "architecture.well_gap_mm": Math.round(0.5 * FT),
         "material.id": "architecture.wood_oak",
       },
+    },
+    // Drawn 1'-0" west of its run, then placed again (idea #254): set_element_placement rebuilds an add-on's stair
+    // through the architecture add-on's own rules under the same id, keeping its width, risers, landing, group and phases.
+    // Sheets A-101 and A-102 show it at its final run along the east wall.
+    {
+      type: "set_element_placement",
+      elementId: "stair-main",
+      placement: { kind: "line", levelId: "L1", start: pt(31.8 * FT, 15.2 * FT), end: pt(31.8 * FT, 24.386 * FT), startOffsetMm: 0, endOffsetMm: 0, lateral: "center", vertical: "bottom" },
     },
 
     // Architectural Roofs:
