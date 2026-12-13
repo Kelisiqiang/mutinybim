@@ -3,8 +3,8 @@
  *
  * A space whose outline has arcs in it (Revit writes a curved room as an IfcCompositeCurve of polylines and trimmed
  * circles) converts to a room whose outline follows each arc by straight segments within 1 mm of it. A circle profile
- * space follows the same 1 mm rule. Rooms only: a ceiling or a slab drawn from the same outline stays linked with the
- * reason it gave before. Synthetic STEP only.
+ * space follows the same 1 mm rule. A ceiling or a slab drawn from the same outline converts the same way; a wall
+ * whose footprint follows an arc stays linked, as it isn't one straight piece. Synthetic STEP only.
  *
  * Fails on main: every such space stayed linked as "its outline is a curved outline".
  */
@@ -136,13 +136,38 @@ describe("a space whose outline has arcs in it", () => {
     expect(linkedReasons(plan)).toEqual(["its outline is a curved outline"]);
   });
 
-  it("a ceiling or a slab drawn from the same outline stays linked, as before", () => {
+  it("a ceiling or a slab drawn from the same outline converts too, its arc within 1 mm", () => {
     const f = start(true);
     f.product("Level 1", "IFCCOVERING", "Ceiling", [0, 0, 0], f.body([f.extrude(bowedProfile(f, "reversed"), 20, f.axis3([0, 0, 2700]))]), ".CEILING.");
     f.product("Level 1", "IFCSLAB", "Floor", [0, 0, -250], f.body([f.extrude(bowedProfile(f, "reversed"), 250)]), ".FLOOR.");
     const plan = importIfc(text(f), opts);
-    expect(plan.records.filter((r) => r.kind === "ceiling" || r.kind === "slab")).toEqual([]);
-    expect(linkedReasons(plan)).toEqual(["its shape is a curved outline", "its shape is a curved outline"]);
+    expect(linkedReasons(plan)).toEqual([]);
+    const drawn = plan.records.filter((r): r is Extract<typeof r, { kind: "ceiling" | "slab" }> => r.kind === "ceiling" || r.kind === "slab");
+    expect(drawn.map((r) => r.kind).sort()).toEqual(["ceiling", "slab"]);
+    for (const r of drawn) {
+      const outline = "outline" in r ? (r.outline as readonly { x: number; y: number }[]) : [];
+      expect(outline.filter((p) => p.y > 4000.05).length).toBeGreaterThan(10);
+      expect(largestStray(outline)).toBeLessThanOrEqual(1.05);
+    }
+  });
+
+  it("a wall whose footprint follows an arc stays linked: it isn't one straight piece", () => {
+    const f = start(true);
+    const circle = f.add("IFCCIRCLE", `#${f.axis2([0, 0])},5000.`);
+    const outer = f.add("IFCTRIMMEDCURVE", `#${circle},(IFCPARAMETERVALUE(0.)),(IFCPARAMETERVALUE(90.)),.T.,.PARAMETER.`);
+    const innerCircle = f.add("IFCCIRCLE", `#${f.axis2([0, 0])},4800.`);
+    const inner = f.add("IFCTRIMMEDCURVE", `#${innerCircle},(IFCPARAMETERVALUE(0.)),(IFCPARAMETERVALUE(90.)),.T.,.PARAMETER.`);
+    const segs = [
+      f.add("IFCCOMPOSITECURVESEGMENT", `.CONTINUOUS.,.T.,#${outer}`),
+      f.add("IFCCOMPOSITECURVESEGMENT", `.CONTINUOUS.,.T.,#${line(f, [[0, 5000], [0, 4800]])}`),
+      f.add("IFCCOMPOSITECURVESEGMENT", `.CONTINUOUS.,.F.,#${inner}`),
+      f.add("IFCCOMPOSITECURVESEGMENT", `.CONTINUOUS.,.T.,#${line(f, [[4800, 0], [5000, 0]])}`),
+    ];
+    const curve = f.add("IFCCOMPOSITECURVE", `(${segs.map((s) => `#${s}`).join(",")}),.F.`);
+    f.product("Level 1", "IFCWALL", "Curved", [0, 0, 0], f.body([f.extrude(f.add("IFCARBITRARYCLOSEDPROFILEDEF", `.AREA.,$,#${curve}`), 3000)]));
+    const plan = importIfc(text(f), opts);
+    expect(plan.records.filter((r) => r.kind === "wall")).toEqual([]);
+    expect(linkedReasons(plan)).toEqual([expect.stringMatching(/^its footprint isn't one straight piece/)]);
   });
 });
 

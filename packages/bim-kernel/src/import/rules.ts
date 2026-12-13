@@ -429,6 +429,7 @@ const column: ImportRuleDef = {
     const material = p.material?.trim().slice(0, 80);
     const position = roundPlan(outlineCentre(prism.outline));
     const top = p.topStoreyId ? ctx.levelForStorey?.(p.topStoreyId) : null;
+    sectionBoxNote(p, ctx, turn.size.x, turn.size.y);
     const record: Column = {
       ...memberBase(ctx, p, level),
       kind: "column",
@@ -494,9 +495,21 @@ const beam: ImportRuleDef = {
     // deep as the file's stays linked rather than landing a different shape.
     const drawn = drawnDepth(record, level);
     if (drawn !== null && Math.abs(drawn - depth) > 1) return fail(`its section isn't one this model's library knows, so it would come in ${lengthText(drawn)} deep instead of ${lengthText(depth)}`);
+    if (sweep.section.shape === "rect") sectionBoxNote(p, ctx, sweep.section.width, sweep.section.height);
     return { ok: true, records: [record] };
   },
 };
+
+/**
+ * Say, once per section, that a member came in as the box around its section: the file's section is a rolled shape
+ * (I, H, channel, angle) or has rounded corners, and the reader took its size (`ImportExtrusion.outerBound`).
+ */
+function sectionBoxNote(p: ImportProduct, ctx: ImportRuleContext, width: number, depth: number): void {
+  if (!p.geometry.extrusions[0]?.outerBound) return;
+  const name = (p.sectionName ?? p.typeName)?.trim().slice(0, 80);
+  const size = `${lengthText(width)} × ${lengthText(depth)}`;
+  ctx.note(`${name ? `Section "${name}"` : `A ${size} section`} isn't a rectangle in the file (a rolled shape, or one with rounded corners): its beams and columns came in as the ${size} box around it`);
+}
 
 /** How deep a record's body is as the model draws it on its level, or null when it draws none. */
 function drawnDepth(el: BimElement, level: Level): number | null {

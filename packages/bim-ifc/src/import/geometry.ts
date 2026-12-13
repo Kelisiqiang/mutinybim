@@ -49,10 +49,17 @@ export interface ReadShapeOptions {
   readonly topCuts?: boolean;
   /**
    * Read an outline with arcs in it (an IfcCompositeCurve of polylines and arcs of circles) as straight segments within
-   * `ARC_OUTLINE_MM` of each arc, and a circle profile the same way. For spaces only: a room's outline may follow an arc
-   * so; a ceiling, wall or slab keeps refusing a curved outline.
+   * `ARC_OUTLINE_MM` of each arc, and a circle profile the same way. A rule that needs straight edges still sees the
+   * outline isn't a rectangle (a curved wall stays linked as not one straight piece).
    */
   readonly arcOutlines?: boolean;
+  /**
+   * With `arcOutlines`: a section whose outline has arcs in it (a rolled steel shape with its fillets, a tube with
+   * rounded corners) reads as the box around it in its own plane, `outerBound`, as a parametric I, L, T, U, C or Z
+   * profile already does; one whose arcs all lie on one circle reads as that circle. For beams, columns and members:
+   * their profile is their section, read by its size.
+   */
+  readonly sectionBoxes?: boolean;
 }
 
 /** A footprint corner may stand this far outside its bounding box, mm. */
@@ -344,7 +351,7 @@ export class GeometryReader {
         const local = compose(frame, this.axis2(e.args[1]));
         const dir = this.direction(e.args[2], { x: 0, y: 0, z: 1 });
         const length = (this.num(e.args[3]) ?? 0) * this.scale;
-        const profile = this.profile(e.args[0], opts.arcOutlines === true);
+        const profile = this.profile(e.args[0], opts.arcOutlines === true, opts.sectionBoxes === true);
         if (!profile) {
           out.unread ??= "a section that couldn't be read";
           return;
@@ -845,7 +852,7 @@ export class GeometryReader {
    * outlines cut through it, when every one was read. `outerBound`: the points are only the profile's outer bound (a
    * hollow section, a rounded rectangle, a rolled shape as its box).
    */
-  profile(t: StepToken | undefined, arcs = false): { points: { x: number; y: number }[]; rectangle?: { x: number; y: number }; circle?: { cx: number; cy: number; r: number }; holes?: { x: number; y: number }[][]; outerBound?: true; unread?: string } | null {
+  profile(t: StepToken | undefined, arcs = false, sectionBox = false): { points: { x: number; y: number }[]; rectangle?: { x: number; y: number }; circle?: { cx: number; cy: number; r: number }; holes?: { x: number; y: number }[][]; outerBound?: true; unread?: string } | null {
     const e = this.entity(t);
     if (!e) return null;
     const pos = this.axis2(e.args[2]);
@@ -887,6 +894,8 @@ export class GeometryReader {
         const curve = this.entity(e.args[2]);
         const points = this.curvePoints(curve, arcs);
         if (!points) return { points: [], unread: this.curveProblem(curve) };
+        // A member's section with arcs in it: its size, as a parametric rolled shape is read (straight-edged ones keep their outline).
+        if (sectionBox && !this.curvePoints(curve)) return arcSection(points);
         if (e.type !== "IFCARBITRARYPROFILEDEFWITHVOIDS") return { points };
         // Every hole read: they go with the outline. One that has arcs or isn't a closed line: the outline alone, and the reason.
         const inner = e.args[3]?.kind === "list" ? e.args[3].items.map((item) => this.curvePoints(this.entity(item), arcs)) : [];
@@ -1001,6 +1010,23 @@ export class GeometryReader {
     const segments = curve?.type === "IFCINDEXEDPOLYCURVE" && curve.args[1]?.kind === "list" ? curve.args[1].items : null;
     return segments && !hasArcs(segments) ? "an outline whose segments don't join up" : "a curved outline";
   }
+}
+
+/**
+ * A section outline that follows arcs, read by its size: a circle when every point is as far from the middle as the
+ * others (within `ARC_OUTLINE_MM`), else the box around it in the profile's own plane, marked `outerBound` (the box
+ * isn't its outline). A hollow one (with voids) reads as its outside, as a parametric hollow section does.
+ */
+function arcSection(points: readonly { x: number; y: number }[]): { points: { x: number; y: number }[]; rectangle?: { x: number; y: number }; circle?: { cx: number; cy: number; r: number }; outerBound?: true } {
+  const xs = points.map((p) => p.x);
+  const ys = points.map((p) => p.y);
+  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  const cx = (x0 + x1) / 2;
+  const cy = (y0 + y1) / 2;
+  const radii = points.map((p) => Math.hypot(p.x - cx, p.y - cy));
+  const r = (Math.min(...radii) + Math.max(...radii)) / 2;
+  if (Math.max(...radii) - Math.min(...radii) <= 2 * ARC_OUTLINE_MM && r > 0) return { points: [...points], circle: { cx, cy, r } };
+  return { points: [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }], rectangle: { x: x1 - x0, y: y1 - y0 }, outerBound: true };
 }
 
 /** How many straight segments draw an arc of radius `r` (mm) through `sweep` radians within `ARC_OUTLINE_MM` of it. */

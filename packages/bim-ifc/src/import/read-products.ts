@@ -1045,7 +1045,8 @@ export function readIfcSource(text: string, opts: IfcReadOptions): ImportSource 
       slottedPrisms: entity === "IfcWall" || entity === "IfcWallStandardCase" || general.includes("IfcWall"),
       notchedPrisms: slab,
       footprints: entity === "IfcSpace",
-      arcOutlines: entity === "IfcSpace",
+      arcOutlines: true,
+      sectionBoxes: column || entity === "IfcBeam" || entity === "IfcBeamStandardCase" || general.includes("IfcBeam") || entity === "IfcMember" || entity === "IfcMemberStandardCase" || general.includes("IfcMember"),
       topCuts: entity === "IfcWall" || entity === "IfcWallStandardCase" || general.includes("IfcWall"),
     };
     const shape = geo.readShape(e.args[6], frame, readOpts);
