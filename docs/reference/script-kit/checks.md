@@ -114,7 +114,7 @@ export default defineScript({
 
 ## checks.clashReport
 
-Structured clash and clearance report with severity/rule totals and configurable verbosity (detail: 'summary' | 'compact' | 'full'). Use types: ['junctions'] and detail: 'full' for stair arrivals, wall junctions and explicit column head contacts with marker coordinates in feet. The architecture.stair_arrival warning names the stair and slab. For bim_run_script edit previews request clashes: { types: ['junctions'], detail: 'full' } (scope defaults to 'touched'). Unbound stairs emit no warning. Use checks.stairArrival for positive evidence.
+Structured clash and clearance report with severity/rule totals and configurable verbosity (detail: 'summary' | 'compact' | 'full'). Use types: ['junctions'] and detail: 'full' for stair arrivals, wall junctions and explicit column head contacts with marker coordinates in feet. The architecture.stair_arrival warning names the stair and slab. For bim_run_script edit previews request clashes: { types: ['junctions'], detail: 'full' } (scope defaults to 'touched'). Unbound stairs emit no warning. Use checks.stairArrival for positive evidence. For column head contacts, level (clashes.level in a preview) uses the column's saved work partition. If a column assigned to Level 1 gets a different base level, its findings still appear on Level 1. Measurements use the column's actual placement.
 
 ```ts
 clashReport(ctx: ScriptContext, spec?: ClashCheckSpec & { detail?: "summary" | "compact" | "full" }): ClashReport

@@ -27,7 +27,7 @@ function place(elementId: string, x: number, gap: number, levelId: "L1" | "L2" =
 }
 
 /** `beamLevel` "L1" puts each beam on its post's storey. `kinds` is what the script reads. */
-async function open(scenario: "raise" | "raise-post" | "remove-beam" | "missing-post" | "remove-cut" = "raise", beamLevel: "L1" | "L2" = "L2", kinds: readonly string[] = ["beam"]) {
+async function open(scenario: "raise" | "raise-post" | "change-post-base" | "remove-beam" | "missing-post" | "remove-cut" = "raise", beamLevel: "L1" | "L2" = "L2", kinds: readonly string[] = ["beam"]) {
   const m = twoLevels("scoped-column-junctions");
   m.ok({ type: "set_model_unit_system", unitSystem: "metric", expected: "imperial" });
   for (const [suffix, x, gap] of [["", 0, 0], ["-other", 2000, 80]] as const) {
@@ -46,6 +46,15 @@ async function open(scenario: "raise" | "raise-post" | "remove-beam" | "missing-
       placement: { kind: "line", start: { x, y: -500 }, end: { x, y: 500 } }, size: { widthMm: 80, depthMm: 160 } });
     m.ok(place(targetId, x, gap, beamLevel));
     m.ok({ type: "struct.create_column_head_contact", id: "joint" + suffix, columnId, targetId });
+  }
+  if (scenario === "change-post-base") {
+    // Change the base reference after attaching the post, keeping its head at 1,000 mm.
+    m.ok({ type: "create_level", levelId: "L0", name: "Other Lower", elevationMm: -1000 });
+    m.ok({ type: "set_element_placement", elementId: "post", placement: {
+      kind: "point", levelId: "L0", position: { x: 0, y: 0 }, offsetMm: 1000, rotationDeg: 0,
+    } });
+    expect(m.head.elements.post).toMatchObject({ placement: { levelId: "L0" }, partition: { level: "Level 1" } });
+    expect(m.head.elements.joint?.partition?.level).toBe("Level 1");
   }
   if (scenario === "missing-post") m.ok({ type: "delete_elements", ids: ["post"], policy: "disconnect" });
   const models = startInMemoryModelServer();
@@ -106,6 +115,24 @@ it("checks only the changed beam's contact on the requested storey without expan
       const all = await env.report(undefined, "Level 1", { scope });
       expect(all.total).toBe(2);
       expect(await env.report("Level 2", "Level 1", { scope })).toEqual(all);
+    }
+  } finally { await env.close(); }
+});
+
+it("reports the beam gap on the post's saved work partition after its base level changes", async () => {
+  const env = await open("change-post-base");
+  try {
+    const full = await env.report(undefined, "Level 1");
+    expect(full).toMatchObject({ total: 1, findings: [{
+      subject: "joint/high", at: { level: "Level 1" }, message: expect.stringMatching(/gap of 30 mm/),
+    }] });
+    expect(await env.report("Level 2", "Level 1")).toEqual(full);
+    for (const level of [undefined, "Level 2"]) {
+      expect(await env.report(level, "Other Lower")).toMatchObject({ total: 0, findings: [] });
+    }
+    for (const [request] of env.run.mock.calls) {
+      expect(request.slice.elements).not.toHaveProperty("post");
+      expect(request.slice.elements).not.toHaveProperty("joint");
     }
   } finally { await env.close(); }
 });
