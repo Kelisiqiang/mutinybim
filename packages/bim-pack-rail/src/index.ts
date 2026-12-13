@@ -3,6 +3,7 @@ export * from "./elements";
 export * from "./commands";
 export * from "./checks";
 export * from "./calcs";
+export { railShowcaseCommands, RAIL_SHOWCASE_ELEMENTS, type RailShowcaseOptions } from "./showcase";
 export { railKit } from "./script-api";
 import { RAIL_PACK } from "./pack";
 export { RAIL_PACK };

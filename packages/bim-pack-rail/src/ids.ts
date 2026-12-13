@@ -57,6 +57,7 @@ export const RAIL_READ = {
   summary: "rail.summary",
   trackSchedule: "rail.track_schedule",
   oleSchedule: "rail.ole_schedule",
+  showcaseCommands: "rail.showcase_commands",
 } as const;
 
 export const RAIL_PARAM = {
