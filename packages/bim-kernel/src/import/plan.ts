@@ -423,7 +423,8 @@ function planInScope(source: ImportSource, opts: PlanImportOptions): IfcImportPl
   };
   const hostFromShape = (p: ImportProduct) => {
     const found = hostOf(p);
-    if ("wall" in found) hostedByShape.add(p.sourceId);
+    // One standing in front of its wall (a cavity) gets a note of its own from the rule.
+    if ("wall" in found && found.standsOffMm === undefined) hostedByShape.add(p.sourceId);
     return found;
   };
 
