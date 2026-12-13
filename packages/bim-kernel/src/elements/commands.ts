@@ -395,7 +395,10 @@ function replacedAddOnRecord(el: BimElement, p: PlacementInput, heightMm: number
   );
   if ("refused" in made) refuse("invalid_value", made.refused, [el.id]);
   if (made.kind !== el.kind) refuse("invalid_value", `The add-on that defines ${what}s made a ${made.kind.replace(/_/g, " ")} instead; nothing was moved`, [el.id]);
-  return { ...made, id: el.id, version: el.version, authoredRev: el.authoredRev };
+  // A move is not a new element: its group and phases stay (`stampNewElements` only stamps new ids).
+  const organization = { groupId: el.groupId, phaseCreated: el.phaseCreated, phaseDemolished: el.phaseDemolished };
+  const kept = Object.fromEntries(Object.entries(organization).filter(([, v]) => v !== undefined));
+  return { ...made, ...kept, id: el.id, version: el.version, authoredRev: el.authoredRev };
 }
 
 /** The command's placement with its level ids as element ids. */

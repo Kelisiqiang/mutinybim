@@ -49,4 +49,15 @@ describe("set_element_placement on an add-on kind", () => {
     expect(m.refused({ type: "set_element_placement", elementId: "repro-stair", placement: { ...line({ x: 0, y: 0 }, { x: 6160, y: 0 }), levelId: "L2" } })).toMatch(/rises to the level above/);
     expect(asStair(element(m.head, "repro-stair"))?.end).toEqual({ x: 6160, y: 0 });
   });
+
+  it("keeps the stair's group and phases: a move is not a new element", () => {
+    const m = withStair();
+    m.ok({ type: "create_group", groupId: "g-core", name: "Core" });
+    m.ok({ type: "assign_elements_to_group", ids: ["repro-stair"], groupId: "g-core" });
+    m.ok({ type: "create_phase", phaseId: "ph-new", name: "New" });
+    m.ok({ type: "create_phase", phaseId: "ph-later", name: "Later" });
+    m.ok({ type: "set_element_phases", ids: ["repro-stair"], phaseCreated: "ph-new", phaseDemolished: "ph-later" });
+    m.ok({ type: "set_element_placement", elementId: "repro-stair", placement: line({ x: 1000, y: 2000 }, { x: 1000, y: 8440 }) });
+    expect(element(m.head, "repro-stair")).toMatchObject({ start: { x: 1000, y: 2000 }, groupId: "g-core", phaseCreated: "ph-new", phaseDemolished: "ph-later" });
+  });
 });
