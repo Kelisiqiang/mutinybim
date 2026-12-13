@@ -54,8 +54,8 @@ export interface ReadShapeOptions {
    */
   readonly arcOutlines?: boolean;
   /**
-   * With `arcOutlines`: a section whose outline has arcs in it (a rolled steel shape with its fillets, a tube with
-   * rounded corners) reads as the box around it in its own plane, `outerBound`, as a parametric I, L, T, U, C or Z
+   * With `arcOutlines`: a section whose outline has arcs in it (a rolled steel shape with its fillets) reads as the
+   * box around it in its own plane, `outerBound`, as a parametric I, L, T, U, C or Z
    * profile already does; one whose arcs all lie on one circle reads as that circle. For beams, columns and members:
    * their profile is their section, read by its size.
    */
@@ -895,7 +895,7 @@ export class GeometryReader {
         const points = this.curvePoints(curve, arcs);
         if (!points) return { points: [], unread: this.curveProblem(curve) };
         // A member's section with arcs in it: its size, as a parametric rolled shape is read (straight-edged ones keep their outline).
-        if (sectionBox && !this.curvePoints(curve)) return arcSection(points);
+        if (sectionBox && e.type === "IFCARBITRARYCLOSEDPROFILEDEF" && !this.curvePoints(curve)) return arcSection(points);
         if (e.type !== "IFCARBITRARYPROFILEDEFWITHVOIDS") return { points };
         // Every hole read: they go with the outline. One that has arcs or isn't a closed line: the outline alone, and the reason.
         const inner = e.args[3]?.kind === "list" ? e.args[3].items.map((item) => this.curvePoints(this.entity(item), arcs)) : [];
@@ -1015,7 +1015,7 @@ export class GeometryReader {
 /**
  * A section outline that follows arcs, read by its size: a circle when every point is as far from the middle as the
  * others (within `ARC_OUTLINE_MM`), else the box around it in the profile's own plane, marked `outerBound` (the box
- * isn't its outline). A hollow one (with voids) reads as its outside, as a parametric hollow section does.
+ * isn't its outline). Not for one with voids: it keeps its holes, as a hollow brep member does.
  */
 function arcSection(points: readonly { x: number; y: number }[]): { points: { x: number; y: number }[]; rectangle?: { x: number; y: number }; circle?: { cx: number; cy: number; r: number }; outerBound?: true } {
   const xs = points.map((p) => p.x);

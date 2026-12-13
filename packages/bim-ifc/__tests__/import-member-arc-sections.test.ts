@@ -110,6 +110,31 @@ describe("a member whose section is a rolled shape with fillet arcs", () => {
     expect(linkedReasons(plan)).toEqual(["its section isn't a rectangle"]);
   });
 
+  it("a tube with rounded corners (a section with a void) stays linked: a native column is solid, so the hole would be lost", () => {
+    const f = start();
+    // 200 x 200 outside, corners rounded to R about (+-(100 - R), +-(100 - R)), anticlockwise; a 160 x 160 hole.
+    const c = 100 - R;
+    const corner = (cx: number, cy: number, from: number) => {
+      const circle = f.add("IFCCIRCLE", `#${f.axis2([cx, cy])},${R}`);
+      const rad = (deg: number) => (deg * Math.PI) / 180;
+      return f.add("IFCTRIMMEDCURVE", `#${circle},(IFCPARAMETERVALUE(${rad(from)})),(IFCPARAMETERVALUE(${rad(from + 90)})),.T.,.PARAMETER.`);
+    };
+    const curves = [
+      line(f, [[-c, -100], [c, -100]]), corner(c, -c, 270),
+      line(f, [[100, -c], [100, c]]), corner(c, c, 0),
+      line(f, [[c, 100], [-c, 100]]), corner(-c, c, 90),
+      line(f, [[-100, c], [-100, -c]]), corner(-c, -c, 180),
+    ];
+    const segs = curves.map((x) => f.add("IFCCOMPOSITECURVESEGMENT", `.CONTINUOUS.,.T.,#${x}`));
+    const outer = f.add("IFCCOMPOSITECURVE", `(${segs.map((x) => `#${x}`).join(",")}),.F.`);
+    const hole = line(f, [[-80, -80], [-80, 80], [80, 80], [80, -80], [-80, -80]]);
+    const profile = f.add("IFCARBITRARYPROFILEDEFWITHVOIDS", `.AREA.,$,#${outer},(#${hole})`);
+    f.product("Level 1", "IFCCOLUMN", "Tube", [0, 0, 0], f.body([f.extrude(profile, 3000)]), ".COLUMN.");
+    const plan = importIfc(f.text(), opts);
+    expect(plan.records.filter((r) => r.kind === "column")).toEqual([]);
+    expect(linkedReasons(plan)).toEqual(["its shape is an outline with holes"]);
+  });
+
   it("a slab or wall with the same outline isn't read as a box: its outline is its plan", () => {
     const f = start();
     f.product("Level 1", "IFCWALL", "W", [0, 0, 0], f.body([f.extrude(iSection(f), 3000)]));
