@@ -18,7 +18,7 @@ export interface FaceContactWitness {
 
 export interface VerticalFaceContact {
   readonly coverage: "full" | "partial" | "none";
-  readonly uncoveredCorner: Pick<FaceContactWitness, "point" | "elevation"> | null;
+  readonly uncoveredPoint: Pick<FaceContactWitness, "point" | "elevation"> | null;
   readonly low: FaceContactWitness | null;
   readonly high: FaceContactWitness | null;
 }
@@ -132,6 +132,32 @@ function underside(model: ModelState, el: BimElement): Patch[] | null {
 }
 
 /**
+ * All corners can be supported even with a hole or notch inside the head.
+ * The clipped patches have disjoint interiors. Sweeping through their edges
+ * and the head toggles uncovered material at each crossing. Shared edges
+ * toggle twice. Sample between vertex heights so the line misses vertices.
+ */
+function interiorGap(head: Polygon, covered: readonly Polygon[]): Vec2 | undefined {
+  const rings = [head, ...covered];
+  const ys = [...new Set(rings.flatMap(ring => ring.map(p => p.y)))].sort((a, b) => a - b);
+  for (let i = 1; i < ys.length; i++) {
+    const y = (ys[i - 1]! + ys[i]!) / 2;
+    const xs: number[] = [];
+    for (const ring of rings) for (let j = 0; j < ring.length; j++) {
+      const a = ring[j]!, b = ring[(j + 1) % ring.length]!;
+      if ((a.y > y) !== (b.y > y)) xs.push(a.x + (b.x - a.x) * ((y - a.y) / (b.y - a.y)));
+    }
+    xs.sort((a, b) => a - b);
+    for (let j = 1; j < xs.length; j += 2) {
+      if (xs[j]! - xs[j - 1]! <= COORD_EPS) continue;
+      const p = { x: (xs[j - 1]! + xs[j]!) / 2, y };
+      if (!covered.some(ring => pointInPolygon(p, ring, COORD_EPS))) return p;
+    }
+  }
+  return undefined;
+}
+
+/**
  * Compare a named top face with the underside above it. The caller resolves the
  * members and rules out unresolved cuts. No area in common means no height to
  * compare. On each clipped patch the difference is affine, so the extreme
@@ -142,15 +168,17 @@ export function measureVerticalFaceContact(model: ModelState, lower: BimElement,
   const faces = underside(model, upper);
   if (!heads || !faces) return null;
   let low: FaceContactWitness | null = null, high: FaceContactWitness | null = null;
-  let uncoveredCorner: VerticalFaceContact["uncoveredCorner"] = null;
+  let uncoveredPoint: VerticalFaceContact["uncoveredPoint"] = null;
   let full = true;
   for (const head of heads) {
     const witnesses: FaceContactWitness[] = [];
+    const patches: Polygon[] = [];
     let covered = 0;
     for (const face of faces) {
       const common = clipPolygonToConvex(head.outline, face.outline);
       const a = area(common);
       if (a <= AREA_EPS) continue;
+      patches.push(common);
       covered += a;
       for (const point of common) {
         const top = head.elevation(point), bottom = face.elevation(point);
@@ -178,12 +206,16 @@ export function measureVerticalFaceContact(model: ModelState, lower: BimElement,
     }
     if (missing > AREA_EPS) {
       full = false;
-      const corner = head.outline.find(p => !faces.some(face => pointInPolygon(p, face.outline, COORD_EPS)));
-      if (corner && !uncoveredCorner) {
-        const { x, y } = corner;
-        uncoveredCorner = { point: { x, y }, elevation: qty("length", head.elevation(corner)!, "mm") };
+      if (!uncoveredPoint) {
+        const point = head.outline.find(p => !faces.some(face => pointInPolygon(p, face.outline, COORD_EPS)))
+          ?? interiorGap(head.outline, patches);
+        if (point) {
+          const top = head.elevation(point);
+          if (top === undefined || !Number.isFinite(top)) return null;
+          uncoveredPoint = { point: { x: point.x, y: point.y }, elevation: qty("length", top, "mm") };
+        }
       }
     }
   }
-  return { coverage: !low ? "none" : full ? "full" : "partial", uncoveredCorner, low, high };
+  return { coverage: !low ? "none" : full ? "full" : "partial", uncoveredPoint, low, high };
 }

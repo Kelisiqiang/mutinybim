@@ -129,7 +129,7 @@ describe("explicit column head contact (#984)", () => {
     m.ok(mark);
     const result = measure(m.head);
     expect(result.coverage).toBe("partial");
-    if (side === "missing") expect(result.uncoveredCorner?.point).toEqual({ x: 150, y: 150 });
+    if (side === "missing") expect(result.uncoveredPoint?.point).toEqual({ x: 150, y: 150 });
     expect(to(result.low!.distance, "mm")).toBeCloseTo(0);
     expect(inspect(m.head).map(f => f.subject)).toEqual(["joint/coverage"]);
   });
@@ -174,6 +174,24 @@ describe("explicit column head contact (#984)", () => {
       placement: { kind: "area", outline: square(1000), holes: [square(20)] }, size: { thicknessMm: 200 } });
     m.ok(mark);
     expect(inspect(m.head)).toEqual([expect.objectContaining({ subject: "joint/coverage" })]);
+  });
+
+  it("locates missing contact inside an off-centre slab hole, away from the supported post centre", () => {
+    const m = post();
+    const outline = [{ x: -500, y: -500 }, { x: 500, y: -500 }, { x: 500, y: 500 }, { x: -500, y: 500 }];
+    const hole = [{ x: 10, y: 15 }, { x: 35, y: 15 }, { x: 35, y: 45 }, { x: 10, y: 45 }];
+    m.ok({ type: "update_level", levelId: "L2", elevationMm: 1200 });
+    m.ok({ type: "create_element", kind: "slab", elementId: "rafter", levelId: "L2",
+      placement: { kind: "area", outline, holes: [hole] }, size: { thicknessMm: 200 } });
+    m.ok(mark);
+    const findings = inspect(m.head);
+    expect(findings).toMatchObject([{ subject: "joint/coverage" }]);
+    const { x_ft, y_ft, z_ft } = findings[0]!.at;
+    expect(x_ft * 304.8).toBeGreaterThan(10);
+    expect(x_ft * 304.8).toBeLessThan(35);
+    expect(y_ft * 304.8).toBeGreaterThan(15);
+    expect(y_ft * 304.8).toBeLessThan(45);
+    expect(z_ft * 304.8).toBeCloseTo(1000);
   });
 
   it("restricts explicit IDs to the selected contact and its actual inputs", () => {

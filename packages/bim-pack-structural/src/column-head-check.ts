@@ -112,7 +112,7 @@ export const COLUMN_HEAD_CONTACT_RULE: RuleDef = {
     if (result.coverage !== "full") {
       emit("coverage", result.coverage === "none"
         ? "The named underside does not cover the column head. Check their positions."
-        : "The named underside covers only part of the column head. Check the uncovered area.", result.uncoveredCorner);
+        : "The named underside covers only part of the column head. Check the uncovered area.", result.uncoveredPoint);
     }
     const tolerance = to(qty("length", ctx.config.tolerance_in, "in"), "mm");
     const expected = c.clearanceMm ?? 0;
