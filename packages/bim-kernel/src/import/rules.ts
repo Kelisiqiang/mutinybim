@@ -227,7 +227,7 @@ const GAP_FILL_MM = 1;
 
 /**
  * Whether the gaps between a wall's pieces are its doors' and windows': as many of them in the wall as gaps, and in
- * each gap exactly one whose middle is in the gap, whose box spans the gap (a frame may lap onto the pieces) and
+ * each gap exactly one whose middle is in the gap, whose footprint (else its box) spans the gap (a frame may lap onto the pieces) and
  * whose top reaches the wall's top. The gap goes the wall's full height, so the door or window has to as well: else
  * converting would put wall above it that the file doesn't have.
  */
@@ -240,7 +240,9 @@ function gapsAreOpenings(run: PieceRun, openings: readonly ImportProduct[]): boo
   for (const o of openings) {
     const b = o.geometry.bounds;
     if (!b || b.max.z < run.top - GAP_FILL_MM) return false;
-    const ts = [[b.min.x, b.min.y], [b.max.x, b.max.y], [b.min.x, b.max.y], [b.max.x, b.min.y]].map(([x = 0, y = 0]) => (x - run.start.x) * ux + (y - run.start.y) * uy);
+    // Its own footprint where it reads as one: its box, turned with the wall, takes in some of its depth as width.
+    const outline = verticalPrism(o.geometry)?.outline ?? [b.min, b.max, { x: b.min.x, y: b.max.y }, { x: b.max.x, y: b.min.y }];
+    const ts = outline.map(({ x, y }) => (x - run.start.x) * ux + (y - run.start.y) * uy);
     spans.push({ from: Math.min(...ts), to: Math.max(...ts) });
   }
   return run.gaps.every(([g0, g1]) => {

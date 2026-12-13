@@ -74,6 +74,48 @@ describe("a wall in pieces around its doors, with a mitred outer end", () => {
   });
 });
 
+describe("a mitred wall in pieces, turned in plan: each door measured by its own footprint", () => {
+  // The run above (pieces 0–1500 and 2400–4000, a 900 gap from 1500 to 2400), turned `deg` about the origin, with a
+  // door of `width` × `depth` the file doesn't link to it, centred `shift` along the gap from its middle.
+  function turned(deg: number, width: number, depth: number, shift = 0) {
+    const a = (deg * Math.PI) / 180;
+    const axis = [Math.cos(a), Math.sin(a), 0] as const;
+    const f = IfcText.start();
+    f.storey("Level 1", 0);
+    const body = f.body(([[[0, -50], [1500, -50], [1500, 50], [100, 50]], [[2400, -50], [4000, -50], [4000, 50], [2400, 50]]] as const satisfies readonly (readonly Pt[])[]).map((pts) => f.extrude(f.polygon(pts), 2000)));
+    f.product("Level 1", "IFCWALL", "Turned run", [0, 0, 0], body, ".STANDARD.", { axis });
+    const along = 1950 + shift;
+    const door = f.body([f.extrude(f.rect(width, depth), 2100)]);
+    f.product("Level 1", "IFCDOOR", "D1", [along * Math.cos(a), along * Math.sin(a), 0], door, `2100.,${width}.`, { tag: "D1", axis });
+    return importIfc(f.text(), opts);
+  }
+
+  it.each([
+    [45, 850, 50],
+    [1, 897, 30],
+  ])("at %d degrees, a door %d wide and %d deep in the 900 gap: stays linked, and the wall with it", (deg, width, depth) => {
+    const plan = turned(deg, width, depth);
+    expect(plan.records.filter((r) => r.kind === "wall")).toEqual([]);
+    expect(linkedReasons(plan)).toContain("it is in pieces, and a gap between them isn't filled by one door or window as wide as the gap that reaches the wall's top");
+  });
+
+  it("at 30 degrees, a 900 door centred in the gap: converts, the door in the wall with one 900 void", () => {
+    const plan = turned(30, 900, 50);
+    expect(linkedReasons(plan)).toEqual([]);
+    const wall = plan.records.find((r) => r.kind === "wall");
+    const door = plan.records.find((r) => r.kind === "opening");
+    expect(door).toMatchObject({ hostId: wall?.id, width: 900 });
+    const landed = landImport(opts.model, plan.records);
+    expect(landed.dropped).toEqual([]);
+    expect(hostVoidsOf(landed.model.elements, wall!.id).map((v) => v.elementId)).toEqual([door!.id]);
+  });
+
+  it("at 30 degrees, a 900 door 3 mm off the gap's middle: stays linked", () => {
+    const plan = turned(30, 900, 50, 3);
+    expect(plan.records.filter((r) => r.kind === "wall")).toEqual([]);
+  });
+});
+
 describe("corner stubs", () => {
   it("a corner stub, 100 thick, square at one end and cut at 42 degrees at the other: says it is too short", () => {
     const f = IfcText.start();
