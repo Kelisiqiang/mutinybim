@@ -2,6 +2,8 @@ import type { ModelState } from "@permitzip/bim-kernel";
 import type { StepGraph, StepValue } from "./step";
 
 export const IFC4_ARCHITECTURE_SCHEMA = "IFC4" as const;
+/** The shared IFC writer limits labels and identifiers to this length. */
+export const IFC_LABEL_MAX = 255;
 
 export class Ifc4ArchitectureRefusal extends Error {
   constructor(reason: string) {
@@ -45,6 +47,11 @@ export function assertIfc4ArchitectureSource(model: ModelState): void {
   const byId = new Set<string>(levels.map((el) => el.id));
   if (byName.size !== levels.length || levels.some((level) => typeof level.name !== "string" || !level.name.trim() || !Number.isFinite(level.elevationMm))) {
     reject("Storeys must have unique nonempty names and finite elevations.");
+  }
+  for (const level of levels) {
+    if (level.name.length > IFC_LABEL_MAX) {
+      reject(`Storey ${level.id} cannot be written without truncating its name (maximum ${IFC_LABEL_MAX} characters).`);
+    }
   }
   const storey = (name: string | undefined) => name && (byId.has(name) ? name : byName.get(name));
   if (walls.length === 0) reject("The bounded profile needs a wall on a named storey.");
