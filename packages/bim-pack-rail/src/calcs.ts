@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { Citation } from "@permitzip/bim-calc";
 import type { BimElement } from "@permitzip/bim-kernel";
-import { defineCalc, type PackReadDef } from "@permitzip/bim-pack/runtime";
+import { defineCalc, type PackReadDef, type PackRefusal } from "@permitzip/bim-pack/runtime";
 import {
   decodeRailClearanceEnvelope,
   decodeRailOleStructure,
@@ -11,6 +11,7 @@ import {
   decodeRailTurnout,
 } from "./elements";
 import { RAIL_CALC, RAIL_READ } from "./ids";
+import { railShowcaseCommands } from "./showcase";
 
 const EN13803_CITE: Citation = {
   source: "code",
@@ -201,6 +202,15 @@ export const RAIL_CALCS = [
   }),
 ] as const;
 
+const RAIL_SHOWCASE_INPUT = z.strictObject({
+  levelId: z.string().trim().min(1, "a non-blank id"),
+  idPrefix: z.string().trim().min(1).optional(),
+  origin: z.strictObject({ x: z.number().finite(), y: z.number().finite() }).optional(),
+  includeCheckScenarios: z.boolean().optional(),
+});
+
+const refuseRead = (refused: string): PackRefusal => ({ refused });
+
 export const RAIL_PACK_READS: readonly PackReadDef[] = [
   {
     id: RAIL_READ.summary,
@@ -216,5 +226,25 @@ export const RAIL_PACK_READS: readonly PackReadDef[] = [
     id: RAIL_READ.oleSchedule,
     label: "OLE mast and portal structure schedule",
     run: (model) => ({ rows: buildRailOleSchedule(model.elements) }),
+  },
+  {
+    id: RAIL_READ.showcaseCommands,
+    label: "Rail: the commands that add its 360 m curved electrified corridor Showcase and check scenarios on a level (requires @permitzip/bim-pack-bridge for alignments)",
+    run(model, input) {
+      const parsed = RAIL_SHOWCASE_INPUT.safeParse(input);
+      if (!parsed.success) {
+        return refuseRead(
+          `${RAIL_READ.showcaseCommands} input: ${parsed.error.issues.map((i) => (i.path.length ? `${i.path.join(".")}: ${i.message}` : i.message)).join("; ")}.`,
+        );
+      }
+      const lvl = model.elements[parsed.data.levelId];
+      if (!lvl) {
+        return refuseRead(`No level ${parsed.data.levelId} in what this read can see (missing, or outside the script's reads: set reads.levels).`);
+      }
+      if (lvl.kind !== "level") {
+        return refuseRead(`${parsed.data.levelId} is a ${lvl.kind}, not a level.`);
+      }
+      return { commands: railShowcaseCommands(parsed.data) };
+    },
   },
 ];
