@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   catalogKey,
   elementsOfKind,
+  linkAdapterId,
   type BimElement,
   type CatalogEntry,
   type CatalogEntryTypeRow,
@@ -275,28 +276,24 @@ export function indexPhotometricCatalog(model: ModelState): ReadonlyMap<string, 
   return map;
 }
 
-/** An inverter's mark or name: "INV-1", "INV01", "Central lighting inverter". */
-const INVERTER_RE = /\binverter\b|\binv\b|\binv[-_ ]?\d+\b/i;
-
 /**
- * Element IDs of parts fed from an emergency lighting inverter: a circuit
- * whose source is electrical equipment named as an inverter, or a circuit
- * described as one. A fixture flagged emergency on such a circuit runs on the
- * inverter, not on a battery pack of its own.
+ * Only a direct electrical branch from a lighting inverter can identify the
+ * source of an already emergency-backed fixture. A mark such as INV-1 or a
+ * circuit note alone is ambiguous. Use electrical.emergency_mode for those.
+ * Walk the part's connector index so one Inspector edit needs no model scan.
  */
-export function findInverterFedParts(model: ModelState): ReadonlySet<string> {
-  const inverters = new Set<string>();
-  for (const part of elementsOfKind(model.elements, "part")) {
-    const pt = model.elements[part.typeId];
+export function hasLightingInverterSupply(elements: ModelState["elements"], part: PartInstance): boolean {
+  for (const id of Object.values(part.served ?? {})) {
+    const link = elements[id];
+    if (link?.kind !== "service_link" || linkAdapterId(link) !== "electrical" || link.role !== "branch") continue;
+    const source = elements[link.source.elementId];
+    if (source?.kind !== "part") continue;
+    const pt = elements[source.typeId];
     if (pt?.kind !== "part_type" || pt.definition.category !== "electrical_equipment") continue;
-    if (INVERTER_RE.test(`${part.mark} ${pt.definition.familyName} ${pt.definition.typeName}`)) inverters.add(part.id);
+    const label = `${pt.definition.familyName} ${pt.definition.typeName}`;
+    if (/\b(?:lighting|emergency)[- ]+inverter\b/i.test(label)) return true;
   }
-  const fed = new Set<string>();
-  for (const link of elementsOfKind(model.elements, "service_link")) {
-    if (!inverters.has(link.source.elementId) && !INVERTER_RE.test(link.description ?? "")) continue;
-    for (const m of link.members) fed.add(m.elementId);
-  }
-  return fed;
+  return false;
 }
 
 /** Find element IDs of parts connected to an emergency or life-safety electrical circuit/panel. */
@@ -313,6 +310,7 @@ export function findEmergencyCircuitParts(model: ModelState): ReadonlySet<string
 
   const emergencyParts = new Set<string>();
   for (const link of elementsOfKind(model.elements, "service_link")) {
+    if (linkAdapterId(link) !== "electrical" || link.role !== "branch") continue;
     const srcId = link.source.elementId;
     const isEmergencyLink =
       emergencyRegex.test(link.description ?? "") ||
@@ -398,11 +396,9 @@ export function resolveLuminairePhotometrics(
   catalog?: ReadonlyMap<string, PhotometricProfileEntry>,
   emergencyCircuitParts?: ReadonlySet<string>,
   battery90MinDerate = DEFAULT_BATTERY_90MIN_DERATE,
-  inverterFedParts?: ReadonlySet<string>,
 ): ResolvedLuminairePhotometrics {
   const cat = catalog ?? indexPhotometricCatalog(model);
   const emParts = emergencyCircuitParts ?? findEmergencyCircuitParts(model);
-  const invParts = inverterFedParts ?? findInverterFedParts(model);
 
   const iesField = readStr(part, def, PHOTOMETRIC_PARAM_KEYS.iesFile, "ies_file");
   const profileField = readStr(part, def, PHOTOMETRIC_PARAM_KEYS.photometricProfile, "photometric_profile");
@@ -437,7 +433,7 @@ export function resolveLuminairePhotometrics(
   const legacyEmFlag = readBool(part, def, "emergency");
   const egressFlag = readBool(part, def, PHOTOMETRIC_PARAM_KEYS.egressFixture);
   const onEmCircuit = emParts.has(part.id);
-  const onInverter = invParts.has(part.id);
+  const onInverter = hasLightingInverterSupply(model.elements, part);
 
   let emergencyMode: EmergencyMode = "none";
   if (packEmModeRaw === "battery_pack" || packEmModeRaw === "generator_circuit" || packEmModeRaw === "inverter") {
@@ -446,10 +442,8 @@ export function resolveLuminairePhotometrics(
     emergencyMode = onInverter ? "inverter" : onEmCircuit ? "generator_circuit" : "battery_pack";
   } else if (instancePackEm === "none" || packEmModeRaw === "none") {
     emergencyMode = "none";
-  } else if (onInverter) {
-    emergencyMode = "inverter";
   } else if (onEmCircuit) {
-    emergencyMode = "generator_circuit";
+    emergencyMode = onInverter ? "inverter" : "generator_circuit";
   }
 
   const isEmergency = emergencyMode !== "none";

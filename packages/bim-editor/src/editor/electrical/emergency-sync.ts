@@ -1,4 +1,5 @@
-import type { ParamValue, PartInstance, PartTypeDefinition } from '@permitzip/bim-kernel'
+import type { ModelState, ParamValue, PartInstance, PartTypeDefinition } from '@permitzip/bim-kernel'
+import { hasLightingInverterSupply } from '@permitzip/bim-pack-electrical'
 
 const EM_POWER_KEY = 'electrical.emergency_mode'
 const EGRESS_FIXTURE_KEY = 'electrical.egress_fixture'
@@ -11,6 +12,14 @@ function declaredInstanceNames(type: PartTypeDefinition | null): ReadonlySet<str
 function existingPackPower(part: PartInstance, type: PartTypeDefinition | null): string | undefined {
   const v = part.values[EM_POWER_KEY] ?? type?.typeValues[EM_POWER_KEY]
   return typeof v === 'string' ? v : undefined
+}
+
+/** Preserve deliberate source choices. Avoid persisting guessed inverter
+ * backing so disconnecting the circuit immediately removes its credit. */
+export function emergencyPowerOnEnable(part: PartInstance, type: PartTypeDefinition | null, elements?: ModelState['elements']): string | null {
+  const cur = existingPackPower(part, type)
+  if (cur === 'generator_circuit' || cur === 'inverter' || cur === 'battery_pack') return cur
+  return elements && hasLightingInverterSupply(elements, part) ? null : 'battery_pack'
 }
 
 function existingCtrlMode(part: PartInstance, type: PartTypeDefinition | null): string | undefined {
@@ -30,6 +39,7 @@ export function syncLuminaireEmergencyEdits(
   type: PartTypeDefinition | null,
   partValues: Readonly<Record<string, ParamValue | null>>,
   packValues: Readonly<Record<string, ParamValue | null>>,
+  elements?: ModelState['elements'],
 ): {
   readonly partValues: Record<string, ParamValue | null>
   readonly packValues: Record<string, ParamValue | null>
@@ -73,8 +83,7 @@ export function syncLuminaireEmergencyEdits(
     // Sync photometric pack params (for lighting fixtures that accept electrical.* pack params)
     if (type?.category === 'lighting_fixture' || touchedPackPower || touchedPackEgress || Object.prototype.hasOwnProperty.call(part.values, EM_POWER_KEY)) {
       if (!touchedPackPower) {
-        const cur = existingPackPower(part, type)
-        nextPack[EM_POWER_KEY] = cur === 'generator_circuit' || cur === 'inverter' ? cur : 'battery_pack'
+        nextPack[EM_POWER_KEY] = emergencyPowerOnEnable(part, type, elements)
       }
       if (!touchedPackEgress) nextPack[EGRESS_FIXTURE_KEY] = true
     }

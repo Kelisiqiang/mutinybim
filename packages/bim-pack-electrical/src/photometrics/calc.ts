@@ -26,7 +26,6 @@ import { extractStairs3D, type ResolvedStair3D } from "./stairs";
 import {
   DEFAULT_BATTERY_90MIN_DERATE,
   findEmergencyCircuitParts,
-  findInverterFedParts,
   indexPhotometricCatalog,
   resolveLuminairePhotometrics,
   type ResolvedLuminairePhotometrics,
@@ -527,11 +526,15 @@ export function collectPlacedLuminaires(model: ModelState, battery90MinDerate = 
   return collectLuminaires(model, battery90MinDerate);
 }
 
+/** Fixtures that contribute useful light in normal operation. */
+export function emitsNormalLight(lum: PlacedLuminaire): boolean {
+  return !lum.photo.isEmergencyOnly && !lum.photo.isExitSignOnly;
+}
+
 export function collectLuminaires(model: ModelState, battery90MinDerate: number): PlacedLuminaire[] {
   const levels = resolveLevels(model).byId;
   const catalog = indexPhotometricCatalog(model);
   const emParts = findEmergencyCircuitParts(model);
-  const invParts = findInverterFedParts(model);
   const out: PlacedLuminaire[] = [];
 
   for (const part of elementsOfKind(model.elements, "part") as Iterable<PartInstance>) {
@@ -539,7 +542,7 @@ export function collectLuminaires(model: ModelState, battery90MinDerate: number)
     if (pt?.kind !== "part_type" || pt.definition.category !== "lighting_fixture") continue;
     const level = levels.get(part.levelId);
     const levelElevationMm = level?.elevationMm ?? 0;
-    const photo = resolveLuminairePhotometrics(model, part, pt.definition, catalog, emParts, battery90MinDerate, invParts);
+    const photo = resolveLuminairePhotometrics(model, part, pt.definition, catalog, emParts, battery90MinDerate);
     const rotationDeg = part.rotationDeg ?? 0;
     const rotRad = rotationDeg * DEG;
     const tiltRad = photo.tiltDeg * DEG;
@@ -1245,9 +1248,7 @@ export function evaluateNormalPhotometrics(
 
   // Normal-mode illumination excludes pure exit signage and emergency-only flood units (which stay OFF during normal operation)
   const allLuminaires = includeElectric
-    ? collectLuminaires(model, DEFAULT_BATTERY_90MIN_DERATE).filter(
-        (lum) => !lum.photo.isEmergencyOnly && !lum.photo.isExitSignOnly,
-      )
+    ? collectLuminaires(model, DEFAULT_BATTERY_90MIN_DERATE).filter(emitsNormalLight)
     : [];
   const occlusion = occlusionIndexOf(model);
   const spacingMm = gridSpacingFt * MM_PER_FT;
