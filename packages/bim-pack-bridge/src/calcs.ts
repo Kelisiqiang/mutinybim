@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { Citation } from "@permitzip/bim-calc";
 import type { BimElement } from "@permitzip/bim-kernel";
-import { defineCalc, type PackReadDef } from "@permitzip/bim-pack/runtime";
+import { defineCalc, type PackReadDef, type PackRefusal } from "@permitzip/bim-pack/runtime";
 import {
   computePileVolumeM3,
   computeTendonSteelMassKg,
@@ -12,6 +12,7 @@ import {
   decodeBridgeTendon,
 } from "./elements";
 import { BRIDGE_CALC, BRIDGE_READ } from "./ids";
+import { bridgeShowcaseCommands } from "./showcase";
 
 export interface PileScheduleRow {
   readonly elementId: string;
@@ -221,6 +222,16 @@ export const BRIDGE_CALCS = [
   }),
 ] as const;
 
+const BRIDGE_SHOWCASE_INPUT = z
+  .strictObject({
+    levelId: z.string().trim().min(1, "a non-blank id"),
+    idPrefix: z.string().trim().min(1).optional(),
+    origin: z.strictObject({ x: z.number().finite(), y: z.number().finite() }).optional(),
+    includeCheckScenarios: z.boolean().optional(),
+  });
+
+const refuseRead = (refused: string): PackRefusal => ({ refused });
+
 export const BRIDGE_PACK_READS: readonly PackReadDef[] = [
   {
     id: BRIDGE_READ.bridgeSummary,
@@ -236,5 +247,25 @@ export const BRIDGE_PACK_READS: readonly PackReadDef[] = [
     id: BRIDGE_READ.bearingSchedule,
     label: "Bridge bearing DOF, seating elevation, and preset schedule",
     run: (model) => ({ rows: buildBearingSchedule(model.elements) }),
+  },
+  {
+    id: BRIDGE_READ.showcaseCommands,
+    label: "Bridge: the commands that add its 3-span curved viaduct Showcase and check scenarios on a level",
+    run(model, input) {
+      const parsed = BRIDGE_SHOWCASE_INPUT.safeParse(input);
+      if (!parsed.success) {
+        return refuseRead(
+          `${BRIDGE_READ.showcaseCommands} input: ${parsed.error.issues.map((i) => (i.path.length ? `${i.path.join(".")}: ${i.message}` : i.message)).join("; ")}.`,
+        );
+      }
+      const lvl = model.elements[parsed.data.levelId];
+      if (!lvl) {
+        return refuseRead(`No level ${parsed.data.levelId} in what this read can see (missing, or outside the script's reads: set reads.levels).`);
+      }
+      if (lvl.kind !== "level") {
+        return refuseRead(`${parsed.data.levelId} is a ${lvl.kind}, not a level.`);
+      }
+      return { commands: bridgeShowcaseCommands(parsed.data) };
+    },
   },
 ];

@@ -79,6 +79,7 @@ export const BRIDGE_READ = {
   bridgeSummary: "bridge.summary",
   pileSchedule: "bridge.pile_schedule",
   bearingSchedule: "bridge.bearing_schedule",
+  showcaseCommands: "bridge.showcase_commands",
 } as const;
 
 export const BRIDGE_PARAM = {
