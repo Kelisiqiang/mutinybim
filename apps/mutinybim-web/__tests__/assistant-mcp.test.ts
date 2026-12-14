@@ -78,10 +78,10 @@ function pkce(): { verifier: string; challenge: string } {
 }
 
 /** The whole sign-in an assistant does: register, the person allows, the code for tokens. */
-async function signInAssistant(cookie: string, resource = `${base}/mcp`): Promise<{ clientId: string; access: string; refresh: string; consentHtml: string }> {
+async function signInAssistant(cookie: string, resource = `${base}/mcp`, scope = "models"): Promise<{ clientId: string; access: string; refresh: string; consentHtml: string }> {
   const registered = (await (await register()).json()) as { client_id: string };
   const { verifier, challenge } = pkce();
-  const params = new URLSearchParams({ response_type: "code", client_id: registered.client_id, redirect_uri: REDIRECT, code_challenge: challenge, code_challenge_method: "S256", state: "s-1", scope: "models", resource });
+  const params = new URLSearchParams({ response_type: "code", client_id: registered.client_id, redirect_uri: REDIRECT, code_challenge: challenge, code_challenge_method: "S256", state: "s-1", scope, resource });
   const consent = await fetch(`${base}/oauth/authorize?${params}`, { headers: { cookie } });
   expect(consent.status).toBe(200);
   const consentHtml = await consent.text();
@@ -852,5 +852,29 @@ test("stale cached metadata survives a failed refresh, and loopback redirect mat
     if (onError.ok) expect(onError.request.client.client_name).toBe("Cached Assistant");
   } finally {
     await db.close();
+  }
+});
+
+test("CLI grant restricts even an owner to one read-only model and revokes immediately", async () => {
+  const cookie = await signUp("sam@example.com", "Sam Example");
+  const id = await makeModel(cookie, "Allowed");
+  const other = await makeModel(cookie, "Private");
+  const scope = `cli:read:${id}`;
+  const { access, consentHtml } = await signInAssistant(cookie, undefined, scope);
+  expect(consentHtml).toContain("only read the model");
+  const account = () => fetch(`${base}/cli/account`, { headers: { authorization: `Bearer ${access}` } });
+  expect(await (await account()).json()).toMatchObject({ scope, models: [{ id }] });
+  const client = await connect(access, `/packs/${EDIT_FAMILY}/mcp`);
+  try {
+    const summary = (model_id: string) => client.callTool({ name: "bim_model_summary", arguments: { model_id } });
+    expect((await summary(id)).isError).toBeFalsy();
+    expect((await summary(other)).isError).toBe(true);
+    expect((await summary("list")).isError).toBe(true);
+    const edit = await client.callTool({ name: "bim_create_level", arguments: { project_id: HOSTED_PROJECT_ID, model_id: id, name: "Denied", elevation_ft: 12 } });
+    expect(textOf(edit)).toContain("Outside the access");
+    await fetch(`${base}/oauth/revoke`, { method: "POST", body: new URLSearchParams({ token: access }) });
+    expect((await account()).status).toBe(401);
+  } finally {
+    await client.close();
   }
 });

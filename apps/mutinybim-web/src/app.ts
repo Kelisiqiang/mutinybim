@@ -1685,7 +1685,7 @@ export function createApp(config: WebConfig, options: AppOptions = {}): App {
         // which no source list can name in advance.
         const csp = `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'self'`;
         const [ownModels, sharedModels] = await Promise.all([db.modelsOf(user.id), db.sharedWith(user.id)]);
-        return html(res, 200, assistantConsentPage(config, user, { clientName: checked.request.client.client_name, backTo: web ? back.host : back.protocol.replace(/:$/, ""), request: params.toString(), models: ownModels.length, shared: sharedModels.length }), { "content-security-policy": csp });
+        return html(res, 200, assistantConsentPage(config, user, { scope: checked.request.scope, clientName: checked.request.client.client_name, backTo: web ? back.host : back.protocol.replace(/:$/, ""), request: params.toString(), models: ownModels.length, shared: sharedModels.length }), { "content-security-policy": csp });
       }
       if (form.get("decision") !== "allow") {
         console.log("[mutinybim-web] a person declined an assistant", { userId: user.id, clientId: checked.request.client.client_id });

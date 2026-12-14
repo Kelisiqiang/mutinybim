@@ -6,6 +6,7 @@
  */
 import type { ComponentProps, ReactNode } from "react";
 import { randomUUID } from "node:crypto";
+import { cliGrant } from "./cli-grant";
 import { requestedPlanReview, returnedPlanReview } from "./approval-feedback";
 import { ApprovalPlanView, type ApprovalPlanMode } from "./approval-plan-view";
 import { approvalPlanEvidence } from "./approval-plan";
@@ -1673,6 +1674,7 @@ export function connectPage(config: WebConfig, user: UserRow, view: ConnectView,
 
 /** What the sign-in approval for an outside assistant shows. */
 export interface AssistantConsent {
+  readonly scope?: string;
   readonly clientName: string;
   /** Where the person goes back to after answering (the assistant's address). */
   readonly backTo: string;
@@ -1683,6 +1685,7 @@ export interface AssistantConsent {
 }
 
 export function assistantConsentPage(_config: WebConfig, user: UserRow, consent: AssistantConsent): string {
+  const cli = cliGrant(consent.scope ?? "");
   return page(
     <Card>
       <CardHeader>
@@ -1692,15 +1695,26 @@ export function assistantConsentPage(_config: WebConfig, user: UserRow, consent:
         </CardDescription>
       </CardHeader>
       <ul className="flex list-disc flex-col gap-1 pl-5 text-sm">
+        {cli ? (
+          <li>
+            {cli.write
+              ? "It can read and propose edits only on the copy below. You must approve each edit in your browser."
+              : cli.target ? "It can only read the model below." : "It can read all models you have access to. It cannot change them."}
+            {cli.target && <code className="block break-all">{cli.target}</code>}
+          </li>
+        ) : <>
         <li>
           It can read your {consent.models} model{consent.models === 1 ? "" : "s"}
           {consent.shared > 0 ? ` and the ${consent.shared} shared with you` : ""}.
         </li>
         <li>It can propose changes. Every change asks you first, and models shared with you to view stay view-only.</li>
+        </>}
         <li>It can't see your password, your settings or your AI keys, and it can't share or delete models.</li>
         <li>You can sign it out any time under Connect an assistant.</li>
       </ul>
-      <CardDescription>The name above is the one the assistant gave itself. Only allow it if you just asked your assistant to connect to MutinyBIM.</CardDescription>
+      <CardDescription>{cli
+        ? "The app chose its own name. Only allow access if you just started sign-in from your terminal."
+        : "The name above is the one the assistant gave itself. Only allow it if you just asked your assistant to connect to MutinyBIM."}</CardDescription>
       <form method="post" action="/oauth/authorize" className="flex flex-wrap gap-2">
         <input type="hidden" name="request" value={consent.request} />
         <Button type="submit" name="decision" value="allow" size="lg">

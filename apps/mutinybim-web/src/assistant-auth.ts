@@ -25,8 +25,9 @@ import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import type { AssistantClientRow, AssistantTokenAuthMethod, Db, UserRow } from "./db";
 import { digest, randomToken } from "./secrets";
+import { cliGrant } from "./cli-grant";
 
-/** The one scope: use your models through an assistant (what you can do is still your access to each model). */
+/** Default scope: use your models through an assistant (what you can do is still your access to each model). */
 export const MCP_SCOPE = "models";
 /** Scopes an assistant may ask for that grant nothing extra here; they are dropped, not refused. */
 const IGNORED_SCOPES = new Set(["offline_access", "openid", "profile", "email"]);
@@ -399,8 +400,10 @@ export async function checkAuthorize(params: URLSearchParams, options: Assistant
   const resource = canonicalResource(options.origin, options.families, params.get("resource"));
   if (!resource) return back("invalid_target", "The resource is not this MutinyBIM tool server.");
   const requested = (params.get("scope") ?? MCP_SCOPE).split(/\s+/).filter(Boolean);
-  if (requested.some((s) => s !== MCP_SCOPE && !IGNORED_SCOPES.has(s))) return back("invalid_scope", `The only scope is "${MCP_SCOPE}".`);
-  return { ok: true, request: { client: found, redirectUri, state, codeChallenge, resource, scope: MCP_SCOPE } };
+  const scopes = requested.filter((s) => !IGNORED_SCOPES.has(s));
+  const scope = scopes[0] ?? MCP_SCOPE;
+  if (scopes.length > 1 || (scope !== MCP_SCOPE && !cliGrant(scope))) return back("invalid_scope", "Choose one supported model scope.");
+  return { ok: true, request: { client: found, redirectUri, state, codeChallenge, resource, scope } };
 }
 
 /** After the person said yes: a one-time code, and the address that hands it to the assistant. */
@@ -521,12 +524,13 @@ export async function exchangeToken(form: URLSearchParams, options: AssistantAut
 }
 
 /** The person and grant behind a tool request's bearer token, when the token is valid for this tool server. */
-export async function verifyAccessToken(authorization: string | undefined, options: AssistantAuthOptions): Promise<{ readonly user: UserRow; readonly grantId: string; readonly clientName: string } | null> {
+export async function verifyAccessToken(authorization: string | undefined, options: AssistantAuthOptions): Promise<{ readonly user: UserRow; readonly grantId: string; readonly clientName: string; readonly scope: string } | null> {
   const match = /^Bearer ([A-Za-z0-9_-]{20,200})$/.exec(authorization ?? "");
   if (!match?.[1]) return null;
   const found = await options.db.assistantGrantByAccess(digest(match[1]));
   if (!found) return null;
   // Audience: a token issued for any of this app's tool addresses (one server, several tool lists).
   if (canonicalResource(options.origin, options.families, found.grant.resource) !== found.grant.resource) return null;
-  return { user: found.user, grantId: found.grant.id, clientName: found.grant.client_name };
+  if (found.grant.scope !== MCP_SCOPE && !cliGrant(found.grant.scope)) return null;
+  return { scope: found.grant.scope, user: found.user, grantId: found.grant.id, clientName: found.grant.client_name };
 }
