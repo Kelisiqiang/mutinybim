@@ -168,24 +168,39 @@ function computeCornerFillet(
 }
 
 /**
+ * Normalize once before measuring, tessellating or writing a path. A duplicate end point or a
+ * redundant collinear vertex must not shorten the adjacent segment used to limit a bend.
+ */
+export function sweptDiskBends(path: SweptDiskPath) {
+  const closed = Boolean(path.closed);
+  const verts = cleanVertices(path.pointsMm, closed);
+  const n = verts.length;
+  const radius = path.filletRadiusMm;
+  const filleted = n >= 3 && radius !== undefined && Number.isFinite(radius) && radius > EPS;
+  const segLen = (i: number): number => dist(verts[i]!, verts[(i + 1) % n]!);
+  const filletAt = (i: number): CornerFillet | null => {
+    if (!filleted || (!closed && (i === 0 || i === n - 1))) return null;
+    const prev = (i - 1 + n) % n;
+    const next = (i + 1) % n;
+    // Two adjacent trims may each use at most 49% of their shared segment.
+    const maxIn = segLen(prev) * (closed || prev > 0 ? 0.49 : 0.98);
+    const maxOut = segLen(i) * (closed || next < n - 1 ? 0.49 : 0.98);
+    return computeCornerFillet(verts[prev]!, verts[i]!, verts[next]!, radius, maxIn, maxOut);
+  };
+  return { verts, closed, filleted, filletAt };
+}
+
+/**
  * Sample a 3D swept-disk centerline with safely clamped circular fillets at bends.
  * Guarantees finite, deduplicated vertices with zero NaN output even for degenerate
  * or oversized-fillet inputs.
  */
 export function sampleSweptDiskCenterline(path: SweptDiskPath, arcSegmentsPerQuarter = 4): readonly RunPoint[] {
-  const closed = Boolean(path.closed);
-  const verts = cleanVertices(path.pointsMm, closed);
+  const { verts, closed, filleted, filletAt } = sweptDiskBends(path);
   if (verts.length < 2) return verts;
-
-  const filletR = path.filletRadiusMm !== undefined && Number.isFinite(path.filletRadiusMm) && path.filletRadiusMm > 0 ? path.filletRadiusMm : 0;
-  if (filletR <= EPS || verts.length < 3) {
-    return closed ? [...verts, verts[0]!] : verts;
-  }
-
+  if (!filleted) return closed ? [...verts, verts[0]!] : verts;
   const segPerQ = Math.max(1, Math.min(16, Math.round(arcSegmentsPerQuarter)));
   const n = verts.length;
-  // Allocate at most 49% of each segment length to each adjacent corner's trim so fillets never overlap.
-  const segLen = (i: number): number => dist(verts[i]!, verts[(i + 1) % n]!);
 
   const out: RunPoint[] = [];
   const push = (p: RunPoint): void => {
@@ -194,18 +209,8 @@ export function sampleSweptDiskCenterline(path: SweptDiskPath, arcSegmentsPerQua
   };
 
   for (let i = 0; i < n; i++) {
-    if (!closed && (i === 0 || i === n - 1)) {
-      push(verts[i]!);
-      continue;
-    }
-    const prevIdx = (i - 1 + n) % n;
-    const nextIdx = (i + 1) % n;
-    const prev = verts[prevIdx]!;
     const curr = verts[i]!;
-    const next = verts[nextIdx]!;
-    const maxIn = segLen(prevIdx) * (closed || prevIdx > 0 ? 0.49 : 0.98);
-    const maxOut = segLen(i) * (closed || nextIdx < n - 1 ? 0.49 : 0.98);
-    const fillet = computeCornerFillet(prev, curr, next, filletR, maxIn, maxOut);
+    const fillet = filletAt(i);
     if (!fillet) {
       push(curr);
       continue;
@@ -230,8 +235,7 @@ export function sampleSweptDiskCenterline(path: SweptDiskPath, arcSegmentsPerQua
  * circular bend fillets analytically rather than via chord approximation).
  */
 export function sweptDiskPathLengthMm(path: SweptDiskPath): number {
-  const closed = Boolean(path.closed);
-  const verts = cleanVertices(path.pointsMm, closed);
+  const { verts, closed, filleted, filletAt } = sweptDiskBends(path);
   if (verts.length < 2) return 0;
 
   const n = verts.length;
@@ -239,17 +243,10 @@ export function sweptDiskPathLengthMm(path: SweptDiskPath): number {
   let total = 0;
   for (let i = 0; i < edgeCount; i++) total += dist(verts[i]!, verts[(i + 1) % n]!);
 
-  const filletR = path.filletRadiusMm !== undefined && Number.isFinite(path.filletRadiusMm) && path.filletRadiusMm > 0 ? path.filletRadiusMm : 0;
-  if (filletR <= EPS || n < 3) return total;
+  if (!filleted) return total;
 
-  const segLen = (i: number): number => dist(verts[i]!, verts[(i + 1) % n]!);
   for (let i = 0; i < n; i++) {
-    if (!closed && (i === 0 || i === n - 1)) continue;
-    const prevIdx = (i - 1 + n) % n;
-    const nextIdx = (i + 1) % n;
-    const maxIn = segLen(prevIdx) * (closed || prevIdx > 0 ? 0.49 : 0.98);
-    const maxOut = segLen(i) * (closed || nextIdx < n - 1 ? 0.49 : 0.98);
-    const fillet = computeCornerFillet(verts[prevIdx]!, verts[i]!, verts[nextIdx]!, filletR, maxIn, maxOut);
+    const fillet = filletAt(i);
     if (!fillet) continue;
     const trim = fillet.effRadius * Math.tan(fillet.sweepRad / 2);
     const arcLen = fillet.effRadius * fillet.sweepRad;

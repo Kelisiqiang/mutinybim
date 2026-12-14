@@ -1,4 +1,4 @@
-import { tiltedZ, type ClassSolidPart, type SweptDiskPath, type Tilt, type Vec2 } from "@permitzip/bim-kernel";
+import { sweptDiskBends, tiltedZ, type ClassSolidPart, type SweptDiskPath, type Tilt, type Vec2 } from "@permitzip/bim-kernel";
 import { $, bool, en, int, list, real, str, typed, type StepGraph, type StepRef, type StepValue } from "./step";
 
 /**
@@ -210,15 +210,9 @@ export class GeometryWriter {
     const solids: StepRef[] = [];
     for (const path of paths) {
       if (!(Number.isFinite(path.radiusMm) && path.radiusMm > EPS) || path.pointsMm.length < 2) continue;
-      const clean: Vec3[] = [];
-      for (const p of path.pointsMm) {
-        if (!Number.isFinite(p.x) || !Number.isFinite(p.y) || !Number.isFinite(p.z)) continue;
-        const prev = clean[clean.length - 1];
-        if (!prev || Math.hypot(p.x - prev.x, p.y - prev.y, p.z - prev.z) > 1e-3) clean.push(p);
-      }
+      const { verts: clean, filleted, filletAt } = sweptDiskBends(path);
       if (clean.length < 2) continue;
       const closed = Boolean(path.closed) && clean.length >= 3;
-      const fillet = path.filletRadiusMm !== undefined && Number.isFinite(path.filletRadiusMm) && path.filletRadiusMm > 1e-3 ? path.filletRadiusMm : 0;
 
       const coords: Vec3[] = [];
       const addPt = (p: Vec3): number => {
@@ -229,61 +223,28 @@ export class GeometryWriter {
       };
       const segments: StepValue[] = [];
 
-      if (fillet <= 0 || clean.length < 3) {
+      if (!filleted) {
         const idxList: StepValue[] = [];
         for (const p of clean) idxList.push(int(addPt(p)));
         if (closed) idxList.push(int(1));
         segments.push(typed("IFCLINEINDEX", list(idxList)));
       } else {
         const n = clean.length;
-        const dist3 = (a: Vec3, b: Vec3) => Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z);
-        const segLen = (i: number) => dist3(clean[i]!, clean[(i + 1) % n]!);
         let prevIdx: number | null = null;
         let firstIdx: number | null = null;
         for (let i = 0; i < n; i++) {
-          if (!closed && (i === 0 || i === n - 1)) {
+          const bend = filletAt(i);
+          if (!bend) {
             const idx = addPt(clean[i]!);
             if (prevIdx !== null && prevIdx !== idx) segments.push(typed("IFCLINEINDEX", list([int(prevIdx), int(idx)])));
             if (firstIdx === null) firstIdx = idx;
             prevIdx = idx;
             continue;
           }
-          const prevV = clean[(i - 1 + n) % n]!;
-          const currV = clean[i]!;
-          const nextV = clean[(i + 1) % n]!;
-          const lenIn = dist3(prevV, currV);
-          const lenOut = dist3(currV, nextV);
-          const dIn = lenIn > 1e-6 ? { x: (currV.x - prevV.x) / lenIn, y: (currV.y - prevV.y) / lenIn, z: (currV.z - prevV.z) / lenIn } : null;
-          const dOut = lenOut > 1e-6 ? { x: (nextV.x - currV.x) / lenOut, y: (nextV.y - currV.y) / lenOut, z: (nextV.z - currV.z) / lenOut } : null;
-          const cosTurn = dIn && dOut ? Math.max(-1, Math.min(1, dIn.x * dOut.x + dIn.y * dOut.y + dIn.z * dOut.z)) : 1;
-          const maxTrim = Math.min(
-            segLen((i - 1 + n) % n) * (closed || (i - 1 + n) % n > 0 ? 0.49 : 0.98),
-            segLen(i) * (closed || (i + 1) % n < n - 1 ? 0.49 : 0.98),
-          );
-          if (!dIn || !dOut || cosTurn > 1 - 1e-5 || cosTurn < -1 + 1e-5 || !(maxTrim > 1e-3)) {
-            const idx = addPt(currV);
-            if (prevIdx !== null && prevIdx !== idx) segments.push(typed("IFCLINEINDEX", list([int(prevIdx), int(idx)])));
-            if (firstIdx === null) firstIdx = idx;
-            prevIdx = idx;
-            continue;
-          }
-          const theta = Math.acos(cosTurn);
-          const tanHalf = Math.tan(theta / 2);
-          const trim = Math.min(fillet * tanHalf, maxTrim);
-          const effR = trim / tanHalf;
-          const tIn: Vec3 = { x: currV.x - dIn.x * trim, y: currV.y - dIn.y * trim, z: currV.z - dIn.z * trim };
-          const tOut: Vec3 = { x: currV.x + dOut.x * trim, y: currV.y + dOut.y * trim, z: currV.z + dOut.z * trim };
-          const bis = unit({ x: -dIn.x + dOut.x, y: -dIn.y + dOut.y, z: -dIn.z + dOut.z });
-          const sinHalfInt = Math.cos(theta / 2);
-          if (!bis || !(sinHalfInt > EPS)) {
-            const idx = addPt(currV);
-            if (prevIdx !== null && prevIdx !== idx) segments.push(typed("IFCLINEINDEX", list([int(prevIdx), int(idx)])));
-            if (firstIdx === null) firstIdx = idx;
-            prevIdx = idx;
-            continue;
-          }
-          const center: Vec3 = { x: currV.x + bis.x * (effR / sinHalfInt), y: currV.y + bis.y * (effR / sinHalfInt), z: currV.z + bis.z * (effR / sinHalfInt) };
-          const mid: Vec3 = { x: center.x - bis.x * effR, y: center.y - bis.y * effR, z: center.z - bis.z * effR };
+          const { tIn, tOut, center, uVec, vVec, effRadius, sweepRad } = bend;
+          const u = effRadius * Math.cos(sweepRad / 2);
+          const v = effRadius * Math.sin(sweepRad / 2);
+          const mid = { x: center.x + uVec.x * u + vVec.x * v, y: center.y + uVec.y * u + vVec.y * v, z: center.z + uVec.z * u + vVec.z * v };
           const iIn = addPt(tIn);
           if (prevIdx !== null && prevIdx !== iIn) segments.push(typed("IFCLINEINDEX", list([int(prevIdx), int(iIn)])));
           if (firstIdx === null) firstIdx = iIn;

@@ -20,6 +20,8 @@ import {
 import { bindModelPacks, contribute, definePack, PackSet, unbindModelPacks, withModelPacks } from "@permitzip/bim-kernel/packs";
 import { twoLevels } from "../../bim-kernel/__tests__/a13a-fixtures";
 import { exportIfc } from "../src/export";
+import { GeometryWriter } from "../src/geometry";
+import { StepGraph } from "../src/step";
 import { GeometryReader, IDENTITY } from "../src/import/geometry";
 import { readIfcSource } from "../src/import/read-products";
 import { readStep } from "../src/read";
@@ -137,6 +139,29 @@ afterEach(() => {
 });
 
 describe("IFC 4.3 IfcSweptDiskSolid(Polygonal) and reinforcing round-trip", () => {
+  it("does not shrink a 50 mm fillet when a redundant point is 10 mm before the bend", () => {
+    const start = { x: 0, y: 0, z: 0 };
+    const corner = { x: 1000, y: 0, z: 0 };
+    const end = { x: 1000, y: 1000, z: 0 };
+    const write = (pointsMm: SweptDiskPath["pointsMm"]) => {
+      const graph = new StepGraph();
+      const writer = new GeometryWriter(graph, graph.add("IFCGEOMETRICREPRESENTATIONSUBCONTEXT", []));
+      expect(writer.sweptDisks([{ pointsMm, radiusMm: 2, filletRadiusMm: 50 }])).not.toBeNull();
+      return graph.all();
+    };
+    const control = write([start, corner, end]);
+    expect(control.find((e) => e.type === "IFCCARTESIANPOINTLIST3D")?.attrs[0]).toMatchObject({
+      list: [
+        { list: [{ real: 0 }, { real: 0 }, { real: 0 }] },
+        { list: [{ real: 950 }, { real: 0 }, { real: 0 }] },
+        expect.anything(),
+        { list: [{ real: 1000 }, { real: 50 }, { real: 0 }] },
+        { list: [{ real: 1000 }, { real: 1000 }, { real: 0 }] },
+      ],
+    });
+    expect(write([start, { x: 990, y: 0, z: 0 }, corner, end])).toEqual(control);
+  });
+
   it("exports valid IFC4X3 IfcSweptDiskSolidPolygonal verified independently by web-ifc and round-trips to <0.1mm", async () => {
     bindModelPacks("ifc-sd-model", PackSet.create([TEST_REBAR_PACK]));
     const m = twoLevels("ifc-sd-model");
