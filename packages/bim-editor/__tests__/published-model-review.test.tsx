@@ -1,13 +1,13 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import type { ModelState, PartInstance } from '@permitzip/bim-kernel'
+import { asElementId, asRevision, type ModelState, type PartInstance } from '@permitzip/bim-kernel'
 import { PublishedModelReviewPanel, publishedProposal } from '../src/editor/proposals/PublishedModelReview'
 import type { PublishedModelReview } from '../src/editor/proposals/published-comparison'
 jest.mock('../src/editor/branches/diff-solids', () => ({
   ...jest.requireActual('../src/editor/branches/diff-solids'), buildDiffSolids: () => ({ before: [], after: [], geometricCount: 0 }),
 }))
 jest.mock('../src/editor/branches/SheetDiffViewer', () => ({ SheetDiffViewer: () => null }))
-const before = { id: 'unit', kind: 'part', typeId: 'type', levelId: 'L1', position: { x: 1, y: 2 },
-  offsetMm: 0, rotationDeg: 0, mark: 'Unit A', values: { serves: 'Existing room', capacity: 123 }, version: 0, authoredRev: {} } as PartInstance
+const before: PartInstance = { id: asElementId('unit'), kind: 'part', typeId: asElementId('type'), levelId: asElementId('L1'), position: { x: 1, y: 2 },
+  offsetMm: 0, rotationDeg: 0, mark: 'Unit A', values: { serves: 'Existing room', capacity: 123 }, version: 0, authoredRev: {} }
 const model = { modelId: 'public-model', revision: 7, elements: { unit: before,
   type: { id: 'type', kind: 'part_type', version: 0, authoredRev: {}, name: 'Equipment', parameters: {} },
   L1: { id: 'L1', kind: 'level', version: 0, authoredRev: {}, name: 'Ground', elevationMm: 0 } }, connections: [], settings: {} } as unknown as ModelState
@@ -21,7 +21,7 @@ test('comparison retains only current authorized context and requires its exact 
   expect(publishedProposal({ ...model, elements: { ...model.elements, unit: { ...before, deleted: true } } } as unknown as ModelState, review)).toBeNull()
   expect((proposal.afterElements.unit as PartInstance).values).toEqual({ serves: 'Adjoining room', capacity: 123 })
   expect(proposal.diff.modified[0]?.label).toBe('Cooling unit A')
-  expect(publishedProposal({ ...model, revision: 8 }, review)).toBeNull()
+  expect(publishedProposal({ ...model, revision: asRevision(8) }, review)).toBeNull()
   expect(publishedProposal({ ...model, modelId: 'private-model' }, review)).toBeNull()
   expect(publishedProposal({ ...model, modelId: 'public-model~west' }, { ...review, branchId: 'west' })).not.toBeNull()
   expect(publishedProposal(model, { ...review, branchId: 'west' })).toBeNull()
@@ -38,7 +38,7 @@ test('read-only native review exposes context controls but no apply/rebase/retur
   expect(screen.queryByRole('button', { name: /Approve|Return|Decline|Rebase/i })).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'Open in model' }))
   expect(show).toHaveBeenCalledWith(['unit'], 'Equipment option')
-  fireEvent.click(screen.getByRole('button', { name: 'After', exact: true }))
+  fireEvent.click(screen.getByRole('button', { name: 'After' }))
   expect(fetch).not.toHaveBeenCalled()
   rerender(<PublishedModelReviewPanel {...props} branchId="another-copy" />)
   expect(screen.queryByRole('complementary')).toBeNull()
