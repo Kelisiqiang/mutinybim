@@ -361,12 +361,16 @@ export function scriptAddOnReads(): readonly ScriptReadEntry[] {
   }).sort((a, b) => codePointOrder(a.name, b.name));
 }
 
-/** One opt-in read's topic; the optional Showcase read (`<addOn>.showcase_commands`) comes with its worked script, examples/opt-in/showcase.ts. */
+/**
+ * One opt-in read's topic, with its worked script where the kit has one: examples/opt-in/<the read id with its dots and
+ * underscores as dashes>.ts, or for an add-on's Showcase read (`<addOn>.showcase_commands`) the shared showcase.ts.
+ */
 export function scriptAddOnReadTopic(name: string) {
   const key = name.trim().toLowerCase();
   const read = scriptAddOnReads().find((r) => r.name.toLowerCase() === key);
-  const example = read && read.name === `${read.addOn}.showcase_commands` ? OPT_IN_EXAMPLE_SOURCES["showcase"] : undefined;
-  return read && example ? { ...read, example } : read;
+  if (!read) return read;
+  const example = OPT_IN_EXAMPLE_SOURCES[read.name.replace(/[._]/g, "-")] ?? (read.name === `${read.addOn}.showcase_commands` ? OPT_IN_EXAMPLE_SOURCES["showcase"] : undefined);
+  return example ? { ...read, example } : read;
 }
 
 /** A JSON Schema as a TypeScript type. `$ref` (recursive shapes) read as unknown. */
@@ -1814,7 +1818,7 @@ export interface GhostPlacement { readonly key: string; readonly roomId: string;
 export interface ProposerRequest { readonly typeId: string; readonly roomIds: readonly string[]; readonly options?: Readonly<Record<string, unknown>> }
 export interface ProposerAnswer { readonly ghosts: readonly GhostPlacement[]; readonly summary: string; readonly passes: boolean; readonly notes: readonly string[] }
 /** A schedule column beyond a plain field path: a formula, an aggregate over a relationship, a part parameter. */
-export interface ScheduleColumn { readonly id: string; readonly kind: "field" | "parameter" | "formula" | "aggregate"; readonly path?: string; readonly expression?: string; readonly fn?: string; readonly relationship?: string; readonly heading?: string; readonly total?: boolean }
+export interface ScheduleColumn { readonly id: string; readonly kind: "field" | "parameter" | "formula" | "aggregate"; readonly path?: string; readonly expression?: string; readonly unit?: string; readonly fn?: string; readonly relationship?: string; readonly heading?: string; readonly total?: boolean }
 export interface ScheduleFilter { readonly path: string; readonly op: "equals" | "not_equals" | "contains" | "greater_than" | "less_than" | "present" | "absent"; readonly value?: string }
 /** One schedule row: cells by column id (SI by default, or display-unit numbers when units: "display"), and display formatted strings in the schedule's display units. */
 export interface ScheduleRow { readonly key: string; readonly element: string; readonly elements?: readonly string[]; readonly cells: Readonly<Record<string, number | string | boolean | null>>; readonly display: Readonly<Record<string, string>> }
@@ -2061,6 +2065,18 @@ export interface RouteSpec {
   riseStyle?: "vertical" | "45" | "60" | "22.5"; turnAtStart?: boolean; capEnd?: boolean; zone?: string; fittings?: Extract<EditCommand, { type: "route_run" }>["fittings"]; slope?: Slope; flow?: "with_points" | "against_points"; pumped?: boolean; id?: string;
 }
 export interface RouteHandle { readonly prefix: string; segment(n: number): string }
+export interface TrimExtendRunsOptions {
+  readonly mode: "corner" | "single" | "multiple";
+  readonly primaryId: string;
+  readonly targetIds: readonly string[];
+  readonly keepSide?: "auto" | "start" | "end";
+  readonly id?: string;
+}
+export interface AlignElementsOptions {
+  readonly referenceId: string;
+  readonly elementIds: readonly string[];
+  readonly axis?: "center" | "x" | "y" | "elevation";
+}
 export type TopSurface = "structure above" | "ceiling" | "roof";
 export type WallTop = { level: string; offset?: Measure } | TopSurface | { to: TopSurface; elementId?: string; offset?: Measure };
 export type WallBase = { offset: Measure } | "slab below" | { to: "slab below"; offset?: Measure };
@@ -2107,7 +2123,7 @@ export type WindowPartitioning = "SINGLE_PANEL" | "DOUBLE_PANEL_VERTICAL" | "DOU
 export interface FloorOpeningSpec { floor: string; center: PlanPoint; diameter?: Measure; width?: Measure; depth?: Measure }
 export interface OpeningSpec { wall: string; along: Measure; width?: Measure; height?: Measure; sill?: Measure; side?: 1 | -1; typeId?: string; mark?: string; material?: string; frameDepth?: Measure; external?: boolean; values?: Record<string, string | number | boolean>; id?: string }
 export interface WallOpeningSpec extends OpeningSpec { diameter?: Measure }
-export interface DoorSpec extends OpeningSpec { operation?: DoorOperation; hinge?: "left" | "right"; swing?: DoorSwing; handing?: DoorHanding; fireRating?: string }
+export interface DoorSpec extends OpeningSpec { operation?: DoorOperation; hinge?: "left" | "right"; swing?: DoorSwing; handing?: DoorHanding; fireRating?: string; glazedLeaf?: boolean }
 export interface WindowSpec extends OpeningSpec { partitioning?: WindowPartitioning }
 export interface PlacedPart { readonly id: string; connector(connectorId: string): RouteEnd }
 export type SystemLinePattern = "solid" | "dashed" | "dotted" | "dash_dot" | "dash_dot_dot" | "dash_dot_dot_dot" | "long_dash";
@@ -2135,6 +2151,8 @@ export interface PlanViewSpec {
   visualStyle?: "wireframe" | "hidden_line" | "shaded" | "shaded_edges" | "realistic";
   showLineCodes?: boolean;
   offsetStackedRuns?: boolean;
+  stackedRunSpacingMm?: number;
+  stackedRunCallout?: boolean;
   showReferenceDisciplines?: readonly string[];
   symbolScale?: number;
   hide?: string[];
@@ -2161,6 +2179,8 @@ export interface ViewChanges {
   visualStyle?: "wireframe" | "hidden_line" | "shaded" | "shaded_edges" | "realistic";
   showLineCodes?: boolean;
   offsetStackedRuns?: boolean;
+  stackedRunSpacingMm?: number;
+  stackedRunCallout?: boolean;
   showReferenceDisciplines?: readonly string[];
   symbolScale?: number;
   hide?: string[];
@@ -2199,16 +2219,23 @@ export interface SetDiagramResult {
   readonly hints: DiagramHints;
 }
 export type ViewTemplateLockKey = "view_range" | "category_overrides" | "detail_level" | "visual_style" | "discipline" | "annotations" | "pack_props";
+export interface DetachViewTemplateOptions {
+  /** When true, discard the bound template's locked settings and revert to the view's prior local values instead of baking them in. */
+  readonly reset?: boolean;
+}
 export interface ViewTemplateSpec {
   id?: string; name: string; description?: string;
-  viewTypes?: readonly ("floor_plan" | "ceiling_plan" | "section" | "elevation" | "three_d" | "detail" | "schedule")[];
+  viewTypes?: readonly ("floor_plan" | "ceiling_plan" | "section" | "elevation" | "three_d" | "detail" | "schedule" | "profile")[];
   locks: readonly ViewTemplateLockKey[];
   discipline?: string; browserGroup?: string; scale?: number; cutHeight?: Measure;
   viewTop?: Measure; viewTopRef?: "associated_level" | "level_above" | "unlimited";
   viewBottom?: Measure; viewDepth?: Measure; showFloorUnderlay?: boolean;
   detailLevel?: "coarse" | "medium" | "fine";
   visualStyle?: "wireframe" | "hidden_line" | "shaded" | "shaded_edges" | "realistic";
-  showLineCodes?: boolean; offsetStackedRuns?: boolean;
+  showHiddenLines?: boolean; hiddenLineCategories?: readonly string[];
+  cutPattern?: "cross" | "solid" | "hatch";
+  lineWeights?: Readonly<Record<string, { readonly cut?: SystemLineWeight; readonly projection?: SystemLineWeight }>>;
+  showLineCodes?: boolean; offsetStackedRuns?: boolean; stackedRunSpacingMm?: number; stackedRunCallout?: boolean;
   showReferenceDisciplines?: readonly string[]; symbolScale?: number;
   hide?: string[]; showClearanceLabels?: boolean; hideDeviceMarks?: boolean;
   /** Drafting categories this template hides. Applied when category_overrides is locked. */
@@ -2873,6 +2900,7 @@ export interface ViewSettingsReport {
     readonly effectiveLowMm: number | null; readonly effectiveHighMm: number | null; readonly autoTopDescription: string | null;
   };
   readonly detailLevel: DetailLevel | null; readonly visualStyle: "wireframe" | "hidden_line" | "shaded" | "shaded_edges" | "realistic" | null;
+  readonly offsetStackedRuns: boolean; readonly stackedRunSpacingMm: number; readonly stackedRunCallout: boolean;
   readonly hiddenCategories: readonly ViewCategory[]; readonly hiddenElementIds: readonly string[];
   readonly categoryOverrides: Readonly<Record<string, ViewCategoryOverride>>;
 }
@@ -3252,7 +3280,7 @@ export interface ScriptDetailImpact {
 export interface GraphEdge { readonly from: NodeRef; readonly to: NodeRef; readonly kind: string; readonly cause: string }
 export interface RankedItem { readonly node: NodeRef; readonly label: string; readonly cause: string; readonly weight: number; readonly edges?: readonly GraphEdge[] }
 export interface RankedAnswer { readonly items: readonly RankedItem[]; readonly more: number; readonly empty?: string }
-export interface QuantityDelta { readonly measure: string; readonly group: string; readonly delta: number; readonly unit: string; readonly label: string }
+export interface QuantityDelta { readonly measure: string; readonly group: string; readonly classification?: { readonly system: string; readonly code: string }; readonly delta: number; readonly unit: string; readonly label: string }
 export interface DependsOnAnswer extends RankedAnswer { readonly quantityDeltas: readonly QuantityDelta[] }
 export interface RecordDecisionInput {
   readonly determinationId?: string;
@@ -3842,10 +3870,15 @@ export interface PricedTakeoff {
   readonly noRate: readonly Record<string, unknown>[]; readonly total: Money; readonly coverage: PricingCoverage;
   readonly breakdownTotals?: PricedBreakdownTotals; readonly breakdownGaps?: readonly RateBreakdownGap[]; readonly totalProvenance: Record<string, unknown>;
 }
+export interface PricedDeltaLine {
+  readonly group: string; readonly measure: string; readonly label: string;
+  readonly quantity: number; readonly per: string; readonly unitRate: Money; readonly amount: Money;
+}
 export interface PricedDelta {
-  readonly source: { readonly id: string; readonly currency: string }; readonly total: Money;
-  readonly coverage: PricingCoverage;
-  readonly lines: readonly Record<string, unknown>[]; readonly noRate: readonly Record<string, unknown>[];
+  readonly source: { readonly id: string; readonly party: CostParty; readonly basis: string; readonly currency: string; readonly effectiveDate: string };
+  readonly lines: readonly PricedDeltaLine[];
+  readonly noRate: readonly { readonly group: string; readonly label: string }[];
+  readonly total: Money; readonly coverage: PricingCoverage;
 }
 export interface PricedTakeoffReportInput {
   readonly id: string; readonly revision: string;
