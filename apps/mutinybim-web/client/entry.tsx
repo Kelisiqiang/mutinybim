@@ -20,7 +20,7 @@ import { registerOptInAddOns } from '../../../packages/bim-editor/demo/opt-in-ad
 registerOptInAddOns()
 import { AiError, ask, providerName, readAiSettings } from './ai'
 import { ApprovalNotices } from './ApprovalNotices'
-import { Reviews, type ActiveCopy } from './Reviews'
+import { Reviews, type ActiveCopy, type ReviewComparisonSession } from './Reviews'
 
 interface PageData {
   readonly modelId: string
@@ -200,21 +200,23 @@ function AskAiPanel({ onClose }: { readonly onClose: () => void }) {
  * Unmount the dialog and any pending decisions together on a confirmed sign-out. */
 function HostedEditor() {
   const [activeCopy, setActiveCopy] = useState<ActiveCopy>(null)
+  const [comparison, setComparison] = useState<ReviewComparisonSession | null>(null)
   const [signedOut, setSignedOut] = useState(false)
   const onSignedOut = useCallback(() => setSignedOut(true), [])
   return <>
-    <HostedBar signedOut={signedOut} activeCopy={activeCopy} />
+    <HostedBar signedOut={signedOut} activeCopy={activeCopy} onComparison={setComparison} />
     {signedOut
       ? <p role="alert" className="px-3 py-2 text-sm">You are signed out. Log in again and reopen this model.</p>
       : <ApprovalNotices modelId={data.modelId} modelName={data.modelName} onSignedOut={onSignedOut} />}
     <EditorHostProvider host={host}>
       <BuildingModelSurface projectId={data.modelId} projectName={data.modelName} projectNumber="" userId={data.userId} userName={data.displayName} initialView={initialView}
+        publishedReview={!signedOut ? comparison?.review : null} onClosePublishedReview={comparison?.close} onPublishedReviewDetails={comparison?.details}
         onBranchChange={data.reviewsEnabled && !signedOut ? setActiveCopy : undefined} />
     </EditorHostProvider>
   </>
 }
 
-function HostedBar({ signedOut, activeCopy }: { readonly signedOut: boolean; readonly activeCopy: ActiveCopy }) {
+function HostedBar({ signedOut, activeCopy, onComparison }: { readonly signedOut: boolean; readonly activeCopy: ActiveCopy; readonly onComparison: (session: ReviewComparisonSession | null) => void }) {
   const [askOpen, setAskOpen] = useState(false)
   const close = useCallback(() => setAskOpen(false), [])
   return (
@@ -232,7 +234,7 @@ function HostedBar({ signedOut, activeCopy }: { readonly signedOut: boolean; rea
       ) : null}
       <span className="ml-auto flex flex-wrap items-center gap-2">
         <ThemeToggle />
-        {data.reviewsEnabled && !signedOut ? <Reviews activeCopy={activeCopy} router={host.router} modelId={data.modelId} modelName={data.modelName} userId={data.userId} onOpen={close} /> : null}
+        {data.reviewsEnabled && !signedOut ? <Reviews onComparison={onComparison} activeCopy={activeCopy} router={host.router} modelId={data.modelId} modelName={data.modelName} userId={data.userId} onOpen={close} /> : null}
         <Button type="button" variant={askOpen ? 'outline' : 'default'} size="sm" onClick={() => setAskOpen((v) => !v)} aria-expanded={askOpen}>
           Ask AI
         </Button>

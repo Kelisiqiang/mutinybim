@@ -47,6 +47,7 @@ import { createLocalWebStorage, type WebModelHub, type WebModels, type WebStorag
 import { watchReview } from "./review-watch";
 import { parseReviewPublicationRequest, parseReviewPublicationResponse } from "./model-reviews";
 import { parseReviewAlternativeRequest, parseReviewAlternativeResponse, parseReviewProposal } from "./model-reviews";
+import { comparisonContextAvailable } from "./review-comparison";
 import { parseReviewList, parseReviewListRequest, parseModelReviews, parseReviewDetail, parseReviewDetailRequest, parseReviewContext, parseReviewSelection, ReviewAccessDenied, ReviewContextChanged, type ModelReview, type ModelReviewProvider, type ReviewContext } from "./model-reviews";
 import { createSiteContextHandler } from "./site-context-handler";
 import type { StoredObject } from "@permitzip/bim-object-store";
@@ -1966,6 +1967,15 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
         if (requested && "detailKey" in requested) {
           if (!card || !reviews.detail || !reviews.context) throw new ReviewContextChanged();
           detail = parseReviewDetail(await reviews.detail(target, requested.version, requested.detailKey), requested);
+          if (detail.comparison) {
+            // Read only this already-authorized copy. Never hydrate a private
+            // catalog merely to render a provider's selected after geometry.
+            const shownId = branch ? `${modelId}~${branch}` : modelId;
+            const shown = await models.headFor(modelId, shownId);
+            if (!shown || shown.modelId !== shownId || shown.revision !== revision || !comparisonContextAvailable(detail.comparison, shown)) {
+              throw new ReviewContextChanged();
+            }
+          }
           items = [card];
           // A label can disqualify a stale choice, never authorize one.
           if (reviews.alternative && reviews.watch && context && selectedName(context) === card.firm) responseFirm = card.firm;

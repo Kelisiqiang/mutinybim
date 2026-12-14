@@ -1645,6 +1645,7 @@ test("hosted reviews open only the selected card at the active sign-in, firm and
   const sheet = { name: "Stair plan", width: 1000, height: 600 };
   const mark = { shape: "rect" as const, x1: 240, y1: 100, x2: 760, y2: 300 };
   const chosen = { detailKey: "second", revision: 0, version: "active" };
+  let comparison: import("../src/model-reviews").ReviewDetail["comparison"];
   let version = chosen.version;
   let during: (() => Promise<unknown>) | undefined;
   const calls: string[] = [];
@@ -1666,7 +1667,7 @@ test("hosted reviews open only the selected card at the active sign-in, firm and
     expect(target).toMatchObject({ userId: user, modelId: model, branch: null, revision: 0 });
     expect(contextVersion).toEqual(chosen.version);
     await during?.();
-    return { detailKey, revision: target.revision, sheet: { ...sheet, url: "discard" }, markups: [{ ...mark, extra: "discard" }] };
+    return { detailKey, revision: target.revision, sheet: { ...sheet, url: "discard" }, markups: [{ ...mark, extra: "discard" }], ...(comparison && { comparison }) };
   };
   expect(await (await reviewsFor(model, cookie, user)).json()).toMatchObject({ reviews: cards });
   expect((await read({ ...chosen, userId: user })).status).toBe(400);
@@ -1679,6 +1680,16 @@ test("hosted reviews open only the selected card at the active sign-in, firm and
   expect(result.status).toBe(200);
   expect(await result.json()).toEqual({ context: expect.anything(), reviews: [cards[1]], detail: { detailKey: "second", revision: 0, sheet, markups: [mark] } });
   expect(calls).toEqual(["second"]);
+  comparison = { title: "Equipment option", summary: "Selected proposed geometry", changes: [{ id: "new-part", label: "New unit",
+    rationale: "Check access", after: { kind: "part", typeId: "private-type-must-not-leak", levelId: "level-1",
+      position: { x: 1, y: 2 }, offsetMm: 0, rotationDeg: 0, mark: "Unit", values: {},
+      partition: { level: "Level 1", zone: "Z1", discipline: "mechanical" } } }] };
+  const hiddenCatalog = await read();
+  expect(hiddenCatalog.status).toBe(409);
+  expect(await hiddenCatalog.text()).not.toMatch(/private-type-must-not-leak|new-part|Equipment option/);
+  comparison = undefined;
+  expect((await read()).status).toBe(200);
+
   during = async () => { throw new ReviewAccessDenied("provider detail"); };
   const denied = await read();
   expect(denied.status).toBe(403);

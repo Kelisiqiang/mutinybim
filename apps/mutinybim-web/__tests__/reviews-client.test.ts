@@ -777,3 +777,28 @@ test('idle withdrawal removes the private preview and stops further checks', asy
     jest.useRealTimers()
   }
 })
+
+test('published model comparison retains its live watch outside the dialog and clears on withdrawal', async () => {
+  const context = { selected: 'here', choices: [{ key: 'here', name: 'Studio' }], version: 'current' }
+  const card = { ...review, detailKey: 'selected' }
+  const comparison = { title: 'Native equipment option', summary: 'Inspect the actual room.', changes: [{ id: 'unit-b',
+    label: 'Standby unit B', rationale: 'Review service access.', after: { kind: 'part', typeId: 'catalog:type', levelId: 'L1',
+      position: { x: 1, y: 2 }, offsetMm: 0, rotationDeg: 0, mark: 'B', values: { serves: 'Room' } } }] }
+  const detail = { detailKey: card.detailKey, revision: card.revision, sheet: { name: 'Plan', width: 100, height: 100 },
+    markups: [{ shape: 'line', x1: 1, y1: 1, x2: 2, y2: 2 }], comparison }
+  const live = listStream(), onComparison = jest.fn()
+  globalThis.fetch = jest.fn()
+    .mockResolvedValueOnce(result({ context, reviews: [card], watch: true }))
+    .mockResolvedValueOnce(live.response)
+    .mockResolvedValueOnce(result({ context, reviews: [card], detail }))
+  historyRouter.replace(main + '?branch=west')
+  render(createElement(Reviews, { router: historyRouter, modelId: 'sample', modelName: 'Community Hall', userId: 'reader', onOpen: () => {}, onComparison }))
+  open()
+  fireEvent.click(await screen.findByRole('button', { name: /Open shared sheet for/ }))
+  await act(async () => live.stream.enqueue(Uint8Array.of(1)))
+  expect(screen.queryByRole('dialog', { name: 'Shared reviews' })).toBeNull()
+  expect(onComparison).toHaveBeenLastCalledWith({ review: { modelId: 'sample', branchId: 'west', revision: 8, comparison }, close: expect.any(Function), details: expect.any(Function) })
+  expect(live.cancel).not.toHaveBeenCalled()
+  await act(async () => live.stream.close())
+  expect(onComparison).toHaveBeenLastCalledWith(null)
+})

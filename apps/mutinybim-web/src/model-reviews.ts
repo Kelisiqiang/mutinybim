@@ -1,3 +1,6 @@
+import type { PublishedComparison } from '@permitzip/bim-editor/editor/proposals/published-comparison';
+import { parseReviewComparison } from './review-comparison';
+
 /** A read-only note published for exactly one model or working copy revision. */
 export interface ModelReview {
   /** Opaque, scoped to this publication and the current sign-in. Never display. */
@@ -176,6 +179,8 @@ export function parseReviewDetailRequest(value: unknown): ReviewDetailRequest {
 }
 
 export interface ReviewDetail {
+  /** Optional author-selected geometry. The provider must authorize it as part of this exact watched publication. */
+  readonly comparison?: PublishedComparison;
   readonly detailKey: string;
   readonly revision: number;
   readonly sheet: { readonly name: string; readonly width: number; readonly height: number };
@@ -201,7 +206,8 @@ export function parseReviewDetail(value: unknown, expected: Pick<ReviewDetail, "
   const width = grid(value.sheet.width, 1000, 1);
   const height = grid(value.sheet.height, 1000, 1);
   const markups = parseMarks(value.markups, width, height, false);
-  return { detailKey: value.detailKey, revision: value.revision, sheet: { name: text(value.sheet.name, 160), width, height }, markups };
+  return { detailKey: value.detailKey, revision: value.revision, sheet: { name: text(value.sheet.name, 160), width, height }, markups,
+    ...("comparison" in value && value.comparison !== undefined ? { comparison: parseReviewComparison(value.comparison) } : {}) };
 }
 
 function parseMarks(value: unknown, width: number, height: number, strict: boolean): ReviewDetail["markups"] {

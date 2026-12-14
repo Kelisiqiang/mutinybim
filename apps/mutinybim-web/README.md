@@ -740,3 +740,19 @@ restart, recovery and replica behavior need their own integration evidence.
 | `client/entry.tsx` | The editor page: the editor plus the hosted bar and Ask AI. |
 | `client/ai.ts`, `client/settings.ts` | Bring-your-own-AI in the browser. |
 | `public/confirm.js` | The confirm-before-delete script. |
+
+A host may additionally include `comparison` in an authorized `ReviewDetail`.
+It is an opt-in, read-only published projection: a title, summary and up to 32
+named part changes with a rationale and selected placement/parameter fields.
+It contains no private branch, commands, documents or type catalog. The host
+must independently authorize these selected fields for that exact publication,
+recipient, sign-in, firm, model/copy and revision, including on every watch pulse.
+Merely supplying a model ID or an element ID does not authorize publication.
+
+The existing editor supplies the surrounding model, type definitions, levels,
+phases and sheets from its normal authorized connection. It overlays only the
+published fields using the existing native proposal/sheet renderer; missing
+context, a changed revision/copy, disconnection or a lost review watch closes
+the comparison. Before/After and Open in model do not apply a proposal or grant
+access to a private branch. Unsupported element kinds are withheld. This path
+does not enable the development proposal queue or its apply/rebase endpoints.

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import type { PublishedModelReview } from '@permitzip/bim-editor/editor/proposals/published-comparison'
 import type { EditorRouter } from '@permitzip/bim-editor-host'
 import { BRANCH_PARAM, branchIdFromHref } from '@permitzip/bim-editor/contracts/building-model/branch-href'
 import { Badge, Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Spinner } from '@permitzip/bim-ui'
@@ -9,7 +10,10 @@ import { parseReviewListRequest, type ReviewListRequest, parseModelReviews, pars
 
 export type ActiveCopy = { readonly branchId: string; readonly name: string } | null
 
+export interface ReviewComparisonSession { readonly review: PublishedModelReview; readonly close: () => void; readonly details: () => void }
+
 interface Props {
+  readonly onComparison?: (session: ReviewComparisonSession | null) => void
   readonly activeCopy?: ActiveCopy
   readonly router: EditorRouter
   readonly modelId: string
@@ -28,7 +32,7 @@ export function Reviews({ router, modelId, activeCopy, ...props }: Props) {
   // An ambiguous or malformed copy selection must never fall back to Main's reviews.
   if (values.length && (values.length !== 1 || !branch)) return null
   const url = `/api/hosted/models/${model}/reviews${branch ? `?branch=${encodeURIComponent(branch)}` : ''}`
-  return <ReviewDialog key={JSON.stringify([props.userId, url])} {...props} url={url} copy={copyLabel(branch, activeCopy)} />
+  return <ReviewDialog key={JSON.stringify([props.userId, url])} {...props} modelId={modelId} branchId={branch} url={url} copy={copyLabel(branch, activeCopy)} />
 }
 
 // The address selects a copy. Only the connected editor can supply its display name.
@@ -94,7 +98,7 @@ async function loadReviews(url: string, userId: string, signal: AbortSignal, act
     const access = firm && watchedFirm === firm.key && reviews.every(card => card.firm === firm.name) &&
       'watch' in body && body.watch === true && 'alternatives' in body && body.alternatives === true
       ? { url, userId, firm: firm.name, version: context.version, signal } : undefined
-    return { context, reviews, detail, access }
+    return { context, reviews, detail, access, watch: watchedFirm === context.selected }
   }
   if (action && 'listKey' in action) {
     if (!context?.selected || context.version !== action.version || !('listKey' in body) || body.listKey !== action.listKey ||
@@ -136,8 +140,9 @@ function FirmChoices({ context, choose }: { context: ReviewContext; choose: (sel
   )
 }
 
-function ReviewDialog({ modelName, userId, onOpen, url, copy }: Omit<Props, 'router' | 'modelId' | 'activeCopy'> & { readonly url: string; readonly copy: string }) {
+function ReviewDialog({ modelName, modelId, branchId, userId, onOpen, onComparison, url, copy }: Omit<Props, 'router' | 'activeCopy'> & { readonly url: string; readonly copy: string; readonly branchId: string | null }) {
   const [open, setOpen] = useState(false)
+  const [showComparison, setShowComparison] = useState(false)
   const [result, setResult] = useState<Result | null>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   const pending = useRef<AbortController | null>(null)
@@ -153,11 +158,22 @@ function ReviewDialog({ modelName, userId, onOpen, url, copy }: Omit<Props, 'rou
       : 'Shared sheet closed. Refresh to check your access.' })
   }, [])
 
-  function close() {
+  const close = useCallback(() => {
     pending.current?.abort()
     setResult(null)
     setOpen(false)
-  }
+    setShowComparison(false)
+  }, [])
+
+  // Moving into the editor keeps this exact detail watch alive. Closing, hiding,
+  // switching firm/copy, unmounting or a failed pulse drops the whole projection.
+  useEffect(() => {
+    const detail = result && 'detail' in result ? result.detail : undefined
+    if (open && showComparison && detail?.comparison && pending.current && !pending.current.signal.aborted) {
+      onComparison?.({ review: { modelId, branchId, revision: detail.revision, comparison: detail.comparison }, close, details: () => setShowComparison(false) })
+    } else onComparison?.(null)
+    return () => onComparison?.(null)
+  }, [open, showComparison, result, modelId, branchId, onComparison, close])
 
   useEffect(() => {
     if (!open) return
@@ -216,6 +232,9 @@ function ReviewDialog({ modelName, userId, onOpen, url, copy }: Omit<Props, 'rou
         if (target && 'key' in target) changes.current?.postMessage('changed')
         if (next.pendingList) return subscribe(next.pendingList)
         setResult(next)
+        // A published native comparison is the primary review surface. The
+        // watched details remain mounted so returning to respond keeps scope.
+        if (onComparison && 'detail' in next && next.detail?.comparison && next.watch) setShowComparison(true)
       } catch {
         if (signal.aborted) return
         controller.abort()
@@ -228,9 +247,10 @@ function ReviewDialog({ modelName, userId, onOpen, url, copy }: Omit<Props, 'rou
 
   const selectedFirm = result?.context?.choices.find(choice => choice.key === result.context?.selected)?.name
   return (
-    <Dialog open={open} onOpenChange={close}>
+    <Dialog open={open && !showComparison} onOpenChange={close}>
       <Button ref={trigger} type="button" variant="outline" size="sm" aria-haspopup="dialog" aria-expanded={open} onClick={() => {
         onOpen()
+        setShowComparison(false)
         setOpen(true)
         void refresh()
       }}>Reviews</Button>
@@ -267,8 +287,13 @@ function ReviewDialog({ modelName, userId, onOpen, url, copy }: Omit<Props, 'rou
                 <p className="text-(--mutiny-muted)">{selectedFirm === review.firm ? `Shared with ${review.firm}` : review.firm}</p>
                 <p className="whitespace-pre-wrap">{review.summary}</p>
                 {result.detail ? (
-                  <SharedSheet detail={result.detail} title={review.title} access={result.access}
-                    invalidate={invalidate} onSubmissionPending={onSubmissionPending} />
+                  <>
+                    {result.detail.comparison && result.watch && onComparison && <Button type="button" onClick={() => setShowComparison(true)}>
+                      Compare in model
+                    </Button>}
+                    <SharedSheet detail={result.detail} title={review.title} access={result.access}
+                      invalidate={invalidate} onSubmissionPending={onSubmissionPending} />
+                  </>
                 ) : review.detailKey && result.context?.selected ? (
                   <Button type="button" variant="outline" size="sm"
                     aria-label={`Open shared sheet for ${review.title} · ${review.firm}`}
@@ -277,7 +302,7 @@ function ReviewDialog({ modelName, userId, onOpen, url, copy }: Omit<Props, 'rou
                       if (review.detailKey && result.context) {
                         void refresh({ detailKey: review.detailKey, version: result.context.version, revision: review.revision })
                       }
-                    }}>Open shared sheet</Button>
+                    }}>Open review</Button>
                 ) : null}
               </li>
             ))}
