@@ -150,6 +150,10 @@ describe("set_element_placement on an add-on kind", () => {
     const area = (levelId: string) => ({ type: "set_element_placement", elementId: "roof-1", placement: { kind: "area", levelId, outline, offsetMm: 0, vertical: "bottom" } });
     expect(m.refused(area("L9"))).toBe("A roof can't be placed on L9: it isn't a level in this model");
     expect(m.refused(area("roof-1"))).toBe("A roof can't be placed on roof-1: it isn't a level in this model");
+    const holes = [[{ x: 200, y: 200 }, { x: 800, y: 200 }, { x: 800, y: 800 }, { x: 200, y: 800 }]];
+    const before = m.head;
+    expect(m.refused({ ...area("L2"), placement: { ...area("L2").placement, holes } })).toMatch(/hole/);
+    expect(m.head).toBe(before);
     expect(element(m.head, "roof-1")).toMatchObject({ levelId: "L2" });
   });
   it("moves a railing drawn through several points as a whole", () => {
@@ -157,6 +161,11 @@ describe("set_element_placement on an add-on kind", () => {
     const path = "0,0;0,-1000;3000,-1000;3000,0";
     m.ok({ type: "create_element", elementId: "rail-1", kind: "architecture.railing", levelId: "L1", placement: { kind: "line", start: { x: 0, y: 0 }, end: { x: 3000, y: 0 } }, values: { "architecture.railing_path": path } });
     const pathOf = () => railingPath(asRailing(element(m.head, "rail-1"))!);
+
+    // A 1 mm nudge is still a move. Keep the saved string and flat points in sync.
+    m.ok({ type: "set_element_placement", elementId: "rail-1", placement: line({ x: 1, y: 0 }, { x: 3001, y: 0 }) });
+    expect(pathOf()).toEqual([{ x: 1, y: 0 }, { x: 1, y: -1000 }, { x: 3001, y: -1000 }, { x: 3001, y: 0 }]);
+    expect(asRailing(element(m.head, "rail-1"))?.values?.["architecture.railing_path"]).toBe("1,0;1,-1000;3001,-1000;3001,0");
 
     m.ok({ type: "set_element_placement", elementId: "rail-1", placement: line({ x: 1000, y: 2000 }, { x: 4000, y: 2000 }) });
     expect(pathOf()).toEqual([{ x: 1000, y: 2000 }, { x: 1000, y: 1000 }, { x: 4000, y: 1000 }, { x: 4000, y: 2000 }]);

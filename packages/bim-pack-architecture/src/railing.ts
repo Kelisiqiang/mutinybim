@@ -375,7 +375,7 @@ export function railingClassParts(el: BimElement, ctx: KindSolidContext): readon
 function carriedPath(path: readonly Vec2[], start: Vec2, end: Vec2): { readonly points: readonly Vec2[] } | { readonly refused: string } {
   const first = path[0]!;
   const last = path[path.length - 1]!;
-  if (segmentLength(first, start) <= 1 && segmentLength(last, end) <= 1) return { points: path };
+  if (first.x === start.x && first.y === start.y && last.x === end.x && last.y === end.y) return { points: path };
   const was = segmentLength(first, last);
   if (Math.abs(was - segmentLength(start, end)) > 1) {
     return { refused: "A railing drawn through several points moves as a whole: give a start and end as far apart as its ends are now, or draw it again" };

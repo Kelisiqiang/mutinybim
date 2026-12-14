@@ -461,6 +461,7 @@ export const ROOF_KIND_ROW: ElementKindItem = {
     // A same-level move: the saved roof on a new outline. Its thickness, base offset, form and slope stay as stored.
     relocate(saved, placement) {
       if (placement.kind !== "area") return { refused: "A roof moves as an area: give its corners" };
+      if (placement.holes.length > 0) return { refused: "A roof move cannot cut holes. Give only the outside corners" };
       if (!asRoof(saved)) return { refused: "This roof's record is missing its outline or thickness, so it can't be moved; draw it again" };
       if (placement.outline.length < 3) return { refused: "A roof needs at least 3 corners" };
       return { ...saved, outline: placement.outline } as unknown as BimElement;

@@ -4410,7 +4410,7 @@ export default defineScript({
 });
 ```
 
-## Move a stair or railing
+## Stair move
 
 Moves a stair and a polyline railing with set_element_placement, then reads back the same ids, width, risers, group, phase and railing shape.
 

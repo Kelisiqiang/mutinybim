@@ -314,9 +314,9 @@ const ABOUT: readonly Omit<KitExample, "source">[] = [
   },
   {
     name: "stair-move",
-    title: "Move a stair or railing",
+    title: "Stair move",
     builds: "Moves a stair and a polyline railing with set_element_placement, then reads back the same ids, width, risers, group, phase and railing shape.",
-    topics: ["stair", "railing", "move", "set_element_placement", "placement", "group", "phase"],
+    topics: ["stair", "railing", "move", "move a railing", "move a stair", "stair run", "railing path", "add-on placement", "set_element_placement", "placement", "group", "phase"],
   },
   {
     name: "drawing-evidence",
