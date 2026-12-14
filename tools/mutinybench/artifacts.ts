@@ -136,9 +136,14 @@ function dxf(bytes: Buffer): Record<string, number> {
       if (section || Number(lines[i + 2]) !== 2) throw new Error("A DXF section is missing its end or name.");
       section = true;
       inEntities = lines[i + 3]?.trim() === "ENTITIES";
-    } else if (marker === 0 && value === "ENDSEC") { section = false; inEntities = false; }
-    else if (marker === 0 && value === "EOF") eof = !section && i === lines.length - 2;
-    else if (inEntities && marker === 0 && /^[A-Z][A-Z0-9_]*$/u.test(value)) entities[value] = (entities[value] ?? 0) + 1;
+    } else if (marker === 0 && value === "ENDSEC") {
+      if (!section) throw new Error("A DXF section ended without a matching start.");
+      section = false;
+      inEntities = false;
+    } else if (marker === 0 && value === "EOF") {
+      if (section || i !== lines.length - 2) throw new Error("The DXF end marker is misplaced.");
+      eof = true;
+    } else if (inEntities && marker === 0 && /^[A-Z][A-Z0-9_]*$/u.test(value)) entities[value] = (entities[value] ?? 0) + 1;
   }
   if (!eof || !Object.keys(entities).length) throw new Error("The DXF has no supported entity records or complete file end.");
   return entities;
