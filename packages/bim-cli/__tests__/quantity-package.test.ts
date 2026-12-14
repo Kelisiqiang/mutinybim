@@ -219,3 +219,10 @@ test("a cold process can read takeoff fields after first-party class installatio
   expect(result.error).toBeUndefined();
   expect({ status: result.status, stderr: result.stderr }).toEqual({ status: 0, stderr: "" });
 }, 60_000);
+
+test("an empty selection cannot silently fall back to a single sheet", async () => {
+  const result = await cli({}, [...args, "--selection", ""]);
+  expect(result.code).toBe(2);
+  expect(result.errors.join(" ")).toContain("--selection");
+  expect(result.files.has("handoff.zip")).toBe(false);
+});

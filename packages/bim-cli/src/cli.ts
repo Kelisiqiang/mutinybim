@@ -426,7 +426,7 @@ async function cmdExport(io: MutinyIo, p: Parsed, out: Out): Promise<number> {
     const target = p.named.get("out");
     const revision = p.named.get("revision") ?? "";
     const snapshotSha256 = p.named.get("snapshot-sha256");
-    if (!file || (selection ? sheet !== undefined || viewId !== undefined : !sheet || !viewId) ||
+    if (!file || (selection !== undefined ? !selection.trim() || sheet !== undefined || viewId !== undefined : !sheet || !viewId) ||
         !target || !/\.zip$/i.test(target) || !/^\d+$/.test(revision) ||
         !Number.isSafeInteger(Number(revision)) || (snapshotSha256 !== undefined && !/^[0-9a-f]{64}$/.test(snapshotSha256))) {
       throw new UsageError("mutiny export quantities <file> (--sheet <number | id> --schedule <view id> | --selection <pairs.json>) --revision <n> --out <file.zip> [--snapshot-sha256 <hash>]");
