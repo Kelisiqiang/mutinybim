@@ -20,7 +20,14 @@ import { toolFamily } from "@permitzip/bim-mcp";
 import { shareByInvitation } from "../__fixtures__/invitation";
 import { createApp, type App } from "../src/app";
 import { HOSTED_PROJECT_ID } from "../src/assistant-tools";
-import type { WebConfig } from "../src/config";
+import { AwsClient } from "aws4fetch";
+import { createLocalWebStorage, type WebStorageContext } from "../src/web-storage";
+import type { ObjectStore } from "@permitzip/bim-object-store";
+import { scopedObjectStore } from "@permitzip/bim-object-store/scoped";
+import { parseObjectKey } from "@permitzip/bim-object-store/object-key";
+import { describeObjectStore } from "../../../packages/bim-object-store/__tests__/contract";
+import { parseStorage, type WebConfig } from "../src/config";
+import { openBucket } from "../src/s3-object-store";
 import { openDb, type WebStore } from "../src/db";
 import { openSupabaseStore } from "../src/db-supabase";
 import { createModelFileStore } from "../src/model-file-store";
@@ -41,13 +48,14 @@ const BUILDING = `projects/${HOSTED_PROJECT_ID}/building-model`;
 /** A model file store's disk folder, linked as the app links it. */
 const onDisk = (root: string) => ({ store: diskObjectStore(root), localFileUrl: (key: string) => valueOrThrow(diskFileUrl(root, key)) });
 
-async function start(): Promise<App> {
+async function start(bucket?: ObjectStore): Promise<App> {
   const config = (port: number): WebConfig => ({ port, host: "127.0.0.1", origin: `http://127.0.0.1:${port}`, dataDir, modelLimit: 5, signupOpen: true, providers: [], quote: null, secure: false });
-  const probe = createApp(config(0), { editor: false });
+  const storage = (context: WebStorageContext) => createLocalWebStorage(context, bucket);
+  const probe = createApp(config(0), { editor: false, storage });
   await probe.listen();
   const port = (probe.server.address() as AddressInfo).port;
   await probe.close();
-  app = createApp(config(port), { editor: false, approvalWaitMs: 4_000 });
+  app = createApp(config(port), { editor: false, approvalWaitMs: 4_000, storage });
   await app.listen();
   base = `http://127.0.0.1:${port}`;
   return app;
@@ -161,8 +169,8 @@ afterEach(async () => {
   await rm(dataDir, { recursive: true, force: true });
 });
 
-test("a set an assistant prints and issues is on the model's Files page, and downloads as the stored bytes for everyone the model is shared with", async () => {
-  await start();
+async function checkSetDownloads(bucket?: ObjectStore) {
+  await start(bucket);
   const owner = await signUp("owner@example.com", "Olive Owner");
   const viewer = await signUp("viewer@example.com", "Vic Viewer");
   const stranger = await signUp("stranger@example.com", "Sid Stranger");
@@ -181,16 +189,25 @@ test("a set an assistant prints and issues is on the model's Files page, and dow
   const assistant = await connectAssistant(owner, SETS_FAMILY);
   const printed = answerOf(await assistant.callTool({ name: "bim_print_set_pdf", arguments: { project_id: HOSTED_PROJECT_ID, model_id: modelId, sheets: ["M-501"] } }));
   expect(printed).toMatchObject({ status: "printed", sheets: [expect.objectContaining({ number: "M-501" })] });
-  const issued = answerOf(await assistant.callTool({ name: "bim_issue_set", arguments: { project_id: HOSTED_PROJECT_ID, model_id: modelId, name: "Issued for permit", expected_revision: printed.revision, sheets: ["M-501"] } }));
+  const issue = () => assistant.callTool({ name: "bim_issue_set", arguments: {
+    project_id: HOSTED_PROJECT_ID, model_id: modelId, name: "Issued for permit", expected_revision: printed.revision, sheets: ["M-501"],
+  } }).then(answerOf);
+  const [first, second] = await Promise.all([issue(), issue()]).finally(() => assistant.close());
+  const [issued, retry] = first.status === "issued" ? [first, second] : [second, first];
   expect(issued).toMatchObject({ status: "issued", filed: { status: "not_filed", reason: expect.stringContaining("Files page") } });
-  await assistant.close();
+  expect(retry).toMatchObject({ status: "already_issued", pdf_sha256: issued.pdf_sha256, manifest_url: issued.manifest_url });
 
   // The links the tools hand back are this app's own, not paths on the server's disk.
   expect(printed.download_url).toMatch(new RegExp(`^${base}/files/f-[0-9a-f]{32}$`));
   expect(issued.download_url).toMatch(new RegExp(`^${base}/files/f-[0-9a-f]{32}$`));
-  // An issue's manifest has no row to download through; it is linked where it is stored, as before.
-  expect(issued.manifest_url).toMatch(/^file:\/\/.*\/manifest\.json$/);
-  expect(JSON.parse(await readFile(fileURLToPath(String(issued.manifest_url)), "utf8"))).toEqual(expect.any(Object));
+  if (bucket) {
+    const record = new URL(String(issued.manifest_url)).pathname;
+    expect(await (await get(record, viewer)).json()).toMatchObject({ issueId: issued.issue_id, pdfSha256: issued.pdf_sha256 });
+    expect((await get(record, stranger)).status).toBe(404);
+  } else {
+    expect(issued.manifest_url).toMatch(/^file:\/\/.*\/manifest\.json$/);
+    expect(JSON.parse(await readFile(fileURLToPath(String(issued.manifest_url)), "utf8"))).toEqual(expect.any(Object));
+  }
 
   const saved = rows("SELECT kind, name, revision, sha256, size_bytes, content_type, created_by FROM model_files WHERE model_id = ? ORDER BY kind", modelId);
   expect(saved).toEqual([
@@ -255,6 +272,11 @@ test("a set an assistant prints and issues is on the model's Files page, and dow
   expect(await (await get("/models", owner)).text()).toContain(`href="/models/${modelId}/files"`);
   expect(await (await get("/models", viewer)).text()).toContain(`href="/models/${modelId}/files"`);
   expect(await (await get("/models", teammate)).text()).toContain(`href="/models/${modelId}/files"`);
+  return { owner, stranger, file: new URL(String(issued.download_url)).pathname, digest: issued.pdf_sha256 };
+}
+
+test("simultaneous calls issue one set on disk and only model readers can download it", async () => {
+  await checkSetDownloads();
 }, 120_000);
 
 test("sets stored before the table existed are listed once at start, for the model each belongs to", async () => {
@@ -599,4 +621,47 @@ test("withdrawing a live-model share denies an existing issued PDF link without 
   const retained = await get(file, owner);
   expect(retained.status).toBe(200);
   expect(sha(new Uint8Array(await retained.arrayBuffer()))).toBe(sha(bytes));
+});
+
+const endpoint = process.env.MUTINYBIM_TEST_S3_ENDPOINT;
+if (endpoint) describe("private S3 bucket", () => {
+  const settings = valueOrThrow(parseStorage({
+    MUTINYBIM_WEB_STORAGE: "s3", MUTINYBIM_WEB_STORAGE_ENDPOINT: endpoint, MUTINYBIM_WEB_STORAGE_PATH_STYLE: "1",
+    MUTINYBIM_WEB_STORAGE_BUCKET: `test-${randomBytes(6).toString("hex")}`,
+    MUTINYBIM_WEB_STORAGE_ACCESS_KEY_ID: process.env.MUTINYBIM_TEST_S3_KEY,
+    MUTINYBIM_WEB_STORAGE_SECRET_ACCESS_KEY: process.env.MUTINYBIM_TEST_S3_SECRET,
+  }));
+  if (!settings) throw new Error("Expected bucket storage");
+  let store: ObjectStore;
+  beforeAll(async () => {
+    const { bucket, accessKeyId, secretAccessKey, region } = settings;
+    const aws = new AwsClient({ accessKeyId, secretAccessKey, region, service: "s3" });
+    expect((await aws.fetch(`${endpoint}/${bucket}`, { method: "PUT" })).ok).toBe(true);
+    store = valueOrThrow(await openBucket(settings));
+  });
+  describeObjectStore("S3", () => scopedObjectStore(store, valueOrThrow(parseObjectKey(randomBytes(8).toString("hex")))));
+
+  test("two simultaneous calls publish one set and only authorized readers get its bytes or signed link", async () => {
+    // Force different calls to win the PDF and manifest writes on the real bucket.
+    const manifest = Promise.withResolvers<void>();
+    const { owner, stranger, file, digest } = await checkSetDownloads({
+      ...store,
+      async put(key, body, options) {
+        const result = await store.put(key, body, options);
+        if (key.endsWith("/manifest.json")) manifest.resolve();
+        if (result.ok && !result.value.existed && key.includes("/issues/") && key.endsWith(".pdf")) await manifest.promise;
+        return result;
+      },
+    });
+    await stop();
+    await start(valueOrThrow(await openBucket({ ...settings, downloads: "signed" })));
+    expect((await get(file, stranger)).status).toBe(404);
+    const redirect = await get(file, owner);
+    expect(redirect.status).toBe(302);
+    const url = new URL(redirect.headers.get("location") ?? "");
+    expect(url.searchParams.get("X-Amz-Expires")).toBe("300");
+    const signed = await fetch(url);
+    expect(signed.headers.get("content-disposition")).toMatch(/^attachment/);
+    expect(sha(new Uint8Array(await signed.arrayBuffer()))).toBe(digest);
+  }, 120_000);
 });

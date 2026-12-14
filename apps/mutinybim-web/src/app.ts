@@ -177,7 +177,7 @@ class Refusal extends Error {
 }
 
 /** An opened stored file, or a refusal saying the file store isn't answering (the failure is logged, never shown). */
-function openedOrRefuse(opened: Result<StoredObject | null, ObjectStoreError>, fileId: string): StoredObject | null {
+function openedOrRefuse<T>(opened: Result<T, ObjectStoreError>, fileId: string): T {
   if (opened.ok) return opened.value;
   const { error } = opened;
   console.error("[mutinybim-web] a stored file couldn't be opened", {
@@ -511,6 +511,19 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
     if (!baseId) return null;
     const found = await db.accessTo(personId, baseId);
     return found ? models.copyAdmission(baseId, modelId, personId, found.access !== "view") : null;
+  }
+
+  /** Recheck the grant after bucket I/O, immediately before releasing a bearer URL. */
+  async function redirectDownload(res: ServerResponse, fileId: string, key: string, name: string, contentType: string,
+    stillAllowed: () => Promise<boolean>, expectedBytes?: number): Promise<void> {
+    const store = fileStore.remoteDownloads;
+    if (!store?.signReadUrl) throw new Refusal(503, "This store cannot sign download links.");
+    const info = openedOrRefuse(await store.head(key), fileId);
+    if (!info || (expectedBytes !== undefined && info.sizeBytes !== expectedBytes)) throw new Refusal(404, NO_FILE);
+    const url = openedOrRefuse(await store.signReadUrl(key, { expiresInSeconds: 300, downloadName: name, contentType }), fileId);
+    if (!await stillAllowed()) throw new Refusal(404, NO_FILE);
+    res.writeHead(302, { location: url, "cache-control": "private, no-store", "referrer-policy": "no-referrer" });
+    res.end();
   }
 
   const reachableModel = async (user: UserRow, modelId: string): Promise<{ readonly model: ModelRow; readonly access: ModelAccess }> => {
@@ -1494,6 +1507,10 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
       if (!await copyExportAccess(user.id, scope)) throw new Refusal(404, NO_FILE);
       const file = await fileStore.copyExport(scope, copyFileRoute[3]);
       if (!file) throw new Refusal(404, NO_FILE);
+      if (fileStore.remoteDownloads?.signReadUrl) {
+        return redirectDownload(res, file.id, file.storage_key, file.download_name, file.content_type,
+          async () => Boolean(await copyExportAccess(user.id, scope)), file.size_bytes);
+      }
       const stored = openedOrRefuse(await fileStore.open(file), file.id);
       if (!stored) throw new Refusal(404, NO_FILE);
       let sendable = false;
@@ -1510,19 +1527,29 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
         etag: `"${file.sha256}"`,
       });
     }
-    const fileRoute = pathname.match(/^\/files\/(f-[0-9a-f]{32})$/);
+    const fileRoute = pathname.match(/^\/files\/(f-[0-9a-f]{32})(\/manifest)?$/);
     if (user && method === "GET" && fileRoute?.[1]) {
       const file = await db.files.byId(fileRoute[1]);
       const found = file ? await db.accessTo(user.id, file.model_id) : null;
       if (!file || !found) throw new Refusal(404, NO_FILE);
-      const stored = openedOrRefuse(await fileStore.open(file), file.id);
+      const manifest = Boolean(fileRoute[2]);
+      if (manifest && (!fileStore.remoteDownloads || file.kind !== "issued_set" || !/\/issues\/[^/]+\/[^/]+\.pdf$/.test(file.storage_key))) {
+        throw new Refusal(404, NO_FILE);
+      }
+      const key = manifest ? file.storage_key.replace(/[^/]+$/, "manifest.json") : file.storage_key;
+      const name = manifest ? "manifest.json" : downloadName(found.model.name, file);
+      const contentType = manifest ? "application/json" : file.content_type;
+      if (fileStore.remoteDownloads?.signReadUrl) {
+        return redirectDownload(res, file.id, key, name, contentType, async () => Boolean(await db.accessTo(user.id, file.model_id)));
+      }
+      const stored = openedOrRefuse(await fileStore.open({ storage_key: key }), file.id);
       if (!stored) {
-        console.error("[mutinybim-web] a listed file's contents are missing from the data folder", { fileId: file.id, modelId: file.model_id });
+        console.error("[mutinybim-web] a listed file's contents are missing from storage", { fileId: file.id, modelId: file.model_id });
         throw new Refusal(404, "That file's contents are no longer stored on this server. Print or issue the set again.");
       }
       return sendStored(res, stored, {
-        "content-type": file.content_type,
-        "content-disposition": `attachment; filename="${downloadName(found.model.name, file)}"`,
+        "content-type": contentType,
+        "content-disposition": `attachment; filename="${name}"`,
       });
     }
 

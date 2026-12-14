@@ -315,10 +315,11 @@ export async function issueDrawingSetFor(ctx: DrawingSetContext, open: OpenSessi
       pdfFile: pdfPath,
       sheets: sheetRows.map(({ number, title, revision }) => ({ number, title, revision })),
     };
-    await ctx.files.put(`${paths(ctx).issues}/${issueId}.json`, enc.encode(JSON.stringify(summary, null, 2)), "application/json");
+    // The summary publishes the issue in history. Concurrent callers may have
+    // created different artifacts, but only one can publish the summary.
+    const { existed: again } = await ctx.files.put(`${paths(ctx).issues}/${issueId}.json`, enc.encode(JSON.stringify(summary, null, 2)), "application/json");
     const revLabel = row ? ` Rev ${row.number}` : "";
     const filed = await ctx.files.fileInProject({ storagePath: pdfPath, name: `${input.name}${revLabel} (model Rev ${files.manifest.modelRevision})`, sizeBytes: files.pdf.bytes.byteLength, sha256: files.pdf.sha256, userId: ctx.who.userId });
-    const again = pdf.existed && stored.existed;
     return {
       status: again ? "already_issued" : "issued",
       message: `${again ? "Already issued" : "Issued"} "${input.name}": ${sheetRows.length} sheet${sheetRows.length === 1 ? "" : "s"} from Rev ${files.manifest.modelRevision}.${blockSnaps.length > 0 ? ` Froze ${blockSnaps.length} live block${blockSnaps.length === 1 ? "" : "s"} as issued.` : ""}${filed.status === "not_filed" ? ` ${filed.reason}` : ` In the project Workspace › ${filed.folder}.`} The link works for ${Math.round(pdf.expiresInSeconds / 60)} minutes.`,
@@ -329,7 +330,7 @@ export async function issueDrawingSetFor(ctx: DrawingSetContext, open: OpenSessi
       sheets: sheetRows,
       references: files.manifest.references,
       downloadUrl: pdf.downloadUrl,
-      manifestUrl: stored.downloadUrl,
+      manifestUrl: pdf.manifestUrl ?? stored.downloadUrl,
       filed,
       comparison,
       acceptedChangesSincePrint: accepted,
