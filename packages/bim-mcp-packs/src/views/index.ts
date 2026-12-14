@@ -2,4 +2,4 @@
 export { registerBimViewTools } from "./views";
 export type { FirmClasses, FirmClassesSource, LinkedModelsForFit, SheetImagesFor, StoreSheetPdf, ViewToolsHost } from "./capabilities";
 export { agentSheetTitle, type AgentSheetTitle, type ResolveSheetTitle } from "./sheet-title";
-export { localFileLink, localFirmClasses, localLinkedModels, localSheetImages, localSheetPdfStore, localSheetTitle, localViewToolsHost, storeSheetImages, storeSheetPdf, type StoredFileLink } from "./local";
+export { localFirmClasses, localLinkedModels, localSheetImages, localSheetPdfStore, localSheetTitle, localViewToolsHost } from "./local";

@@ -1,4 +1,4 @@
-import type { ObjectStore } from "@permitzip/bim-object-store";
+import path from "node:path";
 import { isObjectKey } from "@permitzip/bim-object-store/object-key";
 import { valueOrThrow } from "@permitzip/bim-object-store/result";
 import { diskObjectStore } from "@permitzip/bim-object-store/disk";
@@ -35,29 +35,18 @@ export function localScheduleToolsHost(overrides: Partial<ScheduleToolsHost> = {
   };
 }
 
-/**
- * Cut sheet PDFs kept in an object store, named by their file id (a key in
- * the store; under the project's own folder when it has one). URLs are
- * refused: the file has to be in the store.
- */
-export function storeCutSheets(store: ObjectStore): ReadCutSheetFile {
-  return async (_extra, projectId, ref) => {
-    if (!ref.fileId) throw new CutSheetNotFound("A local server reads cut sheets from its folder, not from links. Put the PDF in the cut sheets folder and pass its file name as file_id.");
-    const candidates = [`${projectId}/${ref.fileId}`, ref.fileId].filter(isObjectKey);
-    if (!isObjectKey(ref.fileId)) throw new CutSheetNotFound(`"${ref.fileId}" isn't a file in the cut sheets folder.`);
-    const fileName = ref.fileId.split("/").pop() ?? ref.fileId;
-    if (!/\.pdf$/i.test(ref.fileId)) throw new CutSheetNotFound(`${fileName} isn't a PDF. Cut sheets are read from PDFs.`);
-    for (const key of candidates) {
-      const bytes = valueOrThrow(await store.getBytes(key));
-      if (bytes) return { fileName, fileId: ref.fileId, bytes };
-    }
-    throw new CutSheetNotFound(`No cut sheet "${ref.fileId}" in the cut sheets folder.`);
-  };
-}
-
-/** Cut sheet PDFs read from the folder `dir`. */
+/** Prefer the project's PDF. Only a missing file falls back to the shared copy. */
 export function localCutSheets(dir: string): ReadCutSheetFile {
-  return storeCutSheets(diskObjectStore(dir));
+  const store = diskObjectStore(dir);
+  return async (_extra, projectId, { fileId }) => {
+    if (!fileId) throw new CutSheetNotFound("Put the PDF in the cut sheets folder and pass its file name as file_id.");
+    if (!isObjectKey(fileId)) throw new CutSheetNotFound(`"${fileId}" isn't a file in the cut sheets folder.`);
+    const fileName = path.basename(fileId);
+    if (!/\.pdf$/i.test(fileId)) throw new CutSheetNotFound(`${fileName} isn't a PDF. Cut sheets are read from PDFs.`);
+    const bytes = valueOrThrow(await store.getBytes(`${projectId}/${fileId}`)) ?? valueOrThrow(await store.getBytes(fileId));
+    if (!bytes) throw new CutSheetNotFound(`No cut sheet "${fileId}" in the cut sheets folder.`);
+    return { fileName, fileId, bytes };
+  };
 }
 
 /** The person a local server records firm library saves against. */
