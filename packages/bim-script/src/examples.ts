@@ -223,9 +223,9 @@ const ABOUT: readonly Omit<KitExample, "source">[] = [
   },
   {
     name: "structural-load-path",
-    title: "Structural load path read",
+    title: "Structural load path",
     builds: "A two-beam steel frame (two W16x26 beams on four W10x33 columns and pad footings, under an office floor deck), then reads it back with ctx.read(\"struct.load_path\") and reports each beam's end reactions and deflection and each footing's load.",
-    topics: ["structural", "load path", "reactions", "beam", "column", "footing", "deflection", "gravity load", "struct.load_path", "add-on read"],
+    topics: ["structural", "load path", "reactions", "beam", "column", "footing", "deflection", "gravity load", "struct.load_path", "S-301", "column loads", "unsupported beam ends", "add-on read"],
   },
   {
     name: "undo-delete-keeps-phase",
