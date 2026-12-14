@@ -20,7 +20,6 @@ import { WebSocketServer, type WebSocket } from "ws";
 import { parseAgentSubject, parseBranchModelId } from "@permitzip/bim-kernel";
 import { createDefaultThermalAnalysisRunner, resolveThermalWorkerEnv, TOOL_FAMILIES } from "@permitzip/bim-mcp";
 import { installFirstPartyAddOns } from "@permitzip/bim-first-party";
-import { diskFileUrl, diskObjectStore } from "@permitzip/bim-object-store/disk";
 import {
   AnalyticalDesignDaySolver,
   HttpThermalSolver,
@@ -29,7 +28,7 @@ import {
   validateEpJsonDocument,
 } from "@permitzip/bim-pack-thermal";
 import { LocalScriptRunner } from "@permitzip/bim-script-runner/local";
-import { principalForAgentKey, readClientMessage, type HubConnection, type SyncHub } from "@permitzip/bim-sync";
+import { principalForAgentKey, readClientMessage, type HubConnection } from "@permitzip/bim-sync";
 import { createEditorDemo, type EditorDemo } from "../../../packages/bim-editor/demo/server";
 import { hostedEditorInputs } from "./editor-inputs";
 import { ApprovalBook, approvalTitle } from "./assistant-approvals";
@@ -43,15 +42,13 @@ import { NotePublication } from "./note-publication";
 import { openSupabaseStore } from "./db-supabase";
 import { createThermalWorkerFetch } from "./thermal-fetch";
 import { esc, formatWhen, setWaitingApprovals, type Flash } from "./ui";
-import { DEFAULT_STARTER, ModelStore, isStarterKind, previewOfStarter, summarize } from "./models";
-import { ModelCreator } from "./model-creation";
+import { DEFAULT_STARTER, type ModelStore, isStarterKind, previewOfStarter, summarize } from "./models";
+import { createLocalWebStorage, type WebModelHub, type WebModels, type WebStorageFactory } from "./web-storage";
 import { parseModelReviews, parseReviewContext, parseReviewSelection, ReviewAccessDenied, ReviewContextChanged, type ModelReview, type ModelReviewProvider } from "./model-reviews";
-import { createModelFileStore } from "./model-file-store";
-import { createJsonFileLibraryAssetRepository, createLibraryAssetStore } from "./library-asset-store";
 import { createSiteContextHandler } from "./site-context-handler";
 import type { StoredObject } from "@permitzip/bim-object-store";
 import type { ObjectStoreError } from "@permitzip/bim-object-store/errors";
-import { valueOrThrow, type Result } from "@permitzip/bim-object-store/result";
+import type { Result } from "@permitzip/bim-object-store/result";
 import { downloadName } from "./model-files";
 import { finishSignIn, SignInError, startSignIn, type Fetch } from "./oauth";
 import { createLinkedHosts, LINK_STATE_PREFIX, linkedReturnFor, readLinkKeys, type LinkedProvider, type LinkKeys } from "./linked-hosts";
@@ -131,7 +128,9 @@ function clientIp(req: IncomingMessage, trustProxy: boolean): string {
 
 export type { ModelReview, ModelReviewProvider, ModelReviewTarget } from "./model-reviews";
 
-export interface AppOptions {
+export interface AppOptions<Models extends WebModels = ModelStore> {
+  /** A complete host storage bundle. Omit to retain the personal/self-hosted disk stores. */
+  readonly storage?: WebStorageFactory<Models>;
   /** Optional reader for the signed-in person's published reviews of this exact model head. */
   readonly reviews?: ModelReviewProvider;
   /** Used by tests to answer the sign-in provider's addresses. */
@@ -161,10 +160,10 @@ function scriptsFor(config: WebConfig): HostedScripts {
   return sealedScripts(new ScriptSandbox({ runnerDir: chosen.runnerDir ?? DEFAULT_RUNNER_DIR, workDir: path.join(os.tmpdir(), "mutinybim-script-requests"), ...(chosen.maxRunning ? { maxRunning: chosen.maxRunning } : {}) }));
 }
 
-export interface App {
+export interface App<Models extends WebModels = ModelStore> {
   readonly server: Server;
   readonly db: Db;
-  readonly models: ModelStore;
+  readonly models: Models;
   listen(): Promise<void>;
   /** Waits for work the app finished after replying, such as sending email. */
   settled(): Promise<void>;
@@ -319,31 +318,16 @@ class Throttle {
   }
 }
 
-export function createApp(config: WebConfig, options: AppOptions = {}): App {
+export function createApp(config: WebConfig, options?: AppOptions): App;
+export function createApp<Models extends WebModels>(config: WebConfig, options: AppOptions<Models> & { readonly storage: WebStorageFactory<Models> }): App<Models>;
+export function createApp(config: WebConfig, options: AppOptions<WebModels> = {}): App<WebModels> {
   installFirstPartyAddOns();
   const reviews = options.reviews;
   const db: Db = config.supabase?.secretKey
     ? openSupabaseStore({ url: config.supabase.url, secretKey: config.supabase.secretKey, ...(options.fetchImpl ? { fetchImpl: options.fetchImpl } : {}) })
     : openDb(path.join(config.dataDir, "accounts.sqlite"));
-  const models = new ModelStore(path.join(config.dataDir, "models"), (modelId) => {
-    void db.touchModel(modelId).catch((err: unknown) => console.error("[mutinybim-web] touching model updated_at failed", { modelId, err }));
-  });
-  const creator = new ModelCreator(db, path.join(config.dataDir, "models"));
-  const filesRoot = path.join(config.dataDir, "assistant-files");
-  const fileStore = createModelFileStore({
-    store: diskObjectStore(filesRoot), files: db.files, origin: config.origin,
-    localFileUrl: (key) => valueOrThrow(diskFileUrl(filesRoot, key)),
-    canPublishFrom: (modelId, legacy) => models.filesCanPublishFrom(modelId, legacy),
-    canExportCopy: async ({ personId, modelId, approvedWrite, revision }) => {
-      const copy = await copyExportAccess(personId, modelId);
-      if (!copy || (approvedWrite && !copy.canWrite)) return false;
-      return (await models.headFor(baseModelOf(modelId), modelId))?.revision === revision;
-    },
-  });
-  const libraryAssetStore = createLibraryAssetStore({
-    store: diskObjectStore(path.join(config.dataDir, "library-blobs")),
-    repo: createJsonFileLibraryAssetRepository(path.join(config.dataDir, "library-index.json")),
-  });
+  const storage = (options.storage === undefined ? createLocalWebStorage : options.storage)({ config, db });
+  const { models, creator, files: fileStore, library: libraryAssetStore } = storage;
   const siteContextHandler = createSiteContextHandler();
   const throttle = new Throttle(20, 10 * 60_000);
   const mailer = options.mailer !== undefined ? options.mailer : config.mail ? smtpMailer(config.mail) : null;
@@ -2193,7 +2177,7 @@ export function createApp(config: WebConfig, options: AppOptions = {}): App {
         endpoint.send(withoutInternalNotesOnWire(data, entry?.access === "owner"));
       },
     };
-    let joined: SyncHub | null = null;
+    let joined: WebModelHub | null = null;
     async function authStillValid(binding: LiveModelConnection): Promise<boolean> {
       if (binding.auth.kind === "session") {
         if (!(await db.session(binding.auth.tokenHash))) {
@@ -2411,8 +2395,8 @@ export function createApp(config: WebConfig, options: AppOptions = {}): App {
       server.closeAllConnections();
       await closed;
       while (afterReply.size > 0) await Promise.all(afterReply);
-      await models.flush();
-      await db.close();
+      try { await storage.close(); }
+      finally { await db.close(); }
     },
   };
 }
