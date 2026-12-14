@@ -2008,6 +2008,18 @@ test("hosted reviews publish the exact recorded choice independently of recipien
   expect(await app!.db.share({ modelId, userId, role: "view", invitedBy: ownerId })).toBe(true);
   reviews.publication = async () => ({ choices: [{ ...choice, revision: 1 }] });
   expect((await send(list)).status).toBe(409);
+  const comparison: import("../src/model-reviews").ReviewDetail["comparison"] = {
+    title: "Equipment option", summary: "Selected proposed geometry", changes: [{ id: "new-part", label: "New unit",
+      rationale: "Check access", after: { kind: "part", typeId: "private-type-must-not-leak", levelId: "level-1",
+        position: { x: 1, y: 2 }, offsetMm: 0, rotationDeg: 0, mark: "Unit", values: {},
+        partition: { level: "Level 1", zone: "Z1", discipline: "mechanical" } } }],
+  };
+  reviews.publication = async () => ({ choice, detail: { ...detail, comparison }, audience, confirmation });
+  const withheld = await send(preview);
+  expect(withheld.status).toBe(409);
+  const withheldBody = await withheld.text();
+  expect(withheldBody).not.toMatch(/private-type-must-not-leak|new-part|Equipment option/);
+  expect(withheldBody).not.toContain(confirmation);
   reviews.publication = async () => ({ choice, detail: { ...detail, revision: 1 }, audience, confirmation });
   expect((await send(preview)).status).toBe(409);
   reviews.publication = async () => ({ choice, detail, audience: [...audience, { name: " WEST  studio ", invited: false }], confirmation });

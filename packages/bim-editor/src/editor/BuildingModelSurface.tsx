@@ -5264,8 +5264,8 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
                     branchId={pageBranch}
                     onClose={() => onClosePublishedReview?.()} onDetails={onPublishedReviewDetails}
                     docked overlayHost={sheetDiffHost} rightInsetPx={besidePropertiesRight(propertiesOpen, propertiesWidth)}
-                    viewer={viewer} selectedIds={selectedIds}
-                    onShowInModel={(ids, label) => {
+                    viewer={live3dOpen ? viewer : null} selectedIds={selectedIds}
+                    onShowInModel={() => {
                       // Free-view display only: show the proposed phase and
                       // already-authorized affected groups, never edit a view.
                       const phases = new Set(publishedReview.comparison.changes.map(change =>
@@ -5275,8 +5275,9 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
                         ...(phases.size === 1 ? { phaseId: [...phases][0] } : {}),
                         groupDisplay: { ...prev.groupDisplay, ...Object.fromEntries(groups.map(id => [id, 'show' as const])) },
                       }))
+                      // The temporary review owns its overlays. Global X-Ray outlives the review.
+                      setFocusIsolation(null)
                       openItem({ kind: 'model', mode: '3d' })
-                      focusElementsIn3d(ids, label)
                     }}
                     onOpenSheet={(sheetId) => {
                       onClosePublishedReview?.()

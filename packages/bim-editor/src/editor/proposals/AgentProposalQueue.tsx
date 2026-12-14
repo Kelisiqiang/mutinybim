@@ -394,7 +394,8 @@ export function AgentProposalQueueDrawer({
                               disabled={active.diff.changedIds.length === 0}
                               onClick={() => {
                                 setActiveSheetId(null)
-                                onShowInModel(active.diff.changedIds, active.title)
+                                if (readOnly) onShowInModel(active.diff.changedIds)
+                                else onShowInModel(active.diff.changedIds, active.title)
                                 if (viewer) void viewer.frameElements(active.diff.changedIds, true)
                               }}
                             >
@@ -485,6 +486,9 @@ export function AgentProposalQueueDrawer({
                                     setPinnedId(row.id)
                                     if (activeSheetId) {
                                       setFocusRequest((prev) => ({ elementId: row.id, nonce: (prev?.nonce ?? 0) + 1 }))
+                                    } else if (readOnly) {
+                                      onShowInModel([row.id])
+                                      if (viewer) void viewer.frameElements([row.id], true)
                                     } else {
                                       onShowInModel([row.id], `${row.label} (${row.status})`)
                                     }
