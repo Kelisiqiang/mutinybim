@@ -22,7 +22,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -503,18 +503,7 @@ test("exact private copy exports wait for approval and live only under their own
   await shareByInvitation(base, dataDir, { owner, recipient: reviewer, modelId: baseId, email: reviewerEmail, role: "view" });
   const principal = (await app!.db.userByEmail(authorEmail))!;
   const reviewAccount = (await app!.db.userByEmail(reviewerEmail))!;
-  const main = await AgentSession.open({
-    url: `${base.replace(/^http/, "ws")}/sync`, token: "local", modelId: baseId,
-    actor: { id: principal.id, kind: "human", name: principal.display_name }, timeoutMs: 4000,
-    socketFactory: (url, handles) => {
-      const ws = new WebSocket(url, { headers: { cookie: author } });
-      ws.on("open", handles.onOpen);
-      ws.on("message", (data) => handles.onMessage(data.toString()));
-      ws.on("close", (_code, reason) => handles.onClose(reason.toString()));
-      ws.on("error", (error) => handles.onClose(error.message));
-      return ws;
-    },
-  });
+  const main = await openMain(author, baseId, principal);
   const client = await connect(await signInAssistant(author));
   const visitor = await connect(await signInAssistant(reviewer));
   try {
@@ -1306,12 +1295,8 @@ export default defineScript({
   }
 }, 60_000);
 
-test("CLI previews and applies a checked change only to its granted copy after browser approval", async () => {
-  const email = "cli@example.test";
-  const author = await signUp(email, "CLI owner");
-  const baseId = await makeModel(author, "Workshop");
-  const principal = (await app!.db.userByEmail(email))!;
-  const main = await AgentSession.open({
+function openMain(author: string, baseId: string, principal: { id: string; display_name: string }) {
+  return AgentSession.open({
     url: `${base.replace(/^http/, "ws")}/sync`, token: "local", modelId: baseId,
     actor: { id: principal.id, kind: "human", name: principal.display_name }, timeoutMs: 4000,
     socketFactory: (url, handles) => {
@@ -1323,41 +1308,72 @@ test("CLI previews and applies a checked change only to its granted copy after b
       return ws;
     },
   });
-  try {
-    const copy = await main.lineageRequest({ type: "lineage_create", name: "Review", role: "private_option" });
-    if (copy.type !== "lineage_saved") throw new Error("No copy");
-    const branch = copy.lineage.id;
-    const target = `${baseId}~${branch}`;
-    const access = await signInAssistant(author, "cli:branch:" + target);
-    const client = await connect(access, () => "accept");
-    const source = LEVEL_SCRIPT("cli-level", "CLI level", 4000);
-    const args = { project_id: HOSTED_PROJECT_ID, model_id: target, script: { source } };
-    try {
-      expect(await call(client, "bim_run_script", { ...args, model_id: baseId })).toMatchObject({ message: expect.stringContaining("Outside") });
-      const preview = await call(client, "bim_run_script", args);
-      expect(preview).toMatchObject({ status: "previewed" });
-      const apply = (preview.apply_with as { args: Body }).args;
-      expect(await call(client, "bim_apply_output", apply)).toMatchObject({ status: "not_approved" });
-      await approveOnPage(author, await waitingApproval(author));
-    } finally {
-      await client.close();
-    }
+}
+
+test("CLI saves only to the approved copy or explicitly authorized Main", async () => {
+  const email = "cli@example.test";
+  const author = await signUp(email, "CLI owner");
+  const baseId = await makeModel(author, "Workshop");
+  const principal = await app?.db.userByEmail(email);
+  if (!app || !principal) throw new Error("No signed-in owner");
+  const main = await openMain(author, baseId, principal);
+  const copy = await main.lineageRequest({ type: "lineage_create", name: "Review", role: "private_option" }).finally(() => main.close());
+  if (copy.type !== "lineage_saved") throw new Error("No copy");
+  const branch = copy.lineage.id;
+  for (const onMain of [false, true]) {
+    const target = onMain ? baseId : `${baseId}~${branch}`;
+    const access = await signInAssistant(author, (onMain ? "cli:member:" : "cli:branch:") + target);
+    const id = onMain ? "main-level" : "copy-level";
     const file = path.join(dataDir, "level.ts");
-    await writeFile(file, source);
-    const cli = async (...argv: string[]) => {
-      const { stdout } = await promisify(execFile)(process.execPath, [path.join(REPO_ROOT, "packages/bim-cli/bin/mutiny.mjs"), ...argv, "--json"], {
-        env: { ...process.env, MUTINYBIM_SERVER: base, MUTINYBIM_TOKEN: access },
-      });
-      return JSON.parse(stdout);
-    };
-    const flags = ["--model", baseId, "--branch", branch];
-    expect(await cli("model", "list")).toMatchObject([{ id: target }]);
-    expect(await cli("info", ...flags)).toHaveProperty("revision");
-    const before = (await app!.models.head(baseId))!.revision;
-    expect(await cli("run", file, ...flags, "--apply")).toMatchObject({ status: "saved" });
-    expect((await app!.models.head(baseId))!.revision).toBe(before);
-    expect((await app!.models.headFor(baseId, target))!.elements["cli-level"]).toBeDefined();
+    await writeFile(file, LEVEL_SCRIPT(id, id, onMain ? 5000 : 4000));
+    const flags = onMain ? ["--main"] : ["--branch", branch];
+    const run = () => cli(access, "run", file, "--model", baseId, ...flags, "--apply");
+    await expect(run()).rejects.toMatchObject({ code: 1, stdout: expect.stringContaining("not_approved") });
+    expect((await app.models.headFor(baseId, target))?.elements[id]).toBeUndefined();
+    await approveOnPage(author, await waitingApproval(author));
+    expect(await run()).toMatchObject({ status: "saved" });
+    expect((await app.models.headFor(baseId, target))?.elements[id]).toBeDefined();
+    expect((await app.models.head(baseId))?.elements["copy-level"]).toBeUndefined();
+  }
+}, 120000);
+
+async function cli(access: string | undefined, ...argv: string[]) {
+  const { stdout } = await promisify(execFile)(process.execPath, [path.join(REPO_ROOT, "packages/bim-cli/bin/mutiny.mjs"), ...argv, "--json"], {
+    env: { ...process.env, MUTINYBIM_SERVER: base, MUTINYBIM_TOKEN: access },
+  });
+  return JSON.parse(stdout);
+}
+
+test("a read grant exports Showcase IFC and a sheet from the selected model", async () => {
+  const owner = await signUp("exports@example.test", "Exporter");
+  const created = await post("/models", { name: "Sample", start: "sample" }, owner);
+  const id = created.headers.get("location")?.match(/\/m\/([a-z0-9-]+)/)?.[1];
+  if (!id) throw new Error("No sample model");
+  const access = await signInAssistant(owner, "cli:read:" + id);
+  const ifc = path.join(dataDir, "sample.ifc");
+  const svg = path.join(dataDir, "sheet.svg");
+  await cli(access, "export", "ifc", "--model", id, "--out", ifc);
+  await cli(access, "render", "sheet", "A-103", "--server", base, "--model", id, "--out", svg);
+  expect(await readFile(ifc, "utf8")).toContain("IFCWALL");
+  expect(await readFile(svg, "utf8")).toContain("A-103");
+}, 90000);
+
+if (process.env.MUTINY_TEST_KEYCHAIN === "1") test("CLI keychain survives a process restart and logout revokes the grant", async () => {
+  const { credential } = await import("../../../packages/bim-cli/src/login");
+  const owner = await signUp("keychain@example.test", "Keychain");
+  const login = credential(base, "login", "cli:read", async url => {
+    const allowed = await post("/oauth/authorize", { request: new URL(url).search.slice(1), decision: "allow" }, owner);
+    await fetch(allowed.headers.get("location") ?? "");
+  });
+  try {
+    const token = await login;
+    if (typeof token !== "string") throw new Error(token.message);
+    expect(await cli(undefined, "auth", "status")).toMatchObject({ scope: "cli:read" });
+    await cli(undefined, "auth", "logout");
+    const account = await fetch(base + "/cli/account", { headers: { authorization: "Bearer " + token } });
+    expect(account.status).toBe(401);
+    await expect(cli(undefined, "auth", "status")).rejects.toMatchObject({ code: 1 });
   } finally {
-    main.close();
+    await credential(base, "logout", "cli:read", () => {});
   }
 }, 90000);

@@ -863,6 +863,7 @@ test("CLI grant restricts even an owner to one read-only model and revokes immed
   const { access, consentHtml } = await signInAssistant(cookie, undefined, scope);
   expect(consentHtml).toContain("only read the model");
   const account = () => fetch(`${base}/cli/account`, { headers: { authorization: `Bearer ${access}` } });
+  expect((await fetch(`${base}/cli/snapshot?model=${other}`, { headers: { authorization: `Bearer ${access}` } })).status).toBe(403);
   expect(await (await account()).json()).toMatchObject({ scope, models: [{ id }] });
   const client = await connect(access, `/packs/${EDIT_FAMILY}/mcp`);
   try {

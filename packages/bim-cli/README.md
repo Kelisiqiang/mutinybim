@@ -22,21 +22,31 @@ Browser sign-in grants read access to the models available to your account.
 Add `--model "$MODEL"` to login to limit it to one model. Use a model ID
 from the list or a link such as `https://app.mutinybim.com/m/<id>`.
 The list shows your account role. Your CLI grant can be narrower.
-Remote checks report model invariants and exit 1 on issues. Local rulesets,
-IFC exports and sheet rendering still use files.
+Remote checks report model invariants and exit 1 on issues. Local
+rulesets still require a file.
 
-The default host is `https://app.mutinybim.com`. To use a compatible
-self-hosted instance, set `MUTINYBIM_SERVER` or pass `--server <origin>`
-on each call. It must serve the web app's OAuth endpoints, `/cli/account`
-and `/mcp` over HTTPS (HTTP works on loopback). A standalone sync socket
-does not implement this contract. Local `mutiny info building.model.json`
-and `run --model building.model.json` stay offline.
+The default host is `https://app.mutinybim.com`. Set `MUTINYBIM_SERVER` or
+pass `--server <origin>` for another host. Use HTTPS except on loopback.
+Local `info building.model.json` and `run --model building.model.json`
+stay offline even with that environment variable set.
 
-The CLI uses PKCE and a temporary loopback callback. It stores each host's
-login in the OS credential store. Access tokens last one hour. Refresh
-tokens rotate and expire after 30 days of inactivity. Sign out before
-changing the grant. Logout removes the saved credentials and requests
-revocation. You can also revoke a grant on the Connect an assistant page.
+Sign-in uses PKCE and a temporary loopback callback. The OS credential
+store keeps a separate login for each host. Hosted access tokens last
+one hour. Refresh tokens rotate and expire after 30 days of inactivity.
+Sign out before changing grants. Logout requests revocation and removes
+the saved login. You can also revoke access under Connect an assistant.
+
+### Export a remote model
+
+A read grant is enough. The CLI downloads the current snapshot and writes
+the file locally. Add `--branch "$BRANCH"` for a copy. For sheet rendering
+give the server explicitly so the CLI can distinguish a model ID from a
+local filename. SVG, PNG and PDF use the same renderer as local sheets.
+
+```sh
+mutiny export ifc --model "$MODEL" --out building.ifc
+mutiny render sheet A-103 --server https://app.mutinybim.com --model "$MODEL" --out schedule.pdf
+```
 
 ### Propose a script change
 
@@ -54,6 +64,30 @@ on the host. If approval is still pending when the CLI returns, review it
 in the browser and retry the same command. A changed revision or output
 needs fresh approval. This grant cannot edit Main, merge, issue, save
 library items or publish files.
+
+To edit Main, sign out and run `mutiny auth login --member --model "$MODEL"`.
+Use `--main` in place of `--branch "$BRANCH"` when running the script.
+The host checks your current role and asks for browser approval for each edit.
+
+### Standalone model server
+
+On an authority with native OIDC sign-in, register a separate public PKCE
+client with redirect URI `http://127.0.0.1:43189/callback`. Set
+`MUTINYBIM_OIDC_CLI_CLIENT_ID` on the authority and restart it. The server
+must expose its native sign-in routes, `/cli/account` and `/sync`.
+
+```sh
+export MUTINYBIM_SERVER=https://models.example.com
+mutiny auth login --native --member
+mutiny model list --native
+mutiny run change.ts --native --model "$MODEL" --branch "$BRANCH" --apply
+mutiny auth logout --native
+```
+
+Use `--native` on every call. Your session has your account's model rights
+and expires on the server's schedule. Sign out and back in to renew it.
+Scripts run on your computer, so run only scripts you trust. Saving needs
+an interactive terminal confirmation. Delegated tokens require a hosted server.
 
 ### Delegate a short task
 

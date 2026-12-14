@@ -1,51 +1,75 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { z } from "zod";
+import type { ModelState } from "@permitzip/bim-kernel";
+import { LOCAL_PROJECT_ID } from "@permitzip/bim-mcp";
+import { nativeModel } from "./native";
+import { parseModelFile } from "./model-file";
 import { kitExample } from "@permitzip/bim-script";
 import type { MutinyIo, Parsed } from "./cli";
-import { credential, hosted, serverOrigin } from "./login";
+import { credential, failure, hosted, openBrowser, serverOrigin } from "./login";
 
 type Body = Record<string, unknown>;
 
-export function modelTarget(origin: string, value?: string, branch?: string) {
+function modelTarget(origin: string, value?: string, branch?: string) {
   let id = value;
   if (value?.includes("://")) {
-    const url = new URL(value);
-    if (url.origin !== origin || url.username || url.password || url.search || url.hash)
-      throw new Error("Use a model link on the selected server without query parameters.");
+    const url = URL.parse(value);
+    if (!url || url.origin !== origin || url.username || url.password || url.search || url.hash)
+      return failure("usage", "Use a model link on the selected server without query parameters.");
     id = /^\/(?:m|models)\/([^/]+)\/?$/.exec(url.pathname)?.[1] ?? "";
   }
   if (id !== undefined && (!/^[a-z0-9-]{1,100}$/.test(id) || id === "list"))
-    throw new Error("Give a model ID from mutiny model list.");
+    return failure("usage", "Give a model ID from mutiny model list.");
   if (branch !== undefined && (!id || !/^[A-Za-z0-9_-]{1,64}$/.test(branch)))
-    throw new Error("Give --model and an existing --branch ID.");
+    return failure("usage", "Give --model and an existing --branch ID.");
   return branch ? id + "~" + branch : id;
 }
 
-export async function runRemote(command: string, p: Parsed, io: MutinyIo): Promise<number> {
+export async function runRemote(command: string, p: Parsed, io: MutinyIo, write: (model: ModelState) => Promise<number>) {
   const origin = serverOrigin(p.named.get("server") ?? process.env.MUTINYBIM_SERVER ?? hosted);
+  if (typeof origin !== "string") return origin;
+  const native = p.on.has("native");
+  const member = p.on.has("member");
+  const main = p.on.has("main");
   const branch = p.named.get("branch");
   const target = modelTarget(origin, p.named.get("model"), branch);
+  if (typeof target === "object") return target;
   const action = command === "auth" ? (p.positional[0] ?? "") : "";
   if (command === "auth" && !["login", "logout", "status", "token"].includes(action))
-    throw new Error("Use auth login, status, token or logout.");
-  if (command === "model" && p.positional[0] !== "list") throw new Error("Use model list.");
-  if (p.positional.length !== (["auth", "model", "run"].includes(command) ? 1 : 0))
-    throw new Error("Select a single remote target. Do not combine a local file and a remote model.");
+    return failure("usage", "Use auth login, status, token or logout.");
+  if (command === "model" && p.positional[0] !== "list") return failure("usage", "Use model list.");
+  if (command === "export" && p.positional[0] !== "ifc") return failure("usage", "Remote export supports IFC.");
+  if (p.positional.length !== (command === "render" ? 2 : ["auth", "model", "run", "export"].includes(command) ? 1 : 0))
+    return failure("usage", "Select a single remote target. Do not combine a local file and a remote model.");
   const options = [
     "server",
+    ...(command === "export" ? ["out", "name", "time"] : []),
+    ...(command === "render" ? ["out", "dpi"] : []),
     ...(action === "login" || action === "token" || !["auth", "model"].includes(command) ? ["model", "branch"] : []),
     ...(command === "query" ? ["kind", "level", "ids", "limit"] : []),
     ...(command === "run" ? ["values"] : []),
   ];
-  for (const key of p.named.keys()) if (!options.includes(key)) throw new Error(`Unsupported remote option --${key}.`);
-  for (const key of p.on)
-    if (key !== "json" && !(key === "apply" && command === "run")) throw new Error(`Unsupported remote option --${key}.`);
-  if (!["auth", "model"].includes(command) && !target) throw new Error("Give --model for this server.");
-  if (command === "run" && !branch) throw new Error("Remote scripts need an explicit --branch ID.");
-  const scope = branch ? "cli:branch:" + target : target ? "cli:read:" + target : "cli:read";
+  for (const key of p.named.keys()) if (!options.includes(key)) return failure("usage", `Unsupported remote option --${key}.`);
+  for (const key of p.on) {
+    if (["json", "native"].includes(key) || (command === "run" && ["main", "apply"].includes(key)) ||
+        (action === "login" && key === "member")) continue;
+    return failure("usage", `Unsupported remote option --${key}.`);
+  }
+  if (native && (action === "token" || (action === "login" && (!member || target))))
+    return failure("usage", "Standalone sign-in uses auth login --native --member without a model.");
+  if (member && !native && (!target || branch)) return failure("usage", "Use --member with one Main model.");
+  if (command === "run" && Boolean(branch) === main) return failure("usage", "Choose one --branch ID or explicitly select --main.");
+  if (command !== "auth" && command !== "model" && !target) return failure("usage", "Give --model for this server.");
+  const scope = native ? "native:member" : member || main ? "cli:member:" + target :
+    branch ? "cli:branch:" + target : target ? "cli:read:" + target : "cli:read";
   const print = (value: unknown, human?: string) =>
     io.stdout(p.on.has("json") ? JSON.stringify(value) : (human ?? JSON.stringify(value, null, 2)));
-  const token = await credential(origin, action, scope, (url) => io.stderr("Complete sign-in in your browser at " + url));
+  const token = await credential(origin, action, scope, (url) => {
+    io.stderr("Complete sign-in in your browser at " + url);
+    openBrowser(url);
+  });
+  if (typeof token !== "string") return token;
   if (action === "token") {
     print({ access_token: token }, token);
     return 0;
@@ -56,9 +80,12 @@ export async function runRemote(command: string, p: Parsed, io: MutinyIo): Promi
   }
   const headers = { authorization: "Bearer " + token };
   const response = await fetch(origin + "/cli/account", { headers, redirect: "error", signal: AbortSignal.timeout(15000) });
-  if (!response.ok) throw new Error(`Cannot read the CLI account (${response.status}). Check the server and sign in again.`);
-  const account: { name: string; scope: string; project_id: string; models: { id: string; name: string; access: string }[] } =
-    await response.json();
+  if (!response.ok) return failure("denied", `Cannot read the CLI account (${response.status}). Check the server and sign in again.`);
+  const account = z.object({
+    name: z.string(), scope: z.string(), project_id: z.string().optional(),
+    models: z.array(z.object({ id: z.string(), name: z.string(), access: z.string() })),
+  }).parse(await response.json());
+  if (native !== (account.scope === "native:member")) return failure("usage", "Check --native and the server address.");
   if (command === "auth") {
     print({ server: origin, name: account.name, scope: account.scope }, `${account.name} on ${origin} (${account.scope})`);
     return 0;
@@ -67,28 +94,41 @@ export async function runRemote(command: string, p: Parsed, io: MutinyIo): Promi
     print(account.models, account.models.map((m) => [m.id, m.name, m.access].join("\t")).join("\n") || "No accessible models.");
     return 0;
   }
-  if (command === "run" && account.scope !== "cli:branch:" + target) {
-    throw new Error("Sign in with --model and --branch for this copy before running a remote script.");
+  if (!target) return failure("usage", "Give --model for this server.");
+  if (command === "run" && account.scope !== scope) return failure("denied", "Sign in for the requested model and edit scope.");
+  const standalone = native ? nativeModel(origin, token, account.name, target) : null;
+  if (command === "export" || command === "render") {
+    let model: ModelState;
+    if (standalone) model = await standalone.snapshot();
+    else {
+      const result = await fetch(origin + "/cli/snapshot?model=" + encodeURIComponent(target), { headers, redirect: "error", signal: AbortSignal.timeout(60000) });
+      if (!result.ok) return failure("denied", "Cannot export this model. Check your access.");
+      model = parseModelFile(await result.text(), target);
+    }
+    if (model.modelId !== target) return failure("response", "Server returned a different model.");
+    return write(model);
   }
-  const client = new Client({ name: "mutiny-cli", version: "1" });
-  const transport = new StreamableHTTPClientTransport(new URL("/mcp", origin), { requestInit: { headers, redirect: "error" } });
-  const args = { project_id: account.project_id, model_id: target };
-  async function call(name: string, input: Body) {
+  const client = new Client({ name: "mutiny-cli", version: "1" }, { capabilities: native ? { elicitation: {} } : {} });
+  const transport = standalone ? null : new StreamableHTTPClientTransport(new URL("/mcp", origin), { requestInit: { headers, redirect: "error" } });
+  const args = { project_id: native ? LOCAL_PROJECT_ID : account.project_id, model_id: target };
+  async function call(name: string, input: Body): Promise<Body> {
     const answer = await client.callTool({ name, arguments: input }, undefined, { timeout: 180000 });
     const first = Array.isArray(answer.content) ? answer.content[0] : null;
-    if (answer.isError || first?.type !== "text") throw new Error(`${name} refused. Check your model, options and access.`);
-    return JSON.parse(first.text) as Body;
+    if (answer.isError || first?.type !== "text") return { status: "refused", message: `${name} refused. Check your model, options and access.` };
+    return z.record(z.string(), z.unknown()).parse(JSON.parse(first.text));
   }
+  let dispose: (() => void) | undefined;
   try {
-    await client.connect(transport);
+    if (standalone) dispose = await standalone.connect(client, io.repoRoot, p.on.has("apply"));
+    if (transport) await client.connect(transport);
     if (command === "run") {
-      const file = p.positional[0]!;
+      const file = p.positional[0] ?? "";
       const bytes = await io.readFileIfExists(file);
       const source = bytes ? new TextDecoder().decode(bytes) : kitExample(file)?.source;
-      if (!source) throw new Error("Give a script file or example.");
+      if (!source) return failure("usage", "Give a script file or example.");
       const input = { ...args, script: { source } };
       const checked = await call("bim_check_output", input);
-      if (Array.isArray(checked.findings) && checked.findings.length) {
+      if (checked.status === "refused" || (Array.isArray(checked.findings) && checked.findings.length)) {
         print(checked);
         return 1;
       }
@@ -97,10 +137,10 @@ export async function runRemote(command: string, p: Parsed, io: MutinyIo): Promi
         print(preview);
         return preview.status === "previewed" || preview.status === "reported" ? 0 : 1;
       }
-      const apply = (preview.apply_with as { args?: Body } | undefined)?.args;
+      const apply = z.object({ args: z.record(z.string(), z.unknown()) }).safeParse(preview.apply_with).data?.args;
       if (!apply || apply.model_id !== target || apply.branch !== undefined)
-        throw new Error("The preview did not identify the requested copy.");
-      io.stderr("Review the proposed change at " + origin + "/approvals");
+        return failure("response", "The preview did not identify the requested copy.");
+      if (!native) io.stderr("Review the proposed change at " + origin + "/approvals");
       const saved = await call("bim_apply_output", apply);
       print(saved);
       return saved.status === "saved" ? 0 : 1;
@@ -118,7 +158,8 @@ export async function runRemote(command: string, p: Parsed, io: MutinyIo): Promi
     print(body);
     return body.status === "refused" || (command === "check" && body.total !== 0) ? 1 : 0;
   } finally {
-    await transport.terminateSession().catch(() => {});
+    dispose?.();
+    await transport?.terminateSession().catch(() => {});
     await client.close();
   }
 }

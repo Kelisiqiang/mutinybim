@@ -312,3 +312,16 @@ describe("mutiny mcp: the tool server on a model file", () => {
     expect((await mutiny("mcp", at("served.model.json"), "--model", "other")).code).toBe(2);
   });
 });
+
+test("remote commands refuse ambiguous edits and credentials for another server", async () => {
+  const env = process.env;
+  process.env = { ...env, MUTINYBIM_SERVER: "https://example.test", MUTINYBIM_TOKEN: "fixture" };
+  try {
+    expect((await mutiny("run", "edit.ts", "--server", "https://example.test", "--model", "abc", "--apply")).err).toContain("--branch");
+    expect((await mutiny("info", "--model", "https://other.test/m/abc")).err).toContain("selected server");
+    expect((await mutiny("auth", "status", "--server", "https://other.test")).err).toContain("different server");
+    expect((await mutiny("auth", "status", "--server", "http://example.test")).err).toContain("HTTPS");
+  } finally {
+    process.env = env;
+  }
+});

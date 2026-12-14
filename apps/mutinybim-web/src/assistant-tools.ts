@@ -51,6 +51,7 @@ import { agentActorId } from "@permitzip/bim-sync";
 import { requestedPlanReview, type RequestedPlanReview } from "./approval-feedback";
 import { buildScriptApprovalPlan } from "./approval-plan";
 import { APPROVAL_WAIT_MS, type ApprovalBook, type LandingOutcome, type PendingApproval } from "./assistant-approvals";
+import { withoutInternalNotesOnWire } from "./internal-note-wire";
 import { cliGrant, permitsTool } from "./cli-grant";
 import { bearerChallenge, exchangeToken, protectedResourceMetadata, authorizationServerMetadata, registerClient, toolPathOf, verifyAccessToken, type AssistantAuthOptions } from "./assistant-auth";
 import type { AssistantSessionRow, Db, ModelAccess, ModelRow, UserRow } from "./db";
@@ -84,6 +85,7 @@ export interface AssistantToolsOptions {
   /** Does the verified person hold edit rights on this exact copy? Null when they cannot read it. */
   readonly canEditCopy?: (personId: string, modelId: string, base: ModelAccess) => Promise<{ readonly canWrite: boolean; readonly role: string; readonly name: string } | null>;
   readonly keepCopyExportBasis?: (modelId: string, revision: number) => Promise<boolean>;
+  readonly exportHead?: (modelId: string) => Promise<import("@permitzip/bim-kernel").ModelState | null>;
   readonly reviewRevision?: (modelId: string) => Promise<number | null>;
   /** Can this copy use the shared file destination? */
   readonly canPublishFilesFrom?: (modelId: string) => Promise<boolean>;
@@ -548,7 +550,7 @@ export function createAssistantTools(options: AssistantToolsOptions): AssistantT
     const baseCaller = localCaller(access);
     const library = new MemoryScriptLibrary(person.id);
     const cli = cliGrant(grant.scope);
-    const accessTo = (modelId: string) => accessToCopy(person.id, modelId, cli?.write);
+    const accessTo = (modelId: string) => accessToCopy(person.id, modelId, cli?.kind === "branch");
     async function includePrivateNotes(_extra: unknown, _projectId: string, modelId: string): Promise<boolean> {
       if (cli) return false;
       // A model's team/personal view or edit grant is not an internal-note grant.
@@ -603,7 +605,7 @@ export function createAssistantTools(options: AssistantToolsOptions): AssistantT
       pinBaseRevision: true,
       async decide(extra, proposal) {
         const modelId = proposal.modelId ?? "";
-        if (cli && (!await db.assistantGrantExists(grant.grantId) || !cli.write || modelId !== cli.target || !proposal.outputEvidence || proposal.exportDetails)) {
+        if (cli && (!await db.assistantGrantExists(grant.grantId) || cli.kind === "read" || modelId !== cli.target || !proposal.outputEvidence || proposal.exportDetails)) {
           return { approved: false, message: "This grant cannot approve that output." };
         }
         // A library save (a script's part types) changes no model: only the person's own library.
@@ -664,8 +666,9 @@ export function createAssistantTools(options: AssistantToolsOptions): AssistantT
       async run(request) {
         const result = await options.scripts.run(person.id, request);
         if (result.ok && cli) {
-          const output = result.output as Partial<Record<string, unknown>> | null;
-          if (output?.kind !== "edits" || output.reviewActions || output.exports || output.analyses) {
+          const output = result.output;
+          if (!output || typeof output !== "object" || !("kind" in output) || output.kind !== "edits" ||
+              ("reviewActions" in output && output.reviewActions) || ("exports" in output && output.exports) || ("analyses" in output && output.analyses)) {
             return { ok: false, code: "script_error", ms: result.ms, message: "Only ordinary model edits are allowed on this copy." };
           }
         }
@@ -865,7 +868,7 @@ export function createAssistantTools(options: AssistantToolsOptions): AssistantT
       return (async (args: unknown, extra: unknown) => {
         const given = typeof args === "object" && args !== null ? (args as Record<string, unknown>) : null;
         if (cli) {
-          if (!given || !permitsTool(cli, name, given) || !await accessToCopy(person.id, String(given.model_id), cli.write)) {
+          if (!given || !permitsTool(cli, name, given) || !await accessToCopy(person.id, String(given.model_id), cli.kind === "branch")) {
             return { isError: true, content: [{ type: "text", text: "Outside the access granted to this CLI." }] };
           }
           return inner(args, extra);
@@ -1060,14 +1063,24 @@ export function createAssistantTools(options: AssistantToolsOptions): AssistantT
     async handle(req, res, url) {
       const { pathname } = url;
       const method = req.method ?? "GET";
-      if (pathname === "/cli/account" && method === "GET") {
+      if ((pathname === "/cli/account" || pathname === "/cli/snapshot") && method === "GET") {
         const signed = await verifyAccessToken(req.headers.authorization, auth);
         if (!signed) return (sendJson(res, 401, { error: "Sign in again." }), true);
         const { user, scope } = signed;
         const cli = cliGrant(scope);
         if (!cli) return (sendJson(res, 403, { error: "Use a CLI grant." }), true);
+        if (pathname === "/cli/snapshot") {
+          const id = url.searchParams.get("model");
+          const allowed = async () => id && (!cli.target || cli.target === id) &&
+            await accessToCopy(user.id, id, cli.kind === "branch") && await db.assistantGrantExists(signed.grantId);
+          const head = id && await allowed() ? await options.exportHead?.(id) : null;
+          if (!head || !await allowed()) return (sendJson(res, 403, { error: "Model unavailable." }), true);
+          res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" });
+          res.end(withoutInternalNotesOnWire(JSON.stringify(head)));
+          return true;
+        }
         const target = cli.target;
-        const one = target ? await accessToCopy(user.id, target, cli.write) : null;
+        const one = target ? await accessToCopy(user.id, target, cli.kind === "branch") : null;
         const models = target
           ? (one ? [{ id: target, name: one.model.name, access: one.access }] : [])
           : [

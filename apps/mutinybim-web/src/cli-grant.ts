@@ -1,19 +1,19 @@
 import { parseBranchModelId } from "@permitzip/bim-kernel";
 
-export interface CliGrant {
-  readonly target?: string;
-  readonly write: boolean;
-}
+type CliGrant =
+  | { readonly kind: "read"; readonly target?: string }
+  | { readonly kind: "branch" | "member"; readonly target: string };
 
-/** One OAuth scope per grant. A delegated writer always names an existing copy. */
+/** Member consent names one Main. A branch grant cannot target Main. */
 export function cliGrant(scope: string): CliGrant | null {
-  if (scope === "cli:read") return { write: false };
-  const match = /^cli:(read|branch):([a-z0-9-]{1,100}(?:~[A-Za-z0-9_-]{1,64})?)$/.exec(scope);
+  if (scope === "cli:read") return { kind: "read" };
+  const match = /^cli:(read|branch|member):([a-z0-9-]{1,100}(?:~[A-Za-z0-9_-]{1,64})?)$/.exec(scope);
   const target = match?.[2];
   if (!target || target === "list") return null;
-  const write = match?.[1] === "branch";
-  if (write && !parseBranchModelId(target)) return null;
-  return { target, write };
+  const kind = match?.[1];
+  if (kind === "branch") return parseBranchModelId(target) ? { kind, target } : null;
+  if (kind === "member") return target.includes("~") ? null : { kind, target };
+  return { kind: "read", target };
 }
 
 const reads = new Set(["bim_model_summary", "bim_query_elements", "bim_inspect_network", "bim_validation_issues"]);
@@ -23,7 +23,6 @@ export function permitsTool(grant: CliGrant, name: string, args: Record<string, 
   if (typeof args.model_id !== "string" || args.branch !== undefined || args.model_id === "list") return false;
   if (grant.target && args.model_id !== grant.target) return false;
   if (reads.has(name)) return true;
-  if (!grant.write || !scripts.has(name)) return false;
-  // Never resolve a saved script or kept preview belonging to a different grant.
+  if (grant.kind === "read" || !scripts.has(name)) return false;
   return !!args.script && typeof args.script === "object" && "source" in args.script;
 }

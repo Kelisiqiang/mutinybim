@@ -1697,9 +1697,12 @@ export function assistantConsentPage(_config: WebConfig, user: UserRow, consent:
       <ul className="flex list-disc flex-col gap-1 pl-5 text-sm">
         {cli ? (
           <li>
-            {cli.write
+            {cli.kind === "member"
+              ? "It can propose edits directly on Main for the model below. Your role still applies. You must approve each edit in your browser."
+              : cli.kind === "branch"
               ? "It can read and propose edits only on the copy below. You must approve each edit in your browser."
               : cli.target ? "It can only read the model below." : "It can read all models you have access to. It cannot change them."}
+            {" "}It can download model data for exports.
             {cli.target && <code className="block break-all">{cli.target}</code>}
           </li>
         ) : <>
