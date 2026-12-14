@@ -222,6 +222,25 @@ function straightWall(ctx: ImportRuleContext, p: ImportProduct, level: Level, fr
   };
 }
 
+/**
+ * Project the body along the wall, both to check a gap and to size an opening with no stated width.
+ * Use the actual footprint when possible. On a turned wall one diagonal of the box can project to
+ * zero, and even the whole box can include some of the frame's depth in the width.
+ */
+function openingSpan(geometry: ImportProduct["geometry"], start: Vec2, ux: number, uy: number): { from: number; to: number; top: number } | null {
+  const b = geometry.bounds;
+  if (!b) return null;
+  const outline = verticalPrism(geometry)?.outline ?? [b.min, b.max, { x: b.min.x, y: b.max.y }, { x: b.max.x, y: b.min.y }];
+  let from = Infinity;
+  let to = -Infinity;
+  for (const { x, y } of outline) {
+    const at = (x - start.x) * ux + (y - start.y) * uy;
+    from = Math.min(from, at);
+    to = Math.max(to, at);
+  }
+  return { from, to, top: b.max.z };
+}
+
 /** A door's or window's box may stop this short of covering its gap, mm. */
 const GAP_FILL_MM = 1;
 
@@ -238,12 +257,9 @@ function gapsAreOpenings(run: PieceRun, openings: readonly ImportProduct[]): boo
   const uy = (run.end.y - run.start.y) / l;
   const spans: { from: number; to: number }[] = [];
   for (const o of openings) {
-    const b = o.geometry.bounds;
-    if (!b || b.max.z < run.top - GAP_FILL_MM) return false;
-    // Its own footprint where it reads as one: its box, turned with the wall, takes in some of its depth as width.
-    const outline = verticalPrism(o.geometry)?.outline ?? [b.min, b.max, { x: b.min.x, y: b.max.y }, { x: b.max.x, y: b.min.y }];
-    const ts = outline.map(({ x, y }) => (x - run.start.x) * ux + (y - run.start.y) * uy);
-    spans.push({ from: Math.min(...ts), to: Math.max(...ts) });
+    const span = openingSpan(o.geometry, run.start, ux, uy);
+    if (!span || span.top < run.top - GAP_FILL_MM) return false;
+    spans.push(span);
   }
   return run.gaps.every(([g0, g1]) => {
     const inGap = spans.filter((s) => (s.from + s.to) / 2 > g0 && (s.from + s.to) / 2 < g1);
@@ -556,8 +572,12 @@ const opening: ImportRuleDef = {
     const length = Math.hypot(dx, dy);
     const centre = { x: (b.min.x + b.max.x) / 2, y: (b.min.y + b.max.y) / 2 };
     const offset = ((centre.x - host.start.x) * dx + (centre.y - host.start.y) * dy) / length;
-    const across = Math.abs(((b.max.x - b.min.x) * dx + (b.max.y - b.min.y) * dy) / length);
-    const width = p.overall.width ?? across;
+    let width = p.overall.width;
+    if (width === null) {
+      const span = openingSpan(p.geometry, host.start, dx / length, dy / length);
+      if (!span) return fail("its size couldn't be read");
+      width = span.to - span.from;
+    }
     const height = p.overall.height ?? b.max.z - b.min.z;
     if (!(width > 0) || !(height > 0)) return fail("its size couldn't be read");
     if (offset - width / 2 < -1 || offset + width / 2 > length + 1) return fail("it doesn't fit on the wall it is in");

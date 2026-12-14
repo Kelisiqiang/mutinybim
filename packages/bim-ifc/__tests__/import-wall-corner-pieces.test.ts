@@ -77,7 +77,7 @@ describe("a wall in pieces around its doors, with a mitred outer end", () => {
 describe("a mitred wall in pieces, turned in plan: each door measured by its own footprint", () => {
   // The run above (pieces 0–1500 and 2400–4000, a 900 gap from 1500 to 2400), turned `deg` about the origin, with a
   // door of `width` × `depth` the file doesn't link to it, centred `shift` along the gap from its middle.
-  function turned(deg: number, width: number, depth: number, shift = 0) {
+  function turned(deg: number, width: number, depth: number, shift = 0, omitWidth = false) {
     const a = (deg * Math.PI) / 180;
     const axis = [Math.cos(a), Math.sin(a), 0] as const;
     const f = IfcText.start();
@@ -86,7 +86,7 @@ describe("a mitred wall in pieces, turned in plan: each door measured by its own
     f.product("Level 1", "IFCWALL", "Turned run", [0, 0, 0], body, ".STANDARD.", { axis });
     const along = 1950 + shift;
     const door = f.body([f.extrude(f.rect(width, depth), 2100)]);
-    f.product("Level 1", "IFCDOOR", "D1", [along * Math.cos(a), along * Math.sin(a), 0], door, `2100.,${width}.`, { tag: "D1", axis });
+    f.product("Level 1", "IFCDOOR", "D1", [along * Math.cos(a), along * Math.sin(a), 0], door, omitWidth ? "2100.,$" : `2100.,${width}.`, { tag: "D1", axis });
     return importIfc(f.text(), opts);
   }
 
@@ -99,8 +99,12 @@ describe("a mitred wall in pieces, turned in plan: each door measured by its own
     expect(linkedReasons(plan)).toContain("it is in pieces, and a gap between them isn't filled by one door or window as wide as the gap that reaches the wall's top");
   });
 
-  it("at 30 degrees, a 900 door centred in the gap: converts, the door in the wall with one 900 void", () => {
-    const plan = turned(30, 900, 50);
+  it.each([
+    { deg: 30, omitWidth: false },
+    { deg: -45, omitWidth: true },
+    { deg: 30, omitWidth: true },
+  ])("at $deg degrees, a centred door lands with one 900 mm void (OverallWidth omitted: $omitWidth)", ({ deg, omitWidth }) => {
+    const plan = turned(deg, 900, 50, 0, omitWidth);
     expect(linkedReasons(plan)).toEqual([]);
     const wall = plan.records.find((r) => r.kind === "wall");
     const door = plan.records.find((r) => r.kind === "opening");
