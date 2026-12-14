@@ -151,10 +151,18 @@ test("watch requires both optional features and cancels stalled response headers
   const pulse = jest.fn(), lost = jest.fn();
   jest.useFakeTimers();
   try {
-    void watchReview(controller, () => new Promise<Response>(() => {}), pulse, lost);
+    const headers = Promise.withResolvers<Response>();
+    const ended = jest.fn();
+    const opening = watchReview(controller, () => headers.promise, pulse, lost).then(ended);
     await jest.advanceTimersByTimeAsync(30_000);
     expect(controller.signal.aborted).toBe(true);
     expect(lost).toHaveBeenCalledTimes(1);
+    expect(ended).toHaveBeenCalledTimes(1);
+    const cancel = jest.fn();
+    headers.resolve(new Response(new ReadableStream<Uint8Array>({ cancel })));
+    await opening;
+    await jest.advanceTimersByTimeAsync(0);
+    expect(cancel).toHaveBeenCalledTimes(1);
     expect(pulse).not.toHaveBeenCalled();
     const watch = new AbortController();
     const stream = new ReadableStream<Uint8Array>({ start(c) { c.enqueue(Uint8Array.of(1)); } });

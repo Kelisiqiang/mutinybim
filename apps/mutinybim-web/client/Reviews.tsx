@@ -234,7 +234,11 @@ function ReviewDialog({ modelName, userId, onOpen, url, copy }: Omit<Props, 'rou
         setOpen(true)
         void refresh()
       }}>Reviews</Button>
-      <DialogContent onCloseAutoFocus={(event) => { event.preventDefault(); trigger.current?.focus() }}>
+      <DialogContent
+        onCloseAutoFocus={(event) => { event.preventDefault(); trigger.current?.focus() }}
+        // Keep the editor’s window shortcuts out of the review, including on the focusable SVG.
+        onKeyDown={event => { if (event.key !== 'Escape') event.stopPropagation() }}
+      >
         <DialogHeader>
           <DialogTitle>Shared reviews</DialogTitle>
           <DialogDescription className="wrap-anywhere">{modelName} · <bdi>{copy}</bdi></DialogDescription>

@@ -1693,6 +1693,47 @@ test("hosted reviews open only the selected card at the active sign-in, firm and
   expect(await advanced.text()).not.toContain(sheet.name);
 }, 60_000);
 
+test("hosted reviews preserve both watch receivers and abort their streams on shutdown", async () => {
+  const card = { title: "Roof", firm: "East Studio", summary: "Check the parapet.", revision: 0, detailKey: "roof" };
+  const listKey = "T".repeat(43);
+  const reviews: ModelReviewProvider = async () => [card];
+  reviews.context = async () => ({ selected: "east", version: "active", choices: [{ key: "east", name: card.firm }] });
+  reviews.detail = async () => { throw new Error("Unexpected sheet read"); };
+  const aborted = jest.fn();
+  const stream = (key: string, signal: AbortSignal) => {
+    signal.addEventListener("abort", () => aborted(key), { once: true });
+    return new Response(new ReadableStream<Uint8Array>({ start(c) { c.enqueue(Uint8Array.of(1)); } }),
+      { headers: { "content-type": "application/octet-stream" } });
+  };
+  reviews.watch = async function (this: ModelReviewProvider, _target, _version, key, signal) {
+    if (this !== reviews) throw new Error("Missing review provider");
+    return stream(key, signal);
+  };
+  reviews.listWatch = {
+    read: async () => ({ listKey, reviews: [card] }),
+    async watch(_target, _version, key, signal) {
+      if (this !== reviews.listWatch) throw new Error("Missing list provider");
+      return stream(key, signal);
+    },
+  };
+  await start({}, undefined, { editor: true, reviews });
+  const cookie = await signUp("watch-reader@example.test");
+  const modelId = await makeModel(cookie, "Roof");
+  const userId = (await app!.db.userByEmail("watch-reader@example.test"))!.id;
+  for (const key of [{ listKey }, { detailKey: card.detailKey }]) {
+    const response = await fetch(base + "/api/hosted/models/" + modelId + "/reviews/watch", {
+      method: "POST", headers: { cookie, origin: base, "content-type": "application/json", "x-review-user": userId },
+      body: JSON.stringify({ ...key, version: "active", revision: 0 }),
+    });
+    expect(response.status).toBe(200);
+    expect(await response.body!.getReader().read()).toEqual({ done: false, value: Uint8Array.of(1) });
+  }
+  expect(aborted).not.toHaveBeenCalled();
+  await app!.close();
+  expect(aborted).toHaveBeenCalledWith(listKey);
+  expect(aborted).toHaveBeenCalledWith(card.detailKey);
+}, 60_000);
+
 test("hosted reviews require a live list reference and recheck the active firm after reading", async () => {
   const card = { title: "Roof", firm: "East Studio", summary: "Check the parapet.", revision: 0 };
   const listKey = "T".repeat(43);

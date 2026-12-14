@@ -110,15 +110,36 @@ function AlternativeSheet({ detail, title, access, invalidate, onSubmissionPendi
     running.current = true
     setBusy(true)
     if (input.method === 'submit') onSubmissionPending?.(true)
+    // A healthy watch says nothing about the separate response POST. Retire
+    // only this attempt on timeout so the user can read the durable result.
+    const attempt = new AbortController()
+    const cancel = () => attempt.abort()
+    signal.addEventListener('abort', cancel, { once: true })
+    function failed() {
+      if (input.method === 'preview') {
+        setStage({ mode: 'editing', proposal: input.proposal, error: 'Could not verify the preview. Review your proposal again.' })
+      } else {
+        const attempted = input.method === 'submit' ? input.proposal : recovery
+        setStage(attempted ? { mode: 'uncertain', attempted } : { mode: 'unavailable' })
+      }
+    }
+    const deadline = setTimeout(() => {
+      if (attempt.signal.aborted) return
+      cancel()
+      signal.removeEventListener('abort', cancel)
+      running.current = false
+      setBusy(false)
+      failed()
+    }, 15_000)
     try {
       const endpoint = new URL(access.url, window.location.origin)
       endpoint.pathname += '/alternative'
       const response = await fetch(endpoint.pathname + endpoint.search, {
-        method: 'POST', credentials: 'same-origin', cache: 'no-store', redirect: 'error', signal,
+        method: 'POST', credentials: 'same-origin', cache: 'no-store', redirect: 'error', signal: attempt.signal,
         headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-Review-User': access.userId },
         body: JSON.stringify(input),
       })
-      if (signal.aborted) return
+      if (attempt.signal.aborted) return
       if ((response.status === 403 || response.status === 404) && input.method === 'read' && !recovery) {
         setStage({ mode: 'ordinary' })
         return
@@ -126,7 +147,7 @@ function AlternativeSheet({ detail, title, access, invalidate, onSubmissionPendi
       if ([401, 403, 404, 409].includes(response.status)) return invalidate()
       if (!response.ok) throw new Error('Response unavailable')
       const result = parseReviewAlternativeResponse(await response.json(), input, detail.sheet)
-      if (signal.aborted) return
+      if (attempt.signal.aborted) return
       if ('confirmation' in result) setStage({ mode: 'preview', ...result })
       else if (result.alternative) {
         const different = !!recovery && JSON.stringify(result.alternative) !== JSON.stringify(recovery)
@@ -137,16 +158,14 @@ function AlternativeSheet({ detail, title, access, invalidate, onSubmissionPendi
         setStage({ mode: 'editing', proposal: recovery, error: 'No alternative was found. Review your proposal again before submitting.' })
       } else setStage({ mode: 'invited' })
     } catch {
-      if (signal.aborted) return
-      if (input.method === 'preview') {
-        setStage({ mode: 'editing', proposal: input.proposal, error: 'Could not verify the preview. Review your proposal again.' })
-      } else {
-        const attempted = input.method === 'submit' ? input.proposal : recovery
-        setStage(attempted ? { mode: 'uncertain', attempted } : { mode: 'unavailable' })
-      }
+      if (!attempt.signal.aborted) failed()
     } finally {
-      running.current = false
-      if (!signal.aborted) setBusy(false)
+      clearTimeout(deadline)
+      signal.removeEventListener('abort', cancel)
+      if (!attempt.signal.aborted) {
+        running.current = false
+        setBusy(false)
+      }
     }
   }, [access, detail.sheet, invalidate, onSubmissionPending, signal])
 

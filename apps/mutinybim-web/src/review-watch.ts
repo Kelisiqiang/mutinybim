@@ -23,7 +23,15 @@ export async function watchReview(
   }
   signal.addEventListener("abort", cancel, { once: true });
   try {
-    const response = await open(signal);
+    // A provider can stall before headers. End the tracked request on abort,
+    // but still dispose of a stream that arrives after the caller has gone.
+    const aborted = new Promise<null>(resolve => signal.addEventListener("abort", () => resolve(null), { once: true }));
+    const opening = open(signal);
+    const response = await Promise.race([opening, aborted]);
+    if (!response) {
+      void opening.then(late => late.body?.cancel()).catch(() => {});
+      return;
+    }
     if (signal.aborted || response.status !== 200 || !response.body ||
         response.headers.get("content-type")?.split(";")[0]?.trim() !== "application/octet-stream") {
       void response.body?.cancel().catch(() => {});

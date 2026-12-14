@@ -390,6 +390,29 @@ function sketchLine() {
   fireEvent.keyDown(sketch, { key: 'Enter' })
 }
 
+test('keyboard commands in the alternative sketch and actions stay out of the model editor', async () => {
+  await openInvited()
+  sketchLine()
+  const sketch = screen.getByRole('button', { name: 'Sketch your alternative' })
+  const undoMark = screen.getByRole('button', { name: 'Undo last mark' })
+  const editorShortcut = jest.fn()
+  window.addEventListener('keydown', editorShortcut)
+  try {
+    sketch.focus()
+    fireEvent.keyDown(sketch, { key: 'z', ctrlKey: true })
+    fireEvent.keyDown(sketch, { key: 'y', ctrlKey: true })
+    fireEvent.keyDown(sketch, { key: 'v', metaKey: true })
+    undoMark.focus()
+    fireEvent.keyDown(undoMark, { key: 'Delete' })
+    expect(editorShortcut).not.toHaveBeenCalled()
+    expect(sketch.querySelector('line')).toHaveAttribute('x2', '510')
+    fireEvent.click(undoMark)
+    expect(sketch.querySelector('line')).toBeNull()
+  } finally {
+    window.removeEventListener('keydown', editorShortcut)
+  }
+})
+
 test('alternatives use the watched copy, compare geometry and require a fresh confirmation after editing', async () => {
   const { request } = await openInvited()
   expect(request.mock.calls[3][0]).toBe('/api/hosted/models/sample/reviews/alternative?branch=west')
@@ -523,6 +546,34 @@ test.each(['different', 'missing', 'same'])('lost submission response checks sav
   if (state === 'same') expect(screen.getByText('Submitted alternative')).toBeVisible()
   await act(async () => stream.close())
   expect(screen.getByRole('alert')).toHaveTextContent(state === 'different' ? 'Submission could not be confirmed.' : 'Shared sheet closed.')
+})
+
+test.each(['headers', 'body'])('a stalled submission with live access permits only a status read (%s)', async phase => {
+  const { request, stream } = await openInvited()
+  sketchLine()
+  let finish!: (value: unknown) => void
+  const stalled = new Promise(resolve => { finish = resolve })
+  request.mockResolvedValueOnce(result(offer))
+    .mockImplementationOnce(() => phase === 'headers' ? stalled : Promise.resolve({ ok: true, status: 200, json: () => stalled }))
+    .mockResolvedValueOnce(result({ alternative: proposal }))
+  await act(async () => clickButton('Review alternative'))
+  jest.useFakeTimers()
+  try {
+    await act(async () => clickButton('Submit alternative'))
+    await act(async () => stream.enqueue(Uint8Array.of(1)))
+    await act(async () => { jest.advanceTimersByTime(15_000) })
+    expect(request.mock.calls[5][1].signal.aborted).toBe(true)
+    expect(request.mock.calls[1][1].signal.aborted).toBe(false)
+    expect(screen.queryByRole('button', { name: 'Submit alternative' })).toBeNull()
+    await act(async () => clickButton('Check submission'))
+    expect(screen.getByText('Submitted alternative')).toBeVisible()
+    await act(async () => finish(phase === 'headers' ? { ok: false, status: 409 } : { alternative: null }))
+    expect(screen.getByText('Submitted alternative')).toBeVisible()
+    expect(request.mock.calls.slice(3).map(([, init]) => JSON.parse(init.body).method)).toEqual(['read', 'preview', 'submit', 'read'])
+  } finally {
+    await act(async () => stream.close())
+    jest.useRealTimers()
+  }
 })
 
 const recorded = {

@@ -1942,7 +1942,7 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
         if (detailKey && !card) throw new ReviewContextChanged();
         if (requested && watching && reviews.watch) {
           const key = "listKey" in requested ? requested.listKey : requested.detailKey;
-          const watch = "listKey" in requested ? reviews.listWatch?.watch : reviews.watch;
+          const watch = "listKey" in requested ? reviews.listWatch?.watch.bind(reviews.listWatch) : reviews.watch.bind(reviews);
           if (!watch) throw new ReviewContextChanged();
           const version = requested.version;
           const controller = new AbortController();
