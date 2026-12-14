@@ -4,7 +4,8 @@
  * Which member sections the importer reads as the box around them, and which stay linked. A rolled steel shape (thin
  * walls, no bigger than a rolled shape) or a rectangle with rounded corners converts as its box, with a note naming
  * the section. A concrete L column or T beam does not: its box would add 80% or more to it, so it stays linked the
- * same whether the file writes it as an extruded outline, an outline with arcs or a faceted brep. A faceted octagon is
+ * same whether the file writes it as an extruded outline, an outline with arcs or a faceted brep, and so does a slim
+ * T whose material is concrete, though its proportions are a steel tee's. A faceted octagon is
  * an octagon, not a circle. A tessellated member that tapers, is haunched, stands on a base plate or is notched
  * through its flange stays linked: the tolerant fit only forgives how a straight member's triangles were cut. A mesh
  * too big to read leaves its product linked and the rest of the file converts. Synthetic STEP only.
@@ -132,6 +133,28 @@ describe("a member whose section isn't a rectangle", () => {
     expect(reasons).toHaveLength(2);
     expect(reasons[0]).toBe(reasons[1]);
     expect(boxNotes(plan)).toEqual([]);
+  });
+
+  it("a slim T beam whose material is concrete stays linked; in steel, or with no material, it converts as its box", () => {
+    // 400 wide, 600 deep, flange and stem 100: as thin-walled as a steel tee, so its proportions alone would box it
+    // (2.7 times its area). Only its material says it isn't rolled.
+    const slimT: readonly P2[] = [[-200, 0], [-200, -100], [-50, -100], [-50, -600], [50, -600], [50, -100], [200, -100], [200, 0]];
+    const f = start();
+    const beam = (name: string, y: number, material: string | null) => {
+      const id = f.product("Level 1", "IFCBEAM", name, [0, y, 3000], f.body([brep(f, tubeFaces(along([0, 6000], () => slimT)))], "Body", "Brep"), ".BEAM.");
+      if (material) f.add("IFCRELASSOCIATESMATERIAL", `${f.guid()},$,$,$,(#${id}),#${f.add("IFCMATERIAL", `'${material}',$,$`)}`);
+    };
+    beam("Concrete T", 0, "Concrete, Cast-in-Place gray");
+    beam("Steel T", 2000, "Metal - Steel 345 MPa");
+    beam("Unknown T", 4000, null);
+    const plan = importIfc(f.text(), opts);
+    const beams = plan.records.filter((r): r is Beam => r.kind === "beam");
+    expect(beams.map((b) => b.start.y).sort((p, q) => p - q)).toEqual([2000, 4000]);
+    for (const b of beams) {
+      expect(b.widthMm).toBeCloseTo(400, 1);
+      expect(b.depthMm).toBeCloseTo(600, 1);
+    }
+    expect(linkedReasons(plan)).toEqual(["it isn't one straight piece with a constant section"]);
   });
 
   it("a steel I beam written as a brep still converts as its box, its note naming it by its ObjectType", () => {
