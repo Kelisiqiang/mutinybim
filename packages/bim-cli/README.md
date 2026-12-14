@@ -3,6 +3,69 @@
 Run `node packages/bim-cli/bin/mutiny.mjs help` from the repository to see
 the commands.
 
+## Sign in to a remote host
+
+Use the same binary for local files and remote models. The examples below
+use `mutiny` for `node packages/bim-cli/bin/mutiny.mjs`.
+
+```sh
+mutiny auth login
+mutiny auth status
+mutiny model list --json
+mutiny info --model "$MODEL"
+mutiny query --model "$MODEL" --kind wall --limit 20
+mutiny check --model "$MODEL" --json
+mutiny auth logout
+```
+
+Browser sign-in grants read access to the models available to your account.
+Add `--model "$MODEL"` to login to limit it to one model. Use a model ID
+from the list or a link such as `https://app.mutinybim.com/m/<id>`.
+The list shows your account role. Your CLI grant can be narrower.
+Remote checks report model invariants and exit 1 on issues. Local rulesets,
+IFC exports and sheet rendering still use files.
+
+The default host is `https://app.mutinybim.com`. To use a compatible
+self-hosted instance, set `MUTINYBIM_SERVER` or pass `--server <origin>`
+on each call. It must serve the web app's OAuth endpoints, `/cli/account`
+and `/mcp` over HTTPS (HTTP works on loopback). A standalone sync socket
+does not implement this contract. Local `mutiny info building.model.json`
+and `run --model building.model.json` stay offline.
+
+The CLI uses PKCE and a temporary loopback callback. It stores each host's
+login in the OS credential store. Access tokens last one hour. Refresh
+tokens rotate and expire after 30 days of inactivity. Sign out before
+changing the grant. Logout removes the saved credentials and requests
+revocation. You can also revoke a grant on the Connect an assistant page.
+
+### Propose a script change
+
+Choose an existing proposal or private option. Use the copy ID after the
+tilde as `BRANCH`. The script runs on the host.
+
+```sh
+mutiny auth login --model "$MODEL" --branch "$BRANCH"
+mutiny run change.ts --model "$MODEL" --branch "$BRANCH"
+mutiny run change.ts --model "$MODEL" --branch "$BRANCH" --apply
+```
+
+The last command checks and previews again, then requests human approval
+on the host. If approval is still pending when the CLI returns, review it
+in the browser and retry the same command. A changed revision or output
+needs fresh approval. This grant cannot edit Main, merge, issue, save
+library items or publish files.
+
+### Delegate a short task
+
+`mutiny auth token --model "$MODEL"` opens a separate browser consent
+and writes only the one-hour access token to a pipe. Add `--branch` to
+request proposal access. Send the output directly to a trusted secret
+store. Do not log it. The command does not replace the saved login.
+Supply that token as `MUTINYBIM_TOKEN` in the worker. For another host,
+also set `MUTINYBIM_SERVER`. The worker does not refresh the grant or
+fall back to interactive credentials. Use a separate OS account or
+isolated worker to keep delegated processes away from your personal login.
+
 ## Export a quantity handoff from a saved revision
 
 ```sh

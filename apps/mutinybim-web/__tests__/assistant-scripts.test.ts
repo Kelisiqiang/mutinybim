@@ -20,7 +20,9 @@
  * the sealed box it runs in on the server is script-sandbox.test.ts.
  */
 import { createHash, randomBytes } from "node:crypto";
-import { mkdtemp, readdir, rm } from "node:fs/promises";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -89,12 +91,12 @@ async function makeModel(cookie: string, name: string): Promise<string> {
 }
 
 /** Registers "Test Assistant", the person allows it, and the code is swapped for an access token. */
-async function signInAssistant(cookie: string): Promise<string> {
+async function signInAssistant(cookie: string, scope = "models"): Promise<string> {
   const registered = (await (await fetch(`${base}/oauth/register`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ client_name: "Test Assistant", redirect_uris: [REDIRECT], token_endpoint_auth_method: "none" }) })).json()) as { client_id: string };
   const verifier = randomBytes(32).toString("base64url");
   const challenge = createHash("sha256").update(verifier).digest("base64url");
   const resource = `${base}/mcp`;
-  const params = new URLSearchParams({ response_type: "code", client_id: registered.client_id, redirect_uri: REDIRECT, code_challenge: challenge, code_challenge_method: "S256", state: "s", scope: "models", resource });
+  const params = new URLSearchParams({ response_type: "code", client_id: registered.client_id, redirect_uri: REDIRECT, code_challenge: challenge, code_challenge_method: "S256", state: "s", scope, resource });
   const allowed = await post("/oauth/authorize", { request: params.toString(), decision: "allow" }, cookie);
   const code = new URL(allowed.headers.get("location") ?? "").searchParams.get("code") ?? "";
   const token = await fetch(`${base}/oauth/token`, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ grant_type: "authorization_code", code, redirect_uri: REDIRECT, client_id: registered.client_id, code_verifier: verifier, resource }).toString() });
@@ -1303,3 +1305,59 @@ export default defineScript({
     await client.close();
   }
 }, 60_000);
+
+test("CLI previews and applies a checked change only to its granted copy after browser approval", async () => {
+  const email = "cli@example.test";
+  const author = await signUp(email, "CLI owner");
+  const baseId = await makeModel(author, "Workshop");
+  const principal = (await app!.db.userByEmail(email))!;
+  const main = await AgentSession.open({
+    url: `${base.replace(/^http/, "ws")}/sync`, token: "local", modelId: baseId,
+    actor: { id: principal.id, kind: "human", name: principal.display_name }, timeoutMs: 4000,
+    socketFactory: (url, handles) => {
+      const ws = new WebSocket(url, { headers: { cookie: author } });
+      ws.on("open", handles.onOpen);
+      ws.on("message", (data) => handles.onMessage(data.toString()));
+      ws.on("close", (_code, reason) => handles.onClose(reason.toString()));
+      ws.on("error", (error) => handles.onClose(error.message));
+      return ws;
+    },
+  });
+  try {
+    const copy = await main.lineageRequest({ type: "lineage_create", name: "Review", role: "private_option" });
+    if (copy.type !== "lineage_saved") throw new Error("No copy");
+    const branch = copy.lineage.id;
+    const target = `${baseId}~${branch}`;
+    const access = await signInAssistant(author, "cli:branch:" + target);
+    const client = await connect(access, () => "accept");
+    const source = LEVEL_SCRIPT("cli-level", "CLI level", 4000);
+    const args = { project_id: HOSTED_PROJECT_ID, model_id: target, script: { source } };
+    try {
+      expect(await call(client, "bim_run_script", { ...args, model_id: baseId })).toMatchObject({ message: expect.stringContaining("Outside") });
+      const preview = await call(client, "bim_run_script", args);
+      expect(preview).toMatchObject({ status: "previewed" });
+      const apply = (preview.apply_with as { args: Body }).args;
+      expect(await call(client, "bim_apply_output", apply)).toMatchObject({ status: "not_approved" });
+      await approveOnPage(author, await waitingApproval(author));
+    } finally {
+      await client.close();
+    }
+    const file = path.join(dataDir, "level.ts");
+    await writeFile(file, source);
+    const cli = async (...argv: string[]) => {
+      const { stdout } = await promisify(execFile)(process.execPath, [path.join(REPO_ROOT, "packages/bim-cli/bin/mutiny.mjs"), ...argv, "--json"], {
+        env: { ...process.env, MUTINYBIM_SERVER: base, MUTINYBIM_TOKEN: access },
+      });
+      return JSON.parse(stdout);
+    };
+    const flags = ["--model", baseId, "--branch", branch];
+    expect(await cli("model", "list")).toMatchObject([{ id: target }]);
+    expect(await cli("info", ...flags)).toHaveProperty("revision");
+    const before = (await app!.models.head(baseId))!.revision;
+    expect(await cli("run", file, ...flags, "--apply")).toMatchObject({ status: "saved" });
+    expect((await app!.models.head(baseId))!.revision).toBe(before);
+    expect((await app!.models.headFor(baseId, target))!.elements["cli-level"]).toBeDefined();
+  } finally {
+    main.close();
+  }
+}, 90000);

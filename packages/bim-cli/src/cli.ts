@@ -49,6 +49,13 @@ export interface MutinyIo {
 
 export const USAGE = `usage: mutiny <command> [options]   (add --json to any command for one JSON answer on stdout)
 
+  auth login [--model <id> [--branch <id>]]     browser sign-in, read only unless a copy is named
+  auth token --model <id> [--branch <id>]       authorize a short-lived token for a pipe
+  auth status | auth logout | model list        use --server <origin> for a compatible host
+  info | query | check --model <id-or-url>      remote reads and model invariant checks
+  run <script> --server <origin> --model <id> --branch <id> [--apply]
+                                                preview a script or request approval on a copy
+
   new <file> [--example <name>] [--force]       make a model file: one empty level, or what an example script builds
   info <file>                                   what the model holds: levels, sheets, element counts, open issues
   query <file> [--kind a,b] [--level <name>] [--ids a,b] [--limit n]
@@ -92,7 +99,7 @@ class Refusal extends Error {}
 
 const BOOLEAN_FLAGS = new Set(["apply", "json", "strict", "force"]);
 
-interface Parsed {
+export interface Parsed {
   readonly positional: readonly string[];
   readonly named: ReadonlyMap<string, string>;
   readonly on: ReadonlySet<string>;
@@ -544,6 +551,15 @@ export async function runMutiny(argv: readonly string[], io: MutinyIo): Promise<
     if (command === "variants") return await runIssueVariantsCommand(rest, io);
     if (command === "intake") return await runProjectIntake(rest, io);
     const parsed = parseFlags(rest);
+    if (command === "auth" || command === "model" ||
+        (["info", "query", "check"].includes(command) && parsed.named.has("model")) ||
+        (["info", "query", "check", "run"].includes(command) && (parsed.named.has("server") || parsed.named.has("branch")))) {
+      try {
+        return await (await import("./remote")).runRemote(command, parsed, io);
+      } catch (error) {
+        throw new Refusal(error instanceof Error ? error.message : "Remote request failed.");
+      }
+    }
     const json = parsed.on.has("json");
     const out: Out = (body, text) => io.stdout(json ? JSON.stringify(body, null, 2) : text);
     switch (command) {
