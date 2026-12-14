@@ -246,6 +246,7 @@ function fromParts(p: ImportProduct, parts: readonly string[], ctx: ImportRuleCo
   for (const id of parts) {
     const part = ctx.product?.(id) ?? null;
     if (!part) return fail("a part it is made of wasn't read from the file");
+    if (part.entity !== "IfcSlab" && !part.generalEntities?.includes("IfcSlab")) return fail("a part it is made of isn't a slab");
     if (ctx.converted(id)) return fail("a part it is made of came in on its own");
     if (part.geometry.unread) return fail(`the shape of a part it is made of is ${part.geometry.unread}`);
     if (part.geometry.extrusions.length !== 1) return fail(part.geometry.extrusions.length === 0 ? "a part it is made of has no body to read" : "a part it is made of is several solids (layers or pieces)");

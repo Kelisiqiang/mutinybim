@@ -389,7 +389,9 @@ export function readIfcSource(text: string, opts: IfcReadOptions): ImportSource 
     const whole = refs(r.args[4])[0] ?? -1;
     for (const child of refs(r.args[5])) {
       parent.set(child, whole);
-      children.set(whole, [...(children.get(whole) ?? []), child]);
+      const parts = children.get(whole);
+      if (parts) parts.push(child);
+      else children.set(whole, [child]);
     }
   }
   const container = new Map<number, number>();
