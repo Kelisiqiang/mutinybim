@@ -192,12 +192,25 @@ function sizedCells(openings: readonly ImportProduct[]): Map<string, ImportProdu
 
 /** Whether a box touches, or comes within the frame gap of, a door's or window's box that gives its size. */
 function standsAgainst(box: NonNullable<ImportProduct["geometry"]["bounds"]>, cells: ReadonlyMap<string, readonly ImportProduct[]>): boolean {
-  const at = cells.get(`${Math.floor((box.min.x + box.max.x) / 2 / CELL_MM)},${Math.floor((box.min.y + box.max.y) / 2 / CELL_MM)}`) ?? [];
   const g = FRAME_GAP_MM;
-  return at.some((p) => {
+  const touches = (p: ImportProduct): boolean => {
     const o = p.geometry.bounds;
     return !!o && box.min.x <= o.max.x + g && o.min.x <= box.max.x + g && box.min.y <= o.max.y + g && o.min.y <= box.max.y + g && box.min.z <= o.max.z + g && o.min.z <= box.max.z + g;
-  });
+  };
+  // A jamb's edge can touch a padded frame in the cell next to the jamb's centre.
+  const x0 = Math.floor(box.min.x / CELL_MM);
+  const x1 = Math.floor(box.max.x / CELL_MM);
+  const y0 = Math.floor(box.min.y / CELL_MM);
+  const y1 = Math.floor(box.max.y / CELL_MM);
+  if ((x1 - x0 + 1) * (y1 - y0 + 1) > MAX_CELLS) {
+    const x = Math.floor((box.min.x + box.max.x) / 2 / CELL_MM);
+    const y = Math.floor((box.min.y + box.max.y) / 2 / CELL_MM);
+    return cells.get(`${x},${y}`)?.some(touches) ?? false;
+  }
+  for (let dx = 0; dx <= x1 - x0; dx++) for (let dy = 0; dy <= y1 - y0; dy++) {
+    if (cells.get(`${x0 + dx},${y0 + dy}`)?.some(touches)) return true;
+  }
+  return false;
 }
 
 type Box = NonNullable<ImportProduct["geometry"]["bounds"]>;
