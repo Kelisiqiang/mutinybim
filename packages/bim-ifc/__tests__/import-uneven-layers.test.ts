@@ -80,6 +80,21 @@ describe("a wall written as one solid per layer, its layers not all ending in th
     expect(plan.records.filter((r) => r.kind === "wall")).toMatchObject([{ start: { x: 0, y: 103 }, end: { x: 908, y: 103 }, thickness: 206, height: 890 }]);
   });
 
+  it("counts the space between layers when checking how much material the wall would add", () => {
+    const withGap = (gap: number) => one([
+      { x0: 0, x1: 1000, y0: 0, t: 80, height: 2700 },
+      { x0: 0, x1: 760, y0: 80 + gap, t: 20, height: 2700 },
+    ]);
+    // Extending the short board adds 4800 mm² in plan. A 0.4 mm seam adds a further 400 mm².
+    // 5200 / 100400 exceeds 5%, while 4900 / 100100 for a 0.1 mm seam stays under it.
+    const over = withGap(0.4);
+    expect(over.records).toEqual([]);
+    expect(linkedReasons(over)).toEqual(["it isn't one straight, upright piece"]);
+    const under = withGap(0.1);
+    expect(linkedReasons(under)).toEqual([]);
+    expect(under.records.filter((r) => r.kind === "wall")).toMatchObject([{ thickness: 100.1, height: 2700 }]);
+  });
+
   it("layers that differ by more than 5 % of the wall, two of one thickness ending apart, or a layer in two pieces: stay linked", () => {
     const why = "it isn't one straight, upright piece";
     // The frame stops halfway along the wall's boards.

@@ -98,10 +98,13 @@ export function unevenLayers(geometry: ImportGeometry): LayerStack | null {
 /** Strips sorted across, as one wall: or null when they aren't side by side, or differ from it by too much. */
 function asWall(layers: readonly Layer[], u: Vec2): LayerStack | null {
   // Side by side: each one's side on the next one's, along part of their length and height at least.
+  let gapWidth = 0;
   for (let k = 1; k < layers.length; k++) {
     const below = layers[k - 1] as Layer;
     const above = layers[k] as Layer;
-    if (Math.abs(above.lo - below.hi) > LAYER_MM) return null;
+    const gap = above.lo - below.hi;
+    if (Math.abs(gap) > LAYER_MM) return null;
+    gapWidth += Math.max(0, gap);
     if (overlap(below.from, below.to, above.from, above.to) <= LAYER_MM || overlap(below.bottom, below.top, above.bottom, above.top) <= LAYER_MM) return null;
   }
   const weights = layers.map((l) => l.hi - l.lo);
@@ -112,7 +115,9 @@ function asWall(layers: readonly Layer[], u: Vec2): LayerStack | null {
   if (from === null || to === null || bottom === null || top === null || to - from < LAYER_MM || top - bottom < LAYER_MM) return null;
   // What the wall drops and adds: per layer, its side (along by up) outside the wall's and the wall's outside its.
   const side = (to - from) * (top - bottom);
-  let differ = 0;
+  // The new wall also fills the narrow spaces between layers over its entire side.
+  // An overlap must never offset material missing elsewhere.
+  let differ = gapWidth * side;
   for (const [i, l] of layers.entries()) {
     const own = (l.to - l.from) * (l.top - l.bottom);
     const shared = overlap(l.from, l.to, from, to) * overlap(l.bottom, l.top, bottom, top);
