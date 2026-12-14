@@ -4301,10 +4301,10 @@ Run it: `npm run example -- stair-move`, or paste it to an assistant connected t
 ```ts
 /**
  * Moves a stair and a railing an add-on made, then reads them back.
- * `set_element_placement` makes each one again through the architecture
- * add-on's own rules under the same id. The stair keeps its width, risers,
- * group and phases. The railing, drawn through four points, moves and turns
- * as a whole.
+ * `set_element_placement` moves each one on its own level through the
+ * architecture add-on's own rules under the same id. The stair keeps its
+ * width, risers, group and phases, and its run is checked for its 18 risers.
+ * The railing, drawn through four points, moves and turns as a whole.
  *
  * Run locally with `npm run example -- stair-move`.
  */
