@@ -4,12 +4,15 @@
  * Idea #254 from Mike's idea bank: a later step can change an element an
  * add-on made. `set_element_placement` on a stair was refused ("types,
  * placements and locks are for walls, …"), so the only fix for a stair drawn
- * with the wrong run was delete and create under the same id. It now places
- * the record again through the kind's own `create.make`, so the add-on's
- * rules check the move as they check a new stair, and the id stays.
+ * with the wrong run was delete and create under the same id. It now moves
+ * the saved record on its own level through the kind's `create.relocate`, so
+ * the add-on's rules check the move against what the record keeps (an
+ * imported riser count), and the id, zone, group, phases and source stay.
  */
 import { asRailing, asRoof, asStair, railingPath, stairGeometry } from "@permitzip/bim-pack-architecture";
-import type { BimElement } from "../src";
+import { ELEMENT_KIND_POINT, type BimElement } from "../src";
+import { contribute, definePack, PackSet, withPackSet } from "../src/packs";
+import { kindRowFaceProblems } from "../src/registry/kind-row-faces";
 import { element, Log, twoLevels } from "./a13a-fixtures";
 
 const line = (start: { x: number; y: number }, end: { x: number; y: number }) => ({ kind: "line" as const, levelId: "L1", start, end, startOffsetMm: 0, endOffsetMm: 0, lateral: "center" as const, vertical: "bottom" as const });
@@ -47,7 +50,7 @@ describe("set_element_placement on an add-on kind", () => {
     expect(m.refused({ type: "set_element_placement", elementId: "repro-stair", placement: line({ x: 0, y: 0 }, { x: 6160, y: 0 }), heightMm: 3000 })).toBe(
       "A stair's height, offsets and slope are set by the add-on that defines it; give only its level and plan points here",
     );
-    expect(m.refused({ type: "set_element_placement", elementId: "repro-stair", placement: { ...line({ x: 0, y: 0 }, { x: 6160, y: 0 }), levelId: "L2" } })).toMatch(/rises to the level above/);
+    expect(m.refused({ type: "set_element_placement", elementId: "repro-stair", placement: { ...line({ x: 0, y: 0 }, { x: 6160, y: 0 }), levelId: "L2" } })).toBe("A stair moves on its own level (L1); to put it on L2, delete it and draw it again there");
     expect(asStair(element(m.head, "repro-stair"))?.end).toEqual({ x: 6160, y: 0 });
   });
 
@@ -80,6 +83,66 @@ describe("set_element_placement on an add-on kind", () => {
     expect(asRoof(element(m.head, "ifc-roof"))).toMatchObject({ outline, thicknessMm: 300, baseOffsetMm: 1500 });
     for (const id of ["ifc-stair", "ifc-roof"]) expect(element(m.head, id)).toMatchObject({ provenance: stamp.provenance });
   });
+  it("checks an imported stair's own riser count, not the count a new stair would get", () => {
+    // Levels 4000 mm apart: a new stair gets 23 risers (22 treads). This one was imported with 24 (23 treads).
+    // A 5400 mm run gives 22 treads of 245 mm but 23 of 235 mm, under the 240 mm a tread needs.
+    const stair = { version: 0, authoredRev: {}, provenance: { ifcGlobalId: "0Imported00000000000024", source: "ifc" }, id: "ifc-stair", kind: "architecture.stair", levelId: "L1", partition: { level: "Level 1", zone: "*", discipline: "architecture" }, start: { x: 0, y: 0 }, end: { x: 6440, y: 0 }, widthMm: 1100, risers: 24 };
+    const start = twoLevels().head;
+    const m = new Log({ ...start, elements: { ...start.elements, "ifc-stair": stair as unknown as BimElement } });
+    const run = (end: number) => ({ type: "set_element_placement", elementId: "ifc-stair", placement: line({ x: 0, y: 3000 }, { x: end, y: 3000 }) });
+    expect(stairGeometry(asStair(stair as unknown as BimElement)!, start.elements)?.risers).toBe(24);
+
+    m.ok(run(5400));
+    const moved = asStair(element(m.head, "ifc-stair"));
+    const g = moved && stairGeometry(moved, m.head.elements);
+    expect(g).toMatchObject({ risers: 24, treads: 23 });
+    expect(g?.treadMm).toBeGreaterThanOrEqual(240);
+    expect(moved).toMatchObject({ start: { x: 0, y: 3000 }, end: { y: 3000 }, risers: 24 });
+  });
+
+  it("keeps the saved zone, group, phases and source when a stair moves on its level", () => {
+    const stamp = { version: 0, authoredRev: {}, provenance: { ifcGlobalId: "0Imported00000000000002", source: "ifc" } };
+    const partition = { level: "Level 1", zone: "east-wing", discipline: "architecture" };
+    const stair = { ...stamp, id: "zoned-stair", kind: "architecture.stair", levelId: "L1", partition, start: { x: 0, y: 0 }, end: { x: 6440, y: 0 }, widthMm: 1100, risers: 24 };
+    const start = twoLevels().head;
+    const m = new Log({ ...start, elements: { ...start.elements, "zoned-stair": stair as unknown as BimElement } });
+    m.ok({ type: "create_group", groupId: "g-core", name: "Core" });
+    m.ok({ type: "assign_elements_to_group", ids: ["zoned-stair"], groupId: "g-core" });
+    m.ok({ type: "create_phase", phaseId: "ph-new", name: "New" });
+    m.ok({ type: "set_element_phases", ids: ["zoned-stair"], phaseCreated: "ph-new" });
+
+    m.ok({ type: "set_element_placement", elementId: "zoned-stair", placement: line({ x: 500, y: 0 }, { x: 6940, y: 0 }) });
+    expect(element(m.head, "zoned-stair")).toMatchObject({ start: { x: 500, y: 0 }, end: { x: 6940, y: 0 }, partition, provenance: stamp.provenance, groupId: "g-core", phaseCreated: "ph-new", risers: 24 });
+  });
+
+  it("refuses, without a write, a kind whose add-on says nothing about moving it", () => {
+    const PACK = definePack({ id: "zz", name: "ZZ screens", version: "1.0.0", kernel: "^1.11.0" }, [
+      contribute(ELEMENT_KIND_POINT, [
+        {
+          kind: "zz.screen",
+          label: "Screen",
+          nature: "physical",
+          create: {
+            placements: ["line"],
+            make: (input) => (input.placement.kind === "line" ? ({ id: input.id, kind: "zz.screen", levelId: input.levelId, start: input.placement.start, end: input.placement.end, version: 0, authoredRev: {} } as unknown as BimElement) : { refused: "A screen is drawn on a line" }),
+          },
+        },
+      ]),
+    ]);
+    withPackSet(PackSet.create([PACK]), () => {
+      const m = twoLevels();
+      m.ok({ type: "create_element", elementId: "scr", kind: "zz.screen", levelId: "L1", placement: { kind: "line", start: { x: 0, y: 0 }, end: { x: 3000, y: 0 } } });
+      const before = element(m.head, "scr");
+      const revision = m.head.revision;
+      expect(m.refused({ type: "set_element_placement", elementId: "scr", placement: line({ x: 0, y: 1000 }, { x: 3000, y: 1000 }) })).toBe(
+        "The add-on that defines screens doesn't say how to move one; delete it and draw it again where you want it",
+      );
+      expect(m.head.revision).toBe(revision);
+      expect(element(m.head, "scr")).toBe(before);
+    });
+    expect(kindRowFaceProblems("zz.x", { create: { placements: ["line"], make: () => null, relocate: 1 } })).toEqual(["element kind zz.x: create.relocate must be a function"]);
+  });
+
   it("refuses a level that isn't one before the add-on draws anything", () => {
     const m = twoLevels();
     const outline = [{ x: 0, y: 0 }, { x: 5000, y: 0 }, { x: 5000, y: 4000 }, { x: 0, y: 4000 }];

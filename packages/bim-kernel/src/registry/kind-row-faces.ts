@@ -237,6 +237,13 @@ export const KIND_CREATE_PLACEMENTS = ["point", "line", "area"] as const;
 export interface KindCreateFace {
   readonly placements: readonly (typeof KIND_CREATE_PLACEMENTS)[number][];
   make(input: KindCreateInput, elements: Elements): BimElement | { readonly refused: string };
+  /**
+   * Optional: how `set_element_placement` moves a saved record on its own level. It gets the record as stored and
+   * the new plan placement, and returns the record moved and checked by the kind's own rules against what that record
+   * keeps (an imported riser count, a path drawn through several points), or a refusal in words. The command keeps the
+   * record's id, level, zone, group, phases and source. Absent: the kind's records are not moved this way.
+   */
+  relocate?(saved: BimElement, placement: KindCreateInput["placement"], elements: Elements): BimElement | { readonly refused: string };
 }
 
 /** Problems with the faces on one row (pack conformance), in words. */
@@ -256,5 +263,7 @@ function createFaceProblems(kind: string, face: unknown): string[] {
   if (!Array.isArray(placements) || placements.length === 0) out.push(`element kind ${kind}: create names no placement (point, line or area)`);
   else for (const p of placements) if (!(KIND_CREATE_PLACEMENTS as readonly unknown[]).includes(p)) out.push(`element kind ${kind}: create placement "${String(p)}" must be point, line or area`);
   if (typeof (face as { make?: unknown }).make !== "function") out.push(`element kind ${kind}: create.make must be a function`);
+  const relocate: unknown = (face as { relocate?: unknown }).relocate;
+  if (relocate !== undefined && typeof relocate !== "function") out.push(`element kind ${kind}: create.relocate must be a function`);
   return out;
 }

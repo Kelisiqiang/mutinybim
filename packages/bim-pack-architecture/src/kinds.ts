@@ -458,6 +458,13 @@ export const ROOF_KIND_ROW: ElementKindItem = {
         authoredRev: {},
       } as unknown as BimElement;
     },
+    // A same-level move: the saved roof on a new outline. Its thickness, base offset, form and slope stay as stored.
+    relocate(saved, placement) {
+      if (placement.kind !== "area") return { refused: "A roof moves as an area: give its corners" };
+      if (!asRoof(saved)) return { refused: "This roof's record is missing its outline or thickness, so it can't be moved; draw it again" };
+      if (placement.outline.length < 3) return { refused: "A roof needs at least 3 corners" };
+      return { ...saved, outline: placement.outline } as unknown as BimElement;
+    },
   },
   planGraphics(el, ctx) {
     const r = asRoof(el);
@@ -745,6 +752,25 @@ function arrivalSlabProblem(target: unknown, elements: Elements): string | null 
   return null;
 }
 
+/**
+ * A stair's run checked by the rules every stair meets, new or moved, with the risers it has (a count it was given or
+ * imported with, else the fewest the height allows): it rises to a level, Flight 2 keeps at least 2 risers, and a
+ * straight single flight with treads under 240 mm is stretched to 280 mm treads (IBC / IRC; L/U stairs size each flight
+ * in `stairLayout`).
+ */
+function checkedStairRun(s: StairRecord, elements: Elements): StairRecord | { readonly refused: string } {
+  const geom = stairGeometry(s, elements);
+  if (!geom) return { refused: "A stair rises to the level above, and this level has none; add a level above or pick the level it rises to" };
+  if (s.flight1Risers !== undefined && s.flight1Risers > geom.risers - 2) {
+    return { refused: `architecture.flight1_risers (${s.flight1Risers}) must leave at least 2 risers for Flight 2 (total risers: ${geom.risers})` };
+  }
+  if ((!s.form || s.form === "straight") && !(s.landingDepthMm && s.landingDepthMm > 0) && geom.runMm > 1 && geom.treadMm < 240) {
+    const k = (geom.treads * 280) / geom.runMm;
+    return { ...s, end: { x: Math.round(s.start.x + (s.end.x - s.start.x) * k), y: Math.round(s.start.y + (s.end.y - s.start.y) * k) } };
+  }
+  return s;
+}
+
 export const STAIR_KIND_ROW: ElementKindItem = {
   kind: STAIR_KIND,
   label: "Stair",
@@ -856,24 +882,21 @@ export const STAIR_KIND_ROW: ElementKindItem = {
         ...(landingDepthMm !== null && landingDepthMm > 0 ? { landingDepthMm } : {}),
         ...(wellGapMm !== null && wellGapMm >= 0 ? { wellGapMm } : {}),
       };
-      const geom = stairGeometry(rawStair, elements);
-      if (!geom) return { refused: "A stair rises to the level above, and this level has none; add a level above or pick the level it rises to" };
-      if (flight1Risers !== null && flight1Risers > geom.risers - 2) {
-        return { refused: `architecture.flight1_risers (${flight1Risers}) must leave at least 2 risers for Flight 2 (total risers: ${geom.risers})` };
-      }
-      // IBC / IRC code guard: for straight single-flight stairs, extend run if tread < 240 mm (L/U stairs size each flight automatically in stairLayout).
-      let end = input.placement.end;
-      if ((!form || form === "straight") && !(landingDepthMm && landingDepthMm > 0) && geom.runMm > 1 && geom.treadMm < 240) {
-        const minRun = geom.treads * 280;
-        const dx = end.x - rawStair.start.x;
-        const dy = end.y - rawStair.start.y;
-        const s = minRun / geom.runMm;
-        end = { x: Math.round(rawStair.start.x + dx * s), y: Math.round(rawStair.start.y + dy * s) };
-      }
-      const stair: StairRecord = { ...rawStair, end };
+      const stair = checkedStairRun(rawStair, elements);
+      if ("refused" in stair) return stair;
       const lvl = elements[input.levelId];
       const levelName = lvl?.kind === "level" ? lvl.name : input.levelId;
       return { ...stair, ...(input.values ? { values: input.values } : {}), partition: { level: levelName, zone: "*", discipline: "architecture" }, version: 0, authoredRev: {} } as unknown as BimElement;
+    },
+    // A same-level move: the saved stair, whatever it keeps (risers, landing, form, an import's own fields), on a new run,
+    // checked by the same rules as a new stair. Only its foot and top change.
+    relocate(saved, placement, elements) {
+      if (placement.kind !== "line") return { refused: "A stair moves as a run: give its foot, then its top" };
+      const s = asStair(saved);
+      if (!s) return { refused: "This stair's record is missing its run or width, so it can't be moved; draw it again" };
+      const stair = checkedStairRun({ ...s, start: placement.start, end: placement.end }, elements);
+      if ("refused" in stair) return stair;
+      return { ...saved, start: stair.start, end: stair.end } as unknown as BimElement;
     },
   },
   planGraphics(el, ctx) {

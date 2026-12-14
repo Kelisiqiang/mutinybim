@@ -359,14 +359,18 @@ function without<T extends CoreElement | ClassifiedElement>(el: T, key: CoreFiel
 
 type PlacementInput = z.infer<typeof geometricPlacementSchema>;
 
+/** What every record keeps when it moves, whatever its add-on returns: a move is not a new element. */
+const KEPT_ON_MOVE = ["partition", "provenance", "groupId", "phaseCreated", "phaseDemolished"] as const;
+
 /**
- * An add-on kind's record placed again (Mike's idea bank #254): the kind's own `create.make` builds it from the new
- * placement and the record's values, size, type and label, so the add-on's rules check the move exactly as they check
- * a new one. The record keeps its id; nothing that refers to it has to change. Null when `el` is not such a kind.
+ * An add-on kind's record moved on its own level (Mike's idea bank #254). The command checks the destination: a
+ * placement the kind takes, a level that exists and is the record's own. The kind's `create.relocate` moves the saved
+ * record and checks it by its own rules against what that record keeps, such as an imported riser count. The record
+ * keeps its id, zone, group, phases and source; nothing that refers to it has to change. A kind without `relocate` is
+ * refused. Null when `el` is not an add-on kind with a create face.
  */
-function replacedAddOnRecord(reader: TrackedReader, el: BimElement, p: PlacementInput, heightMm: number | undefined): BimElement | null {
-  const row = kindRowOf(el.kind);
-  const face = row?.create;
+function relocatedAddOnRecord(reader: TrackedReader, el: BimElement, p: PlacementInput, heightMm: number | undefined): BimElement | null {
+  const face = kindRowOf(el.kind)?.create;
   if (!face || isCoreElement(el) || isClassifiedElement(el)) return null;
   const what = el.kind.replace(/^[a-z0-9_]+\./, "").replace(/_/g, " ");
   if (p.kind === "path" || !face.placements.includes(p.kind)) {
@@ -380,35 +384,21 @@ function replacedAddOnRecord(reader: TrackedReader, el: BimElement, p: Placement
   if (offAxis) refuse("invalid_value", `A ${what}'s height, offsets and slope are set by the add-on that defines it; give only its level and plan points here`, [el.id]);
   // As `checkPlacement` does for core kinds: an add-on may fall back to the id it was given, so check it is a level first.
   if (reader.find(asElementId(p.levelId))?.kind !== "level") refuse("element_not_found", `A ${what} can't be placed on ${p.levelId}: it isn't a level in this model`, [el.id]);
-  const rec = el as BimElement & { readonly values?: Readonly<Record<string, number | string | boolean>>; readonly typeId?: string; readonly label?: string; readonly widthMm?: unknown; readonly thicknessMm?: unknown; readonly heightMm?: unknown; readonly depthMm?: unknown };
-  const sizeOf = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) && v > 0 ? v : undefined);
-  const size = { widthMm: sizeOf(rec.widthMm), thicknessMm: sizeOf(rec.thicknessMm), heightMm: sizeOf(rec.heightMm), depthMm: sizeOf(rec.depthMm) };
-  const given = Object.fromEntries(Object.entries(size).filter(([, v]) => v !== undefined));
-  const made = face.make(
-    {
-      id: el.id,
-      levelId: p.levelId,
-      placement: p.kind === "line" ? { kind: "line", start: roundVec(p.start), end: roundVec(p.end) } : p.kind === "area" ? { kind: "area", outline: p.outline.map(roundVec), holes: (p.holes ?? []).map((h) => h.map(roundVec)) } : { kind: "point", position: roundVec(p.position), rotationDeg: p.rotationDeg },
-      ...(rec.typeId !== undefined ? { typeId: rec.typeId } : {}),
-      ...(rec.values ? { values: rec.values } : {}),
-      ...(Object.keys(given).length > 0 ? { size: given } : {}),
-      ...(typeof rec.label === "string" ? { label: rec.label } : {}),
-    },
-    reader.model.elements,
-  );
-  if ("refused" in made) refuse("invalid_value", made.refused, [el.id]);
-  if (made.kind !== el.kind) refuse("invalid_value", `The add-on that defines ${what}s made a ${made.kind.replace(/_/g, " ")} instead; nothing was moved`, [el.id]);
-  // A move is not a new element: its group and phases stay (`stampNewElements` only stamps new ids).
-  const organization = { groupId: el.groupId, phaseCreated: el.phaseCreated, phaseDemolished: el.phaseDemolished };
-  const kept = Object.fromEntries(Object.entries(organization).filter(([, v]) => v !== undefined));
-  // `make` only sees the record's values, and a record can keep settings outside them (an IFC import stores a base offset
-  // or a riser count as fields). No generic map leads from such a field back to a creation value, so each stored field the
-  // kind's shape names, other than its level and plan points, stays as it was; so does every field `make` does not write
-  // (where it came from, its class).
-  const stored = el as unknown as Readonly<Record<string, unknown>>;
-  const placing = (f: { readonly name: string; readonly form: string }): boolean => f.name === "levelId" || f.form === "point" || f.form === "points";
-  const settings = Object.fromEntries((row?.shape?.fields ?? []).filter((f) => !placing(f) && stored[f.name] !== undefined).map((f) => [f.name, stored[f.name]]));
-  return { ...el, ...made, ...settings, ...kept, id: el.id, version: el.version, authoredRev: el.authoredRev } as BimElement;
+  const savedLevel: unknown = (el as unknown as { readonly levelId?: unknown }).levelId;
+  if (savedLevel !== p.levelId) refuse("invalid_value", `A ${what} moves on its own level (${String(savedLevel)}); to put it on ${p.levelId}, delete it and draw it again there`, [el.id]);
+  if (!face.relocate) refuse("invalid_value", `The add-on that defines ${what}s doesn't say how to move one; delete it and draw it again where you want it`, [el.id]);
+  const placement = p.kind === "line" ? { kind: "line" as const, start: roundVec(p.start), end: roundVec(p.end) } : p.kind === "area" ? { kind: "area" as const, outline: p.outline.map(roundVec), holes: (p.holes ?? []).map((h) => h.map(roundVec)) } : { kind: "point" as const, position: roundVec(p.position), rotationDeg: p.rotationDeg };
+  const moved = face.relocate(el, placement, reader.model.elements);
+  if ("refused" in moved) refuse("invalid_value", moved.refused, [el.id]);
+  if (moved.kind !== el.kind || (moved as unknown as { readonly levelId?: unknown }).levelId !== savedLevel) {
+    refuse("invalid_value", `The add-on that defines ${what}s returned a different kind or level for a move; nothing was moved`, [el.id]);
+  }
+  const out: Record<string, unknown> = { ...moved, id: el.id, version: el.version, authoredRev: el.authoredRev };
+  for (const key of KEPT_ON_MOVE) {
+    if (el[key] === undefined) delete out[key];
+    else out[key] = el[key];
+  }
+  return out as unknown as BimElement;
 }
 
 /** The command's placement with its level ids as element ids. */
@@ -941,7 +931,7 @@ export function executeElementCommand(model: ModelState, command: ElementCommand
       case "set_element_placement": {
         const raw = reader.get(asElementId(command.elementId));
         if (command.placement !== null && !isCoreElement(raw)) {
-          const moved = replacedAddOnRecord(reader, raw, command.placement, command.heightMm);
+          const moved = relocatedAddOnRecord(reader, raw, command.placement, command.heightMm);
           if (moved) {
             write(raw as never, moved as never);
             summary = `Placed ${command.elementId} again`;

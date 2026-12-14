@@ -369,14 +369,13 @@ export function railingClassParts(el: BimElement, ctx: KindSolidContext): readon
 }
 
 /**
- * A railing's stored path for a line's ends. Given its own first and last points (as `building.railing` gives them) it
- * stays as drawn. Given other ends (`set_element_placement` placing it again), it moves and turns as a whole so its
- * ends land on them; its shape never stretches, so ends a different distance apart are refused.
+ * A railing's path carried to new ends (`set_element_placement` moving it): it moves and turns as a whole so its ends
+ * land on them. Its shape never stretches, so ends a different distance apart are refused.
  */
-function carriedPath(path: readonly Vec2[], start: Vec2, end: Vec2): { readonly points: readonly Vec2[]; readonly moved: boolean } | { readonly refused: string } {
+function carriedPath(path: readonly Vec2[], start: Vec2, end: Vec2): { readonly points: readonly Vec2[] } | { readonly refused: string } {
   const first = path[0]!;
   const last = path[path.length - 1]!;
-  if (segmentLength(first, start) <= 1 && segmentLength(last, end) <= 1) return { points: path, moved: false };
+  if (segmentLength(first, start) <= 1 && segmentLength(last, end) <= 1) return { points: path };
   const was = segmentLength(first, last);
   if (Math.abs(was - segmentLength(start, end)) > 1) {
     return { refused: "A railing drawn through several points moves as a whole: give a start and end as far apart as its ends are now, or draw it again" };
@@ -388,7 +387,7 @@ function carriedPath(path: readonly Vec2[], start: Vec2, end: Vec2): { readonly 
     const [dx, dy] = [q.x - first.x, q.y - first.y];
     return { x: tenth(start.x + dx * c - dy * s), y: tenth(start.y + dx * s + dy * c) };
   });
-  return { points, moved: true };
+  return { points };
 }
 
 export const RAILING_KIND_ROW: ElementKindItem = {
@@ -427,11 +426,7 @@ export const RAILING_KIND_ROW: ElementKindItem = {
       const postSpacingMm = num(input.values?.[RAILING_POST_SPACING_KEY]) ?? DEFAULT_POST_SPACING_MM;
       const balusterSpacingMm = num(input.values?.[RAILING_BALUSTER_SPACING_KEY]) ?? DEFAULT_BALUSTER_SPACING_MM;
       const handrail = input.values?.[RAILING_HANDRAIL_KEY] === true;
-      const stored = parseRailingPath(input.values?.["architecture.railing_path"]);
-      const carried = stored && stored.length >= 2 ? carriedPath(stored, start, end) : null;
-      if (carried && "refused" in carried) return carried;
-      const points = carried?.points;
-      const values = carried?.moved && input.values ? { ...input.values, "architecture.railing_path": encodeRailingPath(carried.points) } : input.values;
+      const points = parseRailingPath(input.values?.["architecture.railing_path"]) ?? undefined;
       const baseOffsetMm = num(input.values?.["architecture.base_offset_mm"]) ?? 0;
 
       const lvl = elements[input.levelId];
@@ -450,7 +445,7 @@ export const RAILING_KIND_ROW: ElementKindItem = {
         balusterSpacingMm: Math.max(40, Math.round(balusterSpacingMm)),
         ...(handrail ? { handrail: true } : {}),
         ...(input.typeId ? { typeId: input.typeId } : {}),
-        ...(values ? { values } : {}),
+        ...(input.values ? { values: input.values } : {}),
       };
       return {
         ...rec,
@@ -458,6 +453,22 @@ export const RAILING_KIND_ROW: ElementKindItem = {
         version: 0,
         authoredRev: {},
       } as unknown as BimElement;
+    },
+    // A same-level move. A straight railing takes the new ends. One drawn through several points moves and turns as a
+    // whole (`carriedPath`), and its stored path follows. Height, style, spacing and offset stay as stored.
+    relocate(saved, placement) {
+      if (placement.kind !== "line") return { refused: "A railing moves along a line: give its start, then its end" };
+      const r = asRailing(saved);
+      if (!r) return { refused: "This railing's record is missing its level or ends, so it can't be moved; draw it again" };
+      const { start, end } = placement;
+      if (segmentLength(start, end) < 100) return { refused: "A railing run must be at least 100 mm long" };
+      const drawn = (Array.isArray(r.points) && r.points.filter(isPoint).length >= 2) || parseRailingPath(r.values?.["architecture.railing_path"]) !== null;
+      if (!drawn) return { ...saved, start, end } as unknown as BimElement;
+      const carried = carriedPath(railingPath(r), start, end);
+      if ("refused" in carried) return carried;
+      const points = carried.points;
+      const values = r.values?.["architecture.railing_path"] !== undefined ? { ...r.values, "architecture.railing_path": encodeRailingPath(points) } : r.values;
+      return { ...saved, start: points[0]!, end: points[points.length - 1]!, ...(Array.isArray(r.points) ? { points } : {}), ...(values ? { values } : {}) } as unknown as BimElement;
     },
   },
   planGraphics(el, ctx) {
