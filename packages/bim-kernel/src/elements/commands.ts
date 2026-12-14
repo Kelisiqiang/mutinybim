@@ -393,10 +393,11 @@ function relocatedAddOnRecord(reader: TrackedReader, el: BimElement, p: Placemen
   if (moved.kind !== el.kind || (moved as unknown as { readonly levelId?: unknown }).levelId !== savedLevel) {
     refuse("invalid_value", `The add-on that defines ${what}s returned a different kind or level for a move; nothing was moved`, [el.id]);
   }
+  const saved = el as unknown as Readonly<Record<string, unknown>>;
   const out: Record<string, unknown> = { ...moved, id: el.id, version: el.version, authoredRev: el.authoredRev };
   for (const key of KEPT_ON_MOVE) {
-    if (el[key] === undefined) delete out[key];
-    else out[key] = el[key];
+    if (saved[key] === undefined) delete out[key];
+    else out[key] = saved[key];
   }
   return out as unknown as BimElement;
 }
