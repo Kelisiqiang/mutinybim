@@ -3,102 +3,54 @@
 Run `node packages/bim-cli/bin/mutiny.mjs help` from the repository to see
 the commands.
 
-## Sign in to a remote host
+## Remote models
 
-Use the same binary for local files and remote models. The examples below
-use `mutiny` for `node packages/bim-cli/bin/mutiny.mjs`.
+`mutiny` below stands for `node packages/bim-cli/bin/mutiny.mjs`. Login opens
+your browser and saves a read-only grant in your OS keychain. Limit it with
+`--model` or select another host with `--server` or `MUTINYBIM_SERVER`.
+Use a model ID or a link from the same host.
 
 ```sh
 mutiny auth login
-mutiny auth status
-mutiny model list --json
+mutiny model list
 mutiny info --model "$MODEL"
-mutiny query --model "$MODEL" --kind wall --limit 20
+mutiny query --model "$MODEL" --kind wall
 mutiny check --model "$MODEL" --json
+mutiny export ifc --model "$MODEL" --out building.ifc
+mutiny render sheet A-103 --server https://app.mutinybim.com --model "$MODEL" --out schedule.pdf
 mutiny auth logout
 ```
 
-Browser sign-in grants read access to the models available to your account.
-Add `--model "$MODEL"` to login to limit it to one model. Use a model ID
-from the list or a link such as `https://app.mutinybim.com/m/<id>`.
-The list shows your account role. Your CLI grant can be narrower.
-Remote checks report model invariants and exit 1 on issues. Local
-rulesets still require a file.
+Remote checks exit 1 on model issues. Exports download the snapshot and
+write locally. Specify `--server` for remote sheets to distinguish IDs from files.
 
-The default host is `https://app.mutinybim.com`. Set `MUTINYBIM_SERVER` or
-pass `--server <origin>` for another host. Use HTTPS except on loopback.
-Local `info building.model.json` and `run --model building.model.json`
-stay offline even with that environment variable set.
-
-Sign-in uses PKCE and a temporary loopback callback. The OS credential
-store keeps a separate login for each host. Hosted access tokens last
-one hour. Refresh tokens rotate and expire after 30 days of inactivity.
-Sign out before changing grants. Logout requests revocation and removes
-the saved login. You can also revoke access under Connect an assistant.
-
-### Export a remote model
-
-A read grant is enough. The CLI downloads the current snapshot and writes
-the file locally. Add `--branch "$BRANCH"` for a copy. For sheet rendering
-give the server explicitly so the CLI can distinguish a model ID from a
-local filename. SVG, PNG and PDF use the same renderer as local sheets.
-
-```sh
-mutiny export ifc --model "$MODEL" --out building.ifc
-mutiny render sheet A-103 --server https://app.mutinybim.com --model "$MODEL" --out schedule.pdf
-```
-
-### Propose a script change
-
-Choose an existing proposal or private option. Use the copy ID after the
-tilde as `BRANCH`. The script runs on the host.
+### Edit a proposal or private option
 
 ```sh
 mutiny auth login --model "$MODEL" --branch "$BRANCH"
-mutiny run change.ts --model "$MODEL" --branch "$BRANCH"
 mutiny run change.ts --model "$MODEL" --branch "$BRANCH" --apply
 ```
 
-The last command checks and previews again, then requests human approval
-on the host. If approval is still pending when the CLI returns, review it
-in the browser and retry the same command. A changed revision or output
-needs fresh approval. This grant cannot edit Main, merge, issue, save
-library items or publish files.
+Use the copy ID after the tilde. Omit `--apply` to preview. Approve each edit
+in the browser and retry if pending. A changed revision or output needs fresh
+approval. To edit Main, sign out, log in with `--model "$MODEL" --member` and
+run with `--main` instead of `--branch`. Your model permissions still apply.
 
-To edit Main, sign out and run `mutiny auth login --member --model "$MODEL"`.
-Use `--main` in place of `--branch "$BRANCH"` when running the script.
-The host checks your current role and asks for browser approval for each edit.
+### Delegate a hosted task
 
-### Standalone model server
+Pipe `mutiny auth token --model "$MODEL"` directly to a trusted secret store.
+Add `--branch "$BRANCH"` for proposal access. Give an isolated worker the
+one-hour token as `MUTINYBIM_TOKEN` and set `MUTINYBIM_SERVER` for other hosts.
+The worker cannot refresh this token. Revoke access under Connect an assistant.
 
-On an authority with native OIDC sign-in, register a separate public PKCE
-client with redirect URI `http://127.0.0.1:43189/callback`. Set
-`MUTINYBIM_OIDC_CLI_CLIENT_ID` on the authority and restart it. The server
-must expose its native sign-in routes, `/cli/account` and `/sync`.
+### Standalone server
 
-```sh
-export MUTINYBIM_SERVER=https://models.example.com
-mutiny auth login --native --member
-mutiny model list --native
-mutiny run change.ts --native --model "$MODEL" --branch "$BRANCH" --apply
-mutiny auth logout --native
-```
-
-Use `--native` on every call. Your session has your account's model rights
-and expires on the server's schedule. Sign out and back in to renew it.
-Scripts run on your computer, so run only scripts you trust. Saving needs
-an interactive terminal confirmation. Delegated tokens require a hosted server.
-
-### Delegate a short task
-
-`mutiny auth token --model "$MODEL"` opens a separate browser consent
-and writes only the one-hour access token to a pipe. Add `--branch` to
-request proposal access. Send the output directly to a trusted secret
-store. Do not log it. The command does not replace the saved login.
-Supply that token as `MUTINYBIM_TOKEN` in the worker. For another host,
-also set `MUTINYBIM_SERVER`. The worker does not refresh the grant or
-fall back to interactive credentials. Use a separate OS account or
-isolated worker to keep delegated processes away from your personal login.
+Register a public PKCE client for `http://127.0.0.1:43189/callback` with
+the authority's OIDC provider. Set `MUTINYBIM_OIDC_CLI_CLIENT_ID` on the
+authority and restart it. Set `MUTINYBIM_SERVER` locally, run
+`mutiny auth login --native --member` and include `--native` on every call.
+Your session uses your account's permissions. Scripts run locally and saves
+require terminal confirmation. Only run scripts you trust.
 
 ## Export a quantity handoff from a saved revision
 

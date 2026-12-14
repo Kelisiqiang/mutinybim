@@ -523,14 +523,24 @@ export async function exchangeToken(form: URLSearchParams, options: AssistantAut
   return oauthError(400, "unsupported_grant_type", "Use authorization_code or refresh_token.");
 }
 
+export interface AssistantGrant {
+  readonly user: UserRow;
+  readonly grantId: string;
+  readonly clientName: string;
+  readonly scope: string;
+  readonly cli: ReturnType<typeof cliGrant>;
+}
+
 /** The person and grant behind a tool request's bearer token, when the token is valid for this tool server. */
-export async function verifyAccessToken(authorization: string | undefined, options: AssistantAuthOptions): Promise<{ readonly user: UserRow; readonly grantId: string; readonly clientName: string; readonly scope: string } | null> {
+export async function verifyAccessToken(authorization: string | undefined, options: AssistantAuthOptions): Promise<AssistantGrant | null> {
   const match = /^Bearer ([A-Za-z0-9_-]{20,200})$/.exec(authorization ?? "");
   if (!match?.[1]) return null;
   const found = await options.db.assistantGrantByAccess(digest(match[1]));
   if (!found) return null;
   // Audience: a token issued for any of this app's tool addresses (one server, several tool lists).
   if (canonicalResource(options.origin, options.families, found.grant.resource) !== found.grant.resource) return null;
-  if (found.grant.scope !== MCP_SCOPE && !cliGrant(found.grant.scope)) return null;
-  return { scope: found.grant.scope, user: found.user, grantId: found.grant.id, clientName: found.grant.client_name };
+  const { scope } = found.grant;
+  const cli = cliGrant(scope);
+  if (scope !== MCP_SCOPE && !cli) return null;
+  return { cli, scope, user: found.user, grantId: found.grant.id, clientName: found.grant.client_name };
 }

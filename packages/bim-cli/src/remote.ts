@@ -3,13 +3,13 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import { z } from "zod";
 import type { ModelState } from "@permitzip/bim-kernel";
 import { LOCAL_PROJECT_ID } from "@permitzip/bim-mcp";
+import { callCore, runConnectedScript } from "@permitzip/bim-mcp/examples";
+import type { MutinyIo, Out, Parsed } from "./cli";
+import { credential, failure, hosted, openBrowser, serverOrigin } from "./login";
 import { nativeModel } from "./native";
 import { parseModelFile } from "./model-file";
-import { kitExample } from "@permitzip/bim-script";
-import type { MutinyIo, Parsed } from "./cli";
-import { credential, failure, hosted, openBrowser, serverOrigin } from "./login";
 
-type Body = Record<string, unknown>;
+type Script = { source: string; values?: Record<string, string | number | boolean>; apply: boolean };
 
 function modelTarget(origin: string, value?: string, branch?: string) {
   let id = value;
@@ -26,7 +26,7 @@ function modelTarget(origin: string, value?: string, branch?: string) {
   return branch ? id + "~" + branch : id;
 }
 
-export async function runRemote(command: string, p: Parsed, io: MutinyIo, write: (model: ModelState) => Promise<number>) {
+export async function runRemote(command: string, p: Parsed, io: MutinyIo, print: Out, readScript: () => Promise<Script>) {
   const origin = serverOrigin(p.named.get("server") ?? process.env.MUTINYBIM_SERVER ?? hosted);
   if (typeof origin !== "string") return origin;
   const native = p.on.has("native");
@@ -42,29 +42,25 @@ export async function runRemote(command: string, p: Parsed, io: MutinyIo, write:
   if (command === "export" && p.positional[0] !== "ifc") return failure("usage", "Remote export supports IFC.");
   if (p.positional.length !== (command === "render" ? 2 : ["auth", "model", "run", "export"].includes(command) ? 1 : 0))
     return failure("usage", "Select a single remote target. Do not combine a local file and a remote model.");
-  const options = [
-    "server",
-    ...(command === "export" ? ["out", "name", "time"] : []),
-    ...(command === "render" ? ["out", "dpi"] : []),
-    ...(action === "login" || action === "token" || !["auth", "model"].includes(command) ? ["model", "branch"] : []),
-    ...(command === "query" ? ["kind", "level", "ids", "limit"] : []),
-    ...(command === "run" ? ["values"] : []),
-  ];
-  for (const key of p.named.keys()) if (!options.includes(key)) return failure("usage", `Unsupported remote option --${key}.`);
-  for (const key of p.on) {
-    if (["json", "native"].includes(key) || (command === "run" && ["main", "apply"].includes(key)) ||
-        (action === "login" && key === "member")) continue;
-    return failure("usage", `Unsupported remote option --${key}.`);
+  const options: Record<string, string[]> = {
+    login: ["model", "branch", "member"], token: ["model", "branch"],
+    info: ["model", "branch"], check: ["model", "branch"],
+    query: ["model", "branch", "kind", "level", "ids", "limit"],
+    run: ["model", "branch", "main", "apply", "values"],
+    export: ["model", "branch", "out", "name", "time"],
+    render: ["model", "branch", "out", "dpi"],
+  };
+  const allowed = ["server", "native", "json", ...(options[action || command] ?? [])];
+  for (const key of [...p.named.keys(), ...p.on]) {
+    if (!allowed.includes(key)) return failure("usage", `Unsupported remote option --${key}.`);
   }
   if (native && (action === "token" || (action === "login" && (!member || target))))
     return failure("usage", "Standalone sign-in uses auth login --native --member without a model.");
   if (member && !native && (!target || branch)) return failure("usage", "Use --member with one Main model.");
   if (command === "run" && Boolean(branch) === main) return failure("usage", "Choose one --branch ID or explicitly select --main.");
-  if (command !== "auth" && command !== "model" && !target) return failure("usage", "Give --model for this server.");
+  if (!action && command !== "model" && !target) return failure("usage", "Give --model for this server.");
   const scope = native ? "native:member" : member || main ? "cli:member:" + target :
     branch ? "cli:branch:" + target : target ? "cli:read:" + target : "cli:read";
-  const print = (value: unknown, human?: string) =>
-    io.stdout(p.on.has("json") ? JSON.stringify(value) : (human ?? JSON.stringify(value, null, 2)));
   const token = await credential(origin, action, scope, (url) => {
     io.stderr("Complete sign-in in your browser at " + url);
     openBrowser(url);
@@ -106,55 +102,34 @@ export async function runRemote(command: string, p: Parsed, io: MutinyIo, write:
       model = parseModelFile(await result.text(), target);
     }
     if (model.modelId !== target) return failure("response", "Server returned a different model.");
-    return write(model);
+    return model;
   }
   const client = new Client({ name: "mutiny-cli", version: "1" }, { capabilities: native ? { elicitation: {} } : {} });
   const transport = standalone ? null : new StreamableHTTPClientTransport(new URL("/mcp", origin), { requestInit: { headers, redirect: "error" } });
   const args = { project_id: native ? LOCAL_PROJECT_ID : account.project_id, model_id: target };
-  async function call(name: string, input: Body): Promise<Body> {
-    const answer = await client.callTool({ name, arguments: input }, undefined, { timeout: 180000 });
-    const first = Array.isArray(answer.content) ? answer.content[0] : null;
-    if (answer.isError || first?.type !== "text") return { status: "refused", message: `${name} refused. Check your model, options and access.` };
-    return z.record(z.string(), z.unknown()).parse(JSON.parse(first.text));
-  }
   let dispose: (() => void) | undefined;
   try {
     if (standalone) dispose = await standalone.connect(client, io.repoRoot, p.on.has("apply"));
     if (transport) await client.connect(transport);
     if (command === "run") {
-      const file = p.positional[0] ?? "";
-      const bytes = await io.readFileIfExists(file);
-      const source = bytes ? new TextDecoder().decode(bytes) : kitExample(file)?.source;
-      if (!source) return failure("usage", "Give a script file or example.");
-      const input = { ...args, script: { source } };
-      const checked = await call("bim_check_output", input);
-      if (checked.status === "refused" || (Array.isArray(checked.findings) && checked.findings.length)) {
-        print(checked);
-        return 1;
-      }
-      const preview = await call("bim_run_script", { ...input, values: JSON.parse(p.named.get("values") ?? "{}") });
-      if (!p.on.has("apply") || preview.status !== "previewed") {
-        print(preview);
-        return preview.status === "previewed" || preview.status === "reported" ? 0 : 1;
-      }
-      const apply = z.object({ args: z.record(z.string(), z.unknown()) }).safeParse(preview.apply_with).data?.args;
-      if (!apply || apply.model_id !== target || apply.branch !== undefined)
-        return failure("response", "The preview did not identify the requested copy.");
-      if (!native) io.stderr("Review the proposed change at " + origin + "/approvals");
-      const saved = await call("bim_apply_output", apply);
-      print(saved);
-      return saved.status === "saved" ? 0 : 1;
+      const { source, values, apply } = await readScript();
+      const run = await runConnectedScript(client, args, source, {
+        values, apply, acceptReports: true,
+        beforeApply: () => { if (!native) io.stderr("Review the proposed change at " + origin + "/approvals"); },
+      });
+      print(run.applied ?? run.preview ?? run.checked);
+      return run.ok ? 0 : 1;
     }
     const body =
       command === "query"
-        ? await call("bim_query_elements", {
+        ? await callCore(client, "bim_query_elements", {
             ...args,
             kinds: p.named.get("kind")?.split(","),
             ids: p.named.get("ids")?.split(","),
             level: p.named.get("level"),
             limit: p.named.has("limit") ? Number(p.named.get("limit")) : undefined,
           })
-        : await call(command === "check" ? "bim_validation_issues" : "bim_model_summary", args);
+        : await callCore(client, command === "check" ? "bim_validation_issues" : "bim_model_summary", args);
     print(body);
     return body.status === "refused" || (command === "check" && body.total !== 0) ? 1 : 0;
   } finally {

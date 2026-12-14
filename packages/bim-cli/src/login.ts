@@ -111,14 +111,12 @@ async function authorize(origin: string, scope: string, show: (url: string) => v
       const timer = setTimeout(() => resolve(failure("login", "Sign-in timed out.")), 180000);
       timer.unref();
       callback.on("request", (req, res) => {
-        if (!req.url?.startsWith("/callback?")) {
+        if (req.method !== "GET" || !req.url?.startsWith("/callback?")) {
           res.writeHead(404).end();
           return;
         }
         const url = new URL(req.url, redirect_uri);
         if (
-          req.method !== "GET" ||
-          url.pathname !== "/callback" ||
           url.searchParams.get("state") !== request.state ||
           (request.issuer && url.searchParams.get("iss") !== request.issuer)
         ) {

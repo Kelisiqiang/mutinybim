@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { createHash } from "node:crypto";
 import { installFirstPartyAddOns } from "@permitzip/bim-first-party";
 import { exportIfc } from "@permitzip/bim-ifc";
@@ -187,7 +188,7 @@ function positiveInt(v: string | undefined, name: string, fallback: number): num
   return n;
 }
 
-type Out = (json: unknown, text: string) => void;
+export type Out = (json: unknown, text?: string) => void;
 
 // ---------------------------------------------------------------- commands
 
@@ -244,17 +245,19 @@ async function cmdQuery(io: MutinyIo, p: Parsed, out: Out): Promise<number> {
   return 0;
 }
 
-function parseValues(raw: string | undefined): Record<string, string | number | boolean> | undefined {
-  if (raw === undefined) return undefined;
-  let parsed: unknown;
+async function readScript(io: MutinyIo, p: Parsed) {
+  const target = p.positional[0];
+  if (!target || !p.named.has("model")) throw new UsageError("mutiny run <script.ts | example> --model <file or id> [--values <json>] [--apply]");
+  const bytes = await io.readFileIfExists(target);
+  const source = bytes ? decode(bytes) : kitExample(target)?.source;
+  if (!source) throw new Refusal(`There is no script file ${target}, and no example by that name. Examples: ${exampleNames()}.`);
+  const raw = p.named.get("values");
   try {
-    parsed = JSON.parse(raw);
+    const values = raw === undefined ? undefined : z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).parse(JSON.parse(raw));
+    return { source, values, apply: p.on.has("apply") };
   } catch {
-    throw new UsageError(`--values is a JSON object, e.g. '{"floors": 2}', not ${raw}.`);
+    throw new UsageError(`--values is a JSON object of strings, numbers or booleans, e.g. '{"floors": 2}'.`);
   }
-  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) throw new UsageError(`--values is a JSON object, e.g. '{"floors": 2}'.`);
-  for (const [k, v] of Object.entries(parsed)) if (!["string", "number", "boolean"].includes(typeof v)) throw new UsageError(`--values: ${k} is a string, number or true/false.`);
-  return parsed as Record<string, string | number | boolean>;
 }
 
 /** What a stage said, in words: its message, or its findings. */
@@ -282,17 +285,10 @@ function quantitiesText(checks: unknown): string {
 }
 
 async function cmdRun(io: MutinyIo, p: Parsed, out: Out): Promise<number> {
-  const target = p.positional[0];
-  const file = p.named.get("model");
-  if (!target || !file) throw new UsageError("mutiny run <script.ts | example> --model <file> [--values <json>] [--apply]");
-  const sourceBytes = await io.readFileIfExists(target);
-  const example = sourceBytes ? undefined : kitExample(target);
-  if (!sourceBytes && !example) throw new Refusal(`There is no script file ${target}, and no example by that name. Examples: ${exampleNames()}.`);
-  const source = sourceBytes ? decode(sourceBytes) : (example?.source ?? "");
+  const { source, values, apply } = await readScript(io, p);
+  const file = p.named.get("model") ?? "";
   const model = await readModel(io, file);
-  const values = parseValues(p.named.get("values"));
-  const apply = p.on.has("apply");
-  const run = await runScriptThroughCoreTools(model, source, { repoRoot: io.repoRoot, apply, ...(values ? { values } : {}) });
+  const run = await runScriptThroughCoreTools(model, source, { repoRoot: io.repoRoot, apply, values });
   // apply_with and next tell an agent which tool to call; here --apply is that step.
   const { apply_with: _applyWith, next: _next, ...preview } = run.preview ?? {};
   if (!run.ok) {
@@ -554,14 +550,16 @@ export async function runMutiny(argv: readonly string[], io: MutinyIo): Promise<
     if (command === "intake") return await runProjectIntake(rest, io);
     const parsed = parseFlags(rest);
     const json = parsed.on.has("json");
-    const out: Out = (body, text) => io.stdout(json ? JSON.stringify(body, null, 2) : text);
+    const out: Out = (body, text) => io.stdout(json || text === undefined ? JSON.stringify(body, null, 2) : text);
     if (command === "auth" || command === "model" ||
         (["info", "query", "check", "export"].includes(command) && parsed.named.has("model")) ||
         parsed.named.has("server") || parsed.named.has("branch") || parsed.on.has("main") || parsed.on.has("native") || parsed.on.has("member")) {
       if (!["auth", "model", "info", "query", "check", "run", "render", "export"].includes(command)) throw new UsageError("Unsupported remote command.");
       try {
-        const result = await (await import("./remote")).runRemote(command, parsed, io, model =>
-          command === "export" ? cmdExport(io, parsed, out, model) : cmdRender(io, parsed, out, model));
+        const result = await (await import("./remote")).runRemote(command, parsed, io, out, () => readScript(io, parsed));
+        if (typeof result === "object" && "modelId" in result) {
+          return command === "export" ? await cmdExport(io, parsed, out, result) : await cmdRender(io, parsed, out, result);
+        }
         if (typeof result === "number") return result;
         io.stderr(result.message);
         return result.kind === "usage" ? 2 : 1;

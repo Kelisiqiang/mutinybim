@@ -3,21 +3,16 @@ import { createInterface } from "node:readline/promises";
 import type { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { ElicitRequestSchema } from "@modelcontextprotocol/sdk/types.js";
-import { createBimToolServer, LOCAL_SCHEMAS } from "@permitzip/bim-mcp";
-import { createLocalHost, LOCAL_RUNS_WHERE, remoteModelServer } from "@permitzip/bim-mcp/local";
-import { AgentSession, agentActor } from "@permitzip/bim-sync";
+import { createBimToolServer, LOCAL_PROJECT_ID, LOCAL_SCHEMAS } from "@permitzip/bim-mcp";
+import { createLocalHost, localModelAccess, LOCAL_RUNS_WHERE, remoteModelServer } from "@permitzip/bim-mcp/local";
 
 export function nativeModel(origin: string, token: string, person: string, modelId: string) {
   const url = origin.replace(/^http/, "ws") + "/sync";
   const server = { ...remoteModelServer(url, [modelId]), token };
   return {
-    async snapshot() {
-      const session = await AgentSession.open({ url, token, modelId, actor: agentActor(person, randomUUID(), "Mutiny CLI"), socketFactory: server.socketFactory });
-      try {
-        return session.model();
-      } finally {
-        session.close();
-      }
+    snapshot() {
+      const models = localModelAccess({ server, person, runId: randomUUID(), agentName: "Mutiny CLI", readOnly: true });
+      return models.withModel({}, { project_id: LOCAL_PROJECT_ID, model_id: modelId }, async session => session.model());
     },
     async connect(client: Client, repoRoot: string, apply: boolean) {
       const host = createLocalHost({ server, repoRoot, person, readOnly: !apply });

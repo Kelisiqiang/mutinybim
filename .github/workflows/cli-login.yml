@@ -4,7 +4,7 @@ on:
     paths:
       - ".github/workflows/cli-login.yml"
       - "packages/bim-cli/**"
-      - "apps/mutinybim-web/src/assistant-*.ts"
+      - "apps/mutinybim-web/src/assistant-auth.ts"
       - "apps/mutinybim-web/__tests__/assistant-scripts.test.ts"
       - "services/bim-authority/src/auth/native-browser.ts"
   workflow_dispatch:
@@ -27,7 +27,16 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --no-audit --no-fund
-      - name: Sign in, read the saved login from another process and revoke it
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends gnome-keyring
+      - name: Check login across processes and revoke it
+        shell: bash
         env:
           MUTINY_TEST_KEYCHAIN: "1"
-        run: node node_modules/jest/bin/jest.js --runInBand --forceExit apps/mutinybim-web/__tests__/assistant-scripts.test.ts -t "CLI keychain"
+        run: |
+          test_login=(node node_modules/jest/bin/jest.js --runInBand apps/mutinybim-web/__tests__/assistant-scripts.test.ts -t "CLI keychain")
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            dbus-run-session -- bash -ec 'openssl rand -base64 32 | gnome-keyring-daemon --unlock --components=secrets; exec "$@"' -- "${test_login[@]}"
+          else
+            "${test_login[@]}"
+          fi

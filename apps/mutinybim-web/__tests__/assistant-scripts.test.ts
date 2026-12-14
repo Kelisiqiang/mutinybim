@@ -1372,7 +1372,6 @@ if (process.env.MUTINY_TEST_KEYCHAIN === "1") test("CLI keychain survives a proc
     await cli(undefined, "auth", "logout");
     const account = await fetch(base + "/cli/account", { headers: { authorization: "Bearer " + token } });
     expect(account.status).toBe(401);
-    await expect(cli(undefined, "auth", "status")).rejects.toMatchObject({ code: 1 });
   } finally {
     await credential(base, "logout", "cli:read", () => {});
   }
