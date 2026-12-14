@@ -623,6 +623,47 @@ test("withdrawing a live-model share denies an existing issued PDF link without 
   expect(sha(new Uint8Array(await retained.arrayBuffer()))).toBe(sha(bytes));
 });
 
+test.each(["", "/manifest"])("rechecks access before sending a remote issued file%s", async (suffix) => {
+  const bucket = memoryObjectStore();
+  const running = await start(bucket);
+  const ownerEmail = "owner@example.test";
+  const reviewerEmail = "reviewer@example.test";
+  const owner = await signUp(ownerEmail, "Olive Owner");
+  const reviewer = await signUp(reviewerEmail, "Rae Reviewer");
+  const modelId = await makeModel(owner, "Studio");
+  const files = createModelFileStore({ store: bucket, files: running.db.files, origin: base });
+  const sets = files.setFilesFor(userId(ownerEmail))({} as never, HOSTED_PROJECT_ID);
+  const issueId = "11111111-2222-4333-8444-555555555555";
+  const folder = `${BUILDING}/issues/${issueId}`;
+  const pdfFile = folder + "/set.pdf";
+  const { downloadUrl } = await sets.put(pdfFile, pdf("studio"), "application/pdf");
+  await sets.put(folder + "/manifest.json", Buffer.from(JSON.stringify({ issueId })), "application/json");
+  await sets.put(`${BUILDING}/sets/${modelId}/issues/${issueId}.json`, Buffer.from(JSON.stringify({
+    issueId, name: "Studio issue", modelRevision: 0, issuedAt: "2026-11-23T09:00:00Z", pdfFile,
+  })), "application/json");
+  const file = new URL(downloadUrl).pathname + suffix;
+  await shareByInvitation(base, dataDir, { owner, recipient: reviewer, modelId, email: reviewerEmail, role: "view" });
+  const before = await get(file, reviewer);
+  expect(before.status).toBe(200);
+  const bytes = new Uint8Array(await before.arrayBuffer());
+
+  const open = bucket.get.bind(bucket);
+  const cancelled = jest.fn();
+  jest.spyOn(bucket, "get").mockImplementationOnce(async (key) => {
+    const stored = await open(key);
+    if (!stored.ok || !stored.value) throw new Error("Missing stored fixture");
+    const body = stored.value.body;
+    const cancel = body.cancel.bind(body);
+    jest.spyOn(body, "cancel").mockImplementation(async () => { cancelled(); await cancel(); });
+    const removed = await post(`/models/${modelId}/share/${userId(reviewerEmail)}/delete`, {}, owner);
+    expect(removed.status).toBe(200);
+    return stored;
+  });
+  expect((await get(file, reviewer)).status).toBe(404);
+  expect(cancelled).toHaveBeenCalledTimes(1);
+  expect(new Uint8Array(await (await get(file, owner)).arrayBuffer())).toEqual(bytes);
+});
+
 const endpoint = process.env.MUTINYBIM_TEST_S3_ENDPOINT;
 if (endpoint) describe("private S3 bucket", () => {
   const settings = valueOrThrow(parseStorage({

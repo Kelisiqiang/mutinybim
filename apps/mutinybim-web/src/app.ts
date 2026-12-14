@@ -1539,13 +1539,21 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
       const key = manifest ? file.storage_key.replace(/[^/]+$/, "manifest.json") : file.storage_key;
       const name = manifest ? "manifest.json" : downloadName(found.model.name, file);
       const contentType = manifest ? "application/json" : file.content_type;
+      const stillAllowed = async () => Boolean(await db.accessTo(user.id, file.model_id));
       if (fileStore.remoteDownloads?.signReadUrl) {
-        return redirectDownload(res, file.id, key, name, contentType, async () => Boolean(await db.accessTo(user.id, file.model_id)));
+        return redirectDownload(res, file.id, key, name, contentType, stillAllowed);
       }
       const stored = openedOrRefuse(await fileStore.open({ storage_key: key }), file.id);
       if (!stored) {
         console.error("[mutinybim-web] a listed file's contents are missing from storage", { fileId: file.id, modelId: file.model_id });
         throw new Refusal(404, "That file's contents are no longer stored on this server. Print or issue the set again.");
+      }
+      if (fileStore.remoteDownloads) {
+        // A share may have changed while opening the remote object.
+        let sendable = false;
+        try { sendable = await stillAllowed(); }
+        finally { if (!sendable) await stored.body.cancel().catch(() => undefined); }
+        if (!sendable) throw new Refusal(404, NO_FILE);
       }
       return sendStored(res, stored, {
         "content-type": contentType,
