@@ -74,6 +74,23 @@ test("pins separately reopened IFC, PDF, DXF and workbook artifacts to the run's
   } finally { rmSync(temp, { recursive: true, force: true }); }
 });
 
+test("requires a single final DXF end marker and matched section boundaries", async () => {
+  const temp = mkdtempSync(path.join(tmpdir(), "mutinybench-dxf-"));
+  const ws = path.join(temp, "workspace");
+  const requested = [expected[2]!];
+  try {
+    mkdirSync(ws);
+    const status = async (text: string) => {
+      writeFileSync(path.join(ws, "overlay.dxf"), text);
+      const captured = await collectArtifacts(temp, requested);
+      return checkArtifacts(temp, requested, captured)[0]?.status;
+    };
+    expect(await status(DXF)).toBe("pass");
+    expect(await status("0\nEOF\n" + DXF)).toBe("fail");
+    expect(await status(DXF.replace("0\nEOF", "0\nENDSEC\n0\nEOF"))).toBe("fail");
+  } finally { rmSync(temp, { recursive: true, force: true }); }
+});
+
 test("misses no-op, bogus extension, and wrong workbook relationships without taking an artifact from outside the run", async () => {
   const temp = mkdtempSync(path.join(tmpdir(), "mutinybench-artifact-negative-")), ws = path.join(temp, "workspace");
   try {
