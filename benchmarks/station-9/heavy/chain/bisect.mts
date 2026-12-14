@@ -17,7 +17,7 @@
  */
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -41,11 +41,18 @@ const fail = (why: string): never => {
   process.exit(3);
 };
 const repo = git(HERE, "rev-parse", "--show-toplevel");
-const good = git(repo, "rev-parse", "--verify", `${goodRef}^{commit}`);
-const bad = git(repo, "rev-parse", "--verify", `${badRef}^{commit}`);
+const commitOf = (ref: string) => {
+  const result = spawnSync("git", ["-C", repo, "rev-parse", "--verify", "--end-of-options", `${ref}^{commit}`], { encoding: "utf8" });
+  if (result.status !== 0) return fail(`cannot resolve commit ${ref}`);
+  return result.stdout.trim();
+};
+const good = commitOf(goodRef);
+const bad = commitOf(badRef);
 if (spawnSync("git", ["-C", repo, "merge-base", "--is-ancestor", good, bad]).status !== 0) fail(`${goodRef} is not an ancestor of ${badRef}`);
 const between = git(repo, "rev-list", "--first-parent", "--reverse", `${good}..${bad}`).split("\n").filter(Boolean);
 if (!between.length) fail(`no commits from ${goodRef} to ${badRef}`);
+// An ancestor through a merge's second parent would create a false boundary at index 0.
+if (git(repo, "rev-parse", `${between[0]}^1`) !== good) fail(`${goodRef} is not on the first-parent line of ${badRef}`);
 const commits = [good, ...between];
 const subject = (c: string) => git(repo, "log", "-1", "--format=%h %s", c);
 
@@ -54,9 +61,21 @@ const CHAIN = relative(repo, HERE);
 const EXPORT = relative(repo, join(HERE, "..", "..", "model", "station9-c44-public.json.gz"));
 const pinned = [CHAIN, EXPORT].map((p) => ({ from: join(repo, p), to: p }));
 
+// Only a dedicated worktree may undergo forced checkouts and cleaning. Record its
+// ownership in Git's worktree metadata, never in a file changed by the probe.
+const marker = () => join(git(work, "rev-parse", "--absolute-git-dir"), "station9-bisect");
 if (!existsSync(join(work, ".git"))) {
   mkdirSync(dirname(work), { recursive: true });
-  git(repo, "worktree", "add", "--detach", work, good);
+  const added = spawnSync("git", ["-C", repo, "worktree", "add", "--detach", work, good], { encoding: "utf8" });
+  if (added.status !== 0) fail(`cannot create scratch worktree at ${work}: ${added.stderr}`);
+  writeFileSync(marker(), realpathSync(work));
+} else {
+  const common = (dir: string) => realpathSync(git(dir, "rev-parse", "--path-format=absolute", "--git-common-dir"));
+  if (!existsSync(marker()) || readFileSync(marker(), "utf8") !== realpathSync(work) ||
+      common(work) !== common(repo) || realpathSync(work) === realpathSync(repo) ||
+      git(work, "rev-parse", "--abbrev-ref", "HEAD") !== "HEAD") {
+    fail(`use a new --work directory or this repository's detached Station 9 scratch worktree: ${work}`);
+  }
 }
 const lockHash = () => createHash("sha256").update(readFileSync(join(work, "package-lock.json"))).digest("hex");
 const STAMP = join(work, "node_modules", ".station9-bisect-lock");

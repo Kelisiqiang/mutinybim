@@ -17,6 +17,8 @@ node node_modules/tsx/dist/cli.mjs benchmarks/station-9/heavy/chain/bisect.mts <
 
 It rebuilds the chain on commits between a good and a later bad commit (a binary search along main's first-parent line) and prints an adjacent change: a commit whose element count or unexplained count differs from the good one's while the commit before it has the good counts. It is not necessarily the first change: counts that move and move back inside the range are not seen, and when the two ends have the same counts it says "endpoints match; interior not checked" without rebuilding the commits between. Only a rebuild of every commit in the range could name the first. A rebuild that exits 1 (differs from `expected.json`) still counts, as long as it wrote a fresh `chain-summary.json`; one that wrote none is a setup error (exit 3). Every probe runs this checkout's steps, `expected.json`, runner and public export in a scratch worktree, so only the engine changes between probes. Each probe is a full rebuild, plus `npm ci` in the scratch worktree when `package-lock.json` changed.
 
+Use a new folder for `--work`. Its contents are disposable. The command reuses only a detached scratch worktree that it created for this repository. Pick another folder if you have a scratch checkout from an older version. Both endpoints must lie on the same first-parent line.
+
 ## What runs today
 
 **28 of the chain's 30 steps**, from the levels and walls to the bay doors: 6,413 elements on today's engine. The export has 6,417; the chain matched it exactly on `43d4e911`, and three engine changes since then (listed below) build 205 elements differently. A full rebuild takes about 25 s on a laptop.
