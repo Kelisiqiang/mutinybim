@@ -84,6 +84,32 @@ describe("a wall moved across a cross junction", () => {
     });
   }
 
+  it.each(["move_wall", "move_elements"])("%s keeps a rotated cross exact after an axial move", (type) => {
+    const m = model();
+    const a = (39 * Math.PI) / 180;
+    const rotate = (x: number, y: number) => ({ x: x * Math.cos(a) - y * Math.sin(a), y: x * Math.sin(a) + y * Math.cos(a) });
+    expect(m.submit({ type: "create_level", levelId: "L1", name: "Level 1", elevationMm: 0 })).toBeNull();
+    for (const [elementId, start, end] of [
+      ["A", rotate(-3000, 0), rotate(3000, 0)],
+      ["B", rotate(0, -3000), rotate(0, 0)],
+      ["C", rotate(0, 3000), rotate(0, 0)],
+    ] as const) {
+      expect(m.submit({ type: "create_element", elementId, kind: "wall", levelId: "L1", placement: { kind: "line", start, end }, size: { thicknessMm: 150 } })).toBeNull();
+    }
+    const opposite = m.head().elements.C;
+    const target = type === "move_wall" ? { wallId: "B" } : { ids: ["B"] };
+    expect(m.submit({ type, ...target, delta: rotate(0, 757) })).toBeNull();
+    expect(lineOf(m, "B").end).toEqual({ x: 0, y: 0 });
+    expect(m.head().elements.C).toBe(opposite);
+  });
+
+  it("a deliberate slide along the face still carries the opposite end", () => {
+    const m = junction();
+    expect(m.submit({ type: "move_wall", wallId: "B", delta: { x: 0.001, y: 500 } })).toBeNull();
+    expect(lineOf(m, "B").end).toEqual({ x: 3000.001, y: 0 });
+    expect(lineOf(m, "C").end).toEqual({ x: 3000.001, y: 0 });
+  });
+
   it("a corner with no through wall still carries its neighbour", () => {
     const m = model();
     for (const c of [

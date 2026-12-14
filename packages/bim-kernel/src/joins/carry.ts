@@ -139,7 +139,13 @@ function carry(before: Elements, working: Record<string, BimElement>, moved: Rea
       const face = shifted(host, sideOffset(host, p0));
       const mine = current(id) ?? now;
       const q = meet(mine.start, dirOf(mine), face.start, dirOf(face));
-      if (q && within(host, q, 0)) setEnd(id, m.end, q);
+      if (q && within(host, q, 0)) {
+        // The move and the endpoints each round to 0.001 mm. For an axial
+        // translation this can leave a spurious small sideways component.
+        // Preserve an intentional one-grid-step slide along the host.
+        const drift = Math.hypot(q.x - p0.x, q.y - p0.y);
+        setEnd(id, m.end, drift < 0.001 - 1e-9 ? p0 : q);
+      }
     }
     for (const m of meetings.atEnds) {
       if (ids.has(m.otherId)) continue;
