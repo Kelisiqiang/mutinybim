@@ -293,6 +293,8 @@ interface Props {
   sidebarShortcuts?: { readonly left?: string | null; readonly right?: string | null }
   /** Called after "Open in new window" launches standalone MutinyBIM so an embedded host can suspend its inline copy. */
   onOpenedNewWindow?: () => void
+  /** Display the connected branch in host controls. Clear it on disconnect or navigation. */
+  onBranchChange?: (branch: Pick<BranchRef, 'branchId' | 'name'> | null) => void
 }
 
 interface SurfaceConfig {
@@ -348,7 +350,7 @@ function RibbonTrailing({ targetId, children }: { targetId: string; children: Re
 /** The project's black-only printing choice (Sheets › Black only), re-read only when the model changes. */
 const printBlackOnlySelector: ModelSelector<boolean> = (snapshot) => (snapshot.model ? organizationOf(snapshot.model).printBlackOnly : false)
 
-export function BuildingModelSurface({ projectId, projectName, projectNumber, userName, userId, initialView, openViewId, sidebarShortcuts, onSignOut, onOpenedNewWindow }: Props) {
+export function BuildingModelSurface({ projectId, projectName, projectNumber, userName, userId, initialView, openViewId, sidebarShortcuts, onSignOut, onOpenedNewWindow, onBranchChange }: Props) {
   const host = useEditorHost()
   const { openConfig: openModelConfig, getAccessToken } = host.session
   const referencesPort = host.data.references
@@ -1485,6 +1487,14 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
   }, [switchAuthorityUrl, switchModelId, openBranch])
   const { personChose } = useFollowThreadBranchFrom({ agent: host.agent, threadBranch: host.data.threadBranch }, { projectId, pageBranch, navigate: openBranch })
   const onBranch = sessionChrome.branch
+  const connectedBranch = socketLive && onBranch?.branchId === pageBranch && !loadError && !problem ? onBranch : null
+  const connectedId = connectedBranch?.branchId
+  const connectedName = connectedBranch?.name
+  useLayoutEffect(() => {
+    if (!onBranchChange || !connectedId || !connectedName) return
+    onBranchChange({ branchId: connectedId, name: connectedName })
+    return () => onBranchChange(null)
+  }, [connectedId, connectedName, onBranchChange])
   const showBranches = syncChannel !== null && (onBranch !== null || (socketLive && sessionChrome.branchesAvailable))
   const mergeBlocked = !canEdit ? blockedReason : syncChannel && !sessionChrome.mergeAvailable ? "This model server doesn't merge branches yet." : null
   /** Manage › Copies: one copy question to the model server. */

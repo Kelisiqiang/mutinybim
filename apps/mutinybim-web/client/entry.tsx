@@ -20,7 +20,7 @@ import { registerOptInAddOns } from '../../../packages/bim-editor/demo/opt-in-ad
 registerOptInAddOns()
 import { AiError, ask, providerName, readAiSettings } from './ai'
 import { ApprovalNotices } from './ApprovalNotices'
-import { Reviews } from './Reviews'
+import { Reviews, type ActiveCopy } from './Reviews'
 
 interface PageData {
   readonly modelId: string
@@ -198,18 +198,23 @@ function AskAiPanel({ onClose }: { readonly onClose: () => void }) {
 
 /** Use the existing session check even when cross-window messaging is unavailable.
  * Unmount the dialog and any pending decisions together on a confirmed sign-out. */
-function HostedControls() {
+function HostedEditor() {
+  const [activeCopy, setActiveCopy] = useState<ActiveCopy>(null)
   const [signedOut, setSignedOut] = useState(false)
   const onSignedOut = useCallback(() => setSignedOut(true), [])
   return <>
-    <HostedBar signedOut={signedOut} />
+    <HostedBar signedOut={signedOut} activeCopy={activeCopy} />
     {signedOut
       ? <p role="alert" className="px-3 py-2 text-sm">You are signed out. Log in again and reopen this model.</p>
       : <ApprovalNotices modelId={data.modelId} modelName={data.modelName} onSignedOut={onSignedOut} />}
+    <EditorHostProvider host={host}>
+      <BuildingModelSurface projectId={data.modelId} projectName={data.modelName} projectNumber="" userId={data.userId} userName={data.displayName} initialView={initialView}
+        onBranchChange={data.reviewsEnabled && !signedOut ? setActiveCopy : undefined} />
+    </EditorHostProvider>
   </>
 }
 
-function HostedBar({ signedOut }: { readonly signedOut: boolean }) {
+function HostedBar({ signedOut, activeCopy }: { readonly signedOut: boolean; readonly activeCopy: ActiveCopy }) {
   const [askOpen, setAskOpen] = useState(false)
   const close = useCallback(() => setAskOpen(false), [])
   return (
@@ -227,7 +232,7 @@ function HostedBar({ signedOut }: { readonly signedOut: boolean }) {
       ) : null}
       <span className="ml-auto flex flex-wrap items-center gap-2">
         <ThemeToggle />
-        {data.reviewsEnabled && !signedOut ? <Reviews router={host.router} modelId={data.modelId} modelName={data.modelName} userId={data.userId} onOpen={close} /> : null}
+        {data.reviewsEnabled && !signedOut ? <Reviews activeCopy={activeCopy} router={host.router} modelId={data.modelId} modelName={data.modelName} userId={data.userId} onOpen={close} /> : null}
         <Button type="button" variant={askOpen ? 'outline' : 'default'} size="sm" onClick={() => setAskOpen((v) => !v)} aria-expanded={askOpen}>
           Ask AI
         </Button>
@@ -262,10 +267,7 @@ createRoot(mount).render(
     <MutinyThemeProvider presentation="standalone" theme={THEME} hostVars={mutinyToShadcnVars} colorSchemeAdapter={schemeAdapter} initialColorScheme={data.colorScheme} applyToDocument className="flex h-dvh min-h-0 w-full flex-col overflow-hidden bg-(--mutiny-surface)" data-testid="mutiny-root">
       <TooltipProvider>
         <Overlays>
-          <HostedControls />
-          <EditorHostProvider host={host}>
-            <BuildingModelSurface projectId={data.modelId} projectName={data.modelName} projectNumber="" userId={data.userId} userName={data.displayName} initialView={initialView} />
-          </EditorHostProvider>
+          <HostedEditor />
         </Overlays>
       </TooltipProvider>
       <Toaster />
