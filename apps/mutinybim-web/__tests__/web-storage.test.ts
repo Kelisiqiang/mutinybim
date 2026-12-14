@@ -1,7 +1,7 @@
 /** @jest-environment node */
 // SPDX-License-Identifier: Apache-2.0
 import { createHash } from "node:crypto";
-import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
+import { mkdtemp, readFile, readdir, rename, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { AgentSession, agentActor, builtinWebSocketFactory } from "@permitzip/bim-sync";
@@ -139,6 +139,46 @@ test("one injected bundle owns model creation, reads, files, library and close",
   expect(await readdir(path.join(backendDir, "models"))).toContain(`${modelId}.json`);
 });
 
+test("shutdown ends local write retries before draining the waiting socket", async () => {
+  const { base, cookie, modelId, post } = await start(config(root));
+  const keyPage = await (await post("/connect/keys", { label: "Failed disk" }, cookie)).text();
+  const key = keyPage.match(/data-testid="new-agent-key">(mbk_[A-Za-z0-9_-]+)</)?.[1];
+  if (!key) throw new Error("No test agent key");
+  const session = await AgentSession.open({
+    url: `${base.replace(/^http/, "ws")}/sync?key=${key}`, token: "local", modelId, timeoutMs: 2000,
+    actor: agentActor("local-user", "storage-test", "Storage test"), socketFactory: builtinWebSocketFactory(),
+  });
+  const models = path.join(root, "models");
+  const unavailable = path.join(root, "unavailable");
+  const failed = Promise.withResolvers<void>();
+  const retried = Promise.withResolvers<string>();
+  let attempts = 0;
+  const log = jest.spyOn(console, "error").mockImplementation((message: unknown) => {
+    if (typeof message !== "string" || !message.includes("saving a model failed")) return;
+    if (++attempts === 1) failed.resolve();
+    else retried.resolve(message);
+  });
+  try {
+    await rename(models, unavailable);
+    const edit = session.edit({ type: "create_level", levelId: "upper", name: "Upper level", elevationMm: 3000 },
+      { idempotencyKey: "failed-disk" });
+    await failed.promise;
+    const done = app!.close();
+    // Restore the path after the next attempt so a regressed implementation can finish.
+    const next = await retried.promise;
+    await rename(unavailable, models);
+    await done;
+    app = undefined;
+    expect(next).toContain("app is stopping");
+    expect((await edit).status).not.toBe("saved");
+    const stored: unknown = JSON.parse(await readFile(path.join(models, modelId + ".json"), "utf8"));
+    expect(stored).toMatchObject({ revision: 0 });
+  } finally {
+    session.close();
+    log.mockRestore();
+  }
+});
+
 test("the app closes its records store when bundle cleanup fails", async () => {
   app = createApp(config(root), {
     editor: false,
@@ -151,4 +191,47 @@ test("the app closes its records store when bundle cleanup fails", async () => {
   await expect(app.close()).rejects.toThrow("Backend close failed");
   app = undefined;
   expect(closeDb).toHaveBeenCalledTimes(1);
+});
+
+test("a rejected factory still releases the app records store", () => {
+  const closed = jest.fn();
+  const storage: WebStorageFactory = ({ db }) => {
+    const close = db.close.bind(db);
+    jest.spyOn(db, "close").mockImplementation(async () => { closed(); await close(); });
+    throw new Error("Factory refused");
+  };
+  expect(() => createApp(config(root), { editor: false, storage })).toThrow("Factory refused");
+  expect(closed).toHaveBeenCalledTimes(1);
+});
+
+test("shutdown waits for a disconnected HTTP handler and releases the bundle once", async () => {
+  const events: string[] = [];
+  const { base, cookie, modelId } = await start(config(root), (context) => {
+    const local = createLocalWebStorage(context);
+    return { ...local, close: async () => { events.push("bundle"); await local.close(); } };
+  });
+  const current = app!;
+  await current.settled();
+  const entered = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const head = current.models.head.bind(current.models);
+  jest.spyOn(current.models, "head").mockImplementationOnce(async (id) => {
+    entered.resolve();
+    await release.promise;
+    const model = await head(id);
+    events.push("read");
+    return model;
+  });
+  const request = fetch(base + "/api/hosted/models/" + modelId + "/summary", { headers: { cookie } }).catch(() => null);
+  await entered.promise;
+  const closed = new Promise<void>((resolve) => current.server.once("close", resolve));
+  const done = current.close();
+  app = undefined;
+  await closed;
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  release.resolve();
+  await Promise.all([request, done]);
+  expect(events).toEqual(["read", "bundle"]);
+  await current.close();
+  expect(events).toEqual(["read", "bundle"]);
 });

@@ -43,7 +43,7 @@ import { openSupabaseStore } from "./db-supabase";
 import { createThermalWorkerFetch } from "./thermal-fetch";
 import { esc, formatWhen, setWaitingApprovals, type Flash } from "./ui";
 import { DEFAULT_STARTER, type ModelStore, isStarterKind, previewOfStarter, summarize } from "./models";
-import { createLocalWebStorage, type WebModelHub, type WebModels, type WebStorageFactory } from "./web-storage";
+import { createLocalWebStorage, type WebModelHub, type WebModels, type WebStorage, type WebStorageFactory } from "./web-storage";
 import { parseModelReviews, parseReviewContext, parseReviewSelection, ReviewAccessDenied, ReviewContextChanged, type ModelReview, type ModelReviewProvider } from "./model-reviews";
 import { createSiteContextHandler } from "./site-context-handler";
 import type { StoredObject } from "@permitzip/bim-object-store";
@@ -322,11 +322,35 @@ export function createApp(config: WebConfig, options?: AppOptions): App;
 export function createApp<Models extends WebModels>(config: WebConfig, options: AppOptions<Models> & { readonly storage: WebStorageFactory<Models> }): App<Models>;
 export function createApp(config: WebConfig, options: AppOptions<WebModels> = {}): App<WebModels> {
   installFirstPartyAddOns();
-  const reviews = options.reviews;
   const db: Db = config.supabase?.secretKey
     ? openSupabaseStore({ url: config.supabase.url, secretKey: config.supabase.secretKey, ...(options.fetchImpl ? { fetchImpl: options.fetchImpl } : {}) })
     : openDb(path.join(config.dataDir, "accounts.sqlite"));
-  const storage = (options.storage === undefined ? createLocalWebStorage : options.storage)({ config, db });
+  let storage: WebStorage | undefined;
+  try {
+    storage = (options.storage === undefined ? createLocalWebStorage : options.storage)({ config, db });
+    return buildApp(config, options, db, storage);
+  } catch (err) {
+    void closeStorage(db, storage).catch((problem: unknown) =>
+      console.error("[mutinybim-web] startup cleanup failed", { code: errorCode(problem) }));
+    throw err;
+  }
+}
+
+async function closeStorage(db: Db, storage?: WebStorage): Promise<void> {
+  try { if (storage) await storage.close(); }
+  finally { await db.close(); }
+}
+
+function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, storage: WebStorage): App<WebModels> {
+  const reviews = options.reviews;
+  let closing: Promise<void> | undefined;
+  // Closing a transport cannot cancel work already admitted to the backend.
+  const inFlight = new Set<Promise<unknown>>();
+  function track(work: Promise<unknown>): void {
+    inFlight.add(work);
+    const done = () => { inFlight.delete(work); };
+    void work.then(done, done);
+  }
   const { models, creator, files: fileStore, library: libraryAssetStore } = storage;
   const siteContextHandler = createSiteContextHandler();
   const throttle = new Throttle(20, 10 * 60_000);
@@ -395,7 +419,7 @@ export function createApp(config: WebConfig, options: AppOptions<WebModels> = {}
     if (last !== undefined && nowMs - last < SESSION_TOUCH_MS) return;
     sessionTouchAt.set(tokenHash, nowMs);
     if (sessionTouchAt.size > 4096) sessionTouchAt.clear();
-    void db.touchSession(tokenHash).catch(() => {});
+    track(db.touchSession(tokenHash).catch(() => {}));
   };
 
   const sessionToken = (req: IncomingMessage): string | null => cookies(req).get(SESSION_COOKIE) ?? null;
@@ -1961,7 +1985,8 @@ export function createApp(config: WebConfig, options: AppOptions<WebModels> = {}
   }
 
   const server = createServer((req, res) => {
-    handle(req, res).catch(async (err: unknown) => {
+    if (closing) { res.destroy(); return; }
+    track(handle(req, res).catch(async (err: unknown) => {
       if (err instanceof Refusal) {
         const user = await sessionUser(req).catch(() => null);
         if ((req.url ?? "").startsWith("/api/")) return json(res, err.status, { error: err.words });
@@ -1977,7 +2002,7 @@ export function createApp(config: WebConfig, options: AppOptions<WebModels> = {}
         console.error("[mutinybim-web] the error page itself failed; answering in plain text", { pageErr });
         send(res, 500, "text/plain; charset=utf-8", words);
       }
-    });
+    }));
   });
 
   type ConnectionAuth =
@@ -1988,6 +2013,7 @@ export function createApp(config: WebConfig, options: AppOptions<WebModels> = {}
   // The model server: one address for every model and branch; the first hello names the model.
   const wss = new WebSocketServer({ noServer: true, maxPayload: 8 * 1024 * 1024, perMessageDeflate: false });
   server.on("upgrade", (req, socket, head) => {
+    if (closing) { socket.destroy(); return; }
     const onPreUpgradeError = () => {
       socket.destroy();
     };
@@ -1998,7 +2024,7 @@ export function createApp(config: WebConfig, options: AppOptions<WebModels> = {}
       }
       socket.destroy();
     };
-    void (async () => {
+    track((async () => {
       const url = new URL(req.url ?? "/", config.origin);
       if (url.pathname !== "/sync") {
         socket.destroy();
@@ -2036,7 +2062,7 @@ export function createApp(config: WebConfig, options: AppOptions<WebModels> = {}
         rejectUpgrade(401, "Unauthorized", "Sign in (or use an agent key from Connect an assistant) to open this model.");
         return;
       }
-      if (socket.destroyed) return;
+      if (socket.destroyed || closing) { socket.destroy(); return; }
       socket.off("error", onPreUpgradeError);
       const resolvedPerson = person;
       const resolvedAuth = auth;
@@ -2044,7 +2070,7 @@ export function createApp(config: WebConfig, options: AppOptions<WebModels> = {}
     })().catch((err: unknown) => {
       console.error("[mutinybim-web] model socket upgrade failed", { err });
       socket.destroy();
-    });
+    }));
   });
 
   /** Open model connections, by base model, so losing access or revoking a session disconnects at once. */
@@ -2308,6 +2334,7 @@ export function createApp(config: WebConfig, options: AppOptions<WebModels> = {}
     fetchImpl: createThermalWorkerFetch(),
   });
   const assistantTools = createAssistantTools({
+    track,
     auth: assistantAuth, db, dataDir: config.dataDir, approvals, landNotePublication: (item, person) => notePublication.land(item, person), attach, scripts: hostedScripts, linked: linkedHosts, clientIp: ipOf,
     canEditCopy: async (personId, modelId, access) => models.copyAdmission(baseModelOf(modelId), modelId, personId, access !== "view"),
     keepCopyExportBasis: (modelId, revision) => models.keepExactCopyRevision(baseModelOf(modelId), modelId, revision),
@@ -2351,6 +2378,8 @@ export function createApp(config: WebConfig, options: AppOptions<WebModels> = {}
       auth,
       clearHelloTimer,
     );
+    const left = Promise.withResolvers<void>();
+    track(left.promise);
     let queue: Promise<void> = Promise.resolve();
     socket.on("message", (data) => {
       const raw = data.toString();
@@ -2359,9 +2388,25 @@ export function createApp(config: WebConfig, options: AppOptions<WebModels> = {}
     socket.on("close", () => {
       clearHelloTimer();
       liveSockets.delete(tracked);
-      queue = queue.then(() => attachment.leave()).catch((err: unknown) => console.error("[mutinybim-web] leaving a model failed", { err }));
+      queue = queue.then(() => attachment.leave()).catch((err: unknown) => console.error("[mutinybim-web] leaving a model failed", { err })).finally(left.resolve);
     });
     socket.on("error", (err) => console.error("[mutinybim-web] model socket error", { err }));
+  }
+
+  async function shutdown(): Promise<void> {
+    const closed = new Promise<void>((resolve) => server.close(() => resolve()));
+    for (const client of wss.clients) client.terminate();
+    // Disconnect streams before draining their handlers.
+    server.closeAllConnections();
+    try {
+      // A handler may be waiting on a failed write. End retries before draining.
+      try { await storage.beginShutdown?.(); }
+      finally { await assistantTools.close(); }
+    } finally {
+      await closed;
+      while (inFlight.size || afterReply.size) await Promise.allSettled([...inFlight, ...afterReply]);
+      await closeStorage(db, storage);
+    }
   }
 
   return {
@@ -2387,16 +2432,9 @@ export function createApp(config: WebConfig, options: AppOptions<WebModels> = {}
     async settled() {
       while (afterReply.size > 0) await Promise.all(afterReply);
     },
-    async close() {
-      for (const client of wss.clients) client.terminate();
-      await assistantTools.close();
-      const closed = new Promise<void>((resolve) => server.close(() => resolve()));
-      // Long-lived assistant streams would hold the close open; they reconnect to the next server.
-      server.closeAllConnections();
-      await closed;
-      while (afterReply.size > 0) await Promise.all(afterReply);
-      try { await storage.close(); }
-      finally { await db.close(); }
+    close() {
+      closing ??= shutdown();
+      return closing;
     },
   };
 }

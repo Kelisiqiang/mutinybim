@@ -34,6 +34,8 @@ export interface WebStorage<Models extends WebModels = WebModels> {
   readonly creator: WebModelCreator;
   readonly files: ModelFileStore;
   readonly library: LibraryAssetStore;
+  /** Signal pending operations to stop retrying. Keep all resources usable until close. */
+  beginShutdown?(): void | Promise<void>;
   /** Drain writes and release only resources owned by this bundle. The app closes db afterwards. */
   close(): Promise<void>;
 }
@@ -49,8 +51,12 @@ export type WebStorageFactory<Models extends WebModels = WebModels> = (context: 
 
 /** The existing personal/self-hosted storage layout and durability behavior. */
 export function createLocalWebStorage({ config, db }: WebStorageContext): WebStorage<ModelStore> {
+  const touches = new Set<Promise<void>>();
   const models = new ModelStore(path.join(config.dataDir, "models"), (modelId) => {
-    void db.touchModel(modelId).catch((err: unknown) => console.error("[mutinybim-web] touching model updated_at failed", { modelId, err }));
+    const touch: Promise<void> = db.touchModel(modelId)
+      .catch((err: unknown) => console.error("[mutinybim-web] touching model updated_at failed", { modelId, err }))
+      .finally(() => touches.delete(touch));
+    touches.add(touch);
   });
   const creator = new ModelCreator(db, path.join(config.dataDir, "models"));
   const filesRoot = path.join(config.dataDir, "assistant-files");
@@ -71,5 +77,12 @@ export function createLocalWebStorage({ config, db }: WebStorageContext): WebSto
     store: diskObjectStore(path.join(config.dataDir, "library-blobs")),
     repo: createJsonFileLibraryAssetRepository(path.join(config.dataDir, "library-index.json")),
   });
-  return { models, creator, files, library, close: () => models.flush() };
+  return {
+    models, creator, files, library,
+    beginShutdown: () => models.beginShutdown(),
+    async close() {
+      try { await models.flush(); }
+      finally { await Promise.all(touches); }
+    },
+  };
 }

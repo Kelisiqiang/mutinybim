@@ -515,7 +515,10 @@ sequencer reads and submit operation, plus confirmation that the model saved.
 Omitting the factory keeps the existing local constructors, paths and model
 durability. An injected factory supplies every component; there are no
 per-component local fallbacks. Prepare asynchronous connections before calling
-`createApp`. The app drains its requests and background work before calling the
+`createApp`. A backend with open-ended retries should supply `beginShutdown`
+to wake those operations and end retries without releasing resources. Forward
+that hook when wrapping local storage. The app then drains active requests,
+tool calls and background work before calling the
 bundle's `close`, then closes the app-owned records store, including when bundle
 cleanup fails. A bundle must not close that shared records store itself.
 
