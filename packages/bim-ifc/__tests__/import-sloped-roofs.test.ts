@@ -130,6 +130,14 @@ describe("#925 a sloped roof made of its slabs comes in as a roof", () => {
     expect(linked.some((l) => l.endsWith("it isn't flat (sloped or shaped)"))).toBe(true);
   });
 
+  it("does not turn a rafter into a roof plane just because it has a plate-shaped body", () => {
+    const text = roofFile([{ box: [0, 150, 0, 4000], up: 1, eaves: 0 }], 200)
+      .replace("IFCSLAB(", "IFCMEMBER(").replace(".ROOF.", ".RAFTER.");
+    const { roofs, linked } = run(text);
+    expect(roofs).toEqual([]);
+    expect(linked).toContain("Roofs: a part it is made of isn't a slab");
+  });
+
   it("a roof of flat slabs leaves them to come in as slabs, as before", () => {
     const { roofs, slabs, linked } = run(roofFile([{ box: [0, 6000, 0, 4000], up: 1, eaves: 0, flat: true }], 300));
     expect(roofs).toEqual([]);
