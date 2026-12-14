@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { spawn } from "node:child_process";
+import { fork, spawn } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { createServer } from "node:http";
 import { once } from "node:events";
@@ -138,6 +138,17 @@ async function authorize(origin: string, scope: string, show: (url: string) => v
   }
 }
 
+// The native keyring constructor can segfault on Ubuntu after the model packages load.
+// Keep it in a clean process and send credentials only over the private IPC channel.
+async function keychain(account: string, operation: "get" | "delete" | "set", value?: string) {
+  const child = fork(new URL("./keychain.mjs", import.meta.url), { execArgv: [], timeout: 60000 });
+  let result: string | null | undefined;
+  child.once("message", reply => { result = z.string().nullable().safeParse(reply).data; });
+  child.send({ account, operation, value });
+  const [code] = await once(child, "close");
+  return code === 0 ? result : undefined;
+}
+
 export async function credential(origin: string, action: string, scope: string, show: (url: string) => void) {
   const token = process.env.MUTINYBIM_TOKEN;
   if (token !== undefined) {
@@ -155,10 +166,9 @@ export async function credential(origin: string, action: string, scope: string, 
     const login = await authorize(origin, scope, show);
     return "access" in login ? login.access : login;
   }
-  const { AsyncEntry } = await import("@napi-rs/keyring");
   const native = scope === "native:member";
-  const entry = new AsyncEntry("MutinyBIM CLI", native ? origin + "/native" : origin);
-  const value = await entry.getPassword().catch(() => undefined);
+  const account = native ? origin + "/native" : origin;
+  const value = await keychain(account, "get");
   if (value === undefined) return failure("keychain", "Unlock your OS keychain and try again.");
   const saved = value ? savedLogin.parse(JSON.parse(value)) : null;
   const revoke = (login: Credentials) => native
@@ -166,13 +176,9 @@ export async function credential(origin: string, action: string, scope: string, 
     : post(origin, "/oauth/revoke", new URLSearchParams({ token: login.refresh ?? login.access }));
   if (action === "logout") {
     if (saved) {
-      try {
-        await revoke(saved);
-      } catch {
-        return failure("login", "Remote sign-out could not be confirmed. The local login was removed.");
-      } finally {
-        await entry.deleteCredential();
-      }
+      const revoked = await revoke(saved).then(() => true, () => false);
+      if (await keychain(account, "delete") === undefined) return failure("keychain", "Could not remove the saved login.");
+      if (!revoked) return failure("login", "Remote sign-out could not be confirmed. The local login was removed.");
     }
     return "";
   }
@@ -184,9 +190,7 @@ export async function credential(origin: string, action: string, scope: string, 
     ? await exchange(origin, saved.scope, { grant_type: "refresh_token", client_id: saved.client, refresh_token: saved.refresh })
     : await authorize(origin, scope, show);
   if ("kind" in next) return next;
-  try {
-    await entry.setPassword(JSON.stringify(next));
-  } catch {
+  if (await keychain(account, "set", JSON.stringify(next)) === undefined) {
     await revoke(next).catch(() => undefined);
     return failure("keychain", "Could not save your login in the OS keychain.");
   }

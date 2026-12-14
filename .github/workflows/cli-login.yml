@@ -36,6 +36,10 @@ jobs:
         run: |
           test_login=(node node_modules/jest/bin/jest.js --runInBand apps/mutinybim-web/__tests__/assistant-scripts.test.ts -t "CLI keychain")
           if [[ "$RUNNER_OS" == Linux ]]; then
+            # A private bus alone still writes keyrings under XDG_DATA_HOME.
+            sandbox=$(mktemp -d)
+            unset GNOME_KEYRING_CONTROL
+            export HOME="$sandbox" XDG_DATA_HOME="$sandbox/data" XDG_RUNTIME_DIR="$sandbox"
             dbus-run-session -- bash -ec 'openssl rand -base64 32 | gnome-keyring-daemon --unlock --components=secrets; exec "$@"' -- "${test_login[@]}"
           else
             "${test_login[@]}"
