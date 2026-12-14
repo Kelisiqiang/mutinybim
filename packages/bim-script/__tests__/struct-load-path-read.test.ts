@@ -12,7 +12,7 @@ import { DEFAULT_SETTINGS, ELEMENTS_CREATE_FEATURE, WALLS_TOP_CONSTRAINT_FEATURE
 import { installFirstPartyAddOns } from "@permitzip/bim-first-party";
 import { structuralLoadPath, type LoadPathResult } from "@permitzip/bim-pack-structural";
 import { SERVER_FEATURES } from "@permitzip/bim-sync";
-import { building, defineScript, runScript, sliceModel, units, type ScriptOutput } from "../src";
+import { building, defineScript, runScript, searchReference, sliceModel, units, type ScriptOutput } from "../src";
 
 const FEATURES = [ELEMENTS_CREATE_FEATURE, WALLS_TOP_CONSTRAINT_FEATURE];
 /** Every kind the load path walk reads (the fields' READS_FRAME). */
@@ -161,4 +161,8 @@ describe("struct.load_path: the load path read from a script (#79)", () => {
     const script = defineScript({ kind: "check", reads: { kinds: KINDS } as never, parameters: {}, run(ctx) { ctx.read("struct.load_path", { beam: "b-1" }); } });
     await expect(runScript(script, { slice: sliceModel(model, script.manifest.reads, [], SERVER_FEATURES), values: {}, scriptHash: "sha256:load-path-input" })).rejects.toThrow("struct.load_path takes no input; pass {} or nothing.");
   });
+});
+
+it.each(["S-301", "unsupported beam ends"])("finds the load path example by %s", (query) => {
+  expect(searchReference(query, 3).map((hit) => hit.name)).toContain("structural-load-path");
 });
