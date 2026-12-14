@@ -218,6 +218,19 @@ describe("a sub-frame written as a door or window of its own", () => {
     expect(linked).toEqual([{ label: "Windows", reason: PART, count: 1 }]);
   });
 
+  it.each([-100, 0])("keeps a touching jamb linked across the 2 m cell boundary (shift %d mm)", (shift) => {
+    const f = IfcText.start();
+    f.storey("Level 1", 0);
+    wall(f, "Level 1", "Leaf", [0, 0], 6000, 200, 3000);
+    // The window ends at 1940 before shifting. Its 50 mm search margin stops short of the jamb centre at 2010.
+    loose(f, "Level 1", "window", "W", [1340 + shift, 0], 900, 1200, 1200);
+    piece(f, "IFCWINDOW", "Jamb", [1940 + shift, 2080 + shift], [-30, 30], [870, 2130]);
+    const { byName, linked } = plan(f.text());
+    expect(get(byName, "W")).toMatchObject({ kind: "opening", hostId: get(byName, "Leaf").id, width: 1200 });
+    expect(byName.has("Jamb")).toBe(false);
+    expect(linked).toEqual([{ label: "Windows", reason: PART, count: 1 }]);
+  });
+
   it("a size-less door or window that stands against no other keeps the usual reason", () => {
     const f = IfcText.start();
     f.storey("Level 1", 0);
