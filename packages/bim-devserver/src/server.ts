@@ -34,6 +34,7 @@ import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import { WebSocketServer } from "ws";
 import { asRevision, branchModelId, buildSheetScene, buildSheetSceneFor, definitionTypes, demoSheetDefinition, documentIndex, elementValues, exampleRooftopUnit, executeCommand, isBranchId, parseBranchModelId, type Command, type DrawingItem, type ModelState, type RunSegment } from "@permitzip/bim-kernel";
+import { diskObjectStore } from "@permitzip/bim-object-store/disk";
 import { createDemoModel, createPlacedDemoModel } from "@permitzip/bim-pack-mechanical/seed";
 import { captureSnapshot, issueFromSnapshot, renderSheetPdf } from "@permitzip/bim-sheets";
 import { InMemoryBranchHost, kernelScheduleEvaluator, type SyncHub } from "@permitzip/bim-sync";
@@ -629,7 +630,7 @@ async function main() {
   // Keep the standalone project's saved sets across starts, separate from other checkouts' demos.
   const drawingSetsDir = process.env.BIM_DEV_DRAWING_SETS_DIR ?? path.join(tmpdir(), "mutinybim-drawing-sets", createHash("sha256").update(root).digest("hex").slice(0, 16));
   const drawingSets = editor && !externalAuthority
-    ? (await import("./drawing-sets")).localDrawingSets(drawingSetsDir, mainModelId, async (id) => Boolean(await models.open(id)))
+    ? (await import("./drawing-sets")).localDrawingSets(diskObjectStore(drawingSetsDir), mainModelId, async (id) => Boolean(await models.open(id)))
     : null;
   const server = createServer((req, res) => {
     handle(req, res, clientJs, css, firmParts, drawingSets).catch((err) => {
