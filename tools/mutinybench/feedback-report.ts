@@ -41,13 +41,6 @@ const unresolved = (score: NonNullable<Run["score"]>, tier: typeof tierNames[num
 function evaluated(full: Run, terse: Run, pair: Pair) {
   const fullScore = full.score, terseScore = terse.score;
   if (!fullScore || !terseScore) return { state: "awaiting_external_grade" as const, tiers: null };
-  for (const score of [fullScore, terseScore]) {
-    for (const name of tierNames) {
-      if (score.tiers[name].checked + score.tiers[name].notChecked !== pair.inventory[name]) {
-        throw new Error("An external grade omitted or added checks relative to the retained case inventory.");
-      }
-    }
-  }
   const tiers = Object.fromEntries(tierNames.map((name) => [name, {
     full: fullScore.tiers[name], terse: terseScore.tiers[name], unresolvedDelta: unresolved(terseScore, name) - unresolved(fullScore, name),
   }]));
@@ -87,6 +80,14 @@ export function pairedFeedbackReport(value: unknown) {
       run.requestDigest !== pair.requestDigest || run.startModelDigest !== pair.startModelDigest || run.checkSetDigest !== pair.checkSetDigest ||
       (run.score && run.score.scorerDigest !== plan.scorerDigest)) {
       throw new Error("Run context, policy, task, starting model and grader must match the retained pair plan.");
+    }
+    if (run.score) {
+      for (const name of tierNames) {
+        const counts = run.score.tiers[name];
+        if (counts.checked + counts.notChecked !== pair.inventory[name]) {
+          throw new Error("An external grade omitted or added checks relative to the retained case inventory.");
+        }
+      }
     }
     byArm.set(armKey, run);
   }

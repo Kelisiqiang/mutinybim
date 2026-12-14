@@ -65,6 +65,15 @@ test("rejects cross-run drift, duplicate pairs, wrong policy and omitted invento
   expect(() => pairedFeedbackReport({ ...input, plan: { ...input.plan, fullPolicyDigest: "sha1:" + "1".repeat(40) } })).toThrow("Invalid paired feedback data");
 });
 
+test("checks the inventory of each available grade even when its peer is missing or ungraded", () => {
+  const input = fixture(), [full, terse] = input.runs;
+  full!.score.tiers.life_safety = { checked: 2, redlines: 0, notChecked: 0 };
+  expect(() => pairedFeedbackReport({ ...input, runs: [full] })).toThrow("omitted or added checks");
+  expect(() => pairedFeedbackReport({ ...input, runs: [full, { ...terse, score: null }] })).toThrow("omitted or added checks");
+  terse!.score.tiers.code = { checked: 1, redlines: 0, notChecked: 1 };
+  expect(() => pairedFeedbackReport({ ...input, runs: [terse] })).toThrow("omitted or added checks");
+});
+
 test("checks no aggregate input or partial cache values are silently turned into disjoint counts", () => {
   function usage(value: object) {
     return readAgentReport({ stdout: "", replyFile: null, usageFile: JSON.stringify(value) }).usage;
