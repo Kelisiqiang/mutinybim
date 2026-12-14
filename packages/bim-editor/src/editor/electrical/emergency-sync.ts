@@ -1,5 +1,5 @@
 import type { ModelState, ParamValue, PartInstance, PartTypeDefinition } from '@permitzip/bim-kernel'
-import { hasLightingInverterSupply } from '@permitzip/bim-pack-electrical'
+import { emergencyModeOnEnable } from '@permitzip/bim-pack-electrical'
 
 const EM_POWER_KEY = 'electrical.emergency_mode'
 const EGRESS_FIXTURE_KEY = 'electrical.egress_fixture'
@@ -9,17 +9,11 @@ function declaredInstanceNames(type: PartTypeDefinition | null): ReadonlySet<str
   return new Set(type.instanceParams.map((p) => p.name))
 }
 
-function existingPackPower(part: PartInstance, type: PartTypeDefinition | null): string | undefined {
-  const v = part.values[EM_POWER_KEY] ?? type?.typeValues[EM_POWER_KEY]
-  return typeof v === 'string' ? v : undefined
-}
-
 /** Preserve deliberate source choices. Avoid persisting guessed inverter
- * backing so disconnecting the circuit immediately removes its credit. */
+ * backing so disconnecting the circuit immediately removes its credit. The
+ * rule lives in the electrical pack so the script kit writes the same value. */
 export function emergencyPowerOnEnable(part: PartInstance, type: PartTypeDefinition | null, elements?: ModelState['elements']): string | null {
-  const cur = existingPackPower(part, type)
-  if (cur === 'generator_circuit' || cur === 'inverter' || cur === 'battery_pack') return cur
-  return elements && hasLightingInverterSupply(elements, part) ? null : 'battery_pack'
+  return emergencyModeOnEnable(elements, part, type)
 }
 
 function existingCtrlMode(part: PartInstance, type: PartTypeDefinition | null): string | undefined {

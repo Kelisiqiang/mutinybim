@@ -86,6 +86,7 @@ import {
 } from "@permitzip/bim-kernel";
 import { activePackSet } from "@permitzip/bim-kernel/packs";
 import { pinSpaceUse, pinnedUseForCommand } from "@permitzip/bim-calc";
+import { emergencyModeOnEnable } from "@permitzip/bim-pack-electrical";
 import { spaceUseCatalog, spaceUseRateTargets } from "@permitzip/bim-library";
 import { measure, measureIn, type Measure } from "@permitzip/bim-units";
 import { ScriptRunError, type ScriptContext } from "./context";
@@ -2639,16 +2640,12 @@ export const equipment = {
             Object.prototype.hasOwnProperty.call(part.values, "electrical.egress_fixture");
           if (!hasPackKeys) return null;
           const pt = m.elements[part.typeId];
-          const typeVals = pt?.kind === "part_type" ? pt.definition.typeValues : undefined;
-          return { existing: part.values["electrical.emergency_mode"] ?? typeVals?.["electrical.emergency_mode"] };
+          // The same rule as the editor's Controls dialog and Inspector: keep a stated source,
+          // leave a lighting inverter's branch to the calc, otherwise a battery pack.
+          return { onEnable: emergencyModeOnEnable(m.elements, part, pt?.kind === "part_type" ? pt.definition : null) };
         });
         if (packState) {
-          const photMode =
-            spec.emergencyMode === "none"
-              ? "none"
-              : packState.existing === "generator_circuit" || packState.existing === "inverter"
-                ? packState.existing
-                : "battery_pack";
+          const photMode = spec.emergencyMode === "none" ? "none" : packState.onEnable;
           ctx.edit({
             type: "set_element_values",
             elementIds: [id],

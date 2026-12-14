@@ -296,6 +296,20 @@ export function hasLightingInverterSupply(elements: ModelState["elements"], part
   return false;
 }
 
+/**
+ * The `electrical.emergency_mode` to write when a fixture is turned into
+ * emergency lighting. A stated source (generator, inverter or battery pack) is
+ * kept. On a lighting inverter's branch the mode is cleared (null) so the calc
+ * reads the inverter from the circuit, and unplugging it removes the credit.
+ * Otherwise the fixture gets its own battery pack. The editor and the script
+ * kit both call this, so they write the same value.
+ */
+export function emergencyModeOnEnable(elements: ModelState["elements"] | undefined, part: PartInstance, type: PartTypeDefinition | null | undefined): string | null {
+  const v = part.values[PHOTOMETRIC_PARAM_KEYS.emergencyMode] ?? type?.typeValues[PHOTOMETRIC_PARAM_KEYS.emergencyMode];
+  if (v === "generator_circuit" || v === "inverter" || v === "battery_pack") return v;
+  return elements && hasLightingInverterSupply(elements, part) ? null : "battery_pack";
+}
+
 /** Find element IDs of parts connected to an emergency or life-safety electrical circuit/panel. */
 export function findEmergencyCircuitParts(model: ModelState): ReadonlySet<string> {
   const emergencyPanels = new Set<string>();
