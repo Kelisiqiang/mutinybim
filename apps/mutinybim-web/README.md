@@ -322,7 +322,7 @@ second argument of `reviews` for the same version.
 #### Optional shared sheet marks
 
 With firm choice enabled, set `MUTINYBIM_WEB_REVIEW_DETAILS=1` to offer
-**Open shared sheet** on individual reviews. The editor shows only the
+**Open review** on individual reviews. For a sheet, the editor shows only the
 selected marks on a blank page. It never loads the drawing or its other
 markups. Existing summary-only providers need no changes.
 
@@ -411,6 +411,8 @@ the version is unchanged. The provider still resolves the actual signer.
 - `preview` takes the selected key and revision. Return the same choice,
   its sheet and marks, the named audience of up to 50 firms, who may
   propose an alternative and a confirmation bound to that session and preview.
+  The confirmation screen cannot display a `comparison`, so previews that
+  include one are rejected. Published review details may still include one.
 - `publish` takes that key, revision and confirmation. Recheck the exact
   review, signer, firm, permissions, audience and contents under the write
   lock. Bind the confirmation to all of them and the original session.

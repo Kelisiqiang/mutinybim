@@ -56,8 +56,15 @@ export function PublishedModelReviewPanel({ review, connected, branchId, onClose
   useEffect(() => {
     if (!proposal || opened.current === review) return
     opened.current = review
-    props.onShowInModel(proposal.diff.changedIds, review.comparison.title)
+    props.onShowInModel(proposal.diff.changedIds)
   }, [proposal, review, props.onShowInModel])
+  // Wait for the 3D canvas when opening from a sheet. Cancel on access loss.
+  const viewer = props.viewer
+  useEffect(() => {
+    if (!proposal || !viewer || !proposal.diff.changedIds.length) return
+    const frame = requestAnimationFrame(() => { void viewer.frameElements(proposal.diff.changedIds, true).catch(() => {}) })
+    return () => cancelAnimationFrame(frame)
+  }, [proposal, viewer])
   const rationales = useMemo(() => Object.fromEntries(review.comparison.changes.map(change => [change.id, change.rationale])), [review])
   if (!proposal) return null
   return <>

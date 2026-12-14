@@ -296,7 +296,7 @@ function ReviewDialog({ modelName, modelId, branchId, userId, onOpen, onComparis
                   </>
                 ) : review.detailKey && result.context?.selected ? (
                   <Button type="button" variant="outline" size="sm"
-                    aria-label={`Open shared sheet for ${review.title} · ${review.firm}`}
+                    aria-label={`Open review for ${review.title} · ${review.firm}`}
                     aria-description={summaryDescription(review.summary)}
                     onClick={() => {
                       if (review.detailKey && result.context) {

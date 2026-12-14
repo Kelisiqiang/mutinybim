@@ -28,20 +28,22 @@ test('comparison retains only current authorized context and requires its exact 
   expect(publishedProposal({ ...model, elements: { ...model.elements, type: undefined } } as unknown as ModelState, review)).toBeNull()
 })
 
+const originalFetch = globalThis.fetch
+afterEach(() => { globalThis.fetch = originalFetch })
+
 test('read-only native review exposes context controls but no apply/rebase/return dispatch, then clears on copy loss', () => {
   const close = jest.fn(), show = jest.fn(), fetch = jest.fn().mockRejectedValue(Error('Must not call dev API'))
-  const originalFetch = globalThis.fetch
   globalThis.fetch = fetch
   const props = { review, model, connected: true, branchId: null, onClose: close, viewer: null, selectedIds: [], onShowInModel: show }
   const { rerender } = render(<PublishedModelReviewPanel {...props} />)
   expect(screen.getByRole('list', { name: 'Published changes' })).toHaveTextContent('Serves the adjoining room.')
   expect(screen.queryByRole('button', { name: /Approve|Return|Decline|Rebase/i })).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'Open in model' }))
-  expect(show).toHaveBeenCalledWith(['unit'], 'Equipment option')
+  fireEvent.click(screen.getByRole('button', { name: 'Cooling unit A' }))
+  expect(show.mock.calls).toEqual([[['unit']], [['unit']], [['unit']]])
   fireEvent.click(screen.getByRole('button', { name: 'After' }))
   expect(fetch).not.toHaveBeenCalled()
   rerender(<PublishedModelReviewPanel {...props} branchId="another-copy" />)
   expect(screen.queryByRole('complementary')).toBeNull()
   expect(close).toHaveBeenCalled()
-  globalThis.fetch = originalFetch
 })

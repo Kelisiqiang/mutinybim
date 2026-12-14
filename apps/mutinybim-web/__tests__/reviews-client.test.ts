@@ -147,11 +147,11 @@ test('same-title cards open exactly the selected sheet and discard it on a denie
   globalThis.fetch = request
   render(reviews())
   open()
-  const west = await screen.findByRole('button', { name: 'Open shared sheet for Lobby lighting · West Studio' })
+  const west = await screen.findByRole('button', { name: 'Open review for Lobby lighting · West Studio' })
   expect(west.getAttribute('aria-description')).toHaveLength(120)
-  const button = screen.getByRole('button', { name: 'Open shared sheet for Lobby lighting · Example Studio' })
+  const button = screen.getByRole('button', { name: 'Open review for Lobby lighting · Example Studio' })
   expect(button).toHaveAttribute('aria-description', second.summary)
-  expect(button).toHaveTextContent('Open shared sheet')
+  expect(button).toHaveTextContent('Open review')
   fireEvent.click(button)
   const sheet = await screen.findByRole('img', { name: 'Lobby lighting, 2 shared marks' })
   expect(screen.getAllByText(review.title)).toHaveLength(1)
@@ -189,7 +189,7 @@ function liveCard() {
 
 test('shared sheet waits for access and clears marks and text on stream loss', async () => {
   const { stream, request } = liveCard()
-  fireEvent.click(await screen.findByRole('button', { name: /Open shared sheet for/ }))
+  fireEvent.click(await screen.findByRole('button', { name: /Open review for/ }))
   expect(request).toHaveBeenCalledTimes(2)
   expect(request.mock.calls[1][0]).toBe('/api/hosted/models/sample/reviews/watch?branch=west')
   expect(request.mock.calls[1][1]).toMatchObject({ method: 'POST', credentials: 'same-origin', redirect: 'error' })
@@ -208,7 +208,7 @@ test('shared sheet waits for access and clears marks and text on stream loss', a
 
 test('invalid first pulse refuses the sheet without fetching it', async () => {
   const { stream, request, cancel } = liveCard()
-  fireEvent.click(await screen.findByRole('button', { name: /Open shared sheet for/ }))
+  fireEvent.click(await screen.findByRole('button', { name: /Open review for/ }))
   await act(async () => stream.enqueue(Uint8Array.of(1, 0)))
   expect(await screen.findByRole('alert')).toHaveTextContent('Shared sheet closed')
   expect(request).toHaveBeenCalledTimes(2)
@@ -217,7 +217,7 @@ test('invalid first pulse refuses the sheet without fetching it', async () => {
 
 test('leaving a shared sheet cancels its live connection', async () => {
   const { stream, request, cancel } = liveCard()
-  fireEvent.click(await screen.findByRole('button', { name: /Open shared sheet for/ }))
+  fireEvent.click(await screen.findByRole('button', { name: /Open review for/ }))
   await act(async () => stream.enqueue(Uint8Array.of(1)))
   expect(await screen.findByRole('img')).toBeVisible()
   act(() => historyRouter.replace(main))
@@ -236,7 +236,7 @@ test('a late sheet reply cannot restore content after live access ends', async (
     if (String(args[0]).includes('/detail?')) await pending
     return response
   }
-  fireEvent.click(await screen.findByRole('button', { name: /Open shared sheet for/ }))
+  fireEvent.click(await screen.findByRole('button', { name: /Open review for/ }))
   await act(async () => stream.enqueue(Uint8Array.of(1)))
   expect(request).toHaveBeenCalledTimes(3)
   await act(async () => stream.close())
@@ -337,7 +337,7 @@ test('opening a sheet replaces the list watch and Back requires a new list pulse
   render(reviews())
   await act(async () => open())
   await act(async () => first.stream.enqueue(Uint8Array.of(1)))
-  fireEvent.click(await screen.findByRole('button', { name: /Open shared sheet for/ }))
+  fireEvent.click(await screen.findByRole('button', { name: /Open review for/ }))
   expect(first.cancel).toHaveBeenCalled()
   expect(screen.queryByText(review.title)).toBeNull()
   await act(async () => sheet.stream.enqueue(Uint8Array.of(1)))
@@ -376,7 +376,7 @@ async function openInvited(read: unknown = result({ alternative: null }), flags 
   historyRouter.replace(main + '?branch=west')
   render(reviews())
   await act(async () => open())
-  fireEvent.click(await screen.findByRole('button', { name: /Open shared sheet for/ }))
+  fireEvent.click(await screen.findByRole('button', { name: /Open review for/ }))
   await act(async () => stream.enqueue(Uint8Array.of(1)))
   expect(await screen.findByRole('img')).toBeVisible()
   return { stream, request }
@@ -794,7 +794,7 @@ test('published model comparison retains its live watch outside the dialog and c
   historyRouter.replace(main + '?branch=west')
   render(createElement(Reviews, { router: historyRouter, modelId: 'sample', modelName: 'Community Hall', userId: 'reader', onOpen: () => {}, onComparison }))
   open()
-  fireEvent.click(await screen.findByRole('button', { name: /Open shared sheet for/ }))
+  fireEvent.click(await screen.findByRole('button', { name: /Open review for/ }))
   await act(async () => live.stream.enqueue(Uint8Array.of(1)))
   expect(screen.queryByRole('dialog', { name: 'Shared reviews' })).toBeNull()
   expect(onComparison).toHaveBeenLastCalledWith({ review: { modelId: 'sample', branchId: 'west', revision: 8, comparison }, close: expect.any(Function), details: expect.any(Function) })

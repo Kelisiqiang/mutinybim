@@ -356,6 +356,8 @@ export function parseReviewPublicationResponse(value: unknown, input: ReviewPubl
     const choice = publicationChoice(value.choice);
     if (choice.key !== input.key || choice.revision !== input.revision) throw new ReviewContextChanged();
     const detail = parseReviewDetail(value.detail, { detailKey: input.key, revision: input.revision });
+    // The author can only inspect the sheet and marks. Never confirm unseen changes.
+    if (detail.comparison) throw new ReviewContextChanged();
     const names = new Set<string>();
     const audience = Array.from(value.audience, (recipient: unknown) => {
       if (!recipient || typeof recipient !== "object" || !("name" in recipient) ||

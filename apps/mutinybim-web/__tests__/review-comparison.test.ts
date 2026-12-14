@@ -1,6 +1,6 @@
 import type { ModelState } from '@permitzip/bim-kernel'
 import { comparisonContextAvailable, parseReviewComparison } from '../src/review-comparison'
-import { parseReviewDetail } from '../src/model-reviews'
+import { parseReviewDetail, parseReviewPublicationResponse, ReviewContextChanged } from '../src/model-reviews'
 
 const part = { kind: 'part', typeId: 'catalog:unit@1', levelId: 'L1', position: { x: 120, y: 240 },
   offsetMm: 0, rotationDeg: 0, mark: 'Unit B', values: { serves: 'Server room', duty: 1 }, partition: { level: 'Ground', zone: 'Z1', discipline: 'mechanical' }, phaseCreated: 'phase-new' }
@@ -20,6 +20,19 @@ test('only explicit selected fields survive transport, never records, commands, 
     markups: [{ shape: 'line', x1: 0, y1: 0, x2: 1, y2: 1 }], comparison: input }, { detailKey: 'current', revision: 7 })
   expect(detail.comparison).toEqual(published)
   expect(JSON.stringify(detail)).not.toContain('PRIVATE')
+})
+
+test('a published comparison can be read but cannot be confirmed in a sheet-only preview', () => {
+  const key = 'R'.repeat(43)
+  const input = { method: 'preview' as const, version: 'east', key, revision: 7 }
+  const detail = { detailKey: key, revision: 7, sheet: { name: 'Plan', width: 100, height: 100 },
+    markups: [{ shape: 'line', x1: 0, y1: 0, x2: 1, y2: 1 }] }
+  const preview = { choice: { key, project: 'Hall', title: 'Plan', summary: 'Review access.', revision: 7 },
+    detail, audience: [{ name: 'Studio', invited: true }], confirmation: 'P'.repeat(43) }
+  expect(parseReviewPublicationResponse(preview, input)).toEqual(preview)
+  const combined = { ...detail, comparison: published }
+  expect(parseReviewDetail(combined, detail).comparison).toEqual(published)
+  expect(() => parseReviewPublicationResponse({ ...preview, detail: combined }, input)).toThrow(ReviewContextChanged)
 })
 
 test('unsupported records, duplicate targets, unbounded values and stale detail fail closed', () => {
