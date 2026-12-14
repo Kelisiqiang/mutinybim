@@ -70,6 +70,38 @@ test("omitting records retains the default local account database", async () => 
 });
 
 
+test("a failed session lookup closes a joined socket and stops queued messages", async () => {
+  app = createApp(config(root), { editor: false, withVerifiedSession: (_session, action) => action() });
+  const userId = randomUUID();
+  const modelId = randomUUID();
+  const token = randomUUID();
+  await app.db.createUser({ id: userId, email: "socket@example.test", displayName: "Socket fixture", passwordHash: null });
+  await app.db.createSession(createHash("sha256").update(token).digest("hex"), userId, new Date(Date.now() + 60_000), "password");
+  await app.db.createModel({ id: modelId, ownerId: userId, name: "Studio" });
+  await app.models.create(modelId, "blank");
+  await app.listen();
+  const address = app.server.address();
+  if (!address || typeof address === "string") throw new Error("Missing listener");
+  const socket = new WebSocket(`ws://127.0.0.1:${address.port}/sync`, { headers: { cookie: "mutinybim_session=" + token } });
+  try {
+    await new Promise<void>((resolve, reject) => { socket.once("open", resolve); socket.once("error", reject); });
+    const welcome = new Promise<void>((resolve) => socket.on("message", (data) => {
+      if (data.toString().includes('"type":"welcome"')) resolve();
+    }));
+    socket.send(JSON.stringify({ type: "hello", lastRevision: -1, modelId, actor: { id: userId, name: "Fixture", kind: "human" } }));
+    await welcome;
+    const result = Promise.withResolvers<number | string>();
+    socket.once("close", (code) => result.resolve(code));
+    const lookup = jest.spyOn(app.db, "session")
+      .mockRejectedValueOnce(new Error("Records unavailable"))
+      .mockImplementationOnce(async () => { result.resolve("processed next message"); return null; });
+    socket.send(JSON.stringify({ type: "heartbeat" }));
+    socket.send(JSON.stringify({ type: "heartbeat" }));
+    expect(await result.promise).toBe(1011);
+    expect(lookup).toHaveBeenCalledTimes(1);
+  } finally { socket.terminate(); }
+});
+
 test("verified native session context stays with each HTTP operation and socket message", async () => {
   const scope = new AsyncLocalStorage<VerifiedWebSession | null>();
   const observed: { model: string; user: string | null }[] = [];
@@ -147,8 +179,13 @@ test("verified native session context stays with each HTTP operation and socket 
     expect(found?.user.id).toBe(users[1]!.id);
     return found;
   });
-  await fetch(base + "/mcp", { method: "POST", headers: { cookie: users[0]!.cookie, authorization: "Bearer " + token,
+  const nativeReads = jest.spyOn(app.db, "session");
+  const nativeReviews = jest.spyOn(app.db, "assistantApprovalsOf");
+  const mixed = await fetch(base + "/mcp", { method: "POST", headers: { cookie: users[0]!.cookie, authorization: "Bearer " + token,
     "content-type": "application/json", accept: "application/json, text/event-stream" }, body: "{}" });
+  expect(mixed.status).toBe(400); // The token was accepted, but {} is not a session initializer.
+  expect(nativeReads).not.toHaveBeenCalled();
+  expect(nativeReviews).not.toHaveBeenCalled();
   expect(verifiedAssistant).toHaveBeenCalledTimes(1);
   const first = users[0]!;
   const socket = new WebSocket(base.replace("http", "ws") + "/sync", { headers: { cookie: first.cookie } });

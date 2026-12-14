@@ -883,10 +883,7 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
     }
 
     // The tool server and its sign-in addresses take requests from assistants (other origins, bearer tokens, no cookies).
-    const assistantHandled = options.withVerifiedSession
-      ? await options.withVerifiedSession(null, () => assistantTools.handle(req, res, url))
-      : await assistantTools.handle(req, res, url);
-    if (assistantHandled) return;
+    if (!options.withVerifiedSession && await assistantTools.handle(req, res, url)) return;
 
     if (method === "POST" && !sameOrigin(req)) throw new Refusal(403, "That form came from another site, so it was not accepted. Reload this app and try again.");
 
@@ -1996,6 +1993,9 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
 
   async function requestWithSession(req: IncomingMessage, res: ServerResponse): Promise<void> {
     if (!options.withVerifiedSession) return handle(req, res);
+    // Let the assistant router claim its own requests before touching any browser account.
+    const url = new URL(req.url ?? "/", config.origin);
+    if (await options.withVerifiedSession(null, () => assistantTools.handle(req, res, url))) return;
     const token = sessionToken(req);
     const session = token ? await db.session(digest(token)) : null;
     return options.withVerifiedSession(session ? { id: session.id, userId: session.user.id } : null, () => handle(req, res));
@@ -2396,6 +2396,7 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
     );
     const left = Promise.withResolvers<void>();
     track(left.promise);
+    let sessionFailed = false;
     let queue: Promise<void> = Promise.resolve();
     socket.on("message", (data) => {
       const raw = data.toString();
@@ -2403,8 +2404,18 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
         if (!options.withVerifiedSession) return attachment.receive(raw);
         let verified: VerifiedWebSession | null = null;
         if (auth.kind === "session") {
-          const session = await db.session(auth.tokenHash);
+          // A failed lookup must end the subscription as well as reject this message.
+          if (sessionFailed) return;
+          let session;
+          try { session = await db.session(auth.tokenHash); }
+          catch (err) {
+            sessionFailed = true;
+            socket.close(1011, "Could not verify this session.");
+            console.error("[mutinybim-web] socket session lookup failed", { code: errorCode(err) });
+            return;
+          }
           if (!session || session.id !== auth.sessionId || session.user.id !== person.id) {
+            sessionFailed = true;
             socket.close(4401, "This session was signed out.");
             return;
           }

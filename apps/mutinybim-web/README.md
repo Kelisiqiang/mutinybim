@@ -516,12 +516,15 @@ contract; this option does not provide shared model authority by itself.
 
 A host that needs the verified native session during backend calls can opt into
 `withVerifiedSession(session, action)`. The app looks up the existing cookie in
-its records store before each HTTP request, and rechecks the exact bound native
+its records store for browser requests, and rechecks the exact bound native
 session before each socket message. The callback receives only its persisted
 session ID and account ID, or `null` for anonymous, agent-key or assistant access;
 it receives no bearer or cookie. Run `action` inside the host's explicit verified
 context and independently check its authorization. Cleanup does not require a
-live session. Omitting the callback keeps existing request and socket behavior.
+live session. Assistant requests run without consulting the browser account.
+If the records store cannot verify a native socket session, the app closes the
+connection and discards queued messages. Omitting the callback keeps existing
+request and socket behavior.
 
 An embedded host can pass a `storage` factory to `createApp`. It receives
 `{ config, db }` and returns one complete `WebStorage` bundle: `models`,
