@@ -18,6 +18,8 @@ import {
   LINE_PATTERNS,
   LINE_WEIGHTS_2D,
   ONE_LINE_TEXT_MM,
+  QUESTION_ANSWER_KIND,
+  QUESTION_REPLY_KIND,
   TAG_FIELDS,
   allUnderlays,
   asElementId,
@@ -245,7 +247,7 @@ import { drafting, type DetailViewSpec } from "./kit-drafting";
 import { onCompleteWorking, onUneditedInput, onWorking, onWorkingWithTouched, sliceOf } from "./working";
 import { clarificationEvidenceReview, type ClarificationEvidenceReview, type ClarificationEvidenceReviewSpec } from "./clarification-evidence";
 import { openingReviewSchedule, planOpeningReview, type OpeningReviewSchedule, type OpeningReviewSpec } from "./opening-review";
-import { sliceAsModel } from "./slice";
+import { ScriptReadError, sliceAsModel, sliceHoldsAll } from "./slice";
 import { underlayControlReview, type UnderlayControlReview, type UnderlayControlReviewSpec } from "./underlay-controls";
 
 /**
@@ -3225,6 +3227,11 @@ export const documents = {
   },
   /** Preview a native thread reply. A portable response never answers or closes the question. */
   attachQuestionExchangeResponse(ctx: ScriptContext, exchange: QuestionExchangeReplyInput): "queued" | "duplicate" {
+    // Answers and replies share the sequence that assigns a native thread record its ID.
+    const slice = sliceOf(ctx);
+    if (!slice || !sliceHoldsAll(slice, QUESTION_ANSWER_KIND) || !sliceHoldsAll(slice, QUESTION_REPLY_KIND)) {
+      throw new ScriptReadError('Add "question_answer" and "question_reply" to reads.kinds so the preview can number the reply and detect duplicates.');
+    }
     const checked = onWorking(ctx, "documents.attachQuestionExchangeResponse", (model) => reviewQuestionExchangeReply(model, exchange));
     if (checked.status === "duplicate") return "duplicate";
     ctx.edit({ type: "reply_question", questionId: exchange.packet.question.id, text: checked.text, exchange });

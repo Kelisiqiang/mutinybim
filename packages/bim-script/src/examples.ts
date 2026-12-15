@@ -112,17 +112,17 @@ const ABOUT: readonly Omit<KitExample, "source">[] = [
   },
   {
     name: "campus-discipline-handoff",
-    title: "Campus disciplines",
+    title: "Campus discipline handoff",
     builds: "Read-only studio and data hall handoff. Separates exact native scopes, missing zone evidence and routes outside a building footprint.",
     fixture: "showcase",
-    topics: ["campus", "scope", "zones", "handoff"],
+    topics: ["campus disciplines", "campus", "scope", "zones", "handoff"],
   },
   {
     name: "campus-footprint-handoff",
-    title: "Campus footprints",
+    title: "Campus footprint handoff",
     builds: "Reads the Showcase studio and data hall footprints, ready for a separate scaffold with building-scoped levels.",
     fixture: "showcase",
-    topics: ["campus", "footprint", "building identity", "handoff"],
+    topics: ["campus footprints", "campus", "footprint", "building identity", "handoff"],
   },
   {
     name: "data-hall-route-review",
@@ -132,9 +132,9 @@ const ABOUT: readonly Omit<KitExample, "source">[] = [
   },
   {
     name: "phase-readiness",
-    title: "Phase readiness and exact handoff",
+    title: "Phase readiness",
     builds: "Shows a shared basis with two reviewers, a matching receipt for one consultant, and a pending handoff for another.",
-    topics: ["phase readiness", "prerequisite", "handoff", "blocked", "freeze"],
+    topics: ["phase readiness and exact handoff", "phase readiness", "prerequisite", "handoff", "blocked", "freeze"],
   },
   {
     name: "deliverable-matrix",
@@ -295,15 +295,15 @@ const ABOUT: readonly Omit<KitExample, "source">[] = [
   },
   {
     name: "native-equipment-interface",
-    title: "Equipment mounts and joins",
+    title: "Native equipment interface",
     builds: "Places mounted equipment on two synthetic levels. Compares the same facing ports before and after a native join, reports a different opening as incompatible, and leaves a missing route unresolved.",
-    topics: ["subsystem", "native equipment", "connector", "mount", "pose", "reciprocal link"],
+    topics: ["equipment mounts and joins", "subsystem", "native equipment", "connector", "mount", "pose", "reciprocal link"],
   },
   {
     name: "native-subsystem-layout",
-    title: "Native subsystem routes",
+    title: "Native subsystem layout",
     builds: "Places two synthetic assemblies on different levels. The greenhouse has hydronic and gutter routes, a screen and climate connector reference, and an unresolved fertigation route. A separate mechanical room uses the same contract for supply air.",
-    topics: ["subsystem", "native equipment", "connector", "service zone", "reference", "route evidence"],
+    topics: ["native subsystem routes", "subsystem", "native equipment", "connector", "service zone", "reference", "route evidence"],
   },
   {
     name: "sheet-table-graphics",

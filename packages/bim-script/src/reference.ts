@@ -1844,7 +1844,7 @@ export type SubsystemTolerance = { toleranceMm: number; toleranceDeg: number };
 export type SubsystemPort = { elementId: string; port: string };
 export type SubsystemInterface = { id: string; from: SubsystemPort; to: SubsystemPort; service: string } & SubsystemTolerance & (
   | { kind: "attachment"; connectorDomain: string }
-  | { kind: "route"; domain: "duct" | "pipe" | "conduit"; systemId: string; path?: { elementId: string; enter: string; exit: string }[] }
+  | { kind: "route"; domain: "duct" | "pipe" | "conduit" | "profile"; systemId: string; path?: { elementId: string; enter: string; exit: string }[] }
 );
 export interface NativeSubsystemRecipe {
   id: string;

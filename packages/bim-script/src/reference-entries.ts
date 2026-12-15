@@ -1145,7 +1145,7 @@ export default defineScript({
     summary: "Read named architecture, structure, equipment, zone and route plan anchors by native building footprint and level. Keeps outside or incomplete scope explicit. A matched thermal zone is not a simulation input.",
     signature: "readCampusDisciplineHandoff(ctx: ScriptContext, input: CampusDisciplineHandoff): CampusDisciplineHandoffResult",
     example: KIT_EXAMPLE_SOURCES["campus-discipline-handoff"] ?? "",
-    topics: ["campus", "building identity", "zone handoff", "systems"],
+    topics: ["campus", "building identity", "zone handoff", "systems", "thermal basis"],
   },
   {
     name: "building.floorRoomCoverage",
@@ -2792,9 +2792,9 @@ export default defineScript({
   },
   {
     name: "documents.attachQuestionExchangeResponse",
-    summary: "Preview an ordinary native question-thread reply from exact packet and response JSON. The approved packet digest must be supplied separately. Repeating an attached response adds no reply, and no response closes the question.",
+    summary: "Preview a native thread reply from the packet, response and separately retained packet digest. Read all question_answer and question_reply records to number the reply and detect duplicates. Attaching a response leaves the question status unchanged.",
     signature: "attachQuestionExchangeResponse(ctx: ScriptContext, exchange: QuestionExchangeReplyInput): \"queued\" | \"duplicate\"",
-    example: layout(`    ctx.report("Attach reply", "Read the original question, its subject kind and question_reply. Supply the original reviewed packet hash with both received JSON envelopes, then review the native reply preview before applying.");`, '{ kinds: ["question", "beam", "question_reply"] }'),
+    example: layout(`    ctx.report("Attach reply", "Read the original question, its subject and all answers and replies. Supply the original reviewed packet hash with both received JSON envelopes, then review the native reply preview before applying.");`, '{ kinds: ["question", "beam", "question_answer", "question_reply"] }'),
     topics: ["question", "coordination", "thread reply", "exact evidence"],
   },
   {

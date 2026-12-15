@@ -18,13 +18,15 @@ function save(model: ModelState, command: Command): ModelState {
   return result.model;
 }
 
-function preview(model: ModelState, run: (ctx: ScriptContext) => void) {
-  const script = defineScript({ kind: "layout", reads: { levels: true, kinds: ["question", "wall", "question_reply"] }, parameters: {}, run });
+function preview(model: ModelState, run: (ctx: ScriptContext) => void, threadKinds = ["question_answer", "question_reply"]) {
+  // Leave q-other out so complete thread reads can succeed on a partial model.
+  const reads = { levels: true, ids: ["q-wall"], kinds: ["wall", ...threadKinds] };
+  const script = defineScript({ kind: "layout", reads, parameters: {}, run });
   const features = [...new Set([...Object.values(PROTOCOL_FEATURES), ...serverProtocol().features])];
   return runScript(script, { values: {}, slice: sliceModel(model, script.manifest.reads, [], features), scriptHash: "sha256:native-question-exchange" });
 }
 
-it("replays exact selected native and PDF evidence into the original thread once without authenticating a claimed name", async () => {
+function savedQuestion() {
   const pdf: DocumentEvidenceAnchor = {
     assetRef: "internal-DoNotPublish.pdf", digest: payloadDigest(new TextEncoder().encode("synthetic-original-pdf-bytes")),
     reading: "direct", locator: { kind: "pdf_page", page: 2 },
@@ -37,15 +39,24 @@ it("replays exact selected native and PDF evidence into the original thread once
     { type: "set_record_notes", recordId: "q-wall", privateNote: { partyId: "local-firm", text: "PRIVATE PRICE 5311" } },
     { type: "attach_record_evidence", recordId: "q-wall", evidence: pdf },
   ] satisfies Command[]).reduce(save, empty);
+  return { saved, pdf };
+}
+
+async function preparePacket(saved: ModelState) {
   const packetPreview = await preview(saved, (ctx) => {
     ctx.report("Issue", documents.prepareQuestionExchange(ctx, {
       questionId: "q-wall", subjectId: "wall", pdfIndex: 0, publicTitle: "Wall sleeve", publicQuestion: "Confirm the sleeve position.",
       owner: "Structure", discipline: "structure",
     }));
-  });
+  }, []);
   if (packetPreview.kind !== "edits") throw new Error("Missing packet output.");
   expect(packetPreview.batches).toEqual([]);
-  const packet = packetPreview.report?.[0]?.value as QuestionExchangePacket;
+  return packetPreview.report?.[0]?.value as QuestionExchangePacket;
+}
+
+it("replays exact selected native and PDF evidence into the original thread once without authenticating a claimed name", async () => {
+  const { saved, pdf } = savedQuestion();
+  const packet = await preparePacket(saved);
   expect(packet).toMatchObject({ question: { id: "q-wall", modelId: saved.modelId }, subject: { id: "wall" }, pdf: { page: 2, sourceDigest: pdf.digest } });
   expect(JSON.stringify(packet)).not.toMatch(/PRIVATE|DoNotPublish|local-firm/);
   const response = documents.prepareQuestionExchangeResponse(packet, "Remote Reviewer", "Please relocate the sleeve 40 mm.");
@@ -82,4 +93,33 @@ it("replays exact selected native and PDF evidence into the original thread once
   expect(commit(saved, { ...command, questionId: "q-other" }).ok).toBe(false);
   expect(commit(saved, { ...command, exchange: { ...exchange, expectedPacketDigest: pdf.digest } }).ok).toBe(false);
   expect(commit(saved, { ...command, exchange: { ...exchange, response: { ...response, message: "TAMPERED" } } }).ok).toBe(false);
+});
+
+it("counts a saved answer when previewing the next reply and refuses incomplete thread reads", async () => {
+  const { saved } = savedQuestion();
+  const answered = save(saved, { type: "answer_question", questionId: "q-wall", answer: "Use the marked location." });
+  const packet = await preparePacket(answered);
+  const response = documents.prepareQuestionExchangeResponse(packet, "Remote Reviewer", "Location confirmed.");
+  const exchange = { packet, response, expectedPacketDigest: packet.digest };
+  const attach = (ctx: ScriptContext) => ctx.report("Status", documents.attachQuestionExchangeResponse(ctx, exchange));
+  const attachAndRead = (ctx: ScriptContext) => {
+    attach(ctx);
+    ctx.report("Replies", ctx.model.ofKind("question_reply").map((reply) => reply.id));
+  };
+
+  await expect(preview(answered, attach, ["question_reply"])).rejects.toThrow(/question_answer/);
+  const planned = await preview(answered, attachAndRead);
+  if (planned.kind !== "edits" || !planned.batches[0]) throw new Error("Missing planned reply.");
+  expect(planned.report?.[0]?.value).toBe("queued");
+  expect(planned.report?.[1]?.value).toEqual(["q-wall.reply.2"]);
+  const applied = save(answered, planned.batches[0]);
+  expect(questionRepliesIn(applied.elements).map((reply) => reply.id)).toEqual(planned.report?.[1]?.value);
+  expect(questionAt(applied.elements, "q-wall")?.status).toBe("answered");
+
+  await expect(preview(applied, attach, ["question_answer"])).rejects.toThrow(/question_reply/);
+  const replay = await preview(applied, attachAndRead);
+  if (replay.kind !== "edits") throw new Error("Missing duplicate result.");
+  expect(replay.batches).toEqual([]);
+  expect(replay.report?.[0]?.value).toBe("duplicate");
+  expect(replay.report?.[1]?.value).toEqual(["q-wall.reply.2"]);
 });

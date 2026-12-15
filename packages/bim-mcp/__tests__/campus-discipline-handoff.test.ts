@@ -1,6 +1,7 @@
 /** @jest-environment node */
 import { resolve } from "node:path";
 import { createShowcaseDemoModel } from "@permitzip/bim-first-party/seed";
+import { asRevision, executeCommand, withUpgradePolicy, type Command, type ModelState } from "@permitzip/bim-kernel";
 import { KIT_EXAMPLE_SOURCES, type CampusDisciplineHandoffResult } from "@permitzip/bim-script";
 import { runScriptThroughCoreTools, type CoreToolRun } from "../src/examples";
 
@@ -43,4 +44,41 @@ test("scopes the real Showcase studio zone and hall routes without converting th
   expect(report(await run(stale))).toMatchObject({ state: "not_checked", reason: expect.stringMatching(/saved campus changed/) });
   const hidden = example.replace('"rtu-1", "zone-thermal-rtu1", "sys-sa"', '"rtu-1", "sys-sa"');
   expect(report(await run(hidden))).toMatchObject({ state: "reviewed", buildings: [{}, { thermalBasis: "not_established", zones: [{ state: "unread" }] }] });
+}, 120_000);
+
+test("only a placed serving unit and a checked thermal zone establish a thermal basis", async () => {
+  const model = createShowcaseDemoModel("synthetic-campus-serving-unit");
+  const rtu = model.elements["rtu-1"];
+  if (rtu?.kind !== "part") throw new Error("Missing Studio RTU");
+  const apply = (saved: ModelState, command: Command): ModelState => {
+    const result = withUpgradePolicy(() => true, () => executeCommand(saved, command));
+    if (!result.ok) throw new Error(result.error.message);
+    return { ...result.model, revision: asRevision(saved.revision + 1) };
+  };
+  const partId = "candidate-rtu", zoneId = "zone-thermal-rtu1";
+  const source = example.replaceAll('"rtu-1"', '"candidate-rtu"');
+  const review = async (saved: ModelState) => {
+    const run = await runScriptThroughCoreTools(saved, source, { repoRoot, apply: true, acceptReports: true });
+    expect(run.applied).toBeNull();
+    const result = report(run);
+    if (result.state !== "reviewed") throw new Error(result.reason);
+    return result.buildings.find((b) => b.buildingId === "studio");
+  };
+
+  // The Studio covers the origin, the placeholder position of every planned part.
+  const planned = apply(model, { type: "plan_part", partId, typeId: rtu.typeId, levelHint: "L2", values: rtu.values });
+  const assigned = apply(planned, { type: "edit_zone", zoneId, servedBy: partId });
+  expect(await review(assigned)).toMatchObject({
+    equipment: [{ id: partId, state: "unsupported" }], zones: [{ id: zoneId, state: "dependency_not_checked" }],
+    thermalBasis: "not_established",
+  });
+  const placed = apply(assigned, { type: "place_planned_part", partId, levelId: "L2", position: { x: 0, y: 0 } });
+  expect(await review(placed)).toMatchObject({
+    equipment: [{ id: partId, state: "in_scope" }], zones: [{ id: zoneId, state: "in_scope", servingEquipmentId: partId }],
+    thermalBasis: "named_zone_relationships",
+  });
+  const lighting = apply(placed, { type: "edit_zone", zoneId, purpose: "lighting_control" });
+  expect(await review(lighting)).toMatchObject({
+    zones: [{ id: zoneId, state: "in_scope", servingEquipmentId: partId }], thermalBasis: "not_established",
+  });
 }, 120_000);

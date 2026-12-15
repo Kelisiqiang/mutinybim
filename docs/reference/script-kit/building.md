@@ -251,7 +251,7 @@ Read named architecture, structure, equipment, zone and route plan anchors by na
 readCampusDisciplineHandoff(ctx: ScriptContext, input: CampusDisciplineHandoff): CampusDisciplineHandoffResult
 ```
 
-Topics: campus, building identity, zone handoff, systems
+Topics: campus, building identity, zone handoff, systems, thermal basis
 
 <details><summary>Example script</summary>
 

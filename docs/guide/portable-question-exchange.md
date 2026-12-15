@@ -13,10 +13,13 @@ kit does not send anything, include a document file or grant source access.
 2. The recipient uses `documents.prepareQuestionExchangeResponse` with the
    exact received JSON, their display name, and a public reply. They do not
    need the original model. The display name is a claim, not a signature.
-3. Back in the saved origin model, read the question, its subject kind, and
-   `question_reply`. Pass the packet, response, and independently retained
-   `expectedPacketDigest` to `documents.attachQuestionExchangeResponse`.
-   Review the resulting ordinary thread reply before applying.
+3. Back in the original model, read the question and its subject. Include
+   both `question_answer` and `question_reply` in `reads.kinds`. For a wall,
+   use `reads: { kinds: ["question", "wall", "question_answer", "question_reply"] }`.
+   The preview counts answers and replies together to assign the next reply
+   ID and checks existing replies for duplicates. Pass the packet, response,
+   and independently retained `expectedPacketDigest` to
+   `documents.attachQuestionExchangeResponse`. Review the reply before applying.
 
 The native command rechecks the packet, response, question version, subject
 version and PDF digest with its exact page and locator at apply. An edit

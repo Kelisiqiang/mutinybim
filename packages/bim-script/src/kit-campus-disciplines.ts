@@ -1,4 +1,4 @@
-import { type BimElement, type Level, type Vec2 } from "@permitzip/bim-kernel";
+import { isPlaced, zoneSpaceIds, type BimElement, type Level, type Vec2 } from "@permitzip/bim-kernel";
 import { measureIn } from "@permitzip/bim-units";
 import type { ScriptContext } from "./context";
 import { readCampusFootprints, type CampusFootprintReview } from "./kit-campus";
@@ -26,7 +26,7 @@ const idLists = (b: Selection) => [b.spaceIds, b.structureIds, b.equipmentIds, b
 
 function pointsOf(record: BimElement, category: "space" | "part" | "structure" | "route"): readonly Vec2[] | undefined {
   if (category === "space") return record.kind === "space" && record.bounds.kind === "outline" ? record.bounds.outline : undefined;
-  if (category === "part") return record.kind === "part" ? [record.position] : undefined;
+  if (category === "part") return record.kind === "part" && isPlaced(record) ? [record.position] : undefined;
   if (category === "route") {
     if (record.kind === "run_segment") return record.flex ? undefined : [record.start, record.end];
     if (record.kind === "run_fitting") return record.ports.length > 0 ? [record.position, ...record.ports.map(({ position }) => position)] : undefined;
@@ -81,14 +81,16 @@ export function readCampusDisciplineHandoff(ctx: ScriptContext, input: CampusDis
     const equipment = [...b.equipmentIds].sort().map((id) => check(id, "part"));
     const zoneSpaces = new Set(spaces.filter(pass).map(({ id }) => id));
     const zoneEquipment = new Set(equipment.filter(pass).map(({ id }) => id));
+    let hasThermalZone = false;
     const zones: CampusZoneCheck[] = [...b.zoneIds].sort().map((id) => {
       const z = ctx.model.find(id);
       if (!z) return { id, state: "unread" };
       if (z.kind !== "zone" || (z.bounds && z.bounds.kind !== "spaces")) return { id, state: "unsupported" };
-      const members = z.bounds?.spaceIds ?? z.spaceIds;
+      const members = zoneSpaceIds(z);
       if (!members.length || !members.every((member) => zoneSpaces.has(member)) || !z.servedBy || !zoneEquipment.has(z.servedBy)) {
         return { id, state: "dependency_not_checked" };
       }
+      if (z.purpose === "thermal") hasThermalZone = true;
       return { id, state: "in_scope", spaceIds: [...members].sort(), servingEquipmentId: z.servedBy };
     });
     const systems = [...b.systems].sort((a, b) => a.systemId < b.systemId ? -1 : 1).map(({ systemId, memberIds }) => {
@@ -100,7 +102,7 @@ export function readCampusDisciplineHandoff(ctx: ScriptContext, input: CampusDis
     });
     buildings.push({ buildingId: scope.buildingId, buildingType: scope.buildingType, footprintId: scope.slabId,
       levels: [...levels.values()].sort((a, b) => a.id < b.id ? -1 : 1).map(({ id }) => ({ id, storeyKey: `${scope.buildingId}:${id}` })),
-      spaces, structure, equipment, zones, systems, thermalBasis: zones.some(pass) ? "named_zone_relationships" as const : "not_established" as const });
+      spaces, structure, equipment, zones, systems, thermalBasis: hasThermalZone ? "named_zone_relationships" as const : "not_established" as const });
   }
   return { state: "reviewed" as const, source, scope: "selected_native_plan_anchors" as const, buildings };
 }

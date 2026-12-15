@@ -1,8 +1,8 @@
-import { type Slab, type Vec2 } from "@permitzip/bim-kernel";
+import { round, type Slab, type Vec2 } from "@permitzip/bim-kernel";
 import { measure, measureIn, type Measure } from "@permitzip/bim-units";
 import type { ScriptContext } from "./context";
 import type { PlanPoint } from "./kit-building";
-import { onWorkingWithTouched, sliceOf } from "./working";
+import { onUneditedInput, sliceOf } from "./working";
 
 interface Identity { readonly buildingId: string; readonly buildingType: string }
 interface SavedCampusPin { readonly modelId: string; readonly revision: number }
@@ -25,7 +25,7 @@ export type CampusScaffoldResult = ReturnType<typeof scaffoldCampus>;
 interface Box { readonly min: Vec2; readonly max: Vec2 }
 const refuse = (reason: string, ids: readonly string[] = []) => ({ state: "refused" as const, reason, ids });
 const safe = (value: number) => Number.isFinite(value) && Math.abs(value) <= 1_000_000;
-const mm = (value: Measure) => value.kind === "length" ? Math.round(measureIn(value, "mm")) : NaN;
+const mm = (value: Measure) => value.kind === "length" ? round(measureIn(value, "mm")) : NaN;
 const point = (p: Vec2): PlanPoint => ({ x: measure("length", p.x, "mm"), y: measure("length", p.y, "mm") });
 const same = (a: Vec2, b: Vec2) => a.x === b.x && a.y === b.y;
 const sameBox = (a: Box, b: Box) => same(a.min, b.min) && same(a.max, b.max);
@@ -43,7 +43,7 @@ function boundsOf(points: readonly Vec2[]): Box | null {
 
 function footprint(slab: Slab) {
   const p = slab.placement;
-  if (p?.kind !== "area" || p.slope || p.offsetMm !== 0 || p.holes?.length || p.outline.length !== 4 || p.outline.length !== slab.outline.length) return null;
+  if (p?.kind !== "area" || p.slope || p.offsetMm !== 0 || p.vertical !== "top" || p.holes?.length || p.outline.length !== 4 || p.outline.length !== slab.outline.length) return null;
   const bounds = boundsOf(p.outline);
   if (!bounds || !outline(bounds).every((corner) => p.outline.some((p) => same(p, corner)) && slab.outline.some((p) => same(p, corner))) ||
     p.outline.some((a, i) => { const b = p.outline[(i + 1) % 4]!; return (a.x === b.x) === (a.y === b.y); })) return null;
@@ -65,14 +65,14 @@ export function readCampusFootprints(ctx: ScriptContext, input: CampusFootprintR
   const slice = sliceOf(ctx);
   const ordered = names(input.sources);
   if (!slice || !ordered || new Set(ordered.map(({ slabId }) => slabId)).size !== ordered.length) return refuse("Name two to six synthetic buildings and distinct footprint slabs.");
-  return onWorkingWithTouched(ctx, "building.readCampusFootprints", (model, touched) => {
+  return onUneditedInput(ctx, "building.readCampusFootprints", (model) => {
     const datum = ctx.model.find(input.datumLevelId);
-    if (touched.length || !datum || datum.kind !== "level" || !safe(datum.elevationMm)) return refuse("Read the saved campus datum without script edits.");
+    if (!model || !datum || datum.kind !== "level" || !safe(datum.elevationMm)) return refuse("Read the saved campus datum without script edits.");
     const rows = [];
     for (const { buildingId, buildingType, slabId } of ordered) {
       const slab = ctx.model.find(slabId);
       const found = slab?.kind === "slab" ? footprint(slab) : null;
-      if (!slab || slab.kind !== "slab" || !found || !safe(slab.thickness) || slab.thickness <= 0) return refuse("The named footprint is not a flat rectangular native slab without openings.", [slabId]);
+      if (!slab || slab.kind !== "slab" || !found || !safe(slab.thickness) || slab.thickness <= 0) return refuse("Select a flat rectangular native slab without openings, aligned at its top to the datum.", [slabId]);
       const level = ctx.model.find(found.levelId);
       if (level?.kind !== "level" || level.elevationMm !== datum.elevationMm) return refuse("Each footprint needs an exact native level at the selected campus datum.", [slabId, found.levelId]);
       rows.push({ buildingId, buildingType: buildingType.trim(), slabId, nativeLevelId: level.id, buildingStoreyKey: `${buildingId}:${level.id}`,
@@ -89,11 +89,11 @@ export function scaffoldCampus(ctx: ScriptContext, input: CampusScaffold) {
   const slice = sliceOf(ctx);
   const ordered = names(input.footprints);
   if (!slice || !ordered || !slice.reads.levels || !slice.reads.kinds?.includes("slab")) return refuse("Read the target levels and slabs, and supply two to six distinct synthetic footprints.");
-  return onWorkingWithTouched(ctx, "building.scaffoldCampus", (model, touched) => {
-    const snapshot = { modelId: model.modelId, revision: model.revision };
-    if (touched.length || (input.stage && (input.stage.modelId !== snapshot.modelId || input.stage.revision !== snapshot.revision))) {
+  return onUneditedInput(ctx, "building.scaffoldCampus", (model) => {
+    if (!model || (input.stage && (input.stage.modelId !== model.modelId || input.stage.revision !== model.revision))) {
       return refuse("The saved target changed or this script has edits already. Review the scaffold again.");
     }
+    const snapshot = { modelId: model.modelId, revision: model.revision };
     const datum = ctx.model.find(input.datumLevelId);
     if (datum?.kind !== "level" || !safe(datum.elevationMm)) return refuse("Select an exact native datum already in the target model.");
     const rows = ordered.map(({ buildingId, buildingType, bounds, thickness }) => ({ buildingId, buildingType: buildingType.trim(),

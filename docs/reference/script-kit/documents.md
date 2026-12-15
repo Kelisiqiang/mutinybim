@@ -117,7 +117,7 @@ Every example below is a complete script that passes the kit's checks; the kit's
 - [`documents.attachEvidence`](#documentsattachevidence): Attach or remove a digest-pinned `DocumentEvidenceAnchor` (PDF page/crop, image region, or Excel cell range) on any governed record kind.
 - [`documents.prepareQuestionExchange`](#documentspreparequestionexchange): Prepare portable public JSON from an exact saved question, one subject and one pinned PDF page.
 - [`documents.prepareQuestionExchangeResponse`](#documentspreparequestionexchangeresponse): Prepare a portable response to an exact packet.
-- [`documents.attachQuestionExchangeResponse`](#documentsattachquestionexchangeresponse): Preview an ordinary native question-thread reply from exact packet and response JSON.
+- [`documents.attachQuestionExchangeResponse`](#documentsattachquestionexchangeresponse): Preview a native thread reply from the packet, response and separately retained packet digest.
 - [`documents.recordIssuedArtifact`](#documentsrecordissuedartifact): Record a PE-sealed issued deliverable (`drawing_set`, `calculation`, or `engineering_report`) with an algorithm-agile content digest and automatic incremental `Reliance` snapshot.
 - [`documents.recordOpeningReview`](#documentsrecordopeningreview): Stages a proposed or accepted Storybook review of an existing opening.
 - [`documents.reviewedOpenings`](#documentsreviewedopenings): Reads the accepted opening schedule from the saved input slice.
@@ -3853,7 +3853,7 @@ export default defineScript({
 
 ## documents.attachQuestionExchangeResponse
 
-Preview an ordinary native question-thread reply from exact packet and response JSON. The approved packet digest must be supplied separately. Repeating an attached response adds no reply, and no response closes the question.
+Preview a native thread reply from the packet, response and separately retained packet digest. Read all question_answer and question_reply records to number the reply and detect duplicates. Attaching a response leaves the question status unchanged.
 
 ```ts
 attachQuestionExchangeResponse(ctx: ScriptContext, exchange: QuestionExchangeReplyInput): "queued" | "duplicate"
@@ -3867,10 +3867,10 @@ Topics: question, coordination, thread reply, exact evidence
 import { defineScript, units, routes, parts, building, equipment, documents, markups, drafting, checks, electrical, plumbing, mechanical, civil, rendering, branches } from "@permitzip/bim-script";
 export default defineScript({
   kind: "layout",
-  reads: { kinds: ["question", "beam", "question_reply"] },
+  reads: { kinds: ["question", "beam", "question_answer", "question_reply"] },
   parameters: {},
   run(ctx) {
-    ctx.report("Attach reply", "Read the original question, its subject kind and question_reply. Supply the original reviewed packet hash with both received JSON envelopes, then review the native reply preview before applying.");
+    ctx.report("Attach reply", "Read the original question, its subject and all answers and replies. Supply the original reviewed packet hash with both received JSON envelopes, then review the native reply preview before applying.");
   },
 });
 ```

@@ -1034,7 +1034,7 @@ export default defineScript({
 });
 ```
 
-## Campus disciplines
+## Campus discipline handoff
 
 Read-only studio and data hall handoff. Separates exact native scopes, missing zone evidence and routes outside a building footprint.
 
@@ -1067,7 +1067,7 @@ export default defineScript({
 });
 ```
 
-## Campus footprints
+## Campus footprint handoff
 
 Reads the Showcase studio and data hall footprints, ready for a separate scaffold with building-scoped levels.
 
@@ -1151,7 +1151,7 @@ export default defineScript({
 });
 ```
 
-## Phase readiness and exact handoff
+## Phase readiness
 
 Shows a shared basis with two reviewers, a matching receipt for one consultant, and a pending handoff for another.
 
@@ -4049,7 +4049,7 @@ export default defineScript({
 });
 ```
 
-## Equipment mounts and joins
+## Native equipment interface
 
 Places mounted equipment on two synthetic levels. Compares the same facing ports before and after a native join, reports a different opening as incompatible, and leaves a missing route unresolved.
 
@@ -4128,7 +4128,7 @@ export default defineScript({
 });
 ```
 
-## Native subsystem routes
+## Native subsystem layout
 
 Places two synthetic assemblies on different levels. The greenhouse has hydronic and gutter routes, a screen and climate connector reference, and an unresolved fertigation route. A separate mechanical room uses the same contract for supply air.
 
