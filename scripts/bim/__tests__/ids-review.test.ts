@@ -24,6 +24,32 @@ it("checks a user-authored Name rule on the actual issued IFC and matches the ex
   expect(check(issueSyntheticIfc([]).bytes)).toMatchObject({ status: "fail", checked: 0, failed: 0, reason: "no-required-objects" });
 });
 
+it("refuses a conflicting IDS encoding even when the UTF-8 bytes and both pins match", () => {
+  const { bytes } = issueSyntheticIfc(["Entrée & Est"]);
+  const xml = ids.toString("utf8");
+  const declaration = '<?xml version="1.0" encoding="UTF-8"?>';
+  expect(xml.startsWith(declaration)).toBe(true);
+  for (const encoding of ["ISO-8859-1", "UTF-16"]) {
+    const conflicting = encode(xml.replace(declaration, `<?xml version="1.0" encoding="${encoding}"?>`));
+    expect(check(bytes, conflicting)).toMatchObject({
+      status: "not-checked", code: "unsupported-ids", pins: pinsOf(bytes, conflicting),
+    });
+  }
+});
+
+it("accepts UTF-8 IDS XML with an omitted declaration, omitted encoding or mixed-case encoding", () => {
+  const { bytes } = issueSyntheticIfc(["Entrée & Est"]);
+  const xml = ids.toString("utf8");
+  const declaration = '<?xml version="1.0" encoding="UTF-8"?>';
+  expect(xml.startsWith(declaration)).toBe(true);
+  for (const replacement of ["", '<?xml version="1.0"?>', '<?xml version="1.0" encoding="uTf-8"?>']) {
+    const supported = encode(xml.replace(declaration, replacement));
+    expect(check(bytes, supported)).toMatchObject({
+      status: "pass", checked: 1, passed: 1, rule: { expected: "Entrée & Est" }, pins: pinsOf(bytes, supported),
+    });
+  }
+});
+
 it("checks both recorded pins before interpreting either input", () => {
   const { bytes } = issueSyntheticIfc(["Entrée & Est"]);
   const pins = pinsOf(bytes, ids);
