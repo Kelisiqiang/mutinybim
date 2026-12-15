@@ -161,3 +161,16 @@ test.each([["FS", 4], ["SS", 1], ["FF", 3], ["SF", 0]])("checks the correct %s e
   expect(report.logic?.blockers).toEqual([]);
   expect(report.proposed.lanes[1]?.bands[0]?.dependencyDelayPeriods ?? 0).toBe(periods);
 });
+
+test("reports the final dependency dates when a delay cancels the anchor shift", () => {
+  const base = { ...snapshots([lane("weekly", "week", 0, [band("prep", -1, 0, "pre_implementation"), band("work", 0, 1)])]),
+    targetAnchor: "2025-12-25" };
+  const proposal = previewScheduleRebase(base).proposed.pin;
+  const afterLag = (days: number) => previewScheduleRebase({ ...base, logic: { proposal, dependencies: [
+    edge("gate", at("weekly", "prep"), at("weekly", "work"), "FS", "calendar_days", days),
+  ] } }).proposed.lanes[0]!.bands[1];
+  const original = { start: "2026-01-01", endExclusive: "2026-01-08" };
+  expect(afterLag(0)).toMatchObject({ before: original, after: original, dependencyDelayPeriods: 1, effect: "unchanged_implementation" });
+  expect(afterLag(7)).toMatchObject({ before: original, after: { start: "2026-01-08", endExclusive: "2026-01-15" },
+    dependencyDelayPeriods: 2, effect: "shifted_implementation" });
+});

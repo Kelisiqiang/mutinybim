@@ -223,8 +223,8 @@ function indexFor(elements: Elements, system?: string): TakeoffIndex {
 
 /** Look up one measured line for a named contributor without materializing
  * the reverse list for every takeoff line in the model. */
-export function takeoffContribution(elements: Elements, elementId: string, key: string) {
-  const index = indexFor(elements);
+export function takeoffContribution(elements: Elements, elementId: string, key: string, options: { readonly system?: string } = {}) {
+  const index = indexFor(elements, options.system);
   return contributionOf(index.lines, elementId)?.lines.find((line) => line.key === key);
 }
 

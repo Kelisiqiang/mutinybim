@@ -100,3 +100,16 @@ test("matching local keys from separate scopes never become a single item", () =
   expect(() => reviewProcurementScopeSet([a, a])).toThrow("one retained ledger");
   expect(() => reviewProcurementScopeSet([a, { ...other, rows: [] }])).toThrow("retained receipt");
 });
+
+test("reserves event IDs for their original item even across an omitted revision", () => {
+  const first = review(plan);
+  const second = { ...plan, revision: "02", priorReceiptId: first.receiptId };
+  const renamed = { ...plan.entries[0]!, itemKey: "other" };
+  expect(() => review({ ...second, entries: [renamed] }, first)).toThrow(/event ID/);
+  const omitted = review({ ...second, entries: [] }, first);
+  const third = { ...plan, revision: "03", priorReceiptId: omitted.receiptId };
+  expect(() => review({ ...third, entries: [renamed] }, omitted)).toThrow(/event ID/);
+  expect(review(third, omitted).rows[0]?.standing).toBe("restored");
+  const other = { ...renamed, plannedEvent: { ...renamed.plannedEvent, eventId: "other-event" } };
+  expect(review({ ...third, entries: [other] }, omitted).rows[0]?.standing).toBe("new");
+});

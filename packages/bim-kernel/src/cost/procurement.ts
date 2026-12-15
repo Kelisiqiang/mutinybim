@@ -62,12 +62,19 @@ export function reviewProcurementLedger(budget: PinnedCostReport, estimate: Pinn
   }
   const byBudget = new Map(comparison.lines.map((line) => [budgetKey(line.category, line.line), line]));
   const priorByItem = new Map(previous?.identity.map((entry) => [entry.itemKey, entry]) ?? []);
+  const priorEvents = new Map<string, string>();
+  for (const { eventId, itemKey } of previous?.identity ?? []) {
+    if (priorEvents.has(eventId)) throw new Error("The previous ledger has duplicate event IDs.");
+    priorEvents.set(eventId, itemKey);
+  }
   const seen = new Set<string>(), seenEstimate = new Set<string>(), seenEvents = new Set<string>();
   const identity: ProcurementIdentity[] = [];
   const rows = [...plan.entries].sort((a, b) => order(a.itemKey, b.itemKey)).map((entry) => {
     if (seen.has(entry.itemKey) || seenEstimate.has(entry.estimateLine) || seenEvents.has(entry.plannedEvent.eventId)) {
       throw new Error("Use distinct stable item keys, estimate rows and event IDs for procurement-only entries.");
     }
+    const owner = priorEvents.get(entry.plannedEvent.eventId);
+    if (owner !== undefined && owner !== entry.itemKey) throw new Error("An event ID must stay with its original procurement item.");
     seen.add(entry.itemKey);
     seenEstimate.add(entry.estimateLine);
     seenEvents.add(entry.plannedEvent.eventId);

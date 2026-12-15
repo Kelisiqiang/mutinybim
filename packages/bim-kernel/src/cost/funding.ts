@@ -21,6 +21,8 @@ const annotation = z.strictObject({
 });
 const fundingSchema = z.strictObject({
   format: z.literal("mutiny-funding-map/v1"), estimateDigest: digest,
+  // Use the same grouping as the source takeoff for every contributor in this map.
+  classificationSystem: label.optional(),
   model: z.strictObject({ id: label, revision: z.number().int().nonnegative() }), assignments: z.array(annotation).min(1).max(250),
 });
 export type FundingMap = z.input<typeof fundingSchema>;
@@ -80,6 +82,7 @@ export function reviewFundingScope(model: ModelState, estimatePin: PinnedCostRep
     assigned.set(row.sourceLine, row);
   }
   if (seenQuantity.size > 500) throw new Error("Review at most 500 exact native quantity contributors in one funding scope.");
+  const takeoffOptions = map.classificationSystem ? { system: map.classificationSystem } : {};
   const rows = [...estimate.lines].sort((a, b) => byText(a.sourceLine, b.sourceLine)).map((row) => {
     const source = { sourceLine: row.sourceLine, category: row.category, line: row.line, amount: row.amount };
     const assignment = assigned.get(row.sourceLine);
@@ -94,9 +97,9 @@ export function reviewFundingScope(model: ModelState, estimatePin: PinnedCostRep
     if (!row.objectIds?.length || [...row.objectIds].sort(byText).join("\u0000") !== ordered.join("\u0000")) {
       throw new Error(`The estimate and funding map give different native objects at ${row.sourceLine}.`);
     }
-    const type = takeoffContribution(model.elements, ordered[0]!, basis.key);
+    const type = takeoffContribution(model.elements, ordered[0]!, basis.key, takeoffOptions);
     const contributors = expected.map(({ id, version }) => {
-      const object = live(model, id), value = takeoffContribution(model.elements, id, basis.key)?.value;
+      const object = live(model, id), value = takeoffContribution(model.elements, id, basis.key, takeoffOptions)?.value;
       if (!object || object.version !== version || value === undefined) throw new Error(`The saved version or measured quantity for ${id} is not available in ${row.sourceLine}.`);
       return { id, version, value };
     });
@@ -132,6 +135,7 @@ export function reviewFundingScope(model: ModelState, estimatePin: PinnedCostRep
   } : null;
   const result = {
     format: "mutiny-funding-review/v1" as const, estimate: { id: estimate.id, revision: estimate.revision, digest: estimatePin.digest, scope: estimate.scope },
+    ...(map.classificationSystem ? { classificationSystem: map.classificationSystem } : {}),
     model: map.model, fundingMapDigest: input.digest, rows, declaredEstimateTotals, budgetComparison,
     counts: { unclassified: rows.filter((row) => row.mode === "unclassified").length, procurementOnly: rows.filter((row) => row.mode === "procurement").length,
       splitReview: rows.filter((row) => row.boundary?.status === "split_review").length },

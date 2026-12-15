@@ -3349,7 +3349,7 @@ Review planned-date candidates for explicitly mapped implementation activities. 
 reviewNativeStageDateRebase(ctx: ScriptContext, input: unknown): NativeStageDateRebaseReview
 ```
 
-Topics: stage dates, baseline, schedule, approval, dependencies
+Topics: stage dates, baseline, schedule, approval, dependencies, schedule dependency
 
 <details><summary>Example script</summary>
 

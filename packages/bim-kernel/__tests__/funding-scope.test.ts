@@ -1,6 +1,6 @@
 /** @jest-environment node */
 // SPDX-License-Identifier: Apache-2.0
-import { asRevision, canonicalJson, costReportDigest, DEFAULT_SETTINGS, fundingMapDigest, planCommit, reviewFundingScope, takeoffContribution, takeoffWithContributors,
+import { asRevision, canonicalJson, costReportDigest, DEFAULT_SETTINGS, fundingMapDigest, planCommit, reviewFundingScope, takeoffContribution, takeoffTotals, takeoffWithContributors,
   withUpgradePolicy, type CostReport, type FundingMap, type ModelState } from "../src";
 
 function fixture() {
@@ -53,6 +53,35 @@ test("pins exact quantity and estimate scopes with a boundary finding but no amo
   expect(changedReview.rows[0]?.boundary?.status).toBe("no_crossing_in_bounds");
   expect(changedReview.rows[0]?.amount).toEqual(reviewed.rows[0]?.amount);
   expect(changedReview.receiptId).not.toBe(reviewed.receiptId);
+});
+
+test("uses the pinned takeoff classification system for a wall with two codes", () => {
+  const { m, map, estimatePin } = fixture();
+  const primary = "firm:cost_codes", secondary = "firm:uniformat_ii";
+  const result = withUpgradePolicy(() => true, () => planCommit(m, [], { command: { type: "batch_edits", commands: [
+    { type: "set_classification", elementIds: ["review-wall"], system: primary, code: "TEST-0100" },
+    { type: "set_classification", elementIds: ["review-wall"], system: secondary, code: "C10" },
+  ] }, baseRevision: m.revision, actor: { id: "local", kind: "human", name: "Local" }, idempotencyKey: "funding-codes" }, () => "2026-12-05T00:01:00Z"));
+  if (!result.ok) throw new Error(result.error.message);
+  const model = result.model, wall = model.elements["review-wall"]!;
+  const bySystem = (system: string) => takeoffTotals(model.elements, { system })
+    .find((row) => row.group.classification?.system === system && row.measure.kind === "length")!;
+  const first = bySystem(primary), second = bySystem(secondary);
+  expect(first.key).not.toBe(second.key);
+  const forKey = (key: string): FundingMap => ({
+    ...map, model: { id: model.modelId, revision: model.revision },
+    assignments: [{ ...map.assignments[0]!, basis: { kind: "model", key, objects: [{ id: wall.id, version: wall.version }] } }],
+  });
+  const selected = { ...forKey(second.key), classificationSystem: secondary };
+  const reviewed = reviewFundingScope(model, estimatePin, pin(selected));
+  expect(reviewed.classificationSystem).toBe(secondary);
+  expect(reviewed.rows[0]?.quantity).toMatchObject({
+    key: second.key, value: 4, unit: "m", contributors: [{ id: wall.id, version: wall.version, value: 4 }],
+  });
+  const wrong = { ...selected, classificationSystem: primary };
+  expect(() => reviewFundingScope(model, estimatePin, { ...pin(selected), map: wrong })).toThrow("exact pin");
+  expect(() => reviewFundingScope(model, estimatePin, pin(wrong))).toThrow("measured quantity");
+  expect(reviewFundingScope(model, estimatePin, pin(forKey(first.key))).rows[0]?.quantity).toMatchObject({ key: first.key, value: 4 });
 });
 
 test("rejects stale inputs, incompatible native identities, unsupported procurement substitutions and missing declarations", () => {

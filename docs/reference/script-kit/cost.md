@@ -91,7 +91,7 @@ Review procurement-only rows against exact named budget and estimate inputs and 
 reviewProcurement(budget: PinnedCostReport, estimate: PinnedCostReport, map: PinnedProcurementPlan, previous?: ProcurementLedger): ProcurementLedger
 ```
 
-Topics: procurement, exclusions, budget, schedule, review, revisions
+Topics: procurement, exclusions, budget, schedule, review, revisions, planned event
 
 <details><summary>Example script</summary>
 
@@ -719,7 +719,7 @@ Report declared classifications, exact estimate lines, bounded saved quantity co
 reviewFunding(ctx: ScriptContext, estimate: PinnedCostReport, map: PinnedFundingMap, approvedBudget?: PinnedCostReport): FundingReview
 ```
 
-Topics: funding, eligibility, estimate, work breakdown, procurement, boundary, quantity
+Topics: funding, eligibility, estimate, work breakdown, procurement, boundary, quantity, funding scope
 
 <details><summary>Example script</summary>
 

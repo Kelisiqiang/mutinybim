@@ -150,7 +150,7 @@ const KIT_ENTRIES_ALL: readonly KitEntry[] = [
     name: "cost.reviewProcurement",
     summary: "Review procurement-only rows against exact named budget and estimate inputs and retained schedule citations, purchased quantities and phase windows. Keeps stable budget and event identities across revisions, excludes geometry, design and sheets, and never derives payment status.",
     signature: "reviewProcurement(budget: PinnedCostReport, estimate: PinnedCostReport, map: PinnedProcurementPlan, previous?: ProcurementLedger): ProcurementLedger",
-    topics: ["procurement", "exclusions", "budget", "schedule", "review", "revisions"],
+    topics: ["procurement", "exclusions", "budget", "schedule", "review", "revisions", "planned event"],
     example: KIT_EXAMPLE_SOURCES["procurement-only-ledger"] ?? "",
   },
   {
@@ -493,7 +493,7 @@ export default defineScript({
     name: "cost.reviewFunding",
     summary: "Report declared classifications, exact estimate lines, bounded saved quantity contributors and spatial split candidates. Procurement rows remain non-geometric. Use a complete model read for native evidence. Optionally compare exact approved budget lines without allocating them. Does not approve spending.",
     signature: "reviewFunding(ctx: ScriptContext, estimate: PinnedCostReport, map: PinnedFundingMap, approvedBudget?: PinnedCostReport): FundingReview",
-    topics: ["funding", "eligibility", "estimate", "work breakdown", "procurement", "boundary", "quantity"],
+    topics: ["funding", "eligibility", "estimate", "work breakdown", "procurement", "boundary", "quantity", "funding scope"],
     example: KIT_EXAMPLE_SOURCES["funding-scope"] ?? "",
   },
   {
@@ -2690,7 +2690,7 @@ export default defineScript({
     summary: "Review planned-date candidates for explicitly mapped implementation activities. Read all construction stages for connected native dependency checks. The review pins the source snapshots, mapping and saved stage records without making edits.",
     signature: "reviewNativeStageDateRebase(ctx: ScriptContext, input: unknown): NativeStageDateRebaseReview",
     example: layout(`    ctx.report("Native dates", "Supply the approved and proposed snapshots, target anchor, mapping source and exact lane/band/stage IDs to documents.reviewNativeStageDateRebase. No date changes are made by review.");`, '{ kinds: ["construction_stage"] }'),
-    topics: ["stage dates", "baseline", "schedule", "approval", "dependencies"],
+    topics: ["stage dates", "baseline", "schedule", "approval", "dependencies", "schedule dependency"],
   },
   {
     name: "documents.applyNativeStageDateRebase",

@@ -211,6 +211,13 @@ function endpointSteps(endpoint: string, earliest: string, unit: Lane["unit"]): 
   return elapsedMonths + (sameMonth < earliest ? 1 : 0);
 }
 
+function rebaseEffect(phase: ScheduleRebaseChange["phase"], before: ScheduleRebaseChange["before"],
+  after: ScheduleRebaseChange["after"]): ScheduleRebaseChange["effect"] {
+  if (before.kind === "unresolved" || after.kind === "unresolved") return "unresolved";
+  if (phase === "pre_implementation") return "preserved_pre_implementation";
+  return before.start === after.start && before.endExclusive === after.endExclusive ? "unchanged_implementation" : "shifted_implementation";
+}
+
 function scheduleDependencies(
   lanes: readonly ProposedLane[], logic: z.infer<typeof scheduleLogic>,
 ): { readonly lanes: readonly ProposedLane[]; readonly blockers: readonly ScheduleLogicBlocker[] } {
@@ -278,7 +285,7 @@ function scheduleDependencies(
         blockers.push({ kind: "dependency_outside_calendar", activity: timing.key });
         blocked.add(key);
       } else {
-        changed.set(key, { ...row, after, effect: "shifted_implementation", dependencyDelayPeriods: periods });
+        changed.set(key, { ...row, after, effect: rebaseEffect(row.phase, row.before, after), dependencyDelayPeriods: periods });
       }
     }
     for (const next of outbound.get(key) ?? []) {
@@ -330,9 +337,7 @@ export function previewScheduleRebase(input: { readonly approved: unknown; reado
     const rows = axis.bands.map((range): ScheduleRebaseChange => {
       const before = windowAt(origin, axis, range);
       const after = range.phase === "pre_implementation" ? { ...before } : windowAt(rebasedOrigin, axis, range);
-      const effect = before.kind === "unresolved" || after.kind === "unresolved" ? "unresolved"
-        : range.phase === "pre_implementation" ? "preserved_pre_implementation"
-        : before.start === after.start && before.endExclusive === after.endExclusive ? "unchanged_implementation" : "shifted_implementation";
+      const effect = rebaseEffect(range.phase, before, after);
       if (effect === "unresolved") needsReview = true;
       return { ...range, before, after, effect };
     });
