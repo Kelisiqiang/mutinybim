@@ -9,6 +9,7 @@ import {
   RAIL_COMMAND,
   RAIL_LINT,
   RAIL_PACK,
+  type RailOleWireRecord,
 } from "../src";
 
 function makeBaseModel(): ModelState {
@@ -30,6 +31,35 @@ function exec(model: ModelState, cmd: Record<string, unknown>): ModelState {
 
 describe("@permitzip/bim-pack-rail standalone pack", () => {
   const packSet = PackSet.create([BRIDGE_PACK, RAIL_PACK]);
+
+  it.each([0, Math.PI / 4])("keeps both wire lengths across IFC at heading %f", (angle) => {
+    withPackSet(packSet, () => {
+      const base = exec(makeBaseModel(), {
+        type: BRIDGE_COMMAND.createAlignment, id: "axis", levelId: "lv-rail", name: "Straight",
+        horizontal: [{ kind: "line", startPoint: { x: 0, y: 0 }, startDirectionRad: angle, lengthMm: 10_000 }],
+        vertical: [{ kind: "constant_gradient", startDistMm: 0, horizontalLengthMm: 10_000, startHeightMm: 0, startGradient: 0 }],
+      });
+      for (const sag of [0, 500]) {
+        const model = exec(base, {
+          type: RAIL_COMMAND.createOleWireSpan, id: "wire", levelId: "lv-rail", name: "Wire",
+          alignmentId: "axis", startDistanceMm: 0, endDistanceMm: 10_000,
+          staggerMm: 0, catenarySagMm: sag, dropperSpacingMm: 5000,
+        });
+        // One 10 m contact wire, two 5 m horizontal half-spans on the messenger. Exclude the dropper.
+        const expected = Math.round((10 + 2 * Math.hypot(5, sag / 1000)) * 100) / 100;
+        const authored = buildRailSummary(model.elements);
+        const file = exportIfc({ model, timeStamp: "2026-12-11T10:30:00Z", project: { id: "w", name: "Wire" }, facility: { kind: "railway", predefinedType: "TRACKSTRUCTURE" } });
+        const imported = importIfc(file.text, {
+          model: makeBaseModel(), sourceId: "wire-rt", label: "wire", referenceId: "wire-ref", sourceKey: "wire",
+          disciplines: ["civil", "electrical", "structural"],
+        });
+        const restored = buildRailSummary(Object.fromEntries(imported.records.map((record) => [record.id, record])));
+        const wire = imported.records.find((r) => "railWire" in r) as unknown as RailOleWireRecord;
+        expect(wire.railWire.endDistanceMm).toBeCloseTo(10_000, 2);
+        expect([authored.totalOleWireLengthM, restored.totalOleWireLengthM]).toEqual([expected, expected]);
+      }
+    });
+  });
 
   it("authors an electrified curved railway corridor with track, turnout, OLE masts/wires, ETCS balise, clearance envelope, QTO, and IfcRailway round-trip", () => {
     withPackSet(packSet, () => {
@@ -150,7 +180,18 @@ describe("@permitzip/bim-pack-rail standalone pack", () => {
       expect(summary.totalSleepers).toBeGreaterThan(300);
       expect(summary.totalBallastM3).toBeGreaterThan(250);
       expect(summary.oleStructureCount).toBe(1);
-      expect(summary.totalOleWireLengthM).toBeCloseTo(400, 1);
+      // Independently measure the two authored polylines, including stagger, grade and sag.
+      const wire = model.elements[asElementId("ole-w1")] as unknown as RailOleWireRecord;
+      let measuredMm = 0;
+      for (const { pointsMm } of wire.railWire.paths.slice(0, 2)) {
+        for (let i = 1; i < pointsMm.length; i++) {
+          const a = pointsMm[i - 1]!;
+          const b = pointsMm[i]!;
+          measuredMm += Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z);
+        }
+      }
+      expect(measuredMm).toBeGreaterThan(400_000);
+      expect(summary.totalOleWireLengthM).toBe(Math.round(measuredMm / 10) / 100);
       expect(summary.turnoutCount).toBe(1);
       expect(summary.signalingAssetCount).toBe(1);
       expect(buildRailTrackSchedule(model.elements)).toHaveLength(1);
