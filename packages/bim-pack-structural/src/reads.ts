@@ -11,16 +11,9 @@
  */
 import type { PackReadDef, PackRefusal, PackReadScope } from "@permitzip/bim-pack/runtime";
 import { z } from "zod";
-import { structuralLoadPath } from "./load-path";
+import { LOAD_PATH_READ_KINDS, structuralLoadPath } from "./load-path";
 
 export const LOAD_PATH_READ_ID = "struct.load_path";
-
-/**
- * The kinds the load path walk reads: levels, members, decks, footings (components), equipment (parts) and the
- * types members take their section, E and weight from (`part_type`, `element_type`). The same kinds the beam,
- * column and footing fields depend on (`READS_FRAME` in fields.ts).
- */
-export const LOAD_PATH_READ_KINDS = ["level", "beam", "column", "slab", "component", "part", "part_type", "element_type"] as const;
 
 const LOAD_PATH_INPUT = z.strictObject({});
 

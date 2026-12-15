@@ -10,6 +10,9 @@ import { simpleBeam, SimpleBeamInputError, type PointLoad } from "./simple-beam"
 import { carriesDeck, deckPointShares } from "./tributary";
 import { TRIBUTARY_RULE_ID } from "./tributary-zone";
 
+/** Shared by field invalidation and the script guard against incomplete frames. */
+export const LOAD_PATH_READ_KINDS = ["level", "beam", "column", "slab", "component", "part", "part_type", "element_type"] as const;
+
 /**
  * The gravity load path (KERNEL-FOUNDATION §3.5): a `struct.gravity_load`
  * network whose nodes are members and supports. Each beam is a simple span:

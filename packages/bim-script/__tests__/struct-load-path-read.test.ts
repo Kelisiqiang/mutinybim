@@ -10,7 +10,7 @@
  */
 import { DEFAULT_SETTINGS, ELEMENTS_CREATE_FEATURE, WALLS_TOP_CONSTRAINT_FEATURE, executeCommand, withUpgradePolicy, type BimElement, type ModelState, type Revision } from "@permitzip/bim-kernel";
 import { installFirstPartyAddOns } from "@permitzip/bim-first-party";
-import { structuralLoadPath, type LoadPathResult } from "@permitzip/bim-pack-structural";
+import { LOAD_PATH_READ_KINDS, STRUCTURAL_FIELD_PROVIDER, structuralLoadPath, type LoadPathResult } from "@permitzip/bim-pack-structural";
 import { SERVER_FEATURES } from "@permitzip/bim-sync";
 import { building, defineScript, runScript, searchReference, sliceModel, units, type ScriptOutput } from "../src";
 
@@ -115,6 +115,14 @@ describe("struct.load_path: the load path read from a script (#79)", () => {
   beforeAll(async () => {
     installFirstPartyAddOns();
     model = await twoBeamFrame();
+  });
+
+  it("invalidates beam and support fields for every kind required by the script read", () => {
+    expect(new Set(LOAD_PATH_READ_KINDS)).toEqual(new Set(KINDS));
+    for (const path of ["end_reaction", "max_deflection", "gravity_equipment"]) {
+      const field = STRUCTURAL_FIELD_PROVIDER.fields?.find((f) => f.path === path);
+      expect(new Set(field?.deps?.elementKinds)).toEqual(new Set(LOAD_PATH_READ_KINDS));
+    }
   });
 
   it("returns the beams' reactions and deflections and the column and footing loads, as the fields compute them", async () => {

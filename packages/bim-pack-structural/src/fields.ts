@@ -2,7 +2,7 @@ import { columnVerticalSpan, DEFAULT_SETTINGS, type BimElement, type FieldProvid
 import { elementTypeValue } from "@permitzip/bim-pack/runtime";
 import { to, type Quantity } from "@permitzip/bim-units";
 import { STRUCT_KEYS } from "./frame";
-import { structuralLoadPath, type BeamLoadResult, type ColumnLoadResult, type FootingLoadResult } from "./load-path";
+import { LOAD_PATH_READ_KINDS, structuralLoadPath, type BeamLoadResult, type ColumnLoadResult, type FootingLoadResult } from "./load-path";
 import { sectionById } from "./sections";
 
 /**
@@ -28,7 +28,7 @@ const deflectionRatio = (span: Quantity<"length">, deflection: Quantity<"length"
 };
 
 const READS_TYPE = { elementKinds: ["element_type"] } as const;
-const READS_FRAME = { elementKinds: ["level", "column", "beam", "slab", "component", "part", "part_type", "element_type"] } as const;
+const READS_FRAME = { elementKinds: LOAD_PATH_READ_KINDS } as const;
 
 interface LoadPathIndex {
   readonly beams: ReadonlyMap<string, BeamLoadResult>;

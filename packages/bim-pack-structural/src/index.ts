@@ -22,6 +22,7 @@ export { tributaryStrips, carriesDeck, deckPointShares, type DeckSpan, type Span
 export { TRIBUTARY_RULE, TRIBUTARY_RULE_ID, TRIBUTARY_PURPOSE, beamStrips, deckStrips } from "./tributary-zone";
 export { frameOf, frameSupportsOf, STRUCT_KEYS, OPERATING_WEIGHT_STORAGE, STANDARD_GRAVITY, type Frame, type FrameBeam, type FrameColumn, type FrameDeck, type FrameEquipment, type FrameFooting, type FrameSupportColumn, type FrameSupports } from "./frame";
 export {
+  LOAD_PATH_READ_KINDS,
   structuralLoadPath,
   columnBearings,
   supportBearings,
@@ -37,6 +38,6 @@ export {
   type LoadCase,
   type LoadPathResult,
 } from "./load-path";
-export { STRUCTURAL_READS, LOAD_PATH_READ_ID, LOAD_PATH_READ_KINDS } from "./reads";
+export { STRUCTURAL_READS, LOAD_PATH_READ_ID } from "./reads";
 export { footingUnsupported, footingUnsupportedAll, FOOTING_UNSUPPORTED_RULE_ID, type StructFinding } from "./lint";
 export { STRUCTURAL_MATERIAL, STRUCTURAL_MATERIALS } from "./materials";
