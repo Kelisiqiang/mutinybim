@@ -1352,6 +1352,7 @@ test("a read grant exports Showcase IFC and a sheet from the selected model", as
   const id = created.headers.get("location")?.match(/\/m\/([a-z0-9-]+)/)?.[1];
   if (!id) throw new Error("No sample model");
   const access = await signInAssistant(owner, "cli:read:" + id);
+  await expect(cli(access, "info", "--model", "other")).rejects.toMatchObject({ code: 1, stderr: expect.stringContaining(`only covers ${id}`) });
   const ifc = path.join(dataDir, "sample.ifc");
   const svg = path.join(dataDir, "sheet.svg");
   await cli(access, "export", "ifc", "--model", id, "--out", ifc);
@@ -1363,17 +1364,23 @@ test("a read grant exports Showcase IFC and a sheet from the selected model", as
 if (process.env.MUTINY_TEST_KEYCHAIN === "1") test("CLI keychain survives a process restart and logout revokes the grant", async () => {
   const { credential } = await import("../../../packages/bim-cli/src/login");
   const owner = await signUp("keychain@example.test", "Keychain");
-  const login = credential(base, "login", "cli:read", async url => {
+  if (!app) throw new Error("No server");
+  const registrations = await app.db.countAssistantClients();
+  const approve = async (url: string) => {
     const allowed = await post("/oauth/authorize", { request: new URL(url).search.slice(1), decision: "allow" }, owner);
     await fetch(allowed.headers.get("location") ?? "");
-  });
+  };
   try {
-    const token = await login;
+    const token = await credential(base, "login", "cli:read", approve);
     if (typeof token !== "string") throw new Error(token.message);
     expect(await cli(undefined, "auth", "status")).toMatchObject({ scope: "cli:read" });
+    const other = await credential(base, "login", "cli:read", approve, async () => null);
+    if (typeof other !== "string") throw new Error(other.message);
+    expect(await app.db.countAssistantClients()).toBe(registrations);
     await cli(undefined, "auth", "logout");
-    const account = await fetch(base + "/cli/account", { headers: { authorization: "Bearer " + token } });
-    expect(account.status).toBe(401);
+    const account = (access: string) => fetch(base + "/cli/account", { headers: { authorization: "Bearer " + access } });
+    expect((await account(token)).status).toBe(401);
+    expect((await account(other)).status).toBe(200);
   } finally {
     await credential(base, "logout", "cli:read", () => {});
   }

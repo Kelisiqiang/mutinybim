@@ -8,7 +8,9 @@ the commands.
 `mutiny` below stands for `node packages/bim-cli/bin/mutiny.mjs`. Login opens
 your browser and saves a read-only grant in your OS keychain. Limit it with
 `--model` or select another host with `--server` or `MUTINYBIM_SERVER`.
-Use a model ID or a link from the same host.
+Use a model ID or a link from the same host. The CLI saves one hosted login
+per server. Run `mutiny auth status` to check its scope and `mutiny auth logout`
+before switching to a different model or copy with a new login.
 
 ```sh
 mutiny auth login

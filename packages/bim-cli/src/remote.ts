@@ -91,6 +91,8 @@ export async function runRemote(command: string, p: Parsed, io: MutinyIo, print:
     return 0;
   }
   if (!target) return failure("usage", "Give --model for this server.");
+  const granted = /^cli:(?:read|member|branch):([a-zA-Z0-9_~-]+)$/.exec(account.scope)?.[1];
+  if (granted && granted !== target) return failure("denied", `This login only covers ${granted}. Use a login for the requested model or copy.`);
   if (command === "run" && account.scope !== scope) return failure("denied", "Sign in for the requested model and edit scope.");
   const standalone = native ? nativeModel(origin, token, account.name, target) : null;
   if (command === "export" || command === "render") {

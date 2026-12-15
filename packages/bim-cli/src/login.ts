@@ -55,13 +55,10 @@ const savedLogin = z.object({
 });
 type Credentials = z.infer<typeof savedLogin>;
 
-async function hostedRequest(origin: string, scope: string, redirect_uri: string) {
+function hostedRequest(origin: string, scope: string, redirect_uri: string) {
   const state = randomBytes(32).toString("base64url");
   const verifier = randomBytes(48).toString("base64url");
-  const { client_id } = z.object({ client_id: z.string() }).parse(await post(origin, "/oauth/register", JSON.stringify({
-    client_name: "Mutiny CLI", redirect_uris: [redirect_uri], token_endpoint_auth_method: "none",
-    grant_types: ["authorization_code", "refresh_token"],
-  })));
+  const client_id = "mutiny-cli";
   const resource = origin + "/mcp";
   const params = new URLSearchParams({
     client_id, redirect_uri, resource, scope, state, response_type: "code", code_challenge_method: "S256",
@@ -106,7 +103,7 @@ async function authorize(origin: string, scope: string, show: (url: string) => v
     const address = callback.address();
     if (!address || typeof address === "string") return failure("login", "Cannot listen for sign-in.");
     const redirect_uri = `http://127.0.0.1:${address.port}/callback`;
-    const request = native ? await nativeRequest(origin, redirect_uri) : await hostedRequest(origin, scope, redirect_uri);
+    const request = native ? await nativeRequest(origin, redirect_uri) : hostedRequest(origin, scope, redirect_uri);
     const code = await new Promise<string | ReturnType<typeof failure>>((resolve) => {
       const timer = setTimeout(() => resolve(failure("login", "Sign-in timed out.")), 180000);
       timer.unref();
@@ -140,7 +137,7 @@ async function authorize(origin: string, scope: string, show: (url: string) => v
 
 // The native keyring constructor can segfault on Ubuntu after the model packages load.
 // Keep it in a clean process and send credentials only over the private IPC channel.
-async function keychain(account: string, operation: "get" | "delete" | "set", value?: string) {
+async function osKeychain(account: string, operation: "get" | "delete" | "set", value?: string) {
   const child = fork(new URL("./keychain.mjs", import.meta.url), { execArgv: [], timeout: 60000 });
   let result: string | null | undefined;
   child.once("message", reply => { result = z.string().nullable().safeParse(reply).data; });
@@ -149,7 +146,7 @@ async function keychain(account: string, operation: "get" | "delete" | "set", va
   return code === 0 ? result : undefined;
 }
 
-export async function credential(origin: string, action: string, scope: string, show: (url: string) => void) {
+export async function credential(origin: string, action: string, scope: string, show: (url: string) => void, keychain = osKeychain) {
   const token = process.env.MUTINYBIM_TOKEN;
   if (token !== undefined) {
     if (scope === "native:member") return failure("login", "Standalone sessions require a personal login. Unset MUTINYBIM_TOKEN.");
@@ -170,13 +167,19 @@ export async function credential(origin: string, action: string, scope: string, 
   const account = native ? origin + "/native" : origin;
   const value = await keychain(account, "get");
   if (value === undefined) return failure("keychain", "Unlock your OS keychain and try again.");
-  const saved = value ? savedLogin.parse(JSON.parse(value)) : null;
+  let saved: Credentials | null = null;
+  if (value !== null) {
+    try { saved = savedLogin.parse(JSON.parse(value)); }
+    catch {
+      if (action !== "logout") return failure("login", `Cannot read the saved login. Run mutiny auth logout${native ? " --native" : ""} for this server, then sign in again.`);
+    }
+  }
   const revoke = (login: Credentials) => native
     ? post(origin, nativePath + "sign-out", "{}", { authorization: "Bearer " + login.access })
     : post(origin, "/oauth/revoke", new URLSearchParams({ token: login.refresh ?? login.access }));
   if (action === "logout") {
-    if (saved) {
-      const revoked = await revoke(saved).then(() => true, () => false);
+    if (value !== null) {
+      const revoked = saved && await revoke(saved).then(() => true, () => false);
       if (await keychain(account, "delete") === undefined) return failure("keychain", "Could not remove the saved login.");
       if (!revoked) return failure("login", "Remote sign-out could not be confirmed. The local login was removed.");
     }

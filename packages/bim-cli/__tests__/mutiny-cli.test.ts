@@ -313,6 +313,33 @@ describe("mutiny mcp: the tool server on a model file", () => {
   });
 });
 
+test.each(["{broken", '{"unexpected":"field"}'])("an unreadable login can still be removed locally (%s)", async value => {
+  const { credential } = await import("../src/login");
+  jest.replaceProperty(process, "env", {});
+  const keychain = jest.fn(async (_account: string, operation: string) => operation === "get" ? value : null);
+  const run = (action: string) => credential("https://example.test", action, "cli:read", jest.fn(), keychain);
+  expect(await run("status")).toMatchObject({ message: expect.stringContaining("auth logout") });
+  expect(await run("logout")).toMatchObject({ message: expect.stringContaining("The local login was removed") });
+  expect(keychain.mock.calls.map(([, operation]) => operation)).toEqual(["get", "get", "delete"]);
+});
+
+test("remote failures identify the problem without echoing request data", async () => {
+  jest.replaceProperty(process, "env", { MUTINYBIM_TOKEN: "fixture" });
+  const fetch = jest.spyOn(globalThis, "fetch");
+  for (const [error, message] of [
+    [new DOMException("private", "TimeoutError"), "timed out"],
+    [Object.assign(new Error("private"), { code: "ENOSPC" }), "ENOSPC"],
+    [new Error("private"), "Remote command failed"],
+  ] as const) {
+    fetch.mockRejectedValueOnce(error);
+    const result = await mutiny("auth", "status");
+    expect(result.err).toContain(message);
+    expect(result.err).not.toContain("private");
+  }
+  fetch.mockResolvedValueOnce(Response.json({ name: "private" }));
+  expect((await mutiny("auth", "status")).err).toContain("compatible");
+});
+
 test("remote commands refuse ambiguous edits and credentials for another server", async () => {
   const env = process.env;
   process.env = { ...env, MUTINYBIM_SERVER: "https://example.test", MUTINYBIM_TOKEN: "fixture" };

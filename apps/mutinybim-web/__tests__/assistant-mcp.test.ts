@@ -840,6 +840,23 @@ test("when a metadata address answers 403, pinned Claude and Claude Code still c
   expect(await liveConsent.text()).toContain("Let “Claude Live” use your models?");
 }, 30_000);
 
+test("the built-in CLI accepts only CLI scopes and its loopback callback", async () => {
+  const db = openDb(":memory:");
+  try {
+    const params = new URLSearchParams({ client_id: "mutiny-cli", response_type: "code", code_challenge: pkce().challenge,
+      code_challenge_method: "S256", redirect_uri: "http://127.0.0.1:43210/callback", scope: "cli:read" });
+    const check = () => checkAuthorize(params, { origin: "https://example.test", families: [], db });
+    expect((await check()).ok).toBe(true);
+    params.set("scope", "models");
+    expect(await check()).toMatchObject({ ok: false, redirect: expect.stringContaining("invalid_scope") });
+    params.set("scope", "cli:read");
+    params.set("redirect_uri", "https://example.test/callback");
+    expect(await check()).toMatchObject({ ok: false, show: expect.any(String) });
+  } finally {
+    await db.close();
+  }
+});
+
 test("stale cached metadata survives a failed refresh, and loopback redirect matching follows RFC 8252 + localhost", async () => {
   expect(redirectUriMatches("http://127.0.0.1/callback", "http://127.0.0.1:43210/callback")).toBe(true);
   expect(redirectUriMatches("http://[::1]/callback", "http://[::1]:43210/callback")).toBe(true);

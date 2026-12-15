@@ -246,15 +246,17 @@ interface PinnedMetadataClient {
 }
 
 /**
- * Known assistants whose metadata address may refuse this server's fetch.
+ * The CLI is a built-in public client. Only the loopback port varies per login.
+ * For HTTPS clients these entries are fallbacks when metadata fetches fail.
  * claude.ai's Cloudflare edge answers 403 to requests from some cloud hosting
  * IPs, which would otherwise stop every Claude and Claude Code sign-in. An
- * entry is used only in memory when the live fetch fails and nothing is kept
+ * HTTPS entry is used only in memory when the live fetch fails and nothing is kept
  * from an earlier live fetch; a document that arrives always wins and is
  * cached, and the pin is not written to the database so a future live fetch
  * or pin update takes effect right away.
  */
 const PINNED_METADATA_CLIENTS: ReadonlyMap<string, PinnedMetadataClient> = new Map([
+  ["mutiny-cli", { clientName: "Mutiny CLI", redirectUris: ["http://127.0.0.1/callback"] }],
   ["https://claude.ai/oauth/mcp-oauth-client-metadata", { clientName: "Claude", redirectUris: ["https://claude.ai/api/mcp/auth_callback"] }],
   ["https://claude.ai/oauth/claude-code-client-metadata", { clientName: "Claude Code", redirectUris: ["http://localhost/callback", "http://127.0.0.1/callback"] }],
 ]);
@@ -385,7 +387,9 @@ export function errorRedirect(origin: string, redirectUri: string, state: string
 export async function checkAuthorize(params: URLSearchParams, options: AssistantAuthOptions): Promise<AuthorizeCheck> {
   const clientId = params.get("client_id") ?? "";
   if (!clientId) return { ok: false, show: "The assistant didn't say who it is (no client_id). Start connecting again from the assistant." };
-  const found = clientId.startsWith("https://") ? await metadataClient(clientId, options) : await options.db.assistantClient(clientId);
+  const found = clientId.startsWith("https://")
+    ? await metadataClient(clientId, options)
+    : pinnedMetadataClient(clientId) ?? await options.db.assistantClient(clientId);
   if (typeof found === "string") return { ok: false, show: found };
   if (!found) return { ok: false, show: "This server doesn't know that assistant. Remove MutinyBIM from the assistant and add it again, so it registers afresh." };
   const redirectUri = params.get("redirect_uri") ?? (found.redirect_uris.length === 1 ? found.redirect_uris[0] ?? "" : "");
@@ -402,7 +406,8 @@ export async function checkAuthorize(params: URLSearchParams, options: Assistant
   const requested = (params.get("scope") ?? MCP_SCOPE).split(/\s+/).filter(Boolean);
   const scopes = requested.filter((s) => !IGNORED_SCOPES.has(s));
   const scope = scopes[0] ?? MCP_SCOPE;
-  if (scopes.length > 1 || (scope !== MCP_SCOPE && !cliGrant(scope))) return back("invalid_scope", "Choose one supported model scope.");
+  const allowModels = scope === MCP_SCOPE && clientId !== "mutiny-cli";
+  if (scopes.length > 1 || (!allowModels && !cliGrant(scope))) return back("invalid_scope", "Choose one supported model scope.");
   return { ok: true, request: { client: found, redirectUri, state, codeChallenge, resource, scope } };
 }
 

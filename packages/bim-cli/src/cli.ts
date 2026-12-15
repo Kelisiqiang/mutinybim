@@ -565,7 +565,13 @@ export async function runMutiny(argv: readonly string[], io: MutinyIo): Promise<
         return result.kind === "usage" ? 2 : 1;
       } catch (error) {
         if (error instanceof Refusal || error instanceof UsageError) throw error;
-        io.stderr("Remote command failed. Check the server, your login and the output path.");
+        // Never print raw network or validation errors. They may include credentials.
+        const { name, code } = (error ?? {}) as NodeJS.ErrnoException;
+        if (name === "TimeoutError") io.stderr("The server request timed out. Check the connection and try again.");
+        else if (error instanceof z.ZodError) io.stderr("Unexpected response. Check that the server and CLI versions are compatible.");
+        else if (name === "SyntaxError") io.stderr("Could not parse the input or server response.");
+        else if (code && ["ENOSPC", "EACCES", "ENOENT", "EROFS", "EISDIR"].includes(code)) io.stderr(`File operation failed (${code}). Check the path, permissions and free space.`);
+        else io.stderr("Remote command failed. Check the server, your login and the output path.");
         return 1;
       }
     }
