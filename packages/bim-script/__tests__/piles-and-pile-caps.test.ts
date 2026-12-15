@@ -11,7 +11,7 @@
  */
 import { installFirstPartyAddOns } from "@permitzip/bim-first-party";
 import { DEFAULT_SETTINGS, ELEMENTS_CORE_FEATURE, ELEMENTS_CREATE_FEATURE, executeCommand, withUpgradePolicy, type BimElement, type ModelState, type Revision } from "@permitzip/bim-kernel";
-import { building, defineScript, KIT_ENTRIES, KIT_EXAMPLES, runScript, sliceModel, units } from "../src";
+import { building, defineScript, KIT_ENTRIES, KIT_EXAMPLES, runScript, searchReference, sliceModel, units } from "../src";
 
 const FT = 304.8;
 const IN = 25.4;
@@ -87,6 +87,7 @@ describe("building.pile and pile caps", () => {
   it("is in the reference, with a worked example script", () => {
     const names = KIT_ENTRIES.map((e) => e.name);
     expect(names).toContain("building.pile");
+    expect(searchReference("pile cap over four piles", 3)).toContainEqual(expect.objectContaining({ kind: "example", name: "piles-and-pile-caps" }));
     expect(KIT_EXAMPLES.find((x) => x.name === "piles-and-pile-caps")?.source).toMatch(/building\.pile\(/);
   });
 });

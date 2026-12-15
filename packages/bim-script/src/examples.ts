@@ -289,7 +289,7 @@ const ABOUT: readonly Omit<KitExample, "source">[] = [
     name: "piles-and-pile-caps",
     title: "Pile cap on piles",
     builds: "A steel column on a 7 ft square, 3 ft deep concrete pile cap over four 16 in. piles, 40 ft long. The cap exports as an IfcFooting PILE_CAP and each pile as an IfcPile with its length.",
-    topics: ["pile", "piles", "pile cap", "deep foundation", "foundation", "footing", "structure", "ifc"],
+    topics: ["pile", "piles", "pile cap", "four piles", "pile group", "deep foundation", "foundation", "footing", "structure", "ifc"],
   },
   {
     name: "sleeve-openings",

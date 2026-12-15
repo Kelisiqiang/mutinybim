@@ -263,10 +263,19 @@ describe("script-sent-once", () => {
       if (row === name) expect(title.toLowerCase()).toBe(name.split("-").join(" "));
       else expect(row).toBe(`${name}: ${title}`);
     }
+    // Both examples arrived independently. Each must remain discoverable after compacting topic hints.
+    for (const name of ["linked-wall-receptacle", "opening-effective-sill"]) {
+      const full = await c.call("bim_script_reference", { example: name });
+      expect(full).toMatchObject({ example: name, source: expect.stringContaining("defineScript") });
+    }
     const featured = KIT_EXAMPLES.find((x) => x.name === "rooftop-unit");
     if (!featured) throw new Error("Missing named sample.");
     const fullExample = await c.call("bim_script_reference", { example: featured.name });
     expect(fullExample).toMatchObject({ example: featured.name, title: featured.title, builds: featured.builds, source: featured.source });
+    const foundation = await c.call("bim_script_reference", { example: "piles-and-pile-caps" });
+    expect(foundation).toMatchObject({
+      example: "piles-and-pile-caps", source: expect.stringContaining("building.pile("),
+    });
     // Top-level kit lines summarize every namespace dynamically ("routes (20): duct, ..."), O(namespaces).
     expect(index.kit).toEqual(expect.arrayContaining([expect.stringMatching(/^routes \(\d+\): /), expect.stringMatching(/^documents \(\d+\): /)]));
     expect(String(index.send_once)).toContain("script_id");
