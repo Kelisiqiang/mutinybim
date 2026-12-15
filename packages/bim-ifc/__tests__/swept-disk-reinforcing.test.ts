@@ -369,3 +369,49 @@ END-ISO-10303-21;`;
   expect(points[points.length - 1]!.y).toBeCloseTo(87.15574, 3);
   expect(points.every((p) => p.x > 996)).toBe(true);
 });
+
+function circularDisk(endDegrees: number, composite: boolean, angleScale: number | null = Math.PI / 180) {
+  const file = readStep([
+    "ISO-10303-21;",
+    "HEADER;FILE_DESCRIPTION((''),'2;1');FILE_NAME('ring.ifc','',(''),(''),'','','');FILE_SCHEMA(('IFC4X3_ADD2'));ENDSEC;",
+    "DATA;",
+    "#1=IFCCARTESIANPOINT((0.,0.,0.));",
+    "#2=IFCAXIS2PLACEMENT3D(#1,$,$);",
+    "#3=IFCCIRCLE(#2,1000.);",
+    `#4=IFCTRIMMEDCURVE(#3,(IFCPARAMETERVALUE(0.)),(IFCPARAMETERVALUE(${endDegrees}.)),.T.,.PARAMETER.);`,
+    "#5=IFCCARTESIANPOINT((1000.,-500.,0.));",
+    "#6=IFCCARTESIANPOINT((1000.,0.,0.));",
+    "#7=IFCPOLYLINE((#5,#6));",
+    "#8=IFCCOMPOSITECURVESEGMENT(.CONTSAMEGRADIENT.,.T.,#7);",
+    "#9=IFCCOMPOSITECURVESEGMENT(.DISCONTINUOUS.,.T.,#4);",
+    "#10=IFCCOMPOSITECURVE((#8,#9),.F.);",
+    `#11=IFCSWEPTDISKSOLID(${composite ? "#10" : "#4"},8.,$,$,$);`,
+    "#12=IFCSHAPEREPRESENTATION($,'Body','AdvancedSweptSolid',(#11));",
+    "#13=IFCPRODUCTDEFINITIONSHAPE($,$,(#12));",
+    "ENDSEC;END-ISO-10303-21;",
+  ].join("\n"));
+  return new GeometryReader(file, 1, () => angleScale).readShape({ kind: "ref", id: 13 }, IDENTITY);
+}
+
+it("joins full circular swept disks once without end caps and keeps partial trims open", () => {
+  const ring = circularDisk(360, false).sweptDisks[0]!;
+  expect(ring.closed).toBe(true);
+  expect(ring.pointsMm).toHaveLength(24);
+  // 24 stations, 8 vertices per ring and two triangles per quad, no cap fans.
+  const mesh = tessellateSweptDisk([ring], { radialSegments: 8 });
+  expect(mesh.positionsMm.length).toBe(24 * 8 * 3);
+  expect(mesh.indices.length).toBe(24 * 8 * 2 * 3);
+  const quarter = circularDisk(90, false).sweptDisks[0]!;
+  expect(quarter.closed).toBeFalsy();
+  expect(quarter.pointsMm.at(-1)!.y).toBeCloseTo(1000, 6);
+});
+
+it("refuses the whole composite disk when its circular segment has unreadable angle units", () => {
+  const valid = circularDisk(90, true);
+  expect(valid.unread).toBeNull();
+  expect(valid.sweptDisks[0]!.pointsMm[0]!.y).toBe(-500);
+  expect(valid.sweptDisks[0]!.pointsMm.at(-1)!.y).toBeCloseTo(1000, 6);
+  const unreadable = circularDisk(90, true, null);
+  expect(unreadable.sweptDisks).toHaveLength(0);
+  expect(unreadable.unread).toMatch(/directrix/);
+});
