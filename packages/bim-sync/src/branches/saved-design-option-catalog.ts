@@ -37,6 +37,8 @@ export interface SavedOptionBatchCatalogStore {
 export class InMemorySavedOptionBatchCatalogStore implements SavedOptionBatchCatalogStore {
   private readonly models = new Map<string, Map<string, StoredOptionBatch>>();
 
+  private readonly ordered = new Map<string, StoredOptionBatch[]>();
+
   constructor(restored: readonly StoredOptionBatch[] = []) {
     for (const row of restored) this.insert(row);
   }
@@ -48,6 +50,9 @@ export class InMemorySavedOptionBatchCatalogStore implements SavedOptionBatchCat
     const saved = Object.freeze({ ...row });
     model.set(row.id, saved);
     this.models.set(row.baseModelId, model);
+    const rows = this.ordered.get(row.baseModelId) ?? [];
+    rows.push(saved);
+    this.ordered.set(row.baseModelId, rows);
     return saved;
   }
 
@@ -60,8 +65,8 @@ export class InMemorySavedOptionBatchCatalogStore implements SavedOptionBatchCat
   }
 
   async *entries(baseModelId: string): AsyncIterable<StoredOptionBatch> {
-    const rows = [...(this.models.get(baseModelId)?.values() ?? [])];
-    yield* rows.reverse();
+    const rows = this.ordered.get(baseModelId) ?? [];
+    for (let i = rows.length - 1; i >= 0; i--) yield rows[i]!;
   }
 
   /** For the host's storage only, never a public model snapshot or API response. */
@@ -174,17 +179,24 @@ export class SavedDesignOptionCatalog<Principal> {
     briefDigest: receipt.briefDigest, frozenBase: receipt.frozenBase, evidence };
   }
 
-  /** No hidden counts, titles, actors, branch IDs or listing gaps are reported. */
+  /** Return the accessible records in the newest 20 entries. Never expose hidden titles, counts or branches.
+   * Older receipts remain accessible by their exact ID through open, with the same read checks. */
   async list(principal: Principal, baseModelId: string): Promise<readonly SavedOptionBatchCatalogEntry[]> {
     try {
       const base = await this.grant(principal, baseModelId);
       if (!base) return [];
       const visible: SavedOptionBatchCatalogEntry[] = [];
+      let remaining = 20;
       for await (const row of this.store.entries(baseModelId)) {
-        if (row.baseModelId !== baseModelId) continue;
+        // Count inaccessible and malformed entries too, before reopening any version history.
+        remaining--;
+        if (row.baseModelId !== baseModelId) {
+          if (!remaining) break;
+          continue;
+        }
         const verified = await this.verify(principal, base, baseModelId, row.serialized, row.id).catch(() => null);
         if (verified) visible.push(summary(row, verified.receipt));
-        if (visible.length === 20) break;
+        if (!remaining) break;
       }
       return visible;
     } catch { return []; }

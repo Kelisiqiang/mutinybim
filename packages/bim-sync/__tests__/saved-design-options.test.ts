@@ -196,6 +196,21 @@ test("durably retains two native option rounds and reopens exact history without
     expect(await catalog.publish("owner", modelId, second.serialized)).toMatchObject({ state: "published", entry: { id: second.receipt.digest } });
     expect(store.snapshot()).toHaveLength(2);
     expect(await catalog.list("guest", modelId)).toEqual([]);
+    // A run of inaccessible records must not trigger an unbounded scan for visible results.
+    const recent = store.snapshot()[0]!;
+    let visited = 0;
+    const bounded = new SavedDesignOptionCatalog({
+      find: store.find.bind(store), append: store.append.bind(store),
+      async *entries() {
+        for (let i = 0; i < 50; i++) {
+          visited++;
+          yield recent;
+        }
+      },
+    }, async (_principal: string, exact) => exact === modelId
+      ? { actorId: jordan.id, canPublish: false, reader: guestBase.client } : null);
+    expect(await bounded.list("guest", modelId)).toEqual([]);
+    expect(visited).toBe(20);
     expect(await catalog.open("guest", modelId, first.receipt.digest)).toEqual({ state: "not_available" });
     const hostPath = join(dir, "authority.json");
     await writeFile(hostPath, JSON.stringify({ catalog: store.snapshot(), native: await host.snapshot() }), { flag: "wx" });
