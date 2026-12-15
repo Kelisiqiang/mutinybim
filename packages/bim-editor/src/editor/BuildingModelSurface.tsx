@@ -299,6 +299,7 @@ interface Props {
   publishedReview?: PublishedModelReview | null
   onClosePublishedReview?: () => void
   onPublishedReviewDetails?: () => void
+  publishedReviewDetailsLabel?: string
   /** Display the connected branch in host controls. Clear it on disconnect or navigation. */
   onBranchChange?: (branch: Pick<BranchRef, 'branchId' | 'name'> | null) => void
 }
@@ -356,7 +357,7 @@ function RibbonTrailing({ targetId, children }: { targetId: string; children: Re
 /** The project's black-only printing choice (Sheets › Black only), re-read only when the model changes. */
 const printBlackOnlySelector: ModelSelector<boolean> = (snapshot) => (snapshot.model ? organizationOf(snapshot.model).printBlackOnly : false)
 
-export function BuildingModelSurface({ projectId, projectName, projectNumber, userName, userId, initialView, openViewId, sidebarShortcuts, onSignOut, onOpenedNewWindow, onBranchChange, publishedReview, onClosePublishedReview, onPublishedReviewDetails }: Props) {
+export function BuildingModelSurface({ projectId, projectName, projectNumber, userName, userId, initialView, openViewId, sidebarShortcuts, onSignOut, onOpenedNewWindow, onBranchChange, publishedReview, onClosePublishedReview, onPublishedReviewDetails, publishedReviewDetailsLabel }: Props) {
   const host = useEditorHost()
   const { openConfig: openModelConfig, getAccessToken } = host.session
   const referencesPort = host.data.references
@@ -5262,7 +5263,7 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
                   {(shown) => <PublishedModelReviewPanel
                     review={publishedReview} model={shown} connected={socketLive && !loadError && !problem}
                     branchId={pageBranch}
-                    onClose={() => onClosePublishedReview?.()} onDetails={onPublishedReviewDetails}
+                    onClose={() => onClosePublishedReview?.()} onDetails={onPublishedReviewDetails} detailsLabel={publishedReviewDetailsLabel}
                     docked overlayHost={sheetDiffHost} rightInsetPx={besidePropertiesRight(propertiesOpen, propertiesWidth)}
                     viewer={live3dOpen ? viewer : null} selectedIds={selectedIds}
                     onShowInModel={() => {

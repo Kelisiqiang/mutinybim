@@ -3,14 +3,14 @@ import type { PublishedModelReview } from '@permitzip/bim-editor/editor/proposal
 import type { EditorRouter } from '@permitzip/bim-editor-host'
 import { BRANCH_PARAM, branchIdFromHref } from '@permitzip/bim-editor/contracts/building-model/branch-href'
 import { Badge, Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Spinner } from '@permitzip/bim-ui'
-import { PublishReview, type PublicationAccess } from './PublishReview'
+import { usePublicationReview, type PublicationAccess, type PublicationComparison } from './PublishReview'
 import { SharedSheet, type AlternativeAccess } from './SharedSheet'
 import { watchReview } from '../src/review-watch'
 import { parseReviewListRequest, type ReviewListRequest, parseModelReviews, parseReviewContext, parseReviewDetail, type ReviewDetail, type ReviewDetailRequest, type ModelReview, type ReviewContext, type ReviewSelection as Selection } from '../src/model-reviews'
 
 export type ActiveCopy = { readonly branchId: string; readonly name: string } | null
 
-export interface ReviewComparisonSession { readonly review: PublishedModelReview; readonly close: () => void; readonly details: () => void }
+export interface ReviewComparisonSession { readonly review: PublishedModelReview; readonly close: () => void; readonly details: () => void; readonly detailsLabel?: string }
 
 interface Props {
   readonly onComparison?: (session: ReviewComparisonSession | null) => void
@@ -144,6 +144,10 @@ function ReviewDialog({ modelName, modelId, branchId, userId, onOpen, onComparis
   const [open, setOpen] = useState(false)
   const [showComparison, setShowComparison] = useState(false)
   const [result, setResult] = useState<Result | null>(null)
+  const [publicationComparison, setPublicationComparison] = useState<PublicationComparison | null>(null)
+  const publication = usePublicationReview({ access: result?.publication,
+    fallback: result && 'error' in result ? result.error : undefined,
+    onComparison: onComparison ? setPublicationComparison : undefined })
   const trigger = useRef<HTMLButtonElement>(null)
   const pending = useRef<AbortController | null>(null)
   const changes = useRef<BroadcastChannel | null>(null)
@@ -169,11 +173,15 @@ function ReviewDialog({ modelName, modelId, branchId, userId, onOpen, onComparis
   // switching firm/copy, unmounting or a failed pulse drops the whole projection.
   useEffect(() => {
     const detail = result && 'detail' in result ? result.detail : undefined
-    if (open && showComparison && detail?.comparison && pending.current && !pending.current.signal.aborted) {
+    if (open && publicationComparison?.detail.comparison && pending.current && !pending.current.signal.aborted) {
+      const { detail, returnToConfirmation } = publicationComparison
+      onComparison?.({ review: { modelId, branchId, revision: detail.revision, comparison: detail.comparison!, publicationPreview: true },
+        close, details: returnToConfirmation, detailsLabel: 'Return to publication' })
+    } else if (open && showComparison && detail?.comparison && pending.current && !pending.current.signal.aborted) {
       onComparison?.({ review: { modelId, branchId, revision: detail.revision, comparison: detail.comparison }, close, details: () => setShowComparison(false) })
     } else onComparison?.(null)
     return () => onComparison?.(null)
-  }, [open, showComparison, result, modelId, branchId, onComparison, close])
+  }, [open, showComparison, publicationComparison, result, modelId, branchId, onComparison, close])
 
   useEffect(() => {
     if (!open) return
@@ -247,7 +255,7 @@ function ReviewDialog({ modelName, modelId, branchId, userId, onOpen, onComparis
 
   const selectedFirm = result?.context?.choices.find(choice => choice.key === result.context?.selected)?.name
   return (
-    <Dialog open={open && !showComparison} onOpenChange={close}>
+    <Dialog open={open && !showComparison && !publicationComparison} onOpenChange={close}>
       <Button ref={trigger} type="button" variant="outline" size="sm" aria-haspopup="dialog" aria-expanded={open} onClick={() => {
         onOpen()
         setShowComparison(false)
@@ -274,7 +282,7 @@ function ReviewDialog({ modelName, modelId, branchId, userId, onOpen, onComparis
             {result && 'reviews' in result && result.detail ? 'Back to reviews' : 'Refresh'}
           </Button>
         </div>
-        {result?.publication ? <PublishReview access={result.publication} fallback={'error' in result ? result.error : undefined} /> : null}
+        {publication}
         {result && !result.publication && 'error' in result ? <p role="alert" className="text-sm text-(--mutiny-danger)">{result.error}</p> : null}
         {result && 'reviews' in result && result.reviews.length > 0 ? (
           <ul className="min-w-0 divide-y divide-(--mutiny-border) border-t border-(--mutiny-border) text-sm wrap-anywhere">

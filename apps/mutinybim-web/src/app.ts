@@ -1909,6 +1909,12 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
           const reply = await reviews.publication(target, publicationRequest, current);
           const result = parseReviewPublicationResponse(reply, publicationRequest);
           if ("choices" in result && result.choices.some(choice => choice.revision !== revision)) throw new ReviewContextChanged();
+          if ("choice" in result && result.detail.comparison) {
+            const shownId = branch ? `${modelId}~${branch}` : modelId;
+            const shown = await models.headFor(modelId, shownId);
+            if (!shown || shown.modelId !== shownId || shown.revision !== revision ||
+                !comparisonContextAvailable(result.detail.comparison, shown)) throw new ReviewContextChanged();
+          }
           const latest = parseReviewContext(await reviews.context(target));
           if (latest.version !== active.version || latest.selected !== active.selected ||
               selectedName(latest) !== firm) throw new ReviewContextChanged();

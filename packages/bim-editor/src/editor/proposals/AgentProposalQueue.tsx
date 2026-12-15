@@ -35,6 +35,7 @@ const SIDES = [
 export interface AgentProposalQueueDrawerProps {
   /** Published comparisons are observation only, never dev queue actions. */
   readonly readOnly?: boolean
+  readonly publicationPreview?: boolean
   readonly rationales?: Readonly<Record<string, string>>
   readonly queue: UseAgentProposalQueueResult
   readonly model: ModelState | null
@@ -55,6 +56,7 @@ export interface AgentProposalQueueDrawerProps {
 export function AgentProposalQueueDrawer({
   queue,
   readOnly = false,
+  publicationPreview = false,
   rationales,
   model,
   viewer,
@@ -220,7 +222,7 @@ export function AgentProposalQueueDrawer({
       {sheetOverlay ? (overlayHost ? createPortal(sheetOverlay, overlayHost) : sheetOverlay) : null}
 
       <aside
-        aria-label={readOnly ? "Published model comparison" : "Agent change review queue"}
+        aria-label={readOnly ? publicationPreview ? "Publication preview comparison" : "Published model comparison" : "Agent change review queue"}
         data-testid="agent-proposal-queue-drawer"
         className={
           docked
@@ -231,7 +233,7 @@ export function AgentProposalQueueDrawer({
         <div className={docked ? 'flex items-center justify-between gap-2 border-b border-border pb-2' : 'flex items-center justify-between gap-2 border-b border-border px-3 py-2'}>
           <div className="flex min-w-0 items-center gap-1.5 text-sm font-medium">
             <Inbox className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-            <span className="truncate">{readOnly ? 'Published comparison' : docked ? 'Review queue' : 'Agent review queue'}</span>
+            <span className="truncate">{readOnly ? publicationPreview ? 'Publication preview' : 'Published comparison' : docked ? 'Review queue' : 'Agent review queue'}</span>
             <Badge className="shrink-0 whitespace-nowrap" variant={queue.pendingCount > 0 ? 'default' : 'secondary'}>
               {readOnly ? 'Proposed' : <>{queue.pendingCount} pending</>}
             </Badge>
@@ -311,13 +313,13 @@ export function AgentProposalQueueDrawer({
                         ) : null}
                       </div>
                       <p className="text-muted-foreground">{active.summary}</p>
-                      {readOnly && <ul aria-label="Published changes" className="space-y-1.5 py-2">
+                      {readOnly && <ul aria-label={publicationPreview ? "Selected changes" : "Published changes"} className="space-y-1.5 py-2">
                         {diffRows.map(row => <li key={row.id} className="text-xs">
                           <strong>{row.label}</strong>{rationales?.[row.id] && <p className="text-muted-foreground">{rationales[row.id]}</p>}
                         </li>)}
                       </ul>}
                       <p className="text-[11px] text-muted-foreground">
-                        {readOnly ? 'Published proposal' : <>Proposed by <strong className="font-medium text-foreground">{active.agent}</strong></>} at Rev {active.baseRevision}
+                        {readOnly ? publicationPreview ? 'Not yet published' : 'Published proposal' : <>Proposed by <strong className="font-medium text-foreground">{active.agent}</strong></>} at Rev {active.baseRevision}
                         {active.diffBasis === 'base' ? ` · showing original diff at Rev ${active.baseRevision} until rebased` : active.rebaseStatus === 'rebased' ? ` · cleanly rebased onto Rev ${active.currentRevision}` : ''}
                       </p>
                       {active.rebaseStatus === 'conflict' && active.conflicts && active.conflicts.length > 0 ? (

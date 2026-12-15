@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Badge, Button, Spinner } from '@permitzip/bim-ui'
-import { parseReviewPublicationResponse, type ReviewPublicationChoice, type ReviewPublicationRequest, type ReviewPublicationResponse } from '../src/model-reviews'
+import { parseReviewPublicationResponse, type ReviewDetail, type ReviewPublicationChoice, type ReviewPublicationRequest, type ReviewPublicationResponse } from '../src/model-reviews'
 import { SharedSheet } from './SharedSheet'
 
 export interface PublicationAccess {
@@ -36,16 +36,48 @@ function Description({ choice }: { choice: ReviewPublicationChoice }) {
   </div>
 }
 
-export function PublishReview({ access, fallback }: { access: PublicationAccess; fallback?: string }) {
+export interface PublicationComparison { readonly detail: ReviewDetail; readonly returnToConfirmation: () => void }
+interface Props {
+  access?: PublicationAccess
+  fallback?: string
+  onComparison?: (preview: PublicationComparison | null) => void
+}
+
+/** Keep the preview checks alive in the owning review dialog while the person
+ * inspects native geometry. Returning to confirmation never publishes. */
+export function usePublicationReview({ access, fallback, onComparison }: Props) {
   const [choice, setChoice] = useState<ReviewPublicationChoice>()
   const [state, setState] = useState<State>({ loading: true })
+  const [comparing, setComparing] = useState(false)
+  const [reviewed, setReviewed] = useState<string>()
   const submitting = useRef(false)
   const retry = useRef<Publication | null>(null)
-  const { signal, version } = access
+  const signal = access?.signal, version = access?.version
+
+  useEffect(() => {
+    setChoice(undefined)
+    setState({ loading: true })
+    setComparing(false)
+    setReviewed(undefined)
+    submitting.current = false
+    retry.current = null
+  }, [access])
+
+  useEffect(() => {
+    if (access && !access.signal.aborted && comparing && 'choice' in state && state.detail.comparison) {
+      onComparison?.({ detail: state.detail, returnToConfirmation: () => {
+        setReviewed(state.confirmation)
+        setComparing(false)
+      } })
+    } else onComparison?.(null)
+    return () => onComparison?.(null)
+  }, [access, comparing, state, onComparison])
 
   useEffect(() => {
     // Keep a private preview only while this same request is still authorized.
     // Never publish from an effect, including when a lost response is retried.
+    if (!access || !signal || !version) return
+    const active = access
     const controller = new AbortController()
     const stop = () => controller.abort()
     if (signal.aborted) return
@@ -55,8 +87,8 @@ export function PublishReview({ access, fallback }: { access: PublicationAccess;
     async function refresh() {
       if (controller.signal.aborted || submitting.current) return
       const input: ReviewPublicationRequest = choice
-        ? { method: 'preview', version, key: choice.key, revision: choice.revision }
-        : { method: 'list', version }
+        ? { method: 'preview', version: active.version, key: choice.key, revision: choice.revision, ...(onComparison ? { previewComparison: true as const } : {}) }
+        : { method: 'list', version: active.version }
       const deadline = setTimeout(() => {
         if (!controller.signal.aborted && !submitting.current) {
           stop()
@@ -64,7 +96,7 @@ export function PublishReview({ access, fallback }: { access: PublicationAccess;
         }
       }, 10_000)
       try {
-        const next = await request(access, input, controller.signal)
+        const next = await request(active, input, controller.signal)
         if (controller.signal.aborted || submitting.current) return
         if ('error' in next) {
           setState(!choice && !previous && next.error === denied ? { choices: [] } : next)
@@ -91,12 +123,14 @@ export function PublishReview({ access, fallback }: { access: PublicationAccess;
       signal.removeEventListener('abort', stop)
       stop()
     }
-  }, [access, choice, fallback, signal, version])
+  }, [access, choice, fallback, signal, version, onComparison])
 
   async function publish(input: Publication) {
     // Once publishing starts, retire the preview permanently. Only the latest
     // retry button can repeat this request, never a second click or an effect.
-    if (signal.aborted || (submitting.current && retry.current !== input)) return
+    if (!access || !signal || signal.aborted || (submitting.current && retry.current !== input)) return
+    if ('choice' in state && state.detail.comparison && reviewed !== state.confirmation) return
+    const lifetime = signal
     const retrying = submitting.current
     submitting.current = true
     retry.current = null
@@ -106,7 +140,7 @@ export function PublishReview({ access, fallback }: { access: PublicationAccess;
     const stop = () => controller.abort()
     signal.addEventListener('abort', stop, { once: true })
     function uncertain() {
-      if (controller.signal.aborted || signal.aborted) return
+      if (controller.signal.aborted || lifetime.aborted) return
       stop()
       // Keep only the signed request in this dialog, never the private preview.
       retry.current = { ...input }
@@ -127,6 +161,7 @@ export function PublishReview({ access, fallback }: { access: PublicationAccess;
     }
   }
 
+  if (!access || !version) return null
   if ('retry' in state) return (
     <div className="grid gap-2 text-sm">
       <p role="alert">Publication could not be confirmed. Retry will publish this same review to the same firms if it hasn’t already been shared.</p>
@@ -155,6 +190,16 @@ export function PublishReview({ access, fallback }: { access: PublicationAccess;
     <section className="grid min-w-0 gap-3 text-sm wrap-anywhere">
       <h3 className="font-semibold">Review before sharing</h3>
       <Description choice={state.choice} />
+      {state.detail.comparison && <div className="grid gap-2">
+        <h4 className="font-semibold">Selected model changes</h4>
+        <ul>{state.detail.comparison.changes.map(change => <li key={change.id}>
+          <strong>{change.label}</strong> — {change.rationale}
+        </li>)}</ul>
+        <Button type="button" variant="outline" disabled={!onComparison} onClick={() => setComparing(true)}>
+          Review selected changes in model
+        </Button>
+        <p>Inspect Before and After, then return here to confirm these changes and recipient firms.</p>
+      </div>}
       <SharedSheet detail={state.detail} title={state.choice.title} invalidate={() => setState({ error: denied })} />
       <div className="grid gap-1">
         <h4 className="font-semibold">Recipient firms</h4>
@@ -167,13 +212,16 @@ export function PublishReview({ access, fallback }: { access: PublicationAccess;
           ))}
         </ul>
       </div>
-      <p>Share this summary and the selected marks with these firms. Private notes stay private.</p>
+      <p>Share this summary, selected marks{state.detail.comparison ? ' and reviewed model changes' : ''} with these firms. Private notes stay private.</p>
       <div className="flex flex-wrap justify-end gap-2">
         <Button type="button" variant="outline" onClick={() => { setState({ loading: true }); setChoice(undefined) }}>Back</Button>
-        <Button type="button" onClick={() => void publish({
+        <Button type="button" disabled={!!state.detail.comparison && reviewed !== state.confirmation} onClick={() => void publish({
           method: 'publish', version, key: state.choice.key, revision: state.choice.revision, confirmation: state.confirmation,
+          ...(state.detail.comparison ? { includeComparison: true as const } : {}),
         })}>Publish review</Button>
       </div>
     </section>
   )
 }
+
+export function PublishReview(props: Props) { return usePublicationReview(props) }
