@@ -3,7 +3,7 @@ import { NEC_EDITIONS, NEC_LIGHTING_OCCUPANCIES, PERMITZIP_DESIGN_CRITERIA, reso
 import { CONDUIT_TYPES, QUANTITIES, QUANTITY_KEYS, bagSummary, connectionTypeSummary, connectionTypes, readActiveCodeAdoptions, type ModelState } from "@permitzip/bim-kernel";
 import { circuitTemplateOf, circuitTemplates } from "./catalog/circuit-templates";
 import { feederTypeText, feederTypes } from "./catalog/feeder-types";
-import { NEC_DEMAND_METHODS, necElectricalRules, necRulesFor, type NecDemandMethod } from "./calc/aggregation-rules";
+import { NEC_DEMAND_METHODS, demandChoiceProblem, necElectricalRules, necRulesFor, type NecDemandMethod } from "./calc/aggregation-rules";
 import { proposeFeederType } from "./calc/feeder-type";
 import { electricalCheck } from "./connections/check";
 import { ElectricalLoadEngine, vaPerAmp } from "./connections/engine";
@@ -96,9 +96,8 @@ export function resolveModelElectricalRules(
   nec: (typeof NEC_EDITIONS)[number] | undefined,
   choice: ElectricalDemandChoice = {},
 ): ResolvedElectricalRules {
-  if (choice.method === "dwelling_optional" && choice.occupancy && choice.occupancy !== "dwelling") {
-    return { refused: `The optional dwelling method applies to a dwelling unit, not to ${choice.occupancy} occupancy. Leave occupancy out, or use method "standard".` };
-  }
+  const problem = demandChoiceProblem(choice);
+  if (problem) return { refused: problem };
   const record = readModelElectricalCodeRecord(model);
   let recorded: { readonly edition: NecEdition; readonly source: "code_of_record" | "jurisdiction" } | null = null;
   if (record.adoption) {
@@ -273,7 +272,12 @@ function feederRead(model: ModelState, input: unknown) {
   }
   const { length_ft, material, conduit } = parsed.data;
   const out = feederProposal(model, r.edition, panelId, { rules: r.rules, ...(length_ft ? { lengthFt: length_ft } : {}), ...(material ? { material } : {}), ...(conduit ? { conduit } : {}) });
-  return r.note && !("refused" in out) ? { ...out, note: r.note } : out;
+  if ("refused" in out) return out;
+  return {
+    ...out,
+    rules: { id: r.rules.id, label: r.rules.label, placeholder: r.rules.placeholder },
+    ...(r.note ? { note: r.note } : {}),
+  };
 }
 
 const RADIANCE_EXPORT_INPUT = z

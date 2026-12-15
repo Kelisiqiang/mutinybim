@@ -596,13 +596,13 @@ export default defineScript({
 
 ## ctx.read
 
-Runs one add-on read on the model as the script has it so far and returns its answer (plain data; type it with read<T>). For `electrical.loads`, `electrical.check`, and `electrical.feeder_proposal`, omit `nec_edition` to follow the model's active `code_of_record.electrical` (or `jurisdiction` adoption, else connected-load-only fallback); passing an explicit `nec_edition` that differs from the model's recorded code appends a concise override note. A plan's command is sent with ctx.editSteps when the script keeps it. A refusal fails the run with the add-on's words.
+Runs one add-on read on the model as the script has it so far and returns its answer (plain data; type it with read<T>). For `electrical.loads`, `electrical.check`, and `electrical.feeder_proposal`, omit `nec_edition` to follow the model's active `code_of_record.electrical` (or `jurisdiction` adoption, else connected-load-only fallback); passing an explicit `nec_edition` that differs from the model's recorded code appends a concise override note. The same three reads take `occupancy` (`dwelling`, `hospital`, `hotel`, `warehouse`; absent: all others) for the general lighting demand table, and `method` set to `dwelling_optional` for the optional method for one dwelling unit, which is unverified until licensed review and says so in its label and notes; the answer's `rules.id` (`nec-2023-dwelling`, `nec-2023-dwelling-optional`) is what `documents.formSchedule` takes as `rules`. A plan's command is sent with ctx.editSteps when the script keeps it. A refusal fails the run with the add-on's words.
 
 ```ts
 read<T = unknown>(id: string, input?: unknown): T
 ```
 
-Topics: duct size, suggest duct size, panel loads, phase totals, read, computed, catalogue, feeder size, electrical.loads, electrical.check, electrical.feeder_proposal, code_of_record, nec_edition
+Topics: duct size, suggest duct size, panel loads, phase totals, read, computed, catalogue, feeder size, electrical.loads, electrical.check, electrical.feeder_proposal, code_of_record, nec_edition, occupancy, dwelling, demand method, dwelling_optional, demand factors
 
 <details><summary>Example script</summary>
 

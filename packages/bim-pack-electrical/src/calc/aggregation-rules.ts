@@ -1,6 +1,6 @@
 import { type ConductorSet } from "@permitzip/bim-kernel";
 import { type AmpacityAnswer, type DemandInput, type DemandLine, type DemandResult, type ElectricalRules, type MinimumConductors } from "../connections/rules";
-import { NEC_EDITIONS, NEC_LIGHTING_OCCUPANCIES, ampsFromVa, continuousClassRule, evaluateDemandProfile, necDwellingOptionalProfile, necEdition, q, type DemandProfile, type NecEdition, type NecEditionYear, CONDUCTOR_SIZES, parseConductorSize, sizeLabel, type LightingOccupancy } from "@permitzip/bim-calc";
+import { NEC_EDITIONS, NEC_LIGHTING_OCCUPANCIES, DemandProfileError, ampsFromVa, assertDemandProfile, necDemandProfileId, continuousClassRule, evaluateDemandProfile, necDwellingOptionalProfile, necEdition, q, type DemandProfile, type NecEdition, type NecEditionYear, CONDUCTOR_SIZES, parseConductorSize, sizeLabel, type LightingOccupancy } from "@permitzip/bim-calc";
 import { demandLoad, type DemandInput as CalcDemandInput } from "./demand";
 import { motorFullLoad } from "./motor";
 import { conductorAmpacity, defaultTerminalTemp, egcFromTable, nextStandardRating, protection } from "./nec";
@@ -31,11 +31,30 @@ export function necRuleSets(): readonly ElectricalRules[] {
 export const NEC_DEMAND_METHODS = ["standard", "dwelling_optional"] as const;
 export type NecDemandMethod = (typeof NEC_DEMAND_METHODS)[number];
 
-/** The registered rule set for an edition, a lighting occupancy and a method; the standard method takes the occupancy, the optional dwelling method has none. */
-export function necRulesFor(edition: NecEdition | NecEditionYear, choice: { readonly occupancy?: LightingOccupancy; readonly method?: NecDemandMethod } = {}): ElectricalRules {
+interface DemandChoice {
+  readonly occupancy?: LightingOccupancy;
+  readonly method?: NecDemandMethod;
+}
+
+/** The same refusal applies to direct callers and script reads, even before resolving the edition. */
+export function demandChoiceProblem(choice: DemandChoice): string | null {
+  if (choice.method !== undefined && !NEC_DEMAND_METHODS.includes(choice.method)) return "Choose standard or dwelling_optional as the demand method.";
+  if (choice.occupancy !== undefined && !NEC_LIGHTING_OCCUPANCIES.includes(choice.occupancy)) return "Choose a registered lighting occupancy.";
+  if (choice.method === "dwelling_optional" && choice.occupancy && choice.occupancy !== "dwelling") {
+    return `The optional dwelling method applies to a dwelling unit, not to ${choice.occupancy} occupancy. Leave occupancy out, or use method "standard".`;
+  }
+  return null;
+}
+
+/** The registered rule set for an edition, a lighting occupancy and a method. */
+export function necRulesFor(edition: NecEdition | NecEditionYear, choice: DemandChoice = {}): ElectricalRules {
+  const problem = demandChoiceProblem(choice);
+  if (problem) throw new DemandProfileError(problem);
   const nec = typeof edition === "string" ? necEdition(edition) : edition;
-  const id = choice.method === "dwelling_optional" ? necDwellingOptionalProfile(nec).id : `nec-${nec.edition}${!choice.occupancy || choice.occupancy === "other" ? "" : `-${choice.occupancy}`}`;
-  return necRuleSets().find((r) => r.id === id) ?? necElectricalRules(nec, { occupancy: choice.occupancy ?? "other" });
+  const id = choice.method === "dwelling_optional" ? necDwellingOptionalProfile(nec).id : necDemandProfileId(nec, choice.occupancy);
+  const rules = necRuleSets().find((r) => r.id === id);
+  if (!rules) throw new DemandProfileError(`No registered demand rules for ${id}.`);
+  return rules;
 }
 
 /**
@@ -92,6 +111,7 @@ export interface ProfileRulesOptions extends NecRulesOptions {
  */
 export function profileElectricalRules(edition: NecEdition | NecEditionYear, profile: DemandProfile, options: ProfileRulesOptions = {}): ElectricalRules {
   const nec = typeof edition === "string" ? necEdition(edition) : edition;
+  assertDemandProfile(profile);
   const base = necElectricalRules(nec, options);
   const continuous = new Set(profile.continuous.classes);
   return {
@@ -106,7 +126,7 @@ export function profileElectricalRules(edition: NecEdition | NecEditionYear, pro
 
 function profileDemand(nec: NecEdition, profile: DemandProfile, input: DemandInput, facts: Readonly<Record<string, number>> | undefined): DemandResult {
   const loads = input.loads.filter((l) => l.va > 0 && l.quantity >= 1).map((l) => ({ class: l.loadClass, va: l.va, quantity: l.quantity, continuous: l.continuous, label: l.label.slice(0, 120) }));
-  if (loads.length === 0) return { lines: [], connectedVa: 0, demandVa: 0, continuousVa: 0, sizingVa: 0, largestMotor: null, minimumDeviceA: null, notes: [] };
+  // A profile can supply fixed or fact-derived loads without any modelled devices.
   const out = evaluateDemandProfile(profile, { loads, ...(facts ? { facts } : {}) });
   const lines: DemandLine[] = out.rows.map((r) => ({ key: r.key, label: r.label, units: r.units, connectedVa: r.connectedVa, demandVa: r.demandVa, factor: r.factor, basis: r.basis, cite: r.cite.map((c) => c.text) }));
   const adder = profile.lines.find((l) => l.kind === "largest_adder");
@@ -119,7 +139,7 @@ function profileDemand(nec: NecEdition, profile: DemandProfile, input: DemandInp
     continuousVa: out.continuousVa,
     sizingVa: out.sizingVa,
     largestMotor: motor && adder && adder.kind === "largest_adder" && adder.factor > 0 ? { label: motor.basis, va: motor.demandVa / adder.factor, adderVa: motor.demandVa } : null,
-    minimumDeviceA: nextStandardRating(nec, sizingA),
+    minimumDeviceA: out.sizingVa > 0 ? nextStandardRating(nec, sizingA) : null,
     notes: [...out.notes],
   };
 }

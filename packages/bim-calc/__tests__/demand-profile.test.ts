@@ -213,6 +213,36 @@ describe("generic rules, refusals and overrides", () => {
     expect(validateDemandProfile(base)).toEqual([]);
   });
 
+  it("rejects malformed stored JSON before accessing its fields or returning a load", () => {
+    const line = { ...base.lines[0], classes: ["a"] };
+    const badProfiles: unknown[] = [
+      null, { ...base, continuous: null }, { ...base, lines: [null] },
+      { ...base, verification: { status: "approved", note: "Unknown status" } },
+      { ...base, lines: [{ ...line, rule: { kind: "unknown" } }] },
+      { ...base, lines: [{ ...line, rule: { kind: "by_count", rows: [{ minUnits: 1 }] } }] },
+      { ...base, lines: [{ ...line, rule: { kind: "va_by_count", rows: [{ minUnits: 1, baseVa: -20 }] } }] },
+      { ...base, lines: [{ ...line, rule: { kind: "factor", minUnits: 1.5, factor: 0.8 } }] },
+      { ...base, lines: [{ ...line, minUnitVa: Infinity }] },
+      { ...base, unlisted: { ...base.unlisted, rule: "ignore" } },
+      { ...base, unlisted: { ...base.unlisted, cite: [] } },
+    ];
+    for (const value of badProfiles) {
+      const profile = value as DemandProfile;
+      expect(validateDemandProfile(profile).length).toBeGreaterThan(0);
+      expect(() => evaluateDemandProfile(profile, { loads: [load("a", 100)] })).toThrow(DemandProfileError);
+    }
+  });
+
+  it("refuses ambiguous set keys and duplicate classes within a single alternative", () => {
+    const a = { class: "a", label: "A" };
+    const b = { class: "b", label: "B" };
+    const first = { key: "first", label: "First", parts: [a] };
+    for (const second of [{ ...first, parts: [b] }, { ...first, key: "second", parts: [b, b] }]) {
+      const profile: DemandProfile = { ...base, lines: [{ kind: "noncoincident", key: "choice", sets: [first, second], cite: base.unlisted.cite }] };
+      expect(() => evaluateDemandProfile(profile, { loads: [load("a", 100), load("b", 500)] })).toThrow(DemandProfileError);
+    }
+  });
+
   it("lays a project override over a profile, with its reason on the line", () => {
     const standard = necDemandProfile(nec);
     const project = overrideDemandProfile(standard, { id: "project.lab", label: "Lab wing demand", version: "1", overrides: [{ line: "receptacle", rule: { kind: "full" }, reason: "Bench receptacles run together during tests", by: "A. Engineer, PE" }] });

@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type { Citation } from "../types";
 
 /**
@@ -248,14 +249,16 @@ function steppedWords(steps: readonly DemandProfileStep[]): string {
   return parts.join(", ");
 }
 
-/** The `n` largest single units, largest first, each unit of a group counted on its own. */
-function largestUnits(list: readonly Unit[], n: number): number[] {
-  const out: number[] = [];
+/** Sum the largest units by group without expanding large quantities. */
+function largestUnitTotal(list: readonly Unit[], remaining: number): number {
+  let total = 0;
   for (const u of [...list].sort((a, b) => b.va - a.va)) {
-    for (let i = 0; i < u.quantity && out.length < n; i += 1) out.push(u.va);
-    if (out.length >= n) break;
+    const take = Math.min(remaining, u.quantity);
+    total += take * u.va;
+    remaining -= take;
+    if (remaining === 0) break;
   }
-  return out;
+  return total;
 }
 
 function applyRule(rule: DemandRule, list: readonly Unit[]): { readonly demandVa: number; readonly basis: string } {
@@ -272,7 +275,7 @@ function applyRule(rule: DemandRule, list: readonly Unit[]): { readonly demandVa
       return { demandVa: steppedDemand(total, rule.steps), basis: steppedWords(rule.steps) };
     case "by_count": {
       const factor = rule.rows.find((r) => units >= r.minUnits)?.factor ?? 1;
-      const floor = rule.floorLargest ? largestUnits(list, rule.floorLargest).reduce((a, va) => a + va, 0) : 0;
+      const floor = rule.floorLargest ? largestUnitTotal(list, rule.floorLargest) : 0;
       const demandVa = Math.min(total, Math.max(total * factor, floor));
       const floorGoverns = floor > total * factor + 1e-9;
       return { demandVa, basis: `${plural(units, "unit")} at ${pct(factor)}${floorGoverns ? `; held at the ${inWords(rule.floorLargest ?? 0)} largest (${Math.round(floor)} VA)` : ""}` };
@@ -287,8 +290,44 @@ function applyRule(rule: DemandRule, list: readonly Unit[]): { readonly demandVa
   }
 }
 
+// Profiles travel as JSON. Check their shape before walking references or
+// doing arithmetic. Cross-line diagnostics below retain the author's keys.
+const text = z.string().regex(/\S/);
+const units = z.number().int().nonnegative();
+const cite = z.array(z.object({
+  source: z.enum(["code", "design_criteria", "method"]).optional(),
+  code: text, edition: text.nullable(), clause: text, detail: z.string().optional(),
+}));
+const named = { key: text, label: text, cite };
+const load = { ...named, class: text, continuous: z.boolean().optional() };
+const rule = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("full") }),
+  z.object({ kind: z.literal("factor"), factor: z.number(), minUnits: units.optional() }),
+  z.object({ kind: z.literal("stepped"), steps: z.array(z.object({ upToVa: z.number().nullable(), factor: z.number() })) }),
+  z.object({ kind: z.literal("by_count"), rows: z.array(z.object({ minUnits: units, factor: z.number() })), floorLargest: units.optional() }),
+  z.object({ kind: z.literal("va_by_count"), rows: z.array(z.object({
+    minUnits: units, baseVa: z.number().nonnegative(), perUnitVa: z.number().nonnegative().optional(), overUnits: units.optional(),
+  })) }),
+]);
+const part = z.object({ class: text, label: text, factor: z.number().optional(), cite: cite.min(1).optional() });
+const storedProfile = z.object({
+  schema: z.number(), id: z.string(), label: text, version: z.string(),
+  verification: z.object({ status: z.enum(["transcribed", "unverified", "firm"]), note: z.string() }),
+  continuous: z.object({ factor: z.number(), classes: z.array(text) }),
+  factLoads: z.array(z.object({ ...load, fact: text, vaPerUnit: z.number(), replaces: z.array(text).optional() })).optional(),
+  fixedLoads: z.array(z.object({ ...load, va: z.number(), quantity: units.optional(), quantityFact: text.optional() })).optional(),
+  lines: z.array(z.discriminatedUnion("kind", [
+    z.object({ ...named, kind: z.literal("classes").optional(), classes: z.array(text), rule, minUnitVa: z.number().optional(), basis: z.string().optional() }),
+    z.object({ ...named, kind: z.literal("largest_adder"), classes: z.array(text), factor: z.number() }),
+    z.object({ key: text, kind: z.literal("noncoincident"), sets: z.array(z.object({ key: text, label: text, parts: z.array(part) })), cite }),
+  ])),
+  unlisted: z.object({ ...named, rule: z.enum(["full", "refuse"]) }),
+});
+
 /** Every problem with a profile, in plain words; empty when it can be evaluated. */
 export function validateDemandProfile(profile: DemandProfile): string[] {
+  const parsed = storedProfile.safeParse(profile);
+  if (!parsed.success) return parsed.error.issues.map((issue) => `${issue.path.join(".") || "profile"}: ${issue.message}`);
   const problems: string[] = [];
   const bad = (what: string) => problems.push(what);
   if (profile.schema !== DEMAND_PROFILE_SCHEMA) bad(`schema ${String(profile.schema)} is not ${DEMAND_PROFILE_SCHEMA}`);
@@ -314,9 +353,15 @@ export function validateDemandProfile(profile: DemandProfile): string[] {
       if (line.classes.length === 0) bad(`${line.key} names no class`);
     } else if (line.kind === "noncoincident") {
       if (line.sets.length < 2) bad(`${line.key} needs at least two sets`);
+      const alternatives = new Set<string>();
       for (const set of line.sets) {
+        if (alternatives.has(set.key)) bad(`${line.key}: the set ${set.key} is used twice`);
+        alternatives.add(set.key);
+        const classes = new Set<string>();
         if (set.parts.length === 0) bad(`${line.key}: the set ${set.key} is empty`);
         for (const part of set.parts) {
+          if (classes.has(part.class)) bad(`${line.key}: ${set.key} counts ${part.class} twice`);
+          classes.add(part.class);
           if (part.factor !== undefined && !factorOk(part.factor)) bad(`${line.key}: the factor of ${part.class} must be between 0 and 1`);
           const owner = pooled.get(part.class);
           if (owner && owner !== line.key) bad(`the class ${part.class} is on ${owner} and ${line.key}`);
@@ -358,7 +403,14 @@ export function validateDemandProfile(profile: DemandProfile): string[] {
   for (const f of profile.factLoads ?? []) if (!(f.vaPerUnit > 0)) bad(`${f.key}: the load per unit must be above zero`);
   for (const f of profile.fixedLoads ?? []) if (!(f.va > 0)) bad(`${f.key}: the load must be above zero`);
   key(profile.unlisted.key);
+  needCite(profile.unlisted.key, profile.unlisted.cite);
   return problems;
+}
+
+/** Refuse unusable stored data before a caller reads even the profile metadata. */
+export function assertDemandProfile(profile: DemandProfile): void {
+  const problems = validateDemandProfile(profile);
+  if (problems.length > 0) throw new DemandProfileError(`The demand profile ${profile?.id || "(no id)"} can't be used: ${problems.join("; ")}.`);
 }
 
 /**
@@ -366,8 +418,7 @@ export function validateDemandProfile(profile: DemandProfile): string[] {
  * profile and inventory give the same rows in the same order.
  */
 export function evaluateDemandProfile(profile: DemandProfile, input: DemandProfileInput): DemandProfileResult {
-  const problems = validateDemandProfile(profile);
-  if (problems.length > 0) throw new DemandProfileError(`The demand profile ${profile.id || "(no id)"} can't be used: ${problems.join("; ")}.`);
+  assertDemandProfile(profile);
   const facts = input.facts ?? {};
   const notes: string[] = [];
   const continuousByDefault = new Set(profile.continuous.classes);
@@ -515,6 +566,7 @@ export interface DemandProfileOverride {
  * no reason, or of a line the profile doesn't have, is refused.
  */
 export function overrideDemandProfile(base: DemandProfile, change: { readonly id: string; readonly label: string; readonly version: string; readonly overrides: readonly DemandProfileOverride[] }): DemandProfile {
+  assertDemandProfile(base);
   if (!change.id.trim() || change.id === base.id) throw new DemandProfileError("An overridden profile needs an id of its own.");
   const byLine = new Map<string, DemandProfileOverride>();
   for (const o of change.overrides) {

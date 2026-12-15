@@ -7,7 +7,7 @@
  * are registered under stable ids, and a read can ask for them.
  */
 import { NEC_EDITIONS, NEC_LIGHTING_OCCUPANCIES, evaluateDemandProfile, necDemandProfile, necDwellingOptionalProfile, necEdition } from "@permitzip/bim-calc";
-import { ElectricalLoadEngine, demandLoad, necElectricalRules, necRuleSets, necRulesFor, profileElectricalRules, resolveModelElectricalRules, type LoadClass } from "@permitzip/bim-pack-electrical";
+import { ELECTRICAL_SCRIPT_READS, ElectricalLoadEngine, demandLoad, necElectricalRules, necRuleSets, necRulesFor, profileElectricalRules, resolveModelElectricalRules, type LoadClass } from "@permitzip/bim-pack-electrical";
 import { referenceBuilding } from "../../bim-kernel/__tests__/fixtures/electrical-building";
 
 type Load = { class: LoadClass; va: number; quantity: number; label: string; continuous?: boolean };
@@ -105,5 +105,35 @@ describe("registered rule sets", () => {
     expect(pick({ method: "dwelling_optional" })).toMatchObject({ rules: { id: "nec-2023-dwelling-optional" } });
     expect(pick({ method: "dwelling_optional", occupancy: "dwelling" })).toMatchObject({ rules: { id: "nec-2023-dwelling-optional" } });
     expect(pick({ method: "dwelling_optional", occupancy: "hospital" })).toEqual({ refused: 'The optional dwelling method applies to a dwelling unit, not to hospital occupancy. Leave occupancy out, or use method "standard".' });
+  });
+});
+
+describe("profile selection across direct and script callers", () => {
+  const building = referenceBuilding().head;
+  const optional = { method: "dwelling_optional", nec_edition: "2023", panel: "H1" } as const;
+  const read = (id: string, input: unknown) => ELECTRICAL_SCRIPT_READS.find((entry) => entry.id === id)!.run(building, input);
+
+  it("refuses contradictory occupancy in the rule selector and all three reads", () => {
+    const bad = { ...optional, occupancy: "hospital" } as const;
+    expect(() => necRulesFor("2023", bad)).toThrow("hospital occupancy");
+    for (const id of ["electrical.loads", "electrical.check", "electrical.feeder_proposal"]) {
+      expect(read(id, bad)).toMatchObject({ refused: expect.stringContaining("hospital occupancy") });
+    }
+  });
+
+  it("identifies the selected unverified rules even on the feeder proposal", () => {
+    expect(read("electrical.feeder_proposal", optional)).toMatchObject({
+      rules: { id: "nec-2023-dwelling-optional", label: expect.stringContaining("UNVERIFIED") },
+    });
+  });
+
+  it("evaluates fixed and fact loads even when no devices are modelled", () => {
+    const profile = necDwellingOptionalProfile(necEdition("2023"));
+    const facts = { floor_area_m2: 100, small_appliance_circuits: 3, laundry_circuits: 0 };
+    const input = { node: "MP", system: { lineToLine: 240, lineToNeutral: 120, phases: 1, wires: 3 }, loads: [] } as const;
+    const answer = profileElectricalRules("2023", profile, { facts }).demand(input);
+    expect(answer.connectedVa).toBe(3_300 + 4_500);
+    expect(answer.notes.some((n) => n.includes("not yet checked"))).toBe(true);
+    expect(profileElectricalRules("2023", necDemandProfile(necEdition("2023"))).demand(input).minimumDeviceA).toBeNull();
   });
 });
