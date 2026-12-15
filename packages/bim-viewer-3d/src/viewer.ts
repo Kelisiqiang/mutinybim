@@ -3327,21 +3327,6 @@ export class ModelViewer3D {
     for (const listener of this.gameWalkListeners) listener(false);
   }
 
-  private startGameWalkSession(): void {
-    this.gameWalk.setSpeedScale(this.walk.speedScale);
-    this.gameWalk.start(
-      this.perspective,
-      this.renderer.domElement,
-      () => [this.nativeRoot, this.referenceRoot, this.siteContextRenderer.massingGroup],
-      () => {
-        const rel = this.releaseGameWalkMode;
-        this.finishGameWalk();
-        rel?.();
-      },
-      (direction) => this.setWalkSpeed(Math.pow(10, Math.log10(this.walk.speedScale) + direction * WALK_SPEED_WHEEL_LOG_STEP)),
-    );
-  }
-
   /**
    * Toggle grounded first-person architectural walkthrough mode (gravity,
    * floor & stair stepping, wall collision slide, pointer-lock mouse look,
@@ -3367,7 +3352,18 @@ export class ModelViewer3D {
       this.releaseGameWalkMode = this.claimCameraMode("game-walk", () => this.finishGameWalk());
       this.gameWalkOn = true;
       this.controls.enabled = false;
-      this.startGameWalkSession();
+      this.gameWalk.setSpeedScale(this.walk.speedScale);
+      this.gameWalk.start(
+        this.perspective,
+        this.renderer.domElement,
+        () => [this.nativeRoot, this.referenceRoot, this.siteContextRenderer.massingGroup],
+        () => {
+          const rel = this.releaseGameWalkMode;
+          this.finishGameWalk();
+          rel?.();
+        },
+        (direction) => this.setWalkSpeed(Math.pow(10, Math.log10(this.walk.speedScale) + direction * WALK_SPEED_WHEEL_LOG_STEP)),
+      );
       this.renderDirty = true;
       for (const listener of this.gameWalkListeners) listener(true);
       return;
@@ -3406,10 +3402,9 @@ export class ModelViewer3D {
     const dz = -Math.cos(yawRad) * Math.cos(pitchRad);
     if (this.gameWalkOn) {
       this.pendingTeleport = null;
-      this.gameWalk.stop(false);
       this.perspective.position.set(sx, sy, sz);
       this.perspective.lookAt(sx + dx, sy + dy, sz + dz);
-      this.startGameWalkSession();
+      this.gameWalk.resetFromCamera();
     } else {
       const target = new THREE.Vector3(sx + dx * 4, sy + dy * 4, sz + dz * 4);
       this.pendingTeleport = { eye: new THREE.Vector3(sx, sy, sz), target };

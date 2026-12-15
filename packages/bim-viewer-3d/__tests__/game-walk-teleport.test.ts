@@ -103,6 +103,34 @@ describe("walk mode teleportCamera (#903)", () => {
     expect(events).toEqual([true, false]);
   });
 
+  it("keeps pointer lock and reuses clean colliders across teleports until a real exit", () => {
+    const { viewer, gameWalk } = viewerRig(makeFloorMesh(20, 20, 0, 0, 0));
+    const rebuild = jest.spyOn(gameWalk["spatialIndex"], "rebuild");
+    const exit = jest.fn();
+    const originalLock = Object.getOwnPropertyDescriptor(document, "pointerLockElement");
+    const originalExit = Object.getOwnPropertyDescriptor(document, "exitPointerLock");
+    Object.defineProperty(document, "pointerLockElement", { configurable: true, value: viewer["renderer"].domElement });
+    Object.defineProperty(document, "exitPointerLock", { configurable: true, value: exit });
+    try {
+      viewer.setGameWalk(true);
+      expect(gameWalk.isPointerLocked()).toBe(true);
+      viewer.teleportCamera(3000, 2000, 1650);
+      expect(exit).not.toHaveBeenCalled();
+      expect(rebuild).toHaveBeenCalledTimes(1);
+      gameWalk.invalidateColliders();
+      viewer.teleportCamera(2000, 2000, 1650);
+      expect(rebuild).toHaveBeenCalledTimes(2);
+      viewer.setGameWalk(false);
+      expect(exit).toHaveBeenCalledTimes(1);
+    } finally {
+      viewer.setGameWalk(false);
+      if (originalLock) Object.defineProperty(document, "pointerLockElement", originalLock);
+      else Reflect.deleteProperty(document, "pointerLockElement");
+      if (originalExit) Object.defineProperty(document, "exitPointerLock", originalExit);
+      else Reflect.deleteProperty(document, "exitPointerLock");
+    }
+  });
+
   it("keeps walking after a teleport when a menu handles Escape, then exits on the next Escape", () => {
     const { viewer, controls, gameWalk } = viewerRig(makeFloorMesh(20, 20, 0, 0, 0));
     viewer.setGameWalk(true);
