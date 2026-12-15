@@ -10,7 +10,7 @@ import {
   type ModelState,
 } from "@permitzip/bim-kernel";
 import { PackSet, withPackSet } from "@permitzip/bim-pack";
-import { BRIDGE_COMMAND, BRIDGE_KIND, BRIDGE_PACK, computePileVolumeM3, computeTendonSteelMassKg, decodeBridgeAlignment, decodeBridgeDeckSegment, decodeBridgePile, decodeBridgeTendon } from "../src";
+import { BRIDGE_COMMAND, BRIDGE_KIND, BRIDGE_PACK, buildBridgeSummary, buildPileSchedule, computePileVolumeM3, computeTendonSteelMassKg, decodeBridgeAlignment, decodeBridgeDeckSegment, decodeBridgePile, decodeBridgeTendon } from "../src";
 import { exportIfc, importIfc, readIfcSource, readStep } from "@permitzip/bim-ifc";
 
 function makeBaseModel(): ModelState {
@@ -261,6 +261,32 @@ it.each([0, 1200])("uses physical pile ends for a toe offset of %s mm", (dx) => 
     const spec = result.records.map(decodeBridgePile).find(Boolean)!.bridgePile;
     expect(spec).toMatchObject({ cutOffElevationMm: 10000, designToeElevationMm: 0, diameterMm: 1000, toeOffsetMm: { x: dx, y: 0 } });
     expect(computePileVolumeM3(spec)).toBeCloseTo(Math.PI / 4 * Math.hypot(10, dx / 1000), 3);
+  });
+});
+
+it("rejects inverted pile ends and keeps the as-built rake in schedules and IFC", () => {
+  withPackSet(PackSet.create([BRIDGE_PACK]), () => {
+    const base = makeBaseModel();
+    const pile = {
+      type: BRIDGE_COMMAND.placePile, levelId: "lv-deck", id: "p", mark: "P",
+      diameterMm: 1000, xMm: 500, yMm: 400, cutOffElevationMm: 5000,
+      designToeElevationMm: 0, toeOffsetMm: { x: 3000, y: 0 },
+    };
+    expect(() => exec(base, { ...pile, actualToeElevationMm: 6000 })).toThrow(/above actualToeElevationMm/);
+    const model = exec(base, pile);
+    const update = { type: BRIDGE_COMMAND.updatePileAsBuilt, id: "p" };
+    expect(() => exec(model, { ...update, cutOffElevationMm: 0 })).toThrow(/above designToeElevationMm/);
+    expect(() => exec(model, { ...update, actualToeElevationMm: 5000 })).toThrow(/above actualToeElevationMm/);
+    const built = exec(model, { ...update, actualToeElevationMm: 1000 });
+    expect(() => exec(built, { ...update, cutOffElevationMm: 500 })).toThrow(/above actualToeElevationMm/);
+
+    // 4 m drop and 3 m rake give a 5 m shaft with a 0.5 m radius.
+    expect(buildPileSchedule(built.elements)[0]).toMatchObject({ lengthM: 5, volumeM3: 3.927 });
+    expect(buildBridgeSummary(built.elements)).toMatchObject({ totalPileLengthM: 5, pileConcreteM3: 3.927 });
+    const file = exportIfc({ model: built, project: { id: "pile", name: "Pile" }, facility: { kind: "bridge" }, timeStamp: "2026-12-11T10:00:00Z" });
+    const imported = importIfc(file.text, { model: base, sourceId: "p", label: "pile", referenceId: "r", sourceKey: "p", disciplines: ["structural", "civil"] });
+    const spec = imported.records.map(decodeBridgePile).find(Boolean)!.bridgePile;
+    expect(spec).toMatchObject({ cutOffElevationMm: 5000, designToeElevationMm: 1000, toeOffsetMm: { x: 3000, y: 0 } });
   });
 });
 
