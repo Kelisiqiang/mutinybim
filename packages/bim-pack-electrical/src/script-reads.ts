@@ -1,9 +1,9 @@
 import { z } from "zod";
-import { NEC_EDITIONS, PERMITZIP_DESIGN_CRITERIA, resolveNecEdition, type NecEdition, type ProjectElectricalAdoption } from "@permitzip/bim-calc";
+import { NEC_EDITIONS, NEC_LIGHTING_OCCUPANCIES, PERMITZIP_DESIGN_CRITERIA, resolveNecEdition, type LightingOccupancy, type NecEdition, type ProjectElectricalAdoption } from "@permitzip/bim-calc";
 import { CONDUIT_TYPES, QUANTITIES, QUANTITY_KEYS, bagSummary, connectionTypeSummary, connectionTypes, readActiveCodeAdoptions, type ModelState } from "@permitzip/bim-kernel";
 import { circuitTemplateOf, circuitTemplates } from "./catalog/circuit-templates";
 import { feederTypeText, feederTypes } from "./catalog/feeder-types";
-import { necElectricalRules } from "./calc/aggregation-rules";
+import { NEC_DEMAND_METHODS, necElectricalRules, necRulesFor, type NecDemandMethod } from "./calc/aggregation-rules";
 import { proposeFeederType } from "./calc/feeder-type";
 import { electricalCheck } from "./connections/check";
 import { ElectricalLoadEngine, vaPerAmp } from "./connections/engine";
@@ -46,6 +46,15 @@ const noPanel = (elements: Elements, key: string) => ({ refused: `No panel "${ke
 
 const edition = z.enum(NEC_EDITIONS).optional().describe("NEC edition for demand factors; absent: model code_of_record.electrical, else jurisdiction adoption, else connected load only.");
 
+const occupancy = z.enum(NEC_LIGHTING_OCCUPANCIES as [LightingOccupancy, ...LightingOccupancy[]]).optional().describe("Occupancy for the general lighting demand table; absent: all other occupancies (100%).");
+const method = z.enum(NEC_DEMAND_METHODS).optional().describe("standard (default): Article 220 Part III by load class. dwelling_optional: the optional method for one dwelling unit (unverified until licensed review; every result says so).");
+
+/** Which registered rule set of the resolved edition a read runs under. */
+export interface ElectricalDemandChoice {
+  readonly occupancy?: LightingOccupancy;
+  readonly method?: NecDemandMethod;
+}
+
 export type ElectricalCodeSource = "explicit" | "code_of_record" | "jurisdiction" | "connected_only";
 
 export interface ModelElectricalCodeRecord {
@@ -85,7 +94,11 @@ export type ResolvedElectricalRules =
 export function resolveModelElectricalRules(
   model: Pick<ModelState, "elements">,
   nec: (typeof NEC_EDITIONS)[number] | undefined,
+  choice: ElectricalDemandChoice = {},
 ): ResolvedElectricalRules {
+  if (choice.method === "dwelling_optional" && choice.occupancy && choice.occupancy !== "dwelling") {
+    return { refused: `The optional dwelling method applies to a dwelling unit, not to ${choice.occupancy} occupancy. Leave occupancy out, or use method "standard".` };
+  }
   const record = readModelElectricalCodeRecord(model);
   let recorded: { readonly edition: NecEdition; readonly source: "code_of_record" | "jurisdiction" } | null = null;
   if (record.adoption) {
@@ -106,13 +119,13 @@ export function resolveModelElectricalRules(
           ? `Explicit nec_edition ${resolved.edition.edition} differs from model code_of_record.electrical (NEC ${recorded.edition.edition}).`
           : `Explicit nec_edition ${resolved.edition.edition} differs from model jurisdiction adoption (NEC ${recorded.edition.edition}).`
         : null;
-    return { rules: necElectricalRules(resolved.edition), edition: resolved.edition, source: "explicit", note };
+    return { rules: necRulesFor(resolved.edition, choice), edition: resolved.edition, source: "explicit", note };
   }
 
   if (record.adoption) {
     const fromAdoption = resolveNecEdition({ projectAdoption: record.adoption });
     if (fromAdoption.ok) {
-      return { rules: necElectricalRules(fromAdoption.edition), edition: fromAdoption.edition, source: "code_of_record", note: null };
+      return { rules: necRulesFor(fromAdoption.edition, choice), edition: fromAdoption.edition, source: "code_of_record", note: null };
     }
     // If code_of_record.electrical names an unsupported NEC edition (e.g. NEC 2017), surface the exact refusal.
     if (fromAdoption.reason.includes("This project's electrical code is")) {
@@ -123,15 +136,15 @@ export function resolveModelElectricalRules(
   if (record.jurisdiction) {
     const fromJurisdiction = resolveNecEdition({ jurisdiction: record.jurisdiction });
     if (fromJurisdiction.ok) {
-      return { rules: necElectricalRules(fromJurisdiction.edition), edition: fromJurisdiction.edition, source: "jurisdiction", note: null };
+      return { rules: necRulesFor(fromJurisdiction.edition, choice), edition: fromJurisdiction.edition, source: "jurisdiction", note: null };
     }
   }
 
   return { rules: CONNECTED_LOAD_ONLY, edition: null, source: "connected_only", note: null };
 }
 
-const LOADS_INPUT = z.object({ panel: z.string().min(1).max(200), nec_edition: edition });
-const CHECK_INPUT = z.object({ nec_edition: edition });
+const LOADS_INPUT = z.object({ panel: z.string().min(1).max(200), nec_edition: edition, occupancy, method });
+const CHECK_INPUT = z.object({ nec_edition: edition, occupancy, method });
 const CATALOG_INPUT = z.object({ kind: z.enum(["all", "connection_types", "feeder_types", "templates"]).optional() });
 const REBALANCE_INPUT = z.object({ panel: z.string().min(1).max(200), keep_circuits: z.array(z.string().min(1)).max(200).optional(), max_moves: z.number().int().min(1).max(84).optional() });
 const TEMPLATE_INPUT = z.object({
@@ -141,6 +154,8 @@ const TEMPLATE_INPUT = z.object({
 const FEEDER_INPUT = z.object({
   panel: z.string().min(1).max(200),
   nec_edition: edition,
+  occupancy,
+  method,
   length_ft: ELECTRICAL_TOOL_ARGS.bim_electrical_catalog.length_ft,
   material: ELECTRICAL_TOOL_ARGS.bim_electrical_catalog.material,
   conduit: ELECTRICAL_TOOL_ARGS.bim_electrical_catalog.conduit,
@@ -158,6 +173,8 @@ export function electricalCatalog(model: ModelState, kind: "all" | "connection_t
 }
 
 export interface FeederProposalOptions {
+  /** The rule set the demand is computed under; absent: the edition's standard method. */
+  readonly rules?: ReturnType<typeof necElectricalRules>;
   readonly lengthFt?: number;
   readonly material?: z.infer<typeof FEEDER_INPUT>["material"];
   readonly conduit?: z.infer<typeof FEEDER_INPUT>["conduit"];
@@ -168,7 +185,7 @@ export function feederProposal(model: ModelState, nec: NecEdition, panelId: stri
   const part = model.elements[panelId];
   const info = part?.kind === "part" ? distributionOf(model.elements, part) : null;
   if (!info) return { refused: `${panelId} is not a panel, switchboard or transformer.` };
-  const report = new ElectricalLoadEngine(necElectricalRules(nec)).report(model, panelId);
+  const report = new ElectricalLoadEngine(options.rules ?? necElectricalRules(nec)).report(model, panelId);
   if (!report) return { refused: `${info.name} has no load report.` };
   const per = vaPerAmp(info.supply);
   const continuousA = report.demand.continuousVa / per;
@@ -179,12 +196,14 @@ export function feederProposal(model: ModelState, nec: NecEdition, panelId: stri
     : { for: info.name, refused: sized.refusal };
 }
 
+const demandChoice = (data: { readonly occupancy?: LightingOccupancy | undefined; readonly method?: NecDemandMethod | undefined }): ElectricalDemandChoice => ({ ...(data.occupancy ? { occupancy: data.occupancy } : {}), ...(data.method ? { method: data.method } : {}) });
+
 function loadsRead(model: ModelState, input: unknown) {
   const parsed = LOADS_INPUT.safeParse(input);
   if (!parsed.success) return issuesIn(parsed.error);
   const panelId = findPanelId(model.elements, parsed.data.panel);
   if (!panelId) return noPanel(model.elements, parsed.data.panel);
-  const r = resolveModelElectricalRules(model, parsed.data.nec_edition);
+  const r = resolveModelElectricalRules(model, parsed.data.nec_edition, demandChoice(parsed.data));
   if ("refused" in r) return r;
   const report = new ElectricalLoadEngine(r.rules).report(model, panelId);
   if (!report) return { refused: `${parsed.data.panel} has no load report.` };
@@ -199,7 +218,7 @@ function loadsRead(model: ModelState, input: unknown) {
 function checkRead(model: ModelState, input: unknown) {
   const parsed = CHECK_INPUT.safeParse(input ?? {});
   if (!parsed.success) return issuesIn(parsed.error);
-  const r = resolveModelElectricalRules(model, parsed.data.nec_edition);
+  const r = resolveModelElectricalRules(model, parsed.data.nec_edition, demandChoice(parsed.data));
   if ("refused" in r) return r;
   return {
     items: electricalCheck(new ElectricalLoadEngine(r.rules), model).map((i) => ({ severity: i.severity, says: i.message, elementIds: i.elementIds })),
@@ -247,13 +266,13 @@ function feederRead(model: ModelState, input: unknown) {
   if (!parsed.success) return issuesIn(parsed.error);
   const panelId = findPanelId(model.elements, parsed.data.panel);
   if (!panelId) return noPanel(model.elements, parsed.data.panel);
-  const r = resolveModelElectricalRules(model, parsed.data.nec_edition);
+  const r = resolveModelElectricalRules(model, parsed.data.nec_edition, demandChoice(parsed.data));
   if ("refused" in r) return r;
   if (!r.edition) {
     return { refused: "Say which NEC edition the project is under (2020 or 2023), or record code_of_record.electrical or jurisdiction on the model." };
   }
   const { length_ft, material, conduit } = parsed.data;
-  const out = feederProposal(model, r.edition, panelId, { ...(length_ft ? { lengthFt: length_ft } : {}), ...(material ? { material } : {}), ...(conduit ? { conduit } : {}) });
+  const out = feederProposal(model, r.edition, panelId, { rules: r.rules, ...(length_ft ? { lengthFt: length_ft } : {}), ...(material ? { material } : {}), ...(conduit ? { conduit } : {}) });
   return r.note && !("refused" in out) ? { ...out, note: r.note } : out;
 }
 

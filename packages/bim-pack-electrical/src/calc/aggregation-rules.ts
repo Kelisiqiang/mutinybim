@@ -1,9 +1,9 @@
 import { type ConductorSet } from "@permitzip/bim-kernel";
 import { type AmpacityAnswer, type DemandInput, type DemandLine, type DemandResult, type ElectricalRules, type MinimumConductors } from "../connections/rules";
-import { NEC_EDITIONS, continuousClassRule, necEdition, type NecEdition, type NecEditionYear, CONDUCTOR_SIZES, parseConductorSize, sizeLabel, type LightingOccupancy } from "@permitzip/bim-calc";
+import { NEC_EDITIONS, NEC_LIGHTING_OCCUPANCIES, ampsFromVa, continuousClassRule, evaluateDemandProfile, necDwellingOptionalProfile, necEdition, q, type DemandProfile, type NecEdition, type NecEditionYear, CONDUCTOR_SIZES, parseConductorSize, sizeLabel, type LightingOccupancy } from "@permitzip/bim-calc";
 import { demandLoad, type DemandInput as CalcDemandInput } from "./demand";
 import { motorFullLoad } from "./motor";
-import { conductorAmpacity, defaultTerminalTemp, egcFromTable, protection } from "./nec";
+import { conductorAmpacity, defaultTerminalTemp, egcFromTable, nextStandardRating, protection } from "./nec";
 
 let necRuleSetRows: readonly ElectricalRules[] | null = null;
 
@@ -13,10 +13,29 @@ let necRuleSetRows: readonly ElectricalRules[] | null = null;
  * schedule placed on a sheet names its rules and every process that prints
  * it (browser, PDF printer, agent) computes the same demand for the same
  * model. The same objects on every call.
+ *
+ * Each edition comes first under its plain id, then once per lighting
+ * occupancy ("nec-2023-dwelling"), then the optional dwelling method
+ * ("nec-2023-dwelling-optional", unverified until licensed review, #1098).
  */
 export function necRuleSets(): readonly ElectricalRules[] {
-  necRuleSetRows ??= NEC_EDITIONS.map((year) => necElectricalRules(year));
+  necRuleSetRows ??= [
+    ...NEC_EDITIONS.map((year) => necElectricalRules(year)),
+    ...NEC_EDITIONS.flatMap((year) => NEC_LIGHTING_OCCUPANCIES.filter((o) => o !== "other").map((occupancy) => necElectricalRules(year, { occupancy }))),
+    ...NEC_EDITIONS.map((year) => profileElectricalRules(year, necDwellingOptionalProfile(necEdition(year)))),
+  ];
   return necRuleSetRows;
+}
+
+/** The demand methods a caller can ask for by name, beside the standard one. */
+export const NEC_DEMAND_METHODS = ["standard", "dwelling_optional"] as const;
+export type NecDemandMethod = (typeof NEC_DEMAND_METHODS)[number];
+
+/** The registered rule set for an edition, a lighting occupancy and a method; the standard method takes the occupancy, the optional dwelling method has none. */
+export function necRulesFor(edition: NecEdition | NecEditionYear, choice: { readonly occupancy?: LightingOccupancy; readonly method?: NecDemandMethod } = {}): ElectricalRules {
+  const nec = typeof edition === "string" ? necEdition(edition) : edition;
+  const id = choice.method === "dwelling_optional" ? necDwellingOptionalProfile(nec).id : `nec-${nec.edition}${!choice.occupancy || choice.occupancy === "other" ? "" : `-${choice.occupancy}`}`;
+  return necRuleSets().find((r) => r.id === id) ?? necElectricalRules(nec, { occupancy: choice.occupancy ?? "other" });
 }
 
 /**
@@ -56,6 +75,52 @@ export function necElectricalRules(edition: NecEdition | NecEditionYear, options
     },
     conductorsFor: (deviceA, material) => necMinimumConductors(nec, deviceA, material, options),
     continuousByDefault: (loadClass) => continuousClassRule(nec, loadClass) !== null,
+  };
+}
+
+export interface ProfileRulesOptions extends NecRulesOptions {
+  /** Facts about the project the profile reads (`floor_area_m2`, `small_appliance_circuits`); absent: the profile's own fallbacks. */
+  readonly facts?: Readonly<Record<string, number>>;
+}
+
+/**
+ * A demand profile as the aggregation engine's rules: the profile decides the
+ * calculated load at each node from the raw inventory below it; conductors,
+ * ampacity and motor loads stay the edition's. A profile that is not yet
+ * checked against its source says so in its label, which every schedule
+ * prints, and in the notes of every result.
+ */
+export function profileElectricalRules(edition: NecEdition | NecEditionYear, profile: DemandProfile, options: ProfileRulesOptions = {}): ElectricalRules {
+  const nec = typeof edition === "string" ? necEdition(edition) : edition;
+  const base = necElectricalRules(nec, options);
+  const continuous = new Set(profile.continuous.classes);
+  return {
+    ...base,
+    id: profile.id,
+    label: `${profile.label}${profile.verification.status === "unverified" ? " (UNVERIFIED)" : ""}`,
+    placeholder: false,
+    demand: (input) => profileDemand(nec, profile, input, options.facts),
+    continuousByDefault: (loadClass) => continuous.has(loadClass),
+  };
+}
+
+function profileDemand(nec: NecEdition, profile: DemandProfile, input: DemandInput, facts: Readonly<Record<string, number>> | undefined): DemandResult {
+  const loads = input.loads.filter((l) => l.va > 0 && l.quantity >= 1).map((l) => ({ class: l.loadClass, va: l.va, quantity: l.quantity, continuous: l.continuous, label: l.label.slice(0, 120) }));
+  if (loads.length === 0) return { lines: [], connectedVa: 0, demandVa: 0, continuousVa: 0, sizingVa: 0, largestMotor: null, minimumDeviceA: null, notes: [] };
+  const out = evaluateDemandProfile(profile, { loads, ...(facts ? { facts } : {}) });
+  const lines: DemandLine[] = out.rows.map((r) => ({ key: r.key, label: r.label, units: r.units, connectedVa: r.connectedVa, demandVa: r.demandVa, factor: r.factor, basis: r.basis, cite: r.cite.map((c) => c.text) }));
+  const adder = profile.lines.find((l) => l.kind === "largest_adder");
+  const motor = adder ? out.rows.find((r) => r.key === adder.key) : undefined;
+  const sizingA = ampsFromVa(q(out.sizingVa, "VA"), q(input.system.lineToLine, "V"), input.system.phases);
+  return {
+    lines,
+    connectedVa: out.connectedVa,
+    demandVa: out.demandVa,
+    continuousVa: out.continuousVa,
+    sizingVa: out.sizingVa,
+    largestMotor: motor && adder && adder.kind === "largest_adder" && adder.factor > 0 ? { label: motor.basis, va: motor.demandVa / adder.factor, adderVa: motor.demandVa } : null,
+    minimumDeviceA: nextStandardRating(nec, sizingA),
+    notes: [...out.notes],
   };
 }
 

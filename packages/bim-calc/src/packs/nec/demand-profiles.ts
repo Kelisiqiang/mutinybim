@@ -1,0 +1,133 @@
+import { DEMAND_PROFILE_SCHEMA, type DemandProfile, type DemandProfileCite, type DemandProfileStep } from "../../demand/profile";
+import { NEC_PACK_VERSION, type NecClause, type NecEdition } from "./pack";
+import type { DemandStep, LightingOccupancy } from "./tables";
+
+/**
+ * NEC Article 220 as demand profiles: data for `evaluateDemandProfile`.
+ *
+ * `necDemandProfile` holds only values already transcribed in tables.ts and
+ * reproduces the Electrical add-on's `demandLoad` for the same inventory (a
+ * test there keeps the two equal). `necDwellingOptionalProfile` is new
+ * engineering content and is marked unverified until a licensed reviewer has
+ * checked it against the code book.
+ *
+ * The load classes are the Electrical add-on's: lighting, receptacle,
+ * kitchen, motor, hvac, heating, cooling, other.
+ */
+
+export const NEC_LIGHTING_OCCUPANCIES: readonly LightingOccupancy[] = ["other", "dwelling", "hospital", "hotel", "warehouse"];
+
+const cite = (nec: NecEdition, clause: NecClause, detail?: string): DemandProfileCite => ({ code: "NEC", edition: nec.edition, clause: nec.clauses[clause], ...(detail ? { detail } : {}) });
+/** A clause the pack doesn't number yet, by the number printed in this edition. */
+const clauseCite = (nec: NecEdition, clause: string, detail?: string): DemandProfileCite => ({ code: "NEC", edition: nec.edition, clause, ...(detail ? { detail } : {}) });
+const steps = (list: readonly DemandStep[]): DemandProfileStep[] => list.map((s) => ({ upToVa: Number.isFinite(s.upToVa) ? s.upToVa : null, factor: s.factor }));
+
+/** "nec-2023", "nec-2023-dwelling": the id a schedule stores. */
+export function necDemandProfileId(nec: NecEdition, occupancy: LightingOccupancy = "other"): string {
+  return `nec-${nec.edition}${occupancy === "other" ? "" : `-${occupancy}`}`;
+}
+
+/**
+ * The standard method as the pack has it today: general lighting by
+ * occupancy, non-dwelling receptacles, commercial kitchen equipment by count,
+ * the larger of heating and cooling, motors with a quarter of the largest
+ * added, everything else at 100%.
+ */
+export function necDemandProfile(nec: NecEdition, occupancy: LightingOccupancy = "other"): DemandProfile {
+  const t = nec.tables;
+  const atFull = cite(nec, "calculated_load", "sum of the loads after demand factors; no factor for this class");
+  return {
+    schema: DEMAND_PROFILE_SCHEMA,
+    id: necDemandProfileId(nec, occupancy),
+    label: `NEC ${nec.edition} Article 220${occupancy === "other" ? "" : ` (${occupancy} lighting)`}`,
+    version: nec.packVersion,
+    verification: { status: "transcribed", note: "Built from the NEC pack's transcribed tables (see tables.ts for each table's source note)." },
+    continuous: { factor: t.CONTINUOUS_FACTOR, classes: nec.continuousClasses.map((r) => r.loadClass) },
+    lines: [
+      {
+        key: "lighting",
+        label: "General lighting",
+        classes: ["lighting"],
+        rule: { kind: "stepped", steps: steps(t.LIGHTING_DEMAND[occupancy]) },
+        basis: occupancy === "other" ? "100% (all other occupancies)" : `${occupancy} demand steps`,
+        cite: [cite(nec, "lighting_demand", occupancy === "other" ? "all others, 100%" : occupancy)],
+      },
+      occupancy === "dwelling"
+        ? { key: "receptacle", label: "Receptacles", classes: ["receptacle"], rule: { kind: "full" }, basis: "100%: the non-dwelling receptacle table doesn't apply in a dwelling", cite: [cite(nec, "receptacle_demand", "not applied: dwelling occupancy")] }
+        : { key: "receptacle", label: "Receptacles", classes: ["receptacle"], rule: { kind: "stepped", steps: steps(t.RECEPTACLE_DEMAND) }, basis: "first 10 kVA at 100%, the rest at 50%", cite: [cite(nec, "receptacle_demand", "first 10 kVA at 100%, remainder at 50%")] },
+      { key: "kitchen", label: "Kitchen equipment (220.56)", classes: ["kitchen"], rule: { kind: "by_count", rows: t.KITCHEN_DEMAND.map((r) => ({ minUnits: r.minUnits, factor: r.factor })), floorLargest: 2 }, cite: [cite(nec, "kitchen_demand", "by the number of units, not less than the two largest loads")] },
+      {
+        kind: "noncoincident",
+        key: "heating_cooling",
+        sets: [
+          { key: "heating", label: "Heating", parts: [{ class: "heating", label: "Heating", cite: [cite(nec, "space_heating_load", "fixed electric space heating at 100% of the connected load")] }] },
+          { key: "cooling", label: "Cooling", parts: [{ class: "cooling", label: "Cooling", cite: [atFull] }] },
+        ],
+        cite: [cite(nec, "noncoincident", "larger of heating and cooling")],
+      },
+      { key: "motor", label: "Motors", classes: ["motor"], rule: { kind: "full" }, cite: [cite(nec, "motor_load")] },
+      { key: "hvac", label: "HVAC equipment", classes: ["hvac"], rule: { kind: "full" }, cite: [cite(nec, "motor_load")] },
+      { kind: "largest_adder", key: "largest_motor", label: "Largest motor (+25%)", classes: ["motor", "hvac", "cooling"], factor: t.LARGEST_MOTOR_EXTRA, cite: [cite(nec, "largest_motor", "25% of the largest motor")] },
+      { key: "other", label: "Other", classes: ["other"], rule: { kind: "full" }, cite: [atFull] },
+    ],
+    unlisted: { rule: "full", key: "unlisted", label: "Other (no rule in this profile)", cite: [atFull] },
+  };
+}
+
+export const NEC_DWELLING_OPTIONAL_UNVERIFIED = "Entered from memory of the optional dwelling-unit method, not transcribed from the code book or cross-checked. A licensed electrical engineer must check every value before it is used for permit work.";
+
+/** "nec-2023-dwelling-optional". */
+export function necDwellingOptionalProfileId(nec: NecEdition): string {
+  return `nec-${nec.edition}-dwelling-optional`;
+}
+
+/**
+ * The optional method for one dwelling unit (220.82), UNVERIFIED.
+ *
+ * General loads are pooled and take 100% of the first 10 kVA and 40% of the
+ * rest. General lighting and receptacles come from the floor area when
+ * `floor_area_m2` is given (the modelled lighting and receptacle loads are
+ * then left out); two small-appliance circuits and one laundry circuit are
+ * added at 1500 VA each (`small_appliance_circuits`, `laundry_circuits`
+ * change the counts). Heating and air conditioning take the larger of
+ * cooling at 100%, or heat-pump compressors (class hvac) at 100% plus
+ * electric heat (class heating) at 65%. The 40% selection for four or more
+ * separately controlled heating units and thermal storage are not modelled:
+ * use an override for those.
+ */
+export function necDwellingOptionalProfile(nec: NecEdition): DemandProfile {
+  const general = clauseCite(nec, "220.82(B)", "general loads: first 10 kVA at 100%, remainder at 40%");
+  return {
+    schema: DEMAND_PROFILE_SCHEMA,
+    id: necDwellingOptionalProfileId(nec),
+    label: `NEC ${nec.edition} 220.82 optional method, one dwelling unit`,
+    version: `${NEC_PACK_VERSION}-unverified.1`,
+    verification: { status: "unverified", note: NEC_DWELLING_OPTIONAL_UNVERIFIED },
+    // The optional method's result is the load the service or feeder is sized for.
+    continuous: { factor: 1, classes: [] },
+    factLoads: [{ key: "general_lighting_area", class: "general_lighting", label: "General lighting and receptacles by floor area", fact: "floor_area_m2", vaPerUnit: 33, replaces: ["lighting", "receptacle"], cite: [clauseCite(nec, "220.82(B)(1)", "33 VA per square metre (3 VA per square foot)")] }],
+    fixedLoads: [
+      { key: "small_appliance_circuits", class: "small_appliance", label: "Small-appliance branch circuits", va: 1500, quantity: 2, quantityFact: "small_appliance_circuits", cite: [clauseCite(nec, "220.82(B)(2)", "1500 VA for each 2-wire, 20 A small-appliance circuit")] },
+      { key: "laundry_circuits", class: "laundry", label: "Laundry branch circuit", va: 1500, quantity: 1, quantityFact: "laundry_circuits", cite: [clauseCite(nec, "220.82(B)(2)", "1500 VA for each laundry circuit")] },
+    ],
+    lines: [
+      {
+        key: "general",
+        label: "General loads",
+        classes: ["general_lighting", "lighting", "receptacle", "small_appliance", "laundry", "kitchen", "motor", "other"],
+        rule: { kind: "stepped", steps: [{ upToVa: 10_000, factor: 1 }, { upToVa: null, factor: 0.4 }] },
+        cite: [general],
+      },
+      {
+        kind: "noncoincident",
+        key: "heating_cooling",
+        sets: [
+          { key: "heat_pump", label: "Heat pump and electric heat", parts: [{ class: "hvac", label: "Heat pump compressors", factor: 1 }, { class: "heating", label: "Electric heat", factor: 0.65 }] },
+          { key: "cooling", label: "Air conditioning", parts: [{ class: "cooling", label: "Air conditioning", factor: 1 }] },
+        ],
+        cite: [clauseCite(nec, "220.82(C)", "the largest of the heating and air-conditioning selections")],
+      },
+    ],
+    unlisted: { rule: "full", key: "unlisted", label: "Other (no rule in this profile)", cite: [general] },
+  };
+}
