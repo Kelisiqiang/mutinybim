@@ -16,6 +16,7 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { drawings } from "@permitzip/bim-mcp-packs";
 import { toolFamily } from "@permitzip/bim-mcp";
 import { shareByInvitation } from "../__fixtures__/invitation";
 import { createApp, type App } from "../src/app";
@@ -275,6 +276,63 @@ async function checkSetDownloads(bucket?: ObjectStore) {
   return { owner, stranger, file: new URL(String(issued.download_url)).pathname, digest: issued.pdf_sha256 };
 }
 
+/** The manifest can outlive a failed history write. Retry the same issue on another clock. */
+async function checkIssueRecovery(store: ObjectStore) {
+  const capturedAt = "2026-11-30T10:00:00.000Z";
+  let interrupted = false;
+  let manifestKey = "";
+  const running = await start({
+    ...store,
+    async put(key, body, options) {
+      if (!interrupted && key.endsWith("/manifest.json") && body instanceof Uint8Array) {
+        manifestKey = key;
+        // Model a capture on another writer's clock without changing the clock used for bucket signing.
+        body = Buffer.from(JSON.stringify({ ...JSON.parse(new TextDecoder().decode(body)), capturedAt }));
+      }
+      if (!interrupted && key.includes(`${BUILDING}/sets/`) && key.includes("/issues/") && key.endsWith(".json")) {
+        interrupted = true;
+        throw new Error("interrupted before history");
+      }
+      return store.put(key, body, options);
+    },
+  });
+  const owner = await signUp("owner@example.com", "Olive Owner");
+  const modelId = await makeModel(owner, "Studio", "sample");
+  const assistant = await connectAssistant(owner, SETS_FAMILY);
+  const args = { project_id: HOSTED_PROJECT_ID, model_id: modelId, sheets: ["M-501"] };
+  const rowsForIssue = () => rows("SELECT created_at, sha256 FROM model_files WHERE model_id = ? AND kind = 'issued_set'", modelId);
+  const issueAndRetry = async () => {
+    const printed = answerOf(await assistant.callTool({ name: "bim_print_set_pdf", arguments: args }));
+    const issue = () => assistant.callTool({ name: "bim_issue_set", arguments: { ...args, name: "Permit", expected_revision: printed.revision } });
+    expect((await issue()).isError).toBe(true);
+    expect(interrupted).toBe(true);
+    expect(rowsForIssue()).toEqual([]);
+    const firstManifest = valueOrThrow(await store.getBytes(manifestKey));
+    if (!firstManifest) throw new Error("missing manifest");
+    const issued = answerOf(await issue());
+    expect(issued.status).toBe("issued");
+    const retry = answerOf(await issue());
+    expect(retry).toMatchObject({ status: "already_issued", issue_id: issued.issue_id, pdf_sha256: issued.pdf_sha256, download_url: issued.download_url });
+    expect(valueOrThrow(await store.getBytes(manifestKey))).toEqual(firstManifest);
+    expect(JSON.parse(new TextDecoder().decode(firstManifest))).toMatchObject({ capturedAt, issueId: issued.issue_id, pdfSha256: issued.pdf_sha256 });
+    const files = createModelFileStore({ store, files: running.db.files, origin: base }).setFilesFor(userId("owner@example.com"))({} as never, HOSTED_PROJECT_ID);
+    const history = await drawings.drawingSetHistory({ files, projectId: HOSTED_PROJECT_ID, modelId });
+    expect(history.issues).toEqual([expect.objectContaining({ issueId: issued.issue_id, issuedAt: capturedAt, downloadUrl: issued.download_url })]);
+    expect(rowsForIssue()).toEqual([{ created_at: capturedAt, sha256: issued.pdf_sha256 }]);
+    return issued;
+  };
+  const issued = await issueAndRetry().finally(() => assistant.close());
+  await stop();
+  await start(store);
+  const reopened = await get(new URL(String(issued.download_url)).pathname, owner);
+  expect(sha(new Uint8Array(await reopened.arrayBuffer()))).toBe(issued.pdf_sha256);
+  expect(rowsForIssue()).toEqual([{ created_at: capturedAt, sha256: issued.pdf_sha256 }]);
+}
+
+test("an interrupted issue retains its original capture on disk", async () => {
+  await checkIssueRecovery(diskObjectStore(path.join(dataDir, "assistant-files")));
+}, 120_000);
+
 test("simultaneous calls issue one set on disk and only model readers can download it", async () => {
   await checkSetDownloads();
 }, 120_000);
@@ -406,6 +464,27 @@ describe("the hosted set store", () => {
       expect(opened ? Buffer.from(await readAll(opened.body)).equals(Buffer.from(bytes)) : false).toBe(true);
       expect(await files.open({ storage_key: "../accounts.sqlite" })).toEqual(ok(null));
       expect(await files.open({ storage_key: "alex/sets/nothing.pdf" })).toEqual(ok(null));
+    } finally { await db.close(); }
+  });
+
+  test("a retry after a failed index uses the published summary, not the attempted replacement", async () => {
+    const { db, sets } = await store();
+    try {
+      const issueId = "11111111-2222-4333-8444-555555555555";
+      const pdfFile = `${BUILDING}/issues/${issueId}/set.pdf`;
+      const record = `${BUILDING}/sets/m-plantroom/issues/${issueId}.json`;
+      const issuedAt = "2026-11-30T10:00:00.000Z";
+      const bytes = pdf("one issue");
+      const summary = (at: string) => Buffer.from(JSON.stringify({
+        issueId, name: "Permit", modelRevision: 2, issuedAt: at, issuedBy: "alex", pdfFile, sheets: [],
+      }));
+      await sets.put(pdfFile, bytes, "application/pdf");
+      jest.spyOn(db.files, "record").mockRejectedValueOnce(new Error("interrupted index"));
+      await expect(sets.put(record, summary(issuedAt), "application/json")).rejects.toThrow("interrupted index");
+      expect(await db.files.of("m-plantroom")).toEqual([]);
+      expect((await sets.put(record, summary("2026-11-30T10:00:02.000Z"), "application/json")).existed).toBe(true);
+      expect(await sets.read(record)).toEqual(new Uint8Array(summary(issuedAt)));
+      expect(await db.files.of("m-plantroom")).toEqual([expect.objectContaining({ created_at: issuedAt, sha256: sha(bytes) })]);
     } finally { await db.close(); }
   });
 
@@ -718,6 +797,8 @@ if (endpoint) describe("private S3 bucket", () => {
     store = valueOrThrow(await openBucket(settings));
   });
   describeObjectStore("S3", () => scopedObjectStore(store, valueOrThrow(parseObjectKey(randomBytes(8).toString("hex")))));
+
+  test("an interrupted issue retains its original capture in a bucket", () => checkIssueRecovery(store), 120_000);
 
   test("two simultaneous calls publish one set and only authorized readers get its bytes or signed link", async () => {
     // Force different calls to win the PDF and manifest writes on the real bucket.

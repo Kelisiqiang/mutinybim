@@ -285,7 +285,29 @@ export async function issueDrawingSetFor(ctx: DrawingSetContext, open: OpenSessi
     await ctx.files.put(`${issueDir}/${files.snapshot.name}`, enc.encode(files.snapshot.text), "application/json");
     const pdfPath = `${issueDir}/${files.pdf.name}`;
     const pdf = await ctx.files.put(pdfPath, files.pdf.bytes, "application/pdf");
-    const stored = await ctx.files.put(`${issueDir}/manifest.json`, enc.encode(JSON.stringify(manifest, null, 2)), "application/json");
+    const manifestPath = `${issueDir}/manifest.json`;
+    const prior = pdf.existed ? await ctx.files.read(manifestPath) : null;
+    // Only a split or interrupted write needs a PDF read. A regular retry
+    // already has the immutable manifest and its digest.
+    if (pdf.existed && !prior) {
+      const bytes = await ctx.files.read(pdfPath);
+      if (!bytes || sha256(bytes) !== manifest.pdfSha256) throw new Error("Cannot confirm the saved PDF for this issue.");
+    }
+    const stored = await ctx.files.put(manifestPath, enc.encode(JSON.stringify(manifest, null, 2)), "application/json");
+    // The first durable manifest owns capture time, even if that writer never
+    // reaches history. Only reuse a clock attached to this exact issue.
+    let issuedAt = manifest.capturedAt;
+    if (stored.existed) {
+      const bytes = prior ?? await ctx.files.read(manifestPath);
+      const saved = z.object({
+        kind: z.literal("drawing_set"), issueId: z.literal(issueId), name: z.literal(manifest.name),
+        modelId: z.literal(manifest.modelId), modelRevision: z.literal(manifest.modelRevision),
+        issuedBy: z.literal(manifest.issuedBy), snapshotSha256: z.literal(manifest.snapshotSha256),
+        pdfFile: z.literal(manifest.pdfFile), pdfSha256: z.literal(manifest.pdfSha256), capturedAt: z.iso.datetime(),
+      }).safeParse(bytes && JSON.parse(dec.decode(bytes)));
+      if (!saved.success) throw new Error("Cannot confirm the saved manifest for this issue.");
+      issuedAt = saved.data.capturedAt;
+    }
     // V10: each sheet's own PDF (the files Verify recognises), then their fingerprints, before the issue is listed.
     if (ctx.verify && sheetCodes) {
       for (const f of files.sheetFiles) await ctx.files.put(`${issueDir}/sheets/${f.name}`, f.bytes, "application/pdf");
@@ -309,7 +331,7 @@ export async function issueDrawingSetFor(ctx: DrawingSetContext, open: OpenSessi
       issueId,
       name: input.name,
       modelRevision: files.manifest.modelRevision,
-      issuedAt: files.manifest.capturedAt,
+      issuedAt,
       issuedBy: ctx.who.userId,
       issuedByName: ctx.byName,
       pdfFile: pdfPath,

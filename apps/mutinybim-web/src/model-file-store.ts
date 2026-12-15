@@ -313,7 +313,13 @@ export function createModelFileStore(options: ModelFileStoreOptions): ModelFileS
           if (folder && !await publishable(sourceOfFolder(folder))) throw new Error(NOT_PUBLISHABLE);
           const stored = await files.put(relative, bytes, contentType);
           if (!options.localFileUrl && ISSUE_PDF.test(relative)) return { ...stored, manifestUrl: `${stored.downloadUrl}/manifest` };
-          await index(personId, relative, bytes);
+          // A retry can repair a failed index, but only from the write-once
+          // record that actually landed, never the losing caller's bytes.
+          if (PRINT_RECORD.test(relative) || ISSUE_SUMMARY.test(relative)) {
+            const record = stored.existed ? await files.read(relative) : bytes;
+            if (!record) throw new Error("Cannot read the saved set record to list it.");
+            await index(personId, relative, record);
+          }
           return stored;
         },
         async fileInProject() {
