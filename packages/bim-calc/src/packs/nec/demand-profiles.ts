@@ -20,7 +20,9 @@ export const NEC_LIGHTING_OCCUPANCIES: readonly LightingOccupancy[] = ["other", 
 const cite = (nec: NecEdition, clause: NecClause, detail?: string): DemandProfileCite => ({ code: "NEC", edition: nec.edition, clause: nec.clauses[clause], ...(detail ? { detail } : {}) });
 /** A clause the pack doesn't number yet, by the number printed in this edition. */
 const clauseCite = (nec: NecEdition, clause: string, detail?: string): DemandProfileCite => ({ code: "NEC", edition: nec.edition, clause, ...(detail ? { detail } : {}) });
-const steps = (list: readonly DemandStep[]): DemandProfileStep[] => list.map((s) => ({ upToVa: Number.isFinite(s.upToVa) ? s.upToVa : null, factor: s.factor }));
+const steps = (list: readonly DemandStep[]): DemandProfileStep[] => list.map((s) => ({ upTo: Number.isFinite(s.upToVa) ? s.upToVa : null, factor: s.factor }));
+/** Article 220 loads are apparent power, written in volt-amperes. */
+const VA = { kind: "power_apparent", unit: "VA" } as const;
 
 /** "nec-2023", "nec-2023-dwelling": the id a schedule stores. */
 export function necDemandProfileId(nec: NecEdition, occupancy: LightingOccupancy = "other"): string {
@@ -42,6 +44,7 @@ export function necDemandProfile(nec: NecEdition, occupancy: LightingOccupancy =
     label: `NEC ${nec.edition} Article 220${occupancy === "other" ? "" : ` (${occupancy} lighting)`}`,
     version: nec.packVersion,
     verification: { status: "transcribed", note: "Built from the NEC pack's transcribed tables (see tables.ts for each table's source note)." },
+    loadUnit: VA,
     continuous: { factor: t.CONTINUOUS_FACTOR, classes: nec.continuousClasses.map((r) => r.loadClass) },
     lines: [
       {
@@ -86,7 +89,7 @@ export function necDwellingOptionalProfileId(nec: NecEdition): string {
  *
  * General loads are pooled and take 100% of the first 10 kVA and 40% of the
  * rest. General lighting and receptacles come from the floor area when
- * `floor_area_m2` is given (the modelled lighting and receptacle loads are
+ * `floor_area` is given (square metres) (the modelled lighting and receptacle loads are
  * then left out); two small-appliance circuits and one laundry circuit are
  * added at 1500 VA each (`small_appliance_circuits`, `laundry_circuits`
  * change the counts). Heating and air conditioning take the larger of
@@ -103,19 +106,25 @@ export function necDwellingOptionalProfile(nec: NecEdition): DemandProfile {
     label: `NEC ${nec.edition} 220.82 optional method, one dwelling unit`,
     version: `${NEC_PACK_VERSION}-unverified.1`,
     verification: { status: "unverified", note: NEC_DWELLING_OPTIONAL_UNVERIFIED },
+    loadUnit: VA,
+    facts: [
+      { name: "floor_area", label: "Floor area of the dwelling unit", kind: "area", unit: "m2" },
+      { name: "small_appliance_circuits", label: "Small-appliance branch circuits", kind: "count", unit: "ea" },
+      { name: "laundry_circuits", label: "Laundry branch circuits", kind: "count", unit: "ea" },
+    ],
     // The optional method's result is the load the service or feeder is sized for.
     continuous: { factor: 1, classes: [] },
-    factLoads: [{ key: "general_lighting_area", class: "general_lighting", label: "General lighting and receptacles by floor area", fact: "floor_area_m2", vaPerUnit: 33, replaces: ["lighting", "receptacle"], cite: [clauseCite(nec, "220.82(B)(1)", "33 VA per square metre (3 VA per square foot)")] }],
+    factLoads: [{ key: "general_lighting_area", class: "general_lighting", label: "General lighting and receptacles by floor area", fact: "floor_area", perUnit: 33, replaces: ["lighting", "receptacle"], cite: [clauseCite(nec, "220.82(B)(1)", "33 VA per square metre (3 VA per square foot)")] }],
     fixedLoads: [
-      { key: "small_appliance_circuits", class: "small_appliance", label: "Small-appliance branch circuits", va: 1500, quantity: 2, quantityFact: "small_appliance_circuits", cite: [clauseCite(nec, "220.82(B)(2)", "1500 VA for each 2-wire, 20 A small-appliance circuit")] },
-      { key: "laundry_circuits", class: "laundry", label: "Laundry branch circuit", va: 1500, quantity: 1, quantityFact: "laundry_circuits", cite: [clauseCite(nec, "220.82(B)(2)", "1500 VA for each laundry circuit")] },
+      { key: "small_appliance_circuits", class: "small_appliance", label: "Small-appliance branch circuits", value: 1500, quantity: 2, quantityFact: "small_appliance_circuits", cite: [clauseCite(nec, "220.82(B)(2)", "1500 VA for each 2-wire, 20 A small-appliance circuit")] },
+      { key: "laundry_circuits", class: "laundry", label: "Laundry branch circuit", value: 1500, quantity: 1, quantityFact: "laundry_circuits", cite: [clauseCite(nec, "220.82(B)(2)", "1500 VA for each laundry circuit")] },
     ],
     lines: [
       {
         key: "general",
         label: "General loads",
         classes: ["general_lighting", "lighting", "receptacle", "small_appliance", "laundry", "kitchen", "motor", "other"],
-        rule: { kind: "stepped", steps: [{ upToVa: 10_000, factor: 1 }, { upToVa: null, factor: 0.4 }] },
+        rule: { kind: "stepped", steps: [{ upTo: 10_000, factor: 1 }, { upTo: null, factor: 0.4 }] },
         cite: [general],
       },
       {

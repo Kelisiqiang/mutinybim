@@ -31,18 +31,18 @@ describe("the NEC profile and demandLoad agree", () => {
     const nec = necEdition(year);
     for (const loads of INVENTORIES) {
       const calc = demandLoad(nec, { occupancy, voltage_v: 208, phases: 3, loads: [...loads] }).detail;
-      const profile = evaluateDemandProfile(necDemandProfile(nec, occupancy), { loads });
+      const profile = evaluateDemandProfile(necDemandProfile(nec, occupancy), { loads: loads.map(({ va, ...l }) => ({ ...l, value: va })) });
       expect(profile.rows.map((r) => r.key)).toEqual(calc.rows.map((r) => r.key));
       for (const [i, row] of calc.rows.entries()) {
         const mine = profile.rows[i]!;
         expect(mine.units).toBe(row.units);
-        expect(mine.connectedVa).toBeCloseTo(row.connectedVa, 6);
-        expect(mine.demandVa).toBeCloseTo(row.demandVa, 6);
-        expect(mine.continuousVa).toBeCloseTo(row.continuousVa, 6);
+        expect(mine.connected).toBeCloseTo(row.connectedVa, 6);
+        expect(mine.demand).toBeCloseTo(row.demandVa, 6);
+        expect(mine.continuous).toBeCloseTo(row.continuousVa, 6);
       }
-      expect(profile.connectedVa).toBeCloseTo(calc.connectedVa, 6);
-      expect(profile.demandVa).toBeCloseTo(calc.demandVa, 6);
-      expect(profile.sizingVa).toBeCloseTo(calc.sizingVa, 6);
+      expect(profile.connected).toBeCloseTo(calc.connectedVa, 6);
+      expect(profile.demand).toBeCloseTo(calc.demandVa, 6);
+      expect(profile.sizing).toBeCloseTo(calc.sizingVa, 6);
       expect(profile.omitted).toEqual(calc.omittedNoncoincident ? [calc.omittedNoncoincident] : []);
     }
   });
@@ -129,7 +129,7 @@ describe("profile selection across direct and script callers", () => {
 
   it("evaluates fixed and fact loads even when no devices are modelled", () => {
     const profile = necDwellingOptionalProfile(necEdition("2023"));
-    const facts = { floor_area_m2: 100, small_appliance_circuits: 3, laundry_circuits: 0 };
+    const facts = { floor_area: 100, small_appliance_circuits: 3, laundry_circuits: 0 };
     const input = { node: "MP", system: { lineToLine: 240, lineToNeutral: 120, phases: 1, wires: 3 }, loads: [] } as const;
     const answer = profileElectricalRules("2023", profile, { facts }).demand(input);
     expect(answer.connectedVa).toBe(3_300 + 4_500);

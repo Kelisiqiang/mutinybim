@@ -125,21 +125,21 @@ export function profileElectricalRules(edition: NecEdition | NecEditionYear, pro
 }
 
 function profileDemand(nec: NecEdition, profile: DemandProfile, input: DemandInput, facts: Readonly<Record<string, number>> | undefined): DemandResult {
-  const loads = input.loads.filter((l) => l.va > 0 && l.quantity >= 1).map((l) => ({ class: l.loadClass, va: l.va, quantity: l.quantity, continuous: l.continuous, label: l.label.slice(0, 120) }));
+  const loads = input.loads.filter((l) => l.va > 0 && l.quantity >= 1).map((l) => ({ class: l.loadClass, value: l.va, quantity: l.quantity, continuous: l.continuous, label: l.label.slice(0, 120) }));
   // A profile can supply fixed or fact-derived loads without any modelled devices.
   const out = evaluateDemandProfile(profile, { loads, ...(facts ? { facts } : {}) });
-  const lines: DemandLine[] = out.rows.map((r) => ({ key: r.key, label: r.label, units: r.units, connectedVa: r.connectedVa, demandVa: r.demandVa, factor: r.factor, basis: r.basis, cite: r.cite.map((c) => c.text) }));
+  const lines: DemandLine[] = out.rows.map((r) => ({ key: r.key, label: r.label, units: r.units, connectedVa: r.connected, demandVa: r.demand, factor: r.factor, basis: r.basis, cite: r.cite.map((c) => c.text) }));
   const adder = profile.lines.find((l) => l.kind === "largest_adder");
   const motor = adder ? out.rows.find((r) => r.key === adder.key) : undefined;
-  const sizingA = ampsFromVa(q(out.sizingVa, "VA"), q(input.system.lineToLine, "V"), input.system.phases);
+  const sizingA = ampsFromVa(q(out.sizing, "VA"), q(input.system.lineToLine, "V"), input.system.phases);
   return {
     lines,
-    connectedVa: out.connectedVa,
-    demandVa: out.demandVa,
-    continuousVa: out.continuousVa,
-    sizingVa: out.sizingVa,
-    largestMotor: motor && adder && adder.kind === "largest_adder" && adder.factor > 0 ? { label: motor.basis, va: motor.demandVa / adder.factor, adderVa: motor.demandVa } : null,
-    minimumDeviceA: out.sizingVa > 0 ? nextStandardRating(nec, sizingA) : null,
+    connectedVa: out.connected,
+    demandVa: out.demand,
+    continuousVa: out.continuous,
+    sizingVa: out.sizing,
+    largestMotor: motor && adder && adder.kind === "largest_adder" && adder.factor > 0 ? { label: motor.basis, va: motor.demand / adder.factor, adderVa: motor.demand } : null,
+    minimumDeviceA: out.sizing > 0 ? nextStandardRating(nec, sizingA) : null,
     notes: [...out.notes],
   };
 }
