@@ -322,3 +322,50 @@ describe("IFC 4.3 IfcSweptDiskSolid(Polygonal) and reinforcing round-trip", () =
     expect(shape.unread).not.toBeNull();
   });
 });
+
+it("keeps the apex of a shallow sampled curve in the STEP directrix", () => {
+  const pointsMm = Array.from({ length: 101 }, (_, i) => ({ x: i * 1000, y: 0, z: 0.5 * i * (100 - i) }));
+  const graph = new StepGraph();
+  new GeometryWriter(graph, graph.add("IFCGEOMETRICREPRESENTATIONSUBCONTEXT", [])).sweptDisks([{ pointsMm, radiusMm: 8 }]);
+  expect(graph.all().find((e) => e.type === "IFCCARTESIANPOINTLIST3D")?.attrs[0]).toMatchObject({
+    list: expect.arrayContaining([{ list: [{ real: 50000 }, { real: 0 }, { real: 1250 }] }]),
+  });
+});
+
+it.each([true, false])("reads circular trims through zero in project angle units (degrees %s)", (degrees) => {
+  const units = degrees ? "#15" : "#1";
+  const angle = degrees ? 5 : (5 * Math.PI) / 180;
+  const text = `ISO-10303-21;
+HEADER;
+FILE_DESCRIPTION((''),'2;1');
+FILE_NAME('degrees.ifc','2026-12-15T00:00:00',(''),(''),'','','');
+FILE_SCHEMA(('IFC4X3_ADD2'));
+ENDSEC;
+DATA;
+#1=IFCSIUNIT(*,.PLANEANGLEUNIT.,$,.RADIAN.);
+#2=IFCSIUNIT(*,.LENGTHUNIT.,.MILLI.,.METRE.);
+#3=IFCUNITASSIGNMENT((#2,${units}));
+#4=IFCCARTESIANPOINT((0.,0.,0.));
+#5=IFCAXIS2PLACEMENT3D(#4,$,$);
+#6=IFCGEOMETRICREPRESENTATIONCONTEXT($,'Model',3,1.E-5,#5,$);
+#7=IFCPROJECT('0000000000000000000001',$,'Review',$,$,$,$,(#6),#3);
+#8=IFCLOCALPLACEMENT($,#5);
+#9=IFCBUILDINGSTOREY('0000000000000000000004',$,'Level',$,$,#8,$,$,.ELEMENT.,0.);
+#13=IFCDIMENSIONALEXPONENTS(0,0,0,0,0,0,0);
+#14=IFCMEASUREWITHUNIT(IFCPLANEANGLEMEASURE(0.017453292519943295),#1);
+#15=IFCCONVERSIONBASEDUNIT(#13,.PLANEANGLEUNIT.,'DEGREE',#14);
+#20=IFCCIRCLE(#5,1000.);
+#21=IFCTRIMMEDCURVE(#20,(IFCPARAMETERVALUE(${degrees ? "355." : 355 * Math.PI / 180})),(IFCPARAMETERVALUE(${degrees ? "5." : angle})),.T.,.PARAMETER.);
+#22=IFCSWEPTDISKSOLID(#21,8.,$,$,$);
+#23=IFCSHAPEREPRESENTATION(#6,'Body','AdvancedSweptSolid',(#22));
+#24=IFCPRODUCTDEFINITIONSHAPE($,$,(#23));
+#25=IFCREINFORCINGBAR('0000000000000000000008',$,'B1',$,$,#8,#24,'B1','B500B',16.,$,$,.MAIN.,.TEXTURED.);
+#26=IFCRELCONTAINEDINSPATIALSTRUCTURE('0000000000000000000009',$,$,$,(#25),#9);
+ENDSEC;
+END-ISO-10303-21;`;
+  const source = readIfcSource(text, { sourceId: "angle", label: "Angle", disciplines: ["structure"] });
+  const points = source.products.find((p) => p.entity === "IfcReinforcingBar")!.geometry.sweptDisks![0]!.pointsMm;
+  expect(points[0]!.y).toBeCloseTo(-87.15574, 3);
+  expect(points[points.length - 1]!.y).toBeCloseTo(87.15574, 3);
+  expect(points.every((p) => p.x > 996)).toBe(true);
+});

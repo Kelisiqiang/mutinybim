@@ -62,7 +62,9 @@ function placeNode(node: ExportMeshNode, outId: string, member: FederationMember
     positions.set([c * x - s * y + tx, s * x + c * y + ty, z + tz], i);
     normals.set([c * nx - s * ny, s * nx + c * ny, nz], i);
   }
-  return { ...node, id: outId, name: `${source.discipline} · ${node.name} (${member.state})`, materialIndex: materialBase + node.materialIndex, positions, normals };
+  return { ...node, id: outId, name: `${source.discipline} · ${node.name} (${member.state})`, materialIndex: materialBase + node.materialIndex,
+    ...(node.translucent ? { translucent: { ...node.translucent, materialIndex: materialBase + node.translucent.materialIndex } } : {}),
+    positions, normals };
 }
 
 /** Use native export geometry, keeping the model and all source snapshots untouched. */

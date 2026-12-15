@@ -186,27 +186,22 @@ export function writeGlb(scene: ExportMeshScene): Uint8Array {
     const idxSpan = appendBin(new Uint8Array(idxBuf));
     const idxBvIdx = bufferViews.length;
     bufferViews.push({ buffer: 0, byteOffset: idxSpan.byteOffset, byteLength: idxSpan.byteLength, target: 34963 });
-    const idxAccIdx = accessors.length;
-    accessors.push({
-      bufferView: idxBvIdx,
-      componentType: useUint16 ? 5123 : 5125,
-      count: iCount,
-      type: "SCALAR",
-    });
-
+    const primitive = (start: number, end: number, material: number) => {
+      const indices = accessors.length;
+      accessors.push({
+        bufferView: idxBvIdx,
+        ...(start ? { byteOffset: start * (useUint16 ? 2 : 4) } : {}),
+        componentType: useUint16 ? 5123 : 5125,
+        count: end - start,
+        type: "SCALAR",
+      });
+      return { attributes: { POSITION: posAccIdx, NORMAL: nrmAccIdx }, indices, material, mode: 4 };
+    };
     const meshIdx = meshes.length;
     const name = cleanName(node.name);
-    meshes.push({
-      name,
-      primitives: [
-        {
-          attributes: { POSITION: posAccIdx, NORMAL: nrmAccIdx },
-          indices: idxAccIdx,
-          material: node.materialIndex,
-          mode: 4, // TRIANGLES
-        },
-      ],
-    });
+    const primitives = [primitive(0, node.translucent?.start ?? iCount, node.materialIndex)];
+    if (node.translucent) primitives.push(primitive(node.translucent.start, iCount, node.translucent.materialIndex));
+    meshes.push({ name, primitives });
     nodes.push({
       name,
       mesh: meshIdx,

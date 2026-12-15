@@ -360,7 +360,7 @@ export function readIfcSource(text: string, opts: IfcReadOptions): ImportSource 
   const file = readStep(text);
   const legacyOpenings = file.schemas.some((name) => name.toUpperCase().startsWith("IFC2X3"));
   const scale = lengthScale(file);
-  const geo = new GeometryReader(file, scale);
+  const geo = new GeometryReader(file, scale, () => projectUnit("PLANEANGLEUNIT"));
   const host = hostFrame(opts.placement);
   const byType = new Map<string, ReadEntity[]>();
   for (const e of file.entities.values()) {

@@ -92,6 +92,13 @@ describe("swept_disk and translucent look in 3D viewer and GLB export", () => {
 
     const glb = exportGlb(model, { kind: "model" }, { detail: "fine" });
     expect(glb.bytes.byteLength).toBeGreaterThan(200);
+    const bytes = Buffer.from(glb.bytes);
+    const json = JSON.parse(bytes.toString("utf8", 20, 20 + bytes.readUInt32LE(12)));
+    expect(json.meshes).toHaveLength(1);
+    const primitives = json.meshes[0].primitives;
+    expect(primitives.map(({ material }: { material: number }) => json.materials[material].pbrMetallicRoughness.baseColorFactor[3])).toEqual([1, 0.32]);
+    expect(json.materials[primitives[1].material].alphaMode).toBe("BLEND");
+    expect(json.accessors[primitives[0].indices].count + json.accessors[primitives[1].indices].count).toBe(3 * glb.scene.triangleCount);
     // Magic bytes "glTF"
     expect(String.fromCharCode(glb.bytes[0]!, glb.bytes[1]!, glb.bytes[2]!, glb.bytes[3]!)).toBe("glTF");
     expect(glb.scene.triangleCount).toBeGreaterThan(40);

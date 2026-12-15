@@ -100,7 +100,8 @@ function cleanVertices(points: readonly RunPoint[], closed: boolean): RunPoint[]
     const u1 = unit(sub(curr, prev));
     const u2 = unit(sub(next, curr));
     if (!u1 || !u2) continue;
-    if (dot(u1, u2) > 1 - 1e-6) continue;
+    // A small turn at every station can accumulate into a large offset.
+    if (dot(u1, u2) > 0 && len(cross(u1, u2)) <= 1e-12) continue;
     simplified.push(curr);
   }
   return simplified;

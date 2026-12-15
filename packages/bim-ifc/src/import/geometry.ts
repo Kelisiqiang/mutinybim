@@ -122,6 +122,7 @@ export class GeometryReader {
   constructor(
     private readonly file: StepFile,
     private readonly scale: number,
+    private readonly angleScale: () => number | null = () => 1,
   ) {}
 
   entity(t: StepToken | undefined): ReadEntity | null {
@@ -1060,8 +1061,8 @@ export class GeometryReader {
               return Math.atan2(dot(d, local.y), dot(d, local.x));
             }
             if (trim.param !== undefined) {
-              // IFC angle parameter may be in degrees (if > 2*pi) or radians.
-              return Math.abs(trim.param) > Math.PI * 2 + 0.01 ? (trim.param * Math.PI) / 180 : trim.param;
+              const factor = this.angleScale();
+              return factor === null ? null : trim.param * factor;
             }
             return null;
           };

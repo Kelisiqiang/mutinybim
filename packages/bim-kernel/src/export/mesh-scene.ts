@@ -73,6 +73,8 @@ export interface ExportMeshNode {
   readonly name: string;
   readonly kind: string;
   readonly materialIndex: number;
+  /** A mixed class keeps one owner and a second material for the trailing triangles. */
+  readonly translucent?: { readonly start: number; readonly materialIndex: number };
   /** Vertex positions in millimetres (Z-up, right-handed), length = vertexCount * 3. */
   readonly positions: Float32Array;
   /** Unit vertex normals matching `positions`, length = vertexCount * 3. */
@@ -174,6 +176,7 @@ class MeshBuilder {
   readonly pos: number[] = [];
   readonly nrm: number[] = [];
   readonly idx: number[] = [];
+  translucentStart?: number;
 
   addVertex(x: number, y: number, z: number, nx: number, ny: number, nz: number): number {
     const i = this.pos.length / 3;
@@ -873,21 +876,6 @@ function resolveMaterialForExport(model: ModelState, el: BimElement): Omit<Expor
 
   const fallback = defaultMaterialHexForElement(model, el);
   const [r, g, b] = hexToLinearRgb(fallback.hex);
-  const isTranslucentClass =
-    hasClassSolids() &&
-    (classSolidsOf(el, { elements: model.elements, floorMm: 0 }, activeClassRegistry())?.some((p) => p.look === "translucent") ?? false);
-  if (isTranslucentClass) {
-    return {
-      key: `fallback:${fallback.hex}:${fallback.roughness}:${fallback.metallic}:translucent`,
-      name: `${fallback.name} (Translucent)`,
-      hexColor: fallback.hex,
-      baseColorFactor: [r, g, b, 0.32],
-      metallicFactor: fallback.metallic,
-      roughnessFactor: fallback.roughness,
-      doubleSided: true,
-      alphaMode: "BLEND",
-    };
-  }
   return {
     key: `fallback:${fallback.hex}:${fallback.roughness}:${fallback.metallic}`,
     name: fallback.name,
@@ -960,7 +948,12 @@ function appendElementGeometry(
   if (hasClassSolids()) {
     const byClass = classSolidsOf(el, { elements: model.elements, floorMm }, activeClassRegistry());
     if (byClass && byClass.length > 0) {
-      appendClassSolidParts(builder, byClass, radialSegments, creaseAngleDeg);
+      const translucent = byClass.filter((part) => part.look === "translucent");
+      appendClassSolidParts(builder, translucent.length ? byClass.filter((part) => part.look !== "translucent") : byClass, radialSegments, creaseAngleDeg);
+      if (translucent.length) {
+        builder.translucentStart = builder.idx.length;
+        appendClassSolidParts(builder, translucent, radialSegments, creaseAngleDeg);
+      }
       return "handled";
     }
   }
@@ -1198,8 +1191,15 @@ function extractExportSceneInScope(model: ModelState, scope: ExportScope, option
   const materialMap = new Map<string, number>();
   const materials: ExportMaterial[] = [];
 
-  const getMaterialIndex = (el: BimElement): number => {
-    const mat = resolveMaterialForExport(model, el);
+  const getMaterialIndex = (el: BimElement, translucent: boolean): number => {
+    const base = resolveMaterialForExport(model, el);
+    const mat = translucent ? {
+      ...base,
+      key: base.key + ":translucent",
+      baseColorFactor: [base.baseColorFactor[0], base.baseColorFactor[1], base.baseColorFactor[2], Math.min(0.32, base.baseColorFactor[3])] as const,
+      doubleSided: true,
+      alphaMode: "BLEND" as const,
+    } : base;
     const existing = materialMap.get(mat.key);
     if (existing !== undefined) return existing;
     const idx = materials.length;
@@ -1255,7 +1255,8 @@ function extractExportSceneInScope(model: ModelState, scope: ExportScope, option
     }
     included.add(el.id);
     if (el.kind === "part_type") typeDefinitions += 1;
-    const materialIndex = getMaterialIndex(el);
+    const start = builder.translucentStart;
+    const materialIndex = getMaterialIndex(el, start === 0);
     for (let i = 0; i < built.positions.length; i += 3) {
       const x = built.positions[i] ?? 0;
       const y = built.positions[i + 1] ?? 0;
@@ -1272,6 +1273,7 @@ function extractExportSceneInScope(model: ModelState, scope: ExportScope, option
       name: elementDisplayName(model, el),
       kind: el.kind,
       materialIndex,
+      ...(start && start < built.indices.length ? { translucent: { start, materialIndex: getMaterialIndex(el, true) } } : {}),
       positions: built.positions,
       normals: built.normals,
       indices: built.indices,
