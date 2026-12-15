@@ -1889,6 +1889,12 @@ export class ModelViewer3D {
     return this.palette.colors;
   }
 
+  private setNativeColliderVisible(object: THREE.Object3D, visible: boolean): void {
+    if (object.visible === visible) return;
+    object.visible = visible;
+    this.gameWalk?.invalidateColliders();
+  }
+
   setVisualStyle(style: ViewerVisualStyle) {
     if (style === this.visualStyle) return;
     const wasRealistic = this.visualStyle === "realistic";
@@ -1901,7 +1907,7 @@ export class ModelViewer3D {
     const showVisualAssets = style !== "wireframe" && style !== "hidden_line";
     this.visualAssetRoot.visible = showVisualAssets;
     for (const fallbacks of this.visualFallbackMeshes.values()) {
-      for (const obj of fallbacks) obj.visible = !showVisualAssets;
+      for (const obj of fallbacks) this.setNativeColliderVisible(obj, !showVisualAssets);
     }
     this.renderDirty = true;
     if (wasRealistic !== nowRealistic && this.lastAuthored) {
@@ -2456,7 +2462,7 @@ export class ModelViewer3D {
                 const tracked = this.visualFallbackMeshes.get(s.elementId) ?? [];
                 for (const ne of allEntries) {
                   if (this.cropCaps && ne.object.visible) this.assetCapsDirty = true;
-                  ne.object.visible = false;
+                  this.setNativeColliderVisible(ne.object, false);
                   if (!tracked.includes(ne.object)) tracked.push(ne.object);
                 }
                 this.visualFallbackMeshes.set(s.elementId, tracked);
@@ -3026,8 +3032,7 @@ export class ModelViewer3D {
       const entries = this.nativeEntriesByElement.get(surf.id);
       if (!entries) continue;
       for (const entry of entries) {
-        if (entry.object.visible !== showTerrain) this.gameWalk?.invalidateColliders();
-        entry.object.visible = showTerrain;
+        this.setNativeColliderVisible(entry.object, showTerrain);
       }
     }
     if (this.groundShadowPlane) {

@@ -2,6 +2,7 @@
  * @jest-environment jsdom
  */
 import * as THREE from "three";
+import { asElementId } from "@permitzip/bim-kernel";
 import { DEFAULT_ATMOSPHERE_STATE } from "../src/atmosphere-controller";
 import { GameWalkController } from "../src/game-walk";
 import { SiteContextRenderer } from "../src/site-context";
@@ -167,6 +168,49 @@ describe("walk mode teleportCamera (#903)", () => {
       viewer.setAtmosphere({ siteContext: { ...viewer.getAtmosphere().siteContext, massing: false } });
       land(1.65);
       expect(rebuild).toHaveBeenCalledTimes(3);
+    } finally {
+      viewer.setGameWalk(false);
+      site.dispose();
+    }
+  });
+
+  it("updates walk landings when a GLB replaces a native fallback and styles restore it", async () => {
+    const { viewer, perspective, gameWalk } = viewerRig(makeFloorMesh(20, 20, 0, 0, 0));
+    const site = new SiteContextRenderer();
+    const mount = jest.fn((_root: unknown, _id: string, _asset: unknown, _pose: unknown, loaded: () => void) => loaded());
+    Object.assign(viewer, {
+      siteContextRenderer: site,
+      nativeEntries: [], nativeEntriesByElement: new Map(),
+      visualFallbackMeshes: new Map(), visualAssetRoot: new THREE.Group(),
+      visualAssetModulePromise: Promise.resolve({}), visualAssetManager: { mount },
+      visualStyle: "shaded", materials: new Map(), toneMaterials: new Map(),
+      palette: { edge: new THREE.LineBasicMaterial() },
+    });
+    viewer["drawSolid"]({
+      elementId: asElementId("platform"), version: 1, shape: "box", group: "structure",
+      center: [3, 0.2, -2], size: [4, 0.2, 4], yaw: 0,
+      visualAsset: { format: "glb", uri: "/platform.glb" },
+      visualAnchor: { position: [3, 0.2, -2], yaw: 0 },
+    }, new THREE.MeshBasicMaterial(), false);
+    const rebuild = jest.spyOn(gameWalk["spatialIndex"], "rebuild");
+    const land = (eyeY: number) => {
+      viewer.teleportCamera(3000, 2000, 1650);
+      expect(perspective.position.y).toBeCloseTo(eyeY, 3);
+    };
+    viewer.setGameWalk(true);
+    try {
+      land(1.95);
+      await Promise.resolve();
+      expect(mount).toHaveBeenCalledTimes(1);
+      land(1.65);
+      viewer.setVisualStyle("wireframe");
+      land(1.95);
+      viewer.setVisualStyle("hidden_line");
+      land(1.95);
+      expect(rebuild).toHaveBeenCalledTimes(3);
+      viewer.setVisualStyle("shaded");
+      land(1.65);
+      expect(rebuild).toHaveBeenCalledTimes(4);
     } finally {
       viewer.setGameWalk(false);
       site.dispose();
