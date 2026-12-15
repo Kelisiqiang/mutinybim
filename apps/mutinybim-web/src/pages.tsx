@@ -1743,11 +1743,12 @@ function ApprovalButtons({ item, stale = false }: { item: PendingApproval; stale
   );
 }
 
-export function approvalsPage(config: WebConfig, user: UserRow, items: readonly PendingApproval[], hosted: readonly HostedApprovalCard[] = []): string {
+export function approvalsPage(config: WebConfig, user: UserRow, items: readonly PendingApproval[], hosted: readonly HostedApprovalCard[] = [], unavailable = false): string {
   return page(
     <>
       <PageTitle lede="Review a request and its exact scope before choosing what happens next.">Approvals</PageTitle>
-      {items.length === 0 && hosted.length === 0 ? (
+      {unavailable && <p role="alert">Project checkpoints are unavailable. <a href="/approvals">Reload approvals</a></p>}
+      {items.length === 0 && hosted.length === 0 && !unavailable ? (
         <Empty>
           <EmptyHeader>
             <EmptyTitle>Nothing waiting</EmptyTitle>
@@ -1789,7 +1790,7 @@ export function approvalsPage(config: WebConfig, user: UserRow, items: readonly 
 export function hostedApprovalUnavailablePage(config: WebConfig, user: UserRow, id: string, submission?: HostedApprovalSubmission): string {
   return page(<Card><CardHeader><CardTitle>Request unavailable</CardTitle><CardDescription>The current result could not be confirmed. The request may already have been recorded.</CardDescription></CardHeader>
     <CardContent className="flex flex-col gap-3">
-      <p>Check its status, or explicitly retry the same request. A retry keeps the original operation and cannot choose a different review.</p>
+      {submission ? <p>Check its status, or explicitly retry the same request. A retry keeps the original operation and cannot choose a different review.</p> : null}
       {submission ? <form method="post" action={`/approvals/${id}`}>
         <input type="hidden" name="action" value={submission.action} /><input type="hidden" name="operationId" value={submission.operationId} />
         <input type="hidden" name="confirmation" value={submission.confirmation} />

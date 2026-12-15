@@ -21,7 +21,8 @@ export interface HostedApprovalDetail extends HostedApprovalCard {
 export interface HostedApprovalProvider {
   list(target: HostedApprovalTarget): Promise<readonly HostedApprovalCard[]>;
   read(target: HostedApprovalTarget, id: string): Promise<HostedApprovalDetail | null>;
-  /** Reauthorize inside the decision transaction. A displayed card is never authority. */
+  /** Reauthorize the live session and exact action inside the decision transaction.
+   * Replaying the same operation must not repeat a decision. Reject changed inputs. */
   act(target: HostedApprovalTarget, id: string, submission: HostedApprovalSubmission): Promise<HostedApprovalDetail | null>;
 }
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -57,6 +58,14 @@ export function parseHostedApprovalList(value: unknown): HostedApprovalCard[] {
   if (new Set(items.map(item => item.id)).size !== items.length) throw new Error("Duplicate checkpoint");
   return items;
 }
+function requireDistinctLabels(items: readonly { label: string }[]): void {
+  const labels = new Set<string>();
+  for (const item of items) {
+    const label = item.label.normalize("NFKC").replace(/\p{Default_Ignorable_Code_Point}/gu, "").replace(/\s+/gu, " ").trim().toLowerCase();
+    if (!label || labels.has(label)) throw new Error("Ambiguous checkpoint label");
+    labels.add(label);
+  }
+}
 export function parseHostedApprovalDetail(value: unknown, expectedId: string): HostedApprovalDetail {
   const item = object(value), base = card(item);
   if (base.id !== expectedId) throw new Error("Checkpoint changed");
@@ -67,9 +76,11 @@ export function parseHostedApprovalDetail(value: unknown, expectedId: string): H
       const choice = object(value); return { key: text(choice.key, 8192), label: text(choice.label, 400) };
     });
     if (choices && (choices.length === 0 || new Set(choices.map(choice => choice.key)).size !== choices.length)) throw new Error("Invalid checkpoint choices");
+    if (choices) requireDistinctLabels(choices);
     return { key: identifier(action.key), label: text(action.label, 100), operationId: operation(action.operationId), confirmation: text(action.confirmation, 16384), ...(choices ? { choices } : {}) };
   });
   if (new Set(actions.map(action => action.key)).size !== actions.length) throw new Error("Duplicate checkpoint action");
+  requireDistinctLabels(actions);
   let model: HostedApprovalDetail["model"];
   if (item.model !== undefined) {
     const source = object(item.model);

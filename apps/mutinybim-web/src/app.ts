@@ -1755,14 +1755,20 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
       if (!options.approvalProvider) return html(res, 200, approvalsPage(config, user, pending));
       try {
         const login = await checkpointSession();
-        const hosted = parseHostedApprovalList(await options.approvalProvider.list(login.target));
+        let hosted: ReturnType<typeof parseHostedApprovalList>;
+        try {
+          hosted = parseHostedApprovalList(await options.approvalProvider.list(login.target));
+        } catch {
+          await login.recheck();
+          return html(res, 503, approvalsPage(config, user, pending, [], true), { "cache-control": "no-store" });
+        }
         await login.recheck();
         return html(res, 200, approvalsPage(config, user, pending, hosted.filter(item => !pending.some(existing => existing.id === item.id))), { "cache-control": "no-store" });
       } catch {
         return html(res, 503, messagePage(config, user, "Approvals unavailable", "Your project checkpoints could not be read. Reload this page to try again.", { href: "/approvals", label: "Reload approvals" }), { "cache-control": "no-store" });
       }
     }
-    const approvalRoute = pathname.match(/^\/approvals\/([0-9a-f-]{36})$/);
+    const approvalRoute = pathname.match(/^\/approvals\/([0-9a-fA-F-]{36})$/);
     if (user && approvalRoute?.[1]) {
       const id = approvalRoute[1];
       const hidden = "That approval request isn't yours, or you no longer have access to review it. Nothing changed.";
@@ -1776,13 +1782,18 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
           if (!options.approvalProvider) return notFound();
           // The host receives only the persisted native identity. It must authorize the exact
           // action inside its transaction; neither this form nor a prior GET confers authority.
+          let login: Awaited<ReturnType<typeof checkpointSession>> | undefined;
           let submission: HostedApprovalSubmission | undefined;
           try {
-            const login = await checkpointSession();
+            login = await checkpointSession();
             if (method === "POST" && (req.headers.origin !== config.origin || !sameOrigin(req) || req.headers["content-type"]?.split(";")[0] !== "application/x-www-form-urlencoded")) {
               return html(res, 403, messagePage(config, user, "Request unavailable", "Open this request in the app before submitting it.", { href: "/approvals", label: "Approvals" }), headers);
             }
-            if (method === "POST") submission = parseHostedApprovalSubmission(await readForm(req));
+            if (method === "POST") {
+              const parsed = parseHostedApprovalSubmission(await readForm(req));
+              await login.recheck();
+              submission = parsed;
+            }
             const detail = submission
               ? await options.approvalProvider.act(login.target, id, submission)
               : await options.approvalProvider.read(login.target, id);
@@ -1792,6 +1803,10 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
             return html(res, 200, hostedApprovalPage(config, user, checked), headers);
           } catch {
             // A transport failure after a decision does not prove that decision rolled back.
+            // Only the original live sign-in may receive the exact retry controls.
+            if (login && submission) {
+              try { await login.recheck(); } catch { submission = undefined; }
+            }
             return html(res, 409, hostedApprovalUnavailablePage(config, user, id, submission), headers);
           }
         }

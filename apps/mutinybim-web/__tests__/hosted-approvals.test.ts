@@ -8,7 +8,7 @@ import { parseHostedApprovalDetail, parseHostedApprovalList } from "../src/hoste
 import { digest, randomToken } from "../src/secrets";
 
 // These are explicit provider controls, not evidence of private domain approval.
-const requestId = randomUUID(), operationId = randomUUID();
+const requestId = randomUUID().toUpperCase(), operationId = randomUUID();
 const detail: HostedApprovalDetail = {
   id: requestId, title: "Review the cooling proposal", summary: "Confirm the exact working copy before a responsible reviewer decides.",
   model: { id: "m-synthetic", name: "Cedar Works", branchId: "copy-review", revision: 12 },
@@ -18,8 +18,9 @@ const detail: HostedApprovalDetail = {
 let app: App, dir: string, origin: string, cookie: string, token: string, sessionId: string;
 const observed: unknown[] = [];
 let submissions: HostedApprovalSubmission[] = [], unavailable = false, revokeDuringRead = false;
+let revokeDuringAction: string | undefined;
 const provider: HostedApprovalProvider = {
-  async list(target) { observed.push(target); return [detail]; },
+  async list(target) { observed.push(target); if (unavailable) throw new Error("Offline"); return [detail]; },
   async read(target, id) {
     observed.push(target);
     if (revokeDuringRead) await app.db.deleteSession(digest(token));
@@ -27,6 +28,7 @@ const provider: HostedApprovalProvider = {
   },
   async act(target, id, submission) {
     observed.push(target); submissions.push(submission);
+    if (revokeDuringAction) await app.db.deleteSession(digest(revokeDuringAction));
     if (unavailable) throw new Error("uncertain result");
     if (id !== requestId || submission.confirmation !== detail.actions[0]!.confirmation) return null;
     return { ...detail, actions: [], outcome: "Review selected. Discipline decisions remain separate." };
@@ -89,6 +91,37 @@ test("foreign or missing Origin, bearer fallback, unexpected identity and duplic
   expect(anonymous.status).toBe(303); expect(anonymous.headers.get("location")).toContain("/login");
 });
 
+test("an offline checkpoint list cannot imply that all approvals are clear", async () => {
+  unavailable = true;
+  try {
+    const response = await fetch(origin + "/approvals", { headers: { cookie } });
+    expect(response.status).toBe(503);
+    const html = await response.text();
+    expect(html).toContain("Project checkpoints are unavailable");
+    expect(html).not.toMatch(/Nothing waiting|North Studio/);
+  } finally {
+    unavailable = false;
+  }
+});
+
+test.each([false, true])("revocation during act with provider failure %s withholds retry controls", async (fails) => {
+  const actionToken = randomToken();
+  await app.db.createSession(digest(actionToken), "native-person", new Date(Date.now() + 600_000), "fixture");
+  revokeDuringAction = actionToken;
+  unavailable = fails;
+  try {
+    const response = await post({ cookie: `mutinybim_session=${actionToken}` });
+    expect(response.status).toBe(409);
+    const html = await response.text();
+    expect(html).toContain("could not be confirmed");
+    expect(html).not.toMatch(/North Studio|Retry this exact request|opaque-context-bound-selector|opaque-review-digest/);
+    expect(html).not.toContain(operationId);
+  } finally {
+    revokeDuringAction = undefined;
+    unavailable = false;
+  }
+});
+
 test("uncertain submission and revoked sign-in do not claim rollback or reveal a stale checkpoint", async () => {
   unavailable = true;
   const uncertain = await post(); expect(uncertain.status).toBe(409);
@@ -98,6 +131,15 @@ test("uncertain submission and revoked sign-in do not claim rollback or reveal a
   revokeDuringRead = true;
   const revoked = await fetch(`${origin}/approvals/${requestId}`, { headers: { cookie } });
   expect(revoked.status).toBe(409); expect(await revoked.text()).not.toContain("North Studio");
+});
+
+test("opaque keys cannot distinguish actions or options that look the same to a person", () => {
+  const action = detail.actions[0]!;
+  const parse = (actions: HostedApprovalDetail["actions"]) => parseHostedApprovalDetail({ ...detail, actions }, requestId);
+  expect(() => parse([action, { ...action, key: "other", operationId: randomUUID(), label: " SELECT  this review " }])).toThrow();
+  expect(() => parse([{ ...action, choices: [{ key: "a", label: "Copy 12" }, { key: "b", label: "Copy\u200b 12" }] }])).toThrow();
+  expect(() => parse([{ ...action, label: "\u200b" }])).toThrow();
+  expect(parse([{ ...action, choices: [{ key: "a", label: "Copy 12" }, { key: "b", label: "Copy 13" }] }]).actions).toHaveLength(1);
 });
 
 test("provider output is bounded and rebuilt from allowed fields", () => {
