@@ -47,6 +47,24 @@ test("normalizes typed bounds and exact conditions without treating nameplate in
   expect(reviewComponentRatings(pin(), { ...q, conditions: { ...conditions, ambient: null } }).fields[0]?.status).toBe("conditions_required");
 });
 
+test("equivalent high pressures match the same sample and inclusive extent boundary", () => {
+  const pressure = { value: 8.2, unit: "MPa" } as const;
+  const point = { value: 8200000, unit: "Pa" } as const;
+  const sample = { ...heat, conditions: { ...conditions, pressure } };
+  const review = (value: number) => ({ ...q, conditions: { ...conditions, pressure: { ...point, value } } });
+  const local = pin({ ...catalog, variants: [{ ...catalog.variants[0]!, ratings: [sample] }] });
+  const expected = reviewComponentRatings(local, { ...q, conditions: sample.conditions });
+  const equivalent = reviewComponentRatings(local, review(point.value));
+  expect(equivalent.fields[0]).toMatchObject({ status: "comparable", range: { typical: 9 } });
+  expect(equivalent.receiptId).toBe(expected.receiptId);
+  expect(reviewComponentRatings(local, review(point.value + 1)).fields[0]?.status).toBe("conditions_differ");
+
+  const bounded = { ...sample, testedExtent: { pressure: { lower: point, upper: { ...point, value: 8300000 } } } };
+  const withExtent = pin({ ...catalog, variants: [{ ...catalog.variants[0]!, ratings: [bounded] }] });
+  expect(reviewComponentRatings(withExtent, review(point.value)).fields[0]?.status).toBe("comparable");
+  expect(reviewComponentRatings(withExtent, review(point.value - 1)).fields[0]?.status).toBe("outside_tested_extent");
+});
+
 test("refuses conflicting same-condition claims, wrong units, unordered ranges and stale sources", () => {
   const change = (ratings: ComponentCatalog["variants"][number]["ratings"]): ComponentCatalog =>
     ({ ...catalog, variants: [{ ...catalog.variants[0]!, ratings }, catalog.variants[1]!] });
