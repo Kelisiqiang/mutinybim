@@ -35,4 +35,8 @@ and [entity facet definition](https://github.com/buildingSMART/IDS/blob/developm
 This is not a full IDS engine or a STEP schema validator. It does not check other
 entities, properties, relationships, IDS restrictions, semantic validity of the
 file, or compliance with any code. It reads a complete UTF-8 STEP file with one
-DATA section up to 16 MiB and a UTF-8 IDS up to 64 KiB. No external verifier is required.
+unnamed DATA section up to 16 MiB and a UTF-8 IDS up to 64 KiB.
+The strict reader requires the normal HEADER declarations in order. It refuses
+records outside DATA, additional or named sections and incomplete or unsupported
+string escapes. It accepts doubled quotes and backslashes and complete X2 and X4
+Unicode escapes. No external verifier is required.

@@ -27,29 +27,38 @@ export interface StepFile {
 
 /** Decode a STEP string body (between the apostrophes): `''`, `\\`, `\X2\…\X0\` and `\X4\…\X0\`. */
 export function decodeStepString(body: string): string {
+  return decodeString(body, false);
+}
+
+function decodeString(body: string, strict: boolean): string {
   let out = "";
   for (let i = 0; i < body.length; i++) {
     const ch = body.charAt(i);
     if (ch === "'" && body.charAt(i + 1) === "'") {
       out += "'";
       i++;
-    } else if (ch === "\\" && body.startsWith("\\X2\\", i)) {
+    } else if (ch === "\\" && (body.startsWith("\\X2\\", i) || body.startsWith("\\X4\\", i))) {
+      const width = body.charAt(i + 2) === "2" ? 4 : 8;
       const end = body.indexOf("\\X0\\", i + 4);
-      if (end < 0) throw new Error("STEP string: \\X2\\ without \\X0\\");
+      if (end < 0) throw new Error("STEP string: " + body.slice(i, i + 4) + " without \\X0\\");
       const hex = body.slice(i + 4, end);
-      for (let k = 0; k < hex.length; k += 4) out += String.fromCharCode(Number.parseInt(hex.slice(k, k + 4), 16));
-      i = end + 3;
-    } else if (ch === "\\" && body.startsWith("\\X4\\", i)) {
-      const end = body.indexOf("\\X0\\", i + 4);
-      if (end < 0) throw new Error("STEP string: \\X4\\ without \\X0\\");
-      const hex = body.slice(i + 4, end);
-      for (let k = 0; k < hex.length; k += 8) out += String.fromCodePoint(Number.parseInt(hex.slice(k, k + 8), 16));
+      if (strict && (hex.length % width !== 0 || !/^[0-9A-Fa-f]+$/.test(hex))) throw new Error("STEP string: invalid hex escape");
+      for (let k = 0; k < hex.length; k += width) {
+        const value = Number.parseInt(hex.slice(k, k + width), 16);
+        if (strict && width === 8 && value >= 0xd800 && value <= 0xdfff) throw new Error("STEP string: invalid code point");
+        out += width === 4 ? String.fromCharCode(value) : String.fromCodePoint(value);
+      }
       i = end + 3;
     } else if (ch === "\\" && body.charAt(i + 1) === "\\") {
       out += "\\";
       i++;
-    } else out += ch;
+    } else {
+      if (strict && ch === "\\") throw new Error("STEP string: unsupported escape");
+      out += ch;
+    }
   }
+  // X2 encodes UTF-16 code units. In Unicode mode this matches only unpaired surrogates.
+  if (strict && /[\uD800-\uDFFF]/u.test(out)) throw new Error("STEP string: unpaired surrogate");
   return out;
 }
 
@@ -117,7 +126,7 @@ class Cursor {
     if (c === "'") {
       const start = this.i + 1;
       this.i = afterString(this.s, this.i);
-      return { kind: "string", value: decodeStepString(this.s.slice(start, this.i - 1)) };
+      return { kind: "string", value: decodeString(this.s.slice(start, this.i - 1), this.strictData) };
     }
     if (c === ".") {
       const k = this.s.indexOf(".", this.i + 1);
@@ -164,11 +173,30 @@ class Cursor {
   }
 }
 
+const requiredHeader = ["ISO-10303-21", "HEADER", "FILE_DESCRIPTION", "FILE_NAME", "FILE_SCHEMA", "ENDSEC", "DATA"];
+
+/** Only header declarations may intervene before the single bare DATA marker. */
+function advanceHeader(statement: string, index: number): number {
+  const record = /^(FILE_DESCRIPTION|FILE_NAME|FILE_SCHEMA|FILE_POPULATION|SECTION_LANGUAGE|SECTION_CONTEXT)\s*(?=\()/.exec(statement);
+  if (record) {
+    const cursor = new Cursor(statement, true);
+    cursor.i = record[0].length;
+    cursor.items();
+    if (cursor.i !== statement.length) throw new Error("STEP: unexpected data after header declaration");
+  }
+  const keyword = record?.[1] ?? statement;
+  const expected = requiredHeader[index];
+  if (keyword === expected && (record || !keyword.startsWith("FILE_"))) return index + 1;
+  if (expected === "ENDSEC" && record && ["FILE_POPULATION", "SECTION_LANGUAGE", "SECTION_CONTEXT"].includes(keyword)) return index;
+  throw new Error("STEP: unexpected statement before DATA");
+}
+
 /** Strict mode requires one exchange and refuses duplicate schema declarations or skipped data statements. */
 export function readStep(text: string, strictData = false): StepFile {
   let schemas: string[] = [];
   const entities = new Map<number, ReadEntity>();
   const head = /^\s*#(\d+)\s*=\s*([A-Z][A-Z0-9_]*)\s*/i;
+  let headerIndex = 0;
   let inData = false;
   let endedData = false;
   let endedFile = false;
@@ -180,6 +208,7 @@ export function readStep(text: string, strictData = false): StepFile {
       continue;
     }
     if (!inData) {
+      if (strictData) headerIndex = advanceHeader(statement.trim(), headerIndex);
       if (statement.trim() === "DATA") inData = true;
       const schema = strictData
         ? /^\s*FILE_SCHEMA\s*\(\s*\(\s*('[^']+'(?:\s*,\s*'[^']+')*)\s*\)\s*\)\s*$/.exec(statement)

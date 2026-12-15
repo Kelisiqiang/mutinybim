@@ -84,3 +84,34 @@ it("counts every failure but keeps a bounded GlobalId sample", () => {
   if (receipt.status === "not-checked") throw new Error(receipt.reason);
   expect(receipt.findings).toHaveLength(20);
 });
+
+it("does not skip a door before DATA or in a preceding named section", () => {
+  const { text } = issueSyntheticIfc(["Entrée & Est", "Other Door"]);
+  const other = /^#\d+=IFCDOOR\(.*'Other Door'.*;$/m.exec(text)?.[0];
+  if (!other) throw new Error("expected a nonmatching door");
+  const remaining = text.replace(other, "");
+  const named = remaining.replace("DATA;", () => "DATA('first',('IFC4X3_ADD2'));\n" + other + "\nENDSEC;\nDATA;");
+  for (const malformed of [
+    named,
+    remaining.replace("DATA;", () => other + "\nDATA;"),
+    remaining.replace("HEADER;", ""),
+    remaining.replace("ENDSEC;", ""),
+  ]) expect(check(encode(malformed))).toMatchObject({ status: "not-checked", code: "unreadable-ifc" });
+  expect(readStep(named)).toEqual(readStep(remaining));
+  const commented = remaining.replace("DATA;", "/* DATA; ENDSEC; */ DATA;");
+  expect(check(encode(commented))).toMatchObject({ status: "pass", checked: 1 });
+});
+
+it("accepts only complete supported STEP escapes when comparing pinned door names", () => {
+  const { text } = issueSyntheticIfc(["Entrée & Est"]);
+  const withEscape = (escape: string) => text.replace(/(IFCDOOR\('[^']+',[^,]+,)'[^']+'/u,
+    (_, start: string) => start + "'Entr" + escape + "e & Est'");
+  for (const escape of ["\\X2\\00E9\\X0\\", "\\X4\\000000E9\\X0\\"]) {
+    expect(check(encode(withEscape(escape)))).toMatchObject({ status: "pass", checked: 1 });
+  }
+  for (const bad of ["\\X2\\E9\\X0\\", "\\X2\\0E9Z\\X0\\", "\\X4\\0000E9\\X0\\", "\\X4\\00000E9Z\\X0\\",
+    "\\X2\\\\X0\\", "\\X2\\D800\\X0\\", "\\X4\\0000D800\\X0\\", "\\S\\i"]) {
+    expect(check(encode(withEscape(bad)))).toMatchObject({ status: "not-checked", code: "unreadable-ifc" });
+  }
+  expect(readStep(withEscape("\\X2\\E9\\X0\\"))).toEqual(readStep(text));
+});
