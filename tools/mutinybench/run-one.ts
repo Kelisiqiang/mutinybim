@@ -6,7 +6,7 @@ import { agentServiceFault, attributionOf, environmentFault, type Attribution, t
 import { artifactExpectations, collectArtifacts, type ArtifactEvidence } from "./artifacts";
 import { agentEnv, readAgentReport, renderCommand, renderPrompt, type AgentUsage, type AgentVars } from "./command";
 import { diffFingerprints, fingerprintModel, type ModelDiff } from "./fingerprint";
-import type { BenchRequest } from "./plan";
+import { summaryRequest, type BenchRequest } from "./plan";
 import { requiredCheckIds } from "./reps";
 import { startSession, type Session } from "./session";
 import { WireRecorder, type ToolCallRecord, type TraceEvent } from "./wire";
@@ -37,7 +37,7 @@ export interface RunSummary {
   readonly request_id: string;
   readonly rep: number;
   readonly agent: { readonly name: string; readonly command: string };
-  readonly request: { readonly id: string; readonly task: string; readonly discipline: string; readonly clarity: string; readonly model: string; readonly setup_script: string | null; readonly text: string };
+  readonly request: ReturnType<typeof summaryRequest>;
   readonly started_at: string;
   readonly ended_at: string;
   readonly wall_ms: number;
@@ -310,7 +310,7 @@ export async function runOne(options: RunOneOptions): Promise<RunSummary> {
     request_id: request.id,
     rep,
     agent: { name: options.agentName, command },
-    request: { id: request.id, task: request.task, discipline: String(request.discipline ?? ""), clarity: String(request.clarity ?? ""), model: request.model, setup_script: request.setup_script, text: request.request },
+    request: summaryRequest(request),
     started_at: startedAt.toISOString(),
     ended_at: endedAt.toISOString(),
     wall_ms: now(),

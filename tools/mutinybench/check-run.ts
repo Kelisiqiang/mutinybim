@@ -122,7 +122,16 @@ export function checkRun(runDir: string, requestDir: string, options: CheckRunOp
   // Output files and the unchanged model count toward the run only as the run was started: a replacement
   // line may keep `artifacts[0]` while changing what it proves, so it gets a separate recheck instead.
   const original = (fromTrace ?? summary.request ?? {}) as Record<string, unknown>;
-  const artifactItems = checkArtifacts(requestDir, artifactExpectations(original.artifact_expectations), summary.artifacts);
+  const expected = artifactExpectations(original.artifact_expectations);
+  const artifactItems = checkArtifacts(requestDir, expected, summary.artifacts);
+  // Older summaries can identify a capture without telling us which proof it had to meet.
+  // Never infer that proof from a replacement request.
+  if (!fromTrace && !expected.length && summary.artifacts?.length) {
+    summary.artifacts.forEach((_, i) => artifactItems.push({
+      id: `artifacts[${i}]`, group: "positive", on: "output_artifact", text: "Original file requirement",
+      status: "unchecked", reason: "Restore the original run_start event to verify the captured file.",
+    }));
+  }
   const modelItems = evaluateRun({
     request,
     base: readJson(baseFile) as never,
@@ -139,6 +148,10 @@ export function checkRun(runDir: string, requestDir: string, options: CheckRunOp
       .map((item) => ({ ...item, id: `recheck:${item.id}` }));
     recheck = { from: options.requestsLabel ?? "request set", verdict: verdictOf(rechecked), counts: counts(rechecked), items: rechecked };
   }
+  const summaryHasOutput = artifactItems.length > 0 || original.require_unchanged_model === true;
+  const required = !fromTrace && summaryHasOutput
+    ? [...new Set([...requiredOf(start ?? original, original, request), ...artifactItems.map((item) => item.id)])]
+    : requiredOf(start, fromTrace, request);
   const ordinaryVerdict = verdictOf(items);
   const requiredUnread = unreadOutputEvidence(items).length > 0;
   return {
@@ -151,7 +164,7 @@ export function checkRun(runDir: string, requestDir: string, options: CheckRunOp
     verdict: ordinaryVerdict !== "fail" && requiredUnread ? "unchecked" : ordinaryVerdict,
     counts: counts(items),
     items,
-    required: requiredCoverage(requiredOf(start, fromTrace, request), items),
+    required: requiredCoverage(required, items),
     ...(recheck ? { recheck } : {}),
   };
 }

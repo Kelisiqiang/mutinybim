@@ -7,7 +7,7 @@ import { PDFDocument } from "pdf-lib";
 import { artifactExpectations, checkArtifacts, collectArtifacts } from "../artifacts";
 import { checkReport, checkRun } from "../check-run";
 import { diffFingerprints, fingerprintModel } from "../fingerprint";
-import { parseRequestSet } from "../plan";
+import { parseRequestSet, summaryRequest } from "../plan";
 
 /** A minimal archive writer independent of the bench workbook reader. */
 function packageBytes(parts: Readonly<Record<string, string>>): Buffer {
@@ -159,9 +159,10 @@ test("a replacement request set rechecks an artifact without answering the origi
     const pdf = await PDFDocument.create(); pdf.addPage();
     writeFileSync(path.join(release, "sheets.pdf"), await pdf.save());
     const captured = await collectArtifacts(dir, artifactExpectations(original.artifact_expectations));
-    const run = (after: typeof before, requests: Record<string, unknown>[] | null, trace = true) => {
+    const saved = summaryRequest({ ...original, task: "artifact", discipline: "common", clarity: "clear", setup_script: null, request: "Export" });
+    const run = (after: typeof before, requests: Record<string, unknown>[] | null, trace = true, legacy = false) => {
       writeFileSync(path.join(dir, "summary.json"), JSON.stringify({
-        run_id: "artifact-recheck", request_id: original.id, rep: 1, request: original, attribution: "agent", reply: { text: "" }, artifacts: captured,
+        run_id: "artifact-recheck", request_id: original.id, rep: 1, request: legacy ? { id: original.id, model: original.model } : saved, attribution: "agent", reply: { text: "" }, artifacts: captured,
         model: { before_fp: before.model_fp, after_fp: after.model_fp, diff: diffFingerprints(before, after) },
       }));
       writeFileSync(path.join(dir, "trace.jsonl"), trace
@@ -179,6 +180,17 @@ test("a replacement request set rechecks an artifact without answering the origi
 
     const fromSummary = run(before, [replacement], false);
     expect(status(fromSummary, "artifacts[0]")).toBe("fail");
+    expect(fromSummary?.required).toEqual({ ids: ["model.unchanged", "artifacts[0]"], missing: [], unchecked: [] });
+    expect(status(run(edited, [replacement], false), "model.unchanged")).toBe("fail");
+    expect(fromSummary?.recheck?.verdict).toBe("pass");
+
+    // A legacy summary retains the captured bytes but lacks the original proof.
+    const legacy = run(before, [replacement], false, true);
+    if (!legacy) throw new Error("Missing test run");
+    expect(legacy.recheck?.verdict).toBe("pass");
+    expect(legacy.verdict).toBe("unchecked");
+    expect(legacy.required?.unchecked).toEqual(["artifacts[0]"]);
+    expect(checkReport([legacy], { name: "reference", builtin: true }, new Map()).gateProblems).toEqual([expect.stringContaining("artifacts[0]")]);
 
     const sameRubric = run(before, [original]);
     expect(status(sameRubric, "artifacts[0]")).toBe("fail");
