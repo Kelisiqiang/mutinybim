@@ -5,6 +5,7 @@
  * batch still picks one wall. Pure, no three.js: scene metres in and out.
  */
 import type { ElementId } from "@permitzip/bim-kernel";
+import type { Vec3Tuple } from "./coords";
 import type { RenderGroup, Solid } from "./native-geometry";
 
 export interface MeshBatch {
@@ -29,29 +30,50 @@ export function batchable(s: Solid): boolean {
   return s.shape === "mesh" && s.mesh !== undefined && s.yaw === 0 && (s.pitch ?? 0) === 0 && !s.vertical;
 }
 
+// Keep centres within 384 m of their anchor (Float32 spacing <= 0.031 mm).
+// Each shift spans whole 1.5 m box-UV tiles, preserving texture alignment.
+const CELL_M = 768;
+const cellOrigin = (m: number) => Math.round(m / CELL_M) * CELL_M;
+
 /**
  * Merge the solids `keyOf` names a key for into one batch per key; the rest
  * come back untouched. Solids of one element stay together in one batch.
+ * The viewer opts into "auto" to split distant sites into local frames.
+ * Callers omitting the origin still get world-space vertices.
  */
 export function batchMeshSolids(
   solids: readonly Solid[],
   keyOf: (s: Solid) => string | null,
-  originM?: readonly [number, number, number],
+  originM?: Vec3Tuple | "auto",
 ): { readonly batches: readonly MeshBatch[]; readonly rest: readonly Solid[] } {
-  const groups = new Map<string, Solid[]>();
+  const groups = new Map<string, { solids: Solid[]; origin: Vec3Tuple | undefined }>();
+  const cells = originM === "auto" && solids.some(({ center: [x, y, z] }) =>
+    Math.max(Math.abs(x), Math.abs(y), Math.abs(z)) > CELL_M / 2,
+  ) ? new Map<ElementId, Vec3Tuple>() : null;
   const rest: Solid[] = [];
   for (const s of solids) {
-    const key = batchable(s) ? keyOf(s) : null;
+    let key = batchable(s) ? keyOf(s) : null;
     if (key === null) {
       rest.push(s);
       continue;
     }
-    const list = groups.get(key);
-    if (list) list.push(s);
-    else groups.set(key, [s]);
+    let origin = originM === "auto" ? undefined : originM;
+    if (cells) {
+      let cell = cells.get(s.elementId);
+      if (!cell) {
+        const [x, y, z] = s.center;
+        cell = [cellOrigin(x), cellOrigin(y), cellOrigin(z)];
+        cells.set(s.elementId, cell);
+      }
+      key = `${cell[0]},${cell[1]},${cell[2]}:${key}`;
+      if (cell[0] || cell[1] || cell[2]) origin = cell;
+    }
+    const group = groups.get(key);
+    if (group) group.solids.push(s);
+    else groups.set(key, { solids: [s], origin });
   }
   const batches: MeshBatch[] = [];
-  for (const [key, list] of groups) {
+  for (const [key, { solids: list, origin }] of groups) {
     const first = list[0];
     if (!first) continue;
     let vertexCount = 0;
@@ -63,6 +85,7 @@ export function batchMeshSolids(
     const positions = new Float32Array(vertexCount * 3);
     const indices = new Uint32Array(indexCount);
     const triangleOwner = new Uint32Array(indexCount / 3);
+    const [ox, oy, oz] = origin ?? [0, 0, 0] as const;
     const owners: ElementId[] = [];
     const ownerIndex = new Map<ElementId, number>();
     let v = 0;
@@ -77,9 +100,6 @@ export function batchMeshSolids(
         ownerIndex.set(s.elementId, owner);
       }
       const [cx, cy, cz] = s.center;
-      const ox = originM?.[0] ?? 0;
-      const oy = originM?.[1] ?? 0;
-      const oz = originM?.[2] ?? 0;
       const dx = cx - ox;
       const dy = cy - oy;
       const dz = cz - oz;
@@ -95,7 +115,7 @@ export function batchMeshSolids(
       v += p.length / 3;
       t += idx.length / 3;
     }
-    batches.push({ key, solids: list, group: first.group, ...(first.materialId ? { materialId: first.materialId } : {}), ...(originM ? { originM } : {}), positions, indices, owners, triangleOwner });
+    batches.push({ key, solids: list, group: first.group, ...(first.materialId ? { materialId: first.materialId } : {}), ...(origin ? { originM: origin } : {}), positions, indices, owners, triangleOwner });
   }
   return { batches, rest };
 }
