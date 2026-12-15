@@ -2,7 +2,7 @@ import { stringifyToolJson } from "../answers";
 import { createHash } from "node:crypto";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { DEFAULT_SETTINGS, MAX_EDIT_BATCH_STEPS, assistantSelectionContextSchema, branchAcceptsEdits, commandSchema, modelSetupHostPacks, canonicalJson, checkAssistantSelection, draftElements, elementCount, elementLevel, elementValues, executeCommand, gatedRecordFeatures, HOST_VOID_POINT, hostedIds, inInterest, isDeterminationRecord, partitionOf, recordsOfKinds, slabCutKinds, surfaceBoundPlacement, withUpgradePolicy, type AssistantSelectionContext, type BimElement, type BranchRef, type Command, type LinkedSurfaceSource, type ModelState } from "@permitzip/bim-kernel";
+import { DEFAULT_SETTINGS, MAX_EDIT_BATCH_STEPS, assistantSelectionContextSchema, branchAcceptsEdits, commandSchema, modelSetupHostPacks, canonicalJson, checkAssistantSelection, draftElements, elementCount, elementLevel, elementValues, executeCommand, gatedRecordFeatures, HOST_VOID_POINT, hostedIds, inInterest, isDeterminationRecord, partitionOf, recordsOfKinds, renameLevelReferences, slabCutKinds, surfaceBoundPlacement, withUpgradePolicy, type AssistantSelectionContext, type BimElement, type BranchRef, type Command, type LinkedSurfaceSource, type ModelState } from "@permitzip/bim-kernel";
 import { contentHashOf, makeItem, scriptItemSchema, scriptReadsSchema, type ScriptItem, type ScriptReads } from "@permitzip/bim-library";
 import { PackSet, activePackSet, withModelStatePacks, withPackSet } from "@permitzip/bim-kernel/packs";
 import {
@@ -577,7 +577,7 @@ interface SurfaceReadScope {
   readonly touchedIds?: readonly string[];
   /** A checks script can request the readers of a slab or a specific level. */
   readonly selectedIds?: readonly string[];
-  /** The storey a post-edit report names, and the ids that report is limited to. */
+  /** The storey a clash report names, and the ids that report is limited to. */
   readonly reportLevel?: string;
   readonly reportIds?: ReadonlySet<string>;
 }
@@ -585,7 +585,7 @@ type ReadBoundSurfaces = (model: ModelState, subjects: Iterable<BimElement>, opt
 
 /**
  * A beam in the edit area can be named by a contact on the storey below.
- * Only a post-edit report for another storey may look up those contacts.
+ * Only a report explicitly requesting another storey may look up those contacts.
  * The runner's input slice and the saved-revision cache stay scoped as before.
  */
 function reportLevelContacts(
@@ -604,22 +604,36 @@ function reportLevelContacts(
   return (full: ModelState, dependencies: Record<string, BimElement>) => withModelStatePacks(model, () => {
     // Resolve indirect inputs (e.g. a new hosted cut) against the preview.
     const elements = draftElements(full.elements);
+    const renamed = new Map<string, string>();
     for (const id of changed) {
       const edited = model.elements[id];
+      const saved = full.elements[id];
+      if (edited?.kind === "level" && saved?.kind === "level" && edited.name !== saved.name) {
+        renamed.set(saved.name, edited.name);
+      }
       if (edited) elements[id] = edited;
       else if (base.elements[id]) delete elements[id];
     }
+    // The edit ran in the script's area. Apply the same level rename to
+    // off-area records used by the report, without changing the saved snapshot.
+    const forReport = (el: BimElement) => {
+      const from = el.partition?.level;
+      const to = from && renamed.get(from);
+      return from && to ? renameLevelReferences(el, from, to) ?? el : el;
+    };
     const after = { ...full, elements };
     const selected = touched && junctionInputFilter(after, touched, full);
     for (const rule of relevant) {
-      for (const subject of recordsOfKinds(full.elements, rule.kinds)) {
-        if (model.elements[subject.id] || base.elements[subject.id] || !inInterest(partitionOf(subject), area)) continue;
+      for (const saved of recordsOfKinds(full.elements, rule.kinds)) {
+        if (model.elements[saved.id] || base.elements[saved.id]) continue;
+        const subject = forReport(saved);
+        if (!inInterest(partitionOf(subject), area)) continue;
         const ids = rule.dependencyIds(after, subject);
         if (selected && !selected(subject, rule.dependencyIds, ids)) continue;
         dependencies[subject.id] = subject;
         for (const id of ids) {
           const input = elements[id];
-          if (input && !model.elements[id] && !base.elements[id]) dependencies[id] = input;
+          if (input && !model.elements[id] && !base.elements[id]) dependencies[id] = forReport(input);
         }
       }
     }
@@ -1158,7 +1172,7 @@ async function checked(
   if (!clashes && clashOptions && output.kind === "edits" && output.steps === 0 && (clashOptions.scope === "all" || clashOptions.scope === "level")) {
     let model = run.head;
     if (run.readSurfaces && (!clashOptions.types?.length || clashOptions.types.includes("junctions"))) {
-      model = await run.readSurfaces(run.head, elementValues(run.head.elements), { includeSlabSubjects: false });
+      model = await run.readSurfaces(run.head, elementValues(run.head.elements), { includeSlabSubjects: false, reportLevel: clashOptions.level });
     }
     const linkedForClashes = await resolveClashLinkedSources();
     clashes = withModelStatePacks(model, () => evaluateClashReport(model, clashOptions, [], run.head, linkedForClashes));

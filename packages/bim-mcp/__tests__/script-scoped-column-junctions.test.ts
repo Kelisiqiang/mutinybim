@@ -27,7 +27,7 @@ function place(elementId: string, x: number, gap: number, levelId: "L1" | "L2" =
 }
 
 /** `beamLevel` "L1" puts each beam on its post's storey. `kinds` is what the script reads. */
-async function open(scenario: "raise" | "raise-post" | "change-post-base" | "remove-beam" | "missing-post" | "remove-cut" = "raise", beamLevel: "L1" | "L2" = "L2", kinds: readonly string[] = ["beam"]) {
+async function open(scenario: "report" | "rename" | "raise" | "raise-post" | "change-post-base" | "remove-beam" | "missing-post" | "remove-cut" = "raise", beamLevel: "L1" | "L2" = "L2", kinds: readonly string[] = ["beam"]) {
   const m = twoLevels("scoped-column-junctions");
   m.ok({ type: "set_model_unit_system", unitSystem: "metric", expected: "imperial" });
   for (const [suffix, x, gap] of [["", 0, 0], ["-other", 2000, 80]] as const) {
@@ -72,13 +72,18 @@ async function open(scenario: "raise" | "raise-post" | "change-post-base" | "rem
   await models.seed({ ...m.head, elements });
   const edit = scenario === "remove-beam" || scenario === "remove-cut"
     ? { type: "delete_elements", ids: [scenario === "remove-cut" ? "shaft" : "beam"], policy: "disconnect" } as const
+    : scenario === "rename" ? { type: "update_level", levelId: "L1", name: "Lower", elevationMm: 30 } as const
     : scenario === "raise-post" ? { type: "set_element_placement", elementId: "post", placement: { kind: "point", levelId: "L1", position: { x: 0, y: 0 }, offsetMm: 30, rotationDeg: 0 } } as const
     : place("beam", 0, 30, beamLevel);
   const reads = { levels: true, kinds: [...kinds] };
+  const action = scenario === "report" ? 'ctx.report("Read only", true)' : `ctx.edit(${JSON.stringify(edit)})`;
   const source = `import { defineScript } from "@permitzip/bim-script";
 export default defineScript({ kind: "layout", reads: ${JSON.stringify(reads)}, parameters: {},
-  run(ctx) { ctx.edit(${JSON.stringify(edit)}); } });`;
-  const script = defineScript({ kind: "layout", reads, parameters: {}, run(ctx) { ctx.edit(edit); } });
+  run(ctx) { ${action}; } });`;
+  const script = defineScript({ kind: "layout", reads, parameters: {}, run(ctx) {
+    if (scenario === "report") ctx.report("Read only", true);
+    else ctx.edit(edit);
+  } });
   const run = jest.fn(async (request: ScriptRunRequest) => ({ ok: true as const, output: await runScript(script, packs ? { ...request, packs } : request), ms: 1, bytes: 100 }));
   const host = createLocalHost({ server: models, repoRoot: process.cwd(), runner: { id: "column", limits: RUNNER_CONTRACT, run } });
   const access = jest.spyOn(host, "withModel");
@@ -95,7 +100,8 @@ export default defineScript({ kind: "layout", reads: ${JSON.stringify(reads)}, p
         clashes: { scope, types, detail: "full", level: checkLevel },
       } });
       const response = JSON.parse((content as { text: string }[])[0]!.text);
-      expect(response.status).toBe("previewed");
+      if (scenario === "report") expect(response).toMatchObject({ status: "reported", nothing_changed: true });
+      else expect(response.status).toBe("previewed");
       return response.clashes;
     },
     async close() { if (packs) unbindModelPacks(m.head.modelId); await client.close(); host.dispose(); await models.close(); },
@@ -116,6 +122,40 @@ it("checks only the changed beam's contact on the requested storey without expan
       expect(all.total).toBe(2);
       expect(await env.report("Level 2", "Level 1", { scope })).toEqual(all);
     }
+  } finally { await env.close(); }
+});
+
+it.each(["all", "level"])("includes off-storey contacts in a read-only %s report without expanding the script read", async scope => {
+  const env = await open("report", "L2", ["beam", "column", "struct.column_head_contact"]);
+  try {
+    const full = await env.report(undefined, "Level 1", { scope });
+    expect(full).toMatchObject({ total: 1, findings: [{
+      subject: "joint-other/high", message: expect.stringMatching(/gap of 80 mm/),
+    }] });
+    expect(await env.report("Level 2", "L1", { scope })).toEqual(full);
+    expect(await env.report("Level 2", "Level 1", { scope, zone: "Z1" })).toMatchObject({ total: 0 });
+    env.access.mockClear();
+    expect(await env.report("Level 2", undefined, { scope })).toMatchObject({ total: 0 });
+    await env.report("Level 2", "Level 1", { scope, types: ["hard"] });
+    expect(env.access.mock.calls.map(([, args]) => args.level)).toEqual(["Level 2", "Level 2"]);
+    for (const [request] of env.run.mock.calls.slice(1)) {
+      expect(request.slice.elements).not.toHaveProperty("post-other");
+      expect(request.slice.elements).not.toHaveProperty("joint-other");
+    }
+  } finally { await env.close(); }
+});
+
+it("reports contacts under the preview name when a different storey is renamed and raised", async () => {
+  const env = await open("rename");
+  try {
+    const full = await env.report(undefined, "L1");
+    expect(full.total).toBe(2);
+    expect(full.findings).toEqual(expect.arrayContaining([
+      expect.objectContaining({ subject: "joint/low", at: expect.objectContaining({ level: "Lower" }), message: expect.stringMatching(/30 mm above/) }),
+      expect.objectContaining({ subject: "joint-other/high", message: expect.stringMatching(/gap of 50 mm/) }),
+    ]));
+    expect(await env.report("Level 2", "L1")).toEqual(full);
+    expect(await env.report("Level 2", "Lower", { zone: "Z1" })).toMatchObject({ total: 1, findings: [{ subject: "joint/low" }] });
   } finally { await env.close(); }
 });
 
