@@ -160,7 +160,7 @@ Generate up to nine placements of one drawn room without changing its shape. Nam
 layoutSpaceRegion(ctx: ScriptContext, input: SpaceRegionLayout): SpaceRegionLayoutReport
 ```
 
-Topics: space layout, native placement options, kept rooms, retained space, hand edits, bounded generation, review
+Topics: space layout, native placement options, kept rooms, retained space, hand edits, bounded generation, review, translate a room, held rooms
 
 <details><summary>Example script</summary>
 

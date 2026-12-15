@@ -95,7 +95,7 @@ import { ScriptRunError, type ScriptContext } from "./context";
 import { existingLevel, levelOf } from "./levels";
 import { ScriptReadError, sliceHoldsAll } from "./slice";
 import { compareWallAlternatives, type WallAlternativesResult, type WallAlternativesSpec } from "./wall-alternatives";
-import { hasSliceFeature, onWorking, onWorkingIfAny, onWorkingWithTouched, sliceOf } from "./working";
+import { hasSliceFeature, onUneditedInput, onWorking, onWorkingIfAny, sliceOf } from "./working";
 import { reviewSpaceRegionEditCarry, spaceRegionEditBasis, type SpaceRegionEditBasis, type SpaceRegionEditCarry } from "./kit-space-edit-carry";
 export type { SpaceRegionEditBasis, SpaceRegionEditCarry } from "./kit-space-edit-carry";
 
@@ -853,7 +853,7 @@ export const building = {
   /** Generate native translated options using the redraw guard on every candidate. */
   layoutSpaceRegion(ctx: ScriptContext, input: SpaceRegionLayout): SpaceRegionLayoutReport {
     const policy = "rectangular-anchors-v1";
-    const planned = onWorkingWithTouched(ctx, "building.layoutSpaceRegion", (model, touched): { report: SpaceRegionLayoutReport; step?: RedrawSpacesInRegion } => {
+    const planned = onWorking(ctx, "building.layoutSpaceRegion", (model): { report: SpaceRegionLayoutReport; step?: RedrawSpacesInRegion } => {
       const refusal = (reason: string, elementIds: readonly string[] = []) => ({ report: { state: "refused", reason, elementIds } } as const);
       const region = { min: planMm(input.region.min, "region min"), max: planMm(input.region.max, "region max") };
       if (![region.min.x, region.min.y, region.max.x, region.max.y].every(Number.isFinite) ||
@@ -875,11 +875,12 @@ export const building = {
       if (missing.length) return refusal("Read each kept space as an explicitly drawn space on the reviewed level.", missing);
       const baseRevision = model.revision;
       const modelId = model.modelId;
-      const slice = sliceOf(ctx);
+      // Settings edits can leave the touched element list empty. Only the original input can issue a saved basis.
+      const savedSlice = onUneditedInput(ctx, "building.layoutSpaceRegion", (saved, slice) => saved === model ? slice : undefined);
       const level = ctx.model.find(input.levelId);
       const scope = { policy, levelId: input.levelId, elevation: level?.kind === "level" ? level.elevationMm : null,
         region, moveSpaceId: input.moveSpaceId, keptIds };
-      const editBasis = !touched.length && slice?.modelId === modelId && slice.revision === baseRevision &&
+      const editBasis = savedSlice?.modelId === modelId && savedSlice.revision === baseRevision &&
         scope.elevation !== null && Number.isFinite(scope.elevation) ? spaceRegionEditBasis(modelId, baseRevision, scope, outline,
           held.flatMap(({ id, outline }) => outline ? [{ id, outline }] : [])) : undefined;
       if (input.carry !== undefined && !editBasis) return refusal("Carry edits only from the saved model, without editing in the same script.");

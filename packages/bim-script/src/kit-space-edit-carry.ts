@@ -2,7 +2,8 @@ import { canonicalJson, sha256HexOf, type Vec2 } from "@permitzip/bim-kernel";
 import { z } from "zod";
 
 const digest = z.string().regex(/^sha256:[0-9a-f]{64}$/);
-const id = z.string().min(1).max(160);
+// Match the model slice and the native redraw command so every emitted ID can be read back.
+const id = z.string().min(1).max(200);
 const row = z.strictObject({ id, outlineDigest: digest });
 const body = z.strictObject({ version: z.literal(1), modelId: id, revision: z.number().int().nonnegative(),
   scopeDigest: digest, moveOutlineDigest: digest, held: z.array(row).max(16) });

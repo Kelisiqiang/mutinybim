@@ -117,3 +117,48 @@ test("a saved hand-moved held room is used by the next native layout and is neve
   const other = await run({ ...manual, modelId: "another-workshop" }, { carry }, true, source);
   expect(output(other)).toMatchObject({ state: "refused", reason: expect.stringMatching(/saved model/) });
 }, 120_000);
+
+async function savedBayMove(modelId: string, heldId: string) {
+  const empty: ModelState = { modelId, revision: asRevision(0), elements: {}, connections: [],
+    settings: { ...DEFAULT_SETTINGS, unitSystem: "imperial" } };
+  const level = commit(empty, { type: "create_level", levelId: "L1", name: "Level 1", elevationMm: 0 });
+  const before = commit(level, { type: "create_space", spaces: [
+    { spaceId: heldId, levelId: "L1", number: "01", name: "Service bay", outline: rect(0, 0, 3000, 7000) },
+    { spaceId: "sp-105", levelId: "L1", number: "02", name: "Station", outline: rect(3000, 2000, 2000, 2000) },
+  ] });
+  const source = example.replace(/sp-102/g, heldId)
+    .replace("point(14200, 6200), max: point(17200, 8800)", "point(0, 0), max: point(10000, 7000)");
+  const prior = review(await run(before, undefined, false, source)).editBasis;
+  if (!prior) throw new Error("Expected a saved basis before the bay move.");
+  const after = commit(before, { type: "edit_space", spaceId: heldId, outline: rect(7000, 0, 3000, 7000) });
+  return { after, source, spec: { prior, reviewedRevision: after.revision, adoptHeldSpaceIds: [heldId] } };
+}
+
+test("carry accepts a saved basis with 200-character model and held space IDs", async () => {
+  const modelId = "m".repeat(200);
+  const heldId = "h".repeat(200);
+  const { after, source, spec } = await savedBayMove(modelId, heldId);
+  expect(spec.prior).toMatchObject({ modelId, held: [{ id: heldId }] });
+  const next = review(await run(after, { carry: JSON.stringify(spec) }, false, source));
+  expect(next.carried?.adoptedSpaceIds).toEqual([heldId]);
+  expect(next.options.map(({ id }) => id)).toContain("x1-y1");
+  const oversized = { ...spec, adoptHeldSpaceIds: [heldId + "x"] };
+  expect(output(await run(after, { carry: JSON.stringify(oversized) }, false, source)))
+    .toMatchObject({ state: "refused", reason: expect.stringMatching(/basis is invalid/) });
+}, 120_000);
+
+test("a settings-only edit prevents saved basis and carry while a no-op still allows both", async () => {
+  const { after, source, spec } = await savedBayMove("settings-workshop", "sp-102");
+  const carry = JSON.stringify(spec);
+  const withUnits = (units: string) => source.replace("const placement =", `building.setUnitSystem(ctx, "${units}"); const placement =`);
+  const same = review(await run(after, { carry }, false, withUnits("imperial")));
+  expect(same.editBasis?.revision).toBe(after.revision);
+  expect(same.carried?.adoptedSpaceIds).toEqual(["sp-102"]);
+  const edited = withUnits("metric");
+  const working = await run(after, undefined, false, edited);
+  expect(working.preview?.status).toBe("previewed");
+  expect(review(working).editBasis).toBeUndefined();
+  const refused = await run(after, { carry }, false, edited);
+  expect(output(refused)).toMatchObject({ state: "refused", reason: expect.stringMatching(/only from the saved model/) });
+  expect(refused.model).toBe(after);
+}, 120_000);
