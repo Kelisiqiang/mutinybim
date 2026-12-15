@@ -35,6 +35,18 @@ it.each(['light', 'dark'] as const)('keeps section warnings after the fifth impo
   expect(screen.getByText(/Column F/)).not.toBeVisible()
 })
 
+it('preserves the full section warning and final note in a long report without doubling punctuation', () => {
+  const warning = 'The solid box can overstate material volume.'
+  const notes = ['Levels matched.', 'Beam A', 'Beam B', 'Beam C', 'Beam D', warning,
+    ...Array.from({ length: 193 }, (_, i) => `Section ${i + 1}`), 'Check the last beam!']
+  render(<MutinyThemeProvider><ImportReport report={importReportSchema.parse({ ...summary, notes })} /></MutinyThemeProvider>)
+  expect(screen.getByText('Levels matched. Beam A. Beam B. Beam C. Beam D.')).toBeVisible()
+  fireEvent.click(screen.getByText('195 more import notes'))
+  const rest = screen.getByText(/^The solid box can overstate material volume\. Section 1\./)
+  expect(rest).toBeVisible()
+  expect(rest).toHaveTextContent(/Section 193\. Check the last beam!$/)
+})
+
 it.each(['light', 'dark'] as const)('shows bounded source slope evidence without implying it landed in %s mode', (colorScheme) => {
   const bands = [{ maxNominalIn: 3, inPerFt: 0.125 }]
   const report = importReportSchema.parse({ ...summary, pipeSlopeReview: { total: 4, groups: [
