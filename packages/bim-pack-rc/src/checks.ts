@@ -1,6 +1,6 @@
 import type { RunPoint } from "@permitzip/bim-kernel";
 import { qty, to } from "@permitzip/bim-units";
-import { sampleSweptDiskCenterline, type BimElement, type RuleContext, type RuleDef } from "@permitzip/bim-pack/runtime";
+import { sampleSweptDiskCenterline, sweptDiskBends, type BimElement, type RuleContext, type RuleDef } from "@permitzip/bim-pack/runtime";
 import { concretePointCover } from "./concrete";
 import {
   constructionJointsForHost,
@@ -369,19 +369,30 @@ export const RC_MIN_BEND_RADIUS_RULE: RuleDef = {
   run(ctx, el) {
     const dec = decodeRebarSet(el);
     if (!dec) return;
-    if (dec.spec.shapeCode === "00") return;
-    if (dec.spec.bendRadiusMm === undefined) return;
-    const minR = minMandrelRadiusMm(dec.spec.diameterMm);
-    if (dec.spec.bendRadiusMm < minR - 0.1) {
-      emitAt(
-        ctx,
-        el,
-        RC_LINT.minBendRadius,
-        "error",
-        [el.id],
-        dec.spec.frame.originMm,
-        `Bar mark ${dec.spec.barMark} (B${dec.spec.diameterMm}) internal bend radius ${dec.spec.bendRadiusMm} mm is below the minimum mandrel radius ${minR} mm (BS 8666 / EN 1992-1-1 Table 8.1N).`,
-      );
+    if (dec.spec.shapeCode === "00" && !dec.importedPaths?.length) return;
+    // Short legs can limit even a default bend. Check the same centreline
+    // used for cutting lengths and IFC, converting to the inside radius.
+    for (const path of rebarPathsOf(dec)) {
+      const bends = sweptDiskBends(path);
+      if (!bends.filleted) continue;
+      const diameter = path.radiusMm * 2;
+      const minR = minMandrelRadiusMm(diameter);
+      for (let i = 0; i < bends.verts.length; i++) {
+        const bend = bends.filletAt(i);
+        if (!bend) continue;
+        const inside = bend.effRadius - path.radiusMm;
+        if (inside >= minR - 0.1) continue;
+        emitAt(
+          ctx,
+          el,
+          RC_LINT.minBendRadius,
+          "error",
+          [el.id],
+          bend.tIn,
+          `Bar mark ${dec.spec.barMark} (B${diameter}) internal bend radius ${inside.toFixed(1)} mm is below the minimum mandrel radius ${minR} mm (BS 8666 / EN 1992-1-1 Table 8.1N).`,
+        );
+        return;
+      }
     }
   },
 };
