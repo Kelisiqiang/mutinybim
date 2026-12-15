@@ -90,6 +90,8 @@ export function diskFileUrl(root: string, key: string): Result<string, InvalidOb
 
 /** How a disk store reaches the filesystem, where a caller needs to choose. */
 export interface DiskObjectStoreOptions {
+  /** For readers that fall back to a different file on absence, report non-files and blocked paths as errors. */
+  readonly rejectNonFileReads?: boolean;
   /** Makes the hard link a write-once put moves its file into place with (default: `fs.promises.link`). Tests pass one that fails, to take the path for filesystems without hard links. */
   readonly link?: (existingPath: string, newPath: string) => Promise<void>;
 }
@@ -158,6 +160,20 @@ export function diskObjectStore(root: string, options: DiskObjectStoreOptions = 
   const fileOf = (key: ObjectKey) => path.join(base, ...key.split("/"));
   const infoOf = (key: string, info: { size: number; mtime: Date }): ObjectInfo => ({ key, sizeBytes: info.size, modifiedAt: info.mtime.toISOString() });
 
+  // Keep normal object-store semantics by default. A fallback reader needs to distinguish an
+  // absent key from an existing directory, a special file or a non-directory parent.
+  function nonFileRead(operation: "head" | "get", key: string) {
+    return options.rejectNonFileReads
+      ? err(new ObjectStoreUnavailable(operation, key, BACKEND, "the path does not name a regular file"))
+      : ok(null);
+  }
+  function readFailure(operation: "head" | "get", key: string, error: unknown) {
+    const code = errorCode(error);
+    if (code === "ENOENT") return ok(null);
+    if (code === "ENOTDIR" || (operation === "get" && code === "EISDIR")) return nonFileRead(operation, key);
+    return failed(operation, key, error);
+  }
+
   /** True when a part of `key`'s path that exists is a symbolic link. */
   async function passesLink(key: ObjectKey): Promise<boolean> {
     let at = base;
@@ -214,9 +230,9 @@ export function diskObjectStore(root: string, options: DiskObjectStoreOptions = 
       try {
         if (await passesLink(key.value)) return throughLink("head", rawKey);
         const info = await lstat(fileOf(key.value));
-        return ok(info.isFile() ? infoOf(key.value, info) : null);
+        return info.isFile() ? ok(infoOf(key.value, info)) : nonFileRead("head", rawKey);
       } catch (error) {
-        return isMissing(error) ? ok(null) : failed("head", rawKey, error);
+        return readFailure("head", rawKey, error);
       }
     },
 
@@ -264,13 +280,13 @@ export function diskObjectStore(root: string, options: DiskObjectStoreOptions = 
       try {
         if (await passesLink(key.value)) return throughLink("get", rawKey);
         const opened = await openFile(fileOf(key.value));
-        if (!opened) return ok(null);
+        if (!opened) return nonFileRead("get", rawKey);
         // SAFETY: Node's web ReadableStream and the DOM lib's are the same runtime class; TypeScript sees two declarations.
         const body = Readable.toWeb(opened.handle.createReadStream()) as unknown as ReadableStream<Uint8Array>;
         const stored: StoredObject = { info: infoOf(key.value, opened.info), body };
         return ok(stored);
       } catch (error) {
-        return isMissing(error) || errorCode(error) === "EISDIR" ? ok(null) : failed("get", rawKey, error);
+        return readFailure("get", rawKey, error);
       }
     },
 
@@ -280,14 +296,14 @@ export function diskObjectStore(root: string, options: DiskObjectStoreOptions = 
       try {
         if (await passesLink(key.value)) return throughLink("get", rawKey);
         const opened = await openFile(fileOf(key.value));
-        if (!opened) return ok(null);
+        if (!opened) return nonFileRead("get", rawKey);
         try {
           return await readUpTo(rawKey, opened.handle, opened.info.size, getOptions?.maxBytes);
         } finally {
           await opened.handle.close();
         }
       } catch (error) {
-        return isMissing(error) || errorCode(error) === "EISDIR" ? ok(null) : failed("get", rawKey, error);
+        return readFailure("get", rawKey, error);
       }
     },
 

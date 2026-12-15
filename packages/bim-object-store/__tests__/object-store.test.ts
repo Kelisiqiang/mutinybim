@@ -186,6 +186,20 @@ describe("disk store", () => {
     expect(valueOrThrow(await store.list("")).objects).toEqual([]);
   });
 
+  it("can distinguish a missing key from a malformed path before a fallback read", async () => {
+    const regular = diskObjectStore(dir);
+    const strict = diskObjectStore(dir, { rejectNonFileReads: true });
+    await mkdir(path.join(dir, "folder"));
+    await writeFile(path.join(dir, "file"), "bytes");
+    for (const operation of ["head", "get", "getBytes"] as const) {
+      expect(await strict[operation]("missing/child")).toEqual(ok(null));
+      for (const key of ["folder", "file/child"]) {
+        expect(await regular[operation](key)).toEqual(ok(null));
+        expect(await strict[operation](key)).toMatchObject({ ok: false, error: { _tag: "ObjectStoreUnavailable", key } });
+      }
+    }
+  });
+
   it("works when its own folder is reached through a symbolic link", async () => {
     await mkdir(path.join(dir, "real-root"));
     await symlink(path.join(dir, "real-root"), path.join(dir, "linked-root"));

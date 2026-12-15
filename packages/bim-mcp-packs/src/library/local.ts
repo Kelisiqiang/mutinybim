@@ -37,7 +37,7 @@ export function localScheduleToolsHost(overrides: Partial<ScheduleToolsHost> = {
 
 /** Prefer the project's PDF. Only a missing file falls back to the shared copy. */
 export function localCutSheets(dir: string): ReadCutSheetFile {
-  const store = diskObjectStore(dir);
+  const store = diskObjectStore(dir, { rejectNonFileReads: true });
   return async (_extra, projectId, { fileId }) => {
     if (!fileId) throw new CutSheetNotFound("Put the PDF in the cut sheets folder and pass its file name as file_id.");
     if (!isObjectKey(fileId)) throw new CutSheetNotFound(`"${fileId}" isn't a file in the cut sheets folder.`);
