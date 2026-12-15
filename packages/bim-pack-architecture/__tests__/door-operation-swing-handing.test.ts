@@ -115,6 +115,20 @@ describe("arch.door operation, swing, and handing", () => {
     expect(parts).toHaveLength(bodyOf(control).length - 1 + 6 + 5);
   });
 
+  it("allows exactly 20 mm across a horizontal-only grid and rejects anything narrower", () => {
+    // Two 50 mm jambs and two 60 mm stiles leave a 20 mm clear width.
+    const layout = { horizontal: [0.5] };
+    expect(() => encodeGlazingDividers(layout, 239.9, 2100)).toThrow(/pane/i);
+    const saved = encodeGlazingDividers(layout, 240, 2100);
+    const model = makeDoorModel({ "architecture.glazed_leaf": true, [GLAZING_DIVIDERS_KEY]: saved }, 1, 240);
+    const panes = bodyOf(model).filter((part) => part.look === "glazing");
+    expect(panes).toHaveLength(2);
+    for (const { shape } of panes) {
+      if (shape.form !== "prism") throw new Error("Expected a glass prism");
+      expect(shape.outline[1]!.x - shape.outline[0]!.x).toBeCloseTo(20);
+    }
+  });
+
   it("rejects invalid centres and uses one pane if stored dividers no longer fit", () => {
     for (const vertical of [[0], [1], [NaN], [0.01], [0.99], [0.6, 0.5], [0.5, 0.5], [0.5, 0.54], [0.1, 0.2, 0.3, 0.4, 0.5, 0.6]]) {
       expect(() => encodeGlazingDividers({ vertical }, 1000, 2100)).toThrow(/divider/);

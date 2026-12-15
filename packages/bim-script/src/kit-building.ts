@@ -501,10 +501,20 @@ function opening(ctx: ScriptContext, openingType: string, spec: OpeningSpec, ext
   return command.elementId;
 }
 
-function requireGlazedSwing(glazed: unknown, operation: unknown): void {
+function isGlazedSwing(glazed: unknown, operation: unknown): boolean {
   const op = typeof operation === "string" ? operation.trim().toUpperCase() : "";
-  if (glazed !== true || (op && op !== "SINGLE_SWING_LEFT" && op !== "SINGLE_SWING_RIGHT")) {
+  return glazed === true && (!op || op === "SINGLE_SWING_LEFT" || op === "SINGLE_SWING_RIGHT");
+}
+
+function requireGlazedSwing(glazed: unknown, operation: unknown): void {
+  if (!isGlazedSwing(glazed, operation)) {
     throw new Error("Use glazingDividers on a left or right single swing door with glazedLeaf set to true.");
+  }
+}
+
+function checkInheritedDividers(value: unknown, width: number, height: number): void {
+  if (value !== undefined && !readGlazingDividers(value, width, height)) {
+    throw new Error("The type's dividers do not fit this door. Set new positions or use {} for a single pane.");
   }
 }
 
@@ -536,7 +546,7 @@ function resolveDoorSpecValues(ctx: ScriptContext, spec: DoorSpec): { readonly v
   }
   if (spec.glazedLeaf !== undefined) extra[GLAZED_LEAF_KEY] = spec.glazedLeaf;
   if (spec.values?.[GLAZING_DIVIDERS_KEY] !== undefined) throw new Error("Set glazingDividers directly on the door so its panes can be checked.");
-  if (spec.glazingDividers !== undefined) {
+  if (spec.glazingDividers !== undefined || spec.typeId !== undefined) {
     // Match create_hosted's size precedence before staging the single door edit.
     const type = onWorking(ctx, "building.door", ({ elements }) => {
       if (!spec.typeId) return null;
@@ -544,11 +554,17 @@ function resolveDoorSpecValues(ctx: ScriptContext, spec: DoorSpec): { readonly v
       return saved?.kind === "element_type" ? { values: saved.values, size: elementTypeSize(saved) } : starterElementType(spec.typeId);
     });
     const effective = (key: string) => extra[key] ?? spec.values?.[key] ?? type?.values?.[key];
-    requireGlazedSwing(effective(GLAZED_LEAF_KEY), effective(DOOR_OPERATION_KEY));
-    const width = spec.width ? mm(spec.width, "Width") : type?.size?.widthMm;
-    const height = spec.height ? mm(spec.height, "Height") : type?.size?.heightMm ?? 2134;
-    if (width === undefined) throw new Error("Give the door's width or use a sized door type.");
-    extra[GLAZING_DIVIDERS_KEY] = encodeGlazingDividers(spec.glazingDividers, width, height);
+    const glazed = effective(GLAZED_LEAF_KEY);
+    const operation = effective(DOOR_OPERATION_KEY);
+    const inherited = type?.values?.[GLAZING_DIVIDERS_KEY];
+    if (spec.glazingDividers !== undefined || (inherited !== undefined && isGlazedSwing(glazed, operation))) {
+      requireGlazedSwing(glazed, operation);
+      const width = spec.width ? mm(spec.width, "Width") : type?.size?.widthMm;
+      const height = spec.height ? mm(spec.height, "Height") : type?.size?.heightMm ?? 2134;
+      if (width === undefined) throw new Error("Give the door's width or use a sized door type.");
+      if (spec.glazingDividers === undefined) checkInheritedDividers(inherited, width, height);
+      else extra[GLAZING_DIVIDERS_KEY] = encodeGlazingDividers(spec.glazingDividers, width, height);
+    }
   }
   const swingUpper = spec.swing ? spec.swing.toUpperCase() : undefined;
   if (swingUpper === "INWARD" || swingUpper === "OUTWARD") extra["architecture.door_swing"] = swingUpper;
@@ -1662,9 +1678,7 @@ export const building = {
   /** Replace the layout, use {} for one pane, or reset to the door type with null. */
   setGlazingDividers(ctx: ScriptContext, doorId: string, layout: GlazingDividers | null): void {
     const { width, height, source } = glazedDoor(ctx, doorId);
-    if (layout === null && source.typeValue !== undefined && !readGlazingDividers(source.typeValue, width, height)) {
-      throw new Error("The type's dividers do not fit this door. Set new positions or use {} for a single pane.");
-    }
+    if (layout === null) checkInheritedDividers(source.typeValue, width, height);
     const value = layout === null ? null : encodeGlazingDividers(layout, width, height);
     ctx.edit({ type: "set_element_values", elementIds: [doorId], values: { [GLAZING_DIVIDERS_KEY]: value } });
   },

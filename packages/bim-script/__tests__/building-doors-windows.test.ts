@@ -50,6 +50,10 @@ describe("building.door, building.flipDoor, and building.window script ergonomic
         ctx.edit({ type: "create_element_type", typeId: "glazed", name: "Glazed door", forKinds: ["opening"],
           size: { widthMm: 900, heightMm: 2100 },
           values: { "architecture.glazed_leaf": true, "architecture.glazing_dividers": '{"vertical":[0.6]}' } });
+        // The inherited centre is valid at 900 mm but leaves 17 mm on the right at 300 mm.
+        const narrow = { wall, along: units.mm(3500), typeId: "glazed", width: units.mm(300) };
+        expect(() => building.door(ctx, narrow)).toThrow(/dividers.*fit/i);
+        expect(ctx.model.ofKind("opening")).toHaveLength(1);
         const typed = building.door(ctx, { wall, along: units.mm(3500), typeId: "glazed", glazingDividers: layout });
         expect(building.glazingDividers(ctx, typed)).toEqual(layout);
         building.setGlazingDividers(ctx, typed, {});
@@ -59,6 +63,10 @@ describe("building.door, building.flipDoor, and building.window script ergonomic
         building.setGlazingDividers(ctx, typed, { horizontal: [0.3, 0.7] });
         expect(building.glazingDividers(ctx, typed)).toEqual({ horizontal: [0.3, 0.7] });
         expect(ctx.model.ofKind("opening")).toHaveLength(2);
+        const cleared = building.door(ctx, { ...narrow, along: units.mm(4400), glazingDividers: {} });
+        expect(building.glazingDividers(ctx, cleared)).toEqual({});
+        expect(() => building.setGlazingDividers(ctx, cleared, null)).toThrow(/dividers.*fit/i);
+        expect(building.glazingDividers(ctx, cleared)).toEqual({});
       },
     });
     const empty: ModelState = { modelId: "divided", revision: 0 as Revision, elements: {}, connections: [], settings: DEFAULT_SETTINGS };

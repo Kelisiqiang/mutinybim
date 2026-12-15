@@ -100,7 +100,11 @@ function glazedPanel(h: Hole, a: number, b: number, offset: number, top: number,
   const bottomRail = BOTTOM_RAIL_MM;
   const l0 = offset - LEAF_MM / 2;
   const l1 = offset + LEAF_MM / 2;
-  if (b - a <= 2 * stile + MIN_PANE_MM || top - h.lo <= bottomRail + stile + MIN_PANE_MM) {
+  const layout = readGlazingDividers(dividers, h.b - h.a, h.hi - h.lo);
+  // The validated grid accepts the exact pane minimum on an undivided axis.
+  // Keep the legacy small-leaf fallback for doors without a usable grid.
+  if (!layout?.horizontal && !layout?.vertical
+    && (b - a <= 2 * stile + MIN_PANE_MM || top - h.lo <= bottomRail + stile + MIN_PANE_MM)) {
     out.push(box(h, a, b, l0, l1, h.lo, top));
     return;
   }
@@ -109,7 +113,6 @@ function glazedPanel(h: Hole, a: number, b: number, offset: number, top: number,
   out.push(box(h, a + stile, b - stile, l0, l1, h.lo, h.lo + bottomRail));
   out.push(box(h, a + stile, b - stile, l0, l1, top - stile, top));
   const left = a + stile, right = b - stile, low = h.lo + bottomRail, high = top - stile;
-  const layout = readGlazingDividers(dividers, h.b - h.a, h.hi - h.lo);
   // Run verticals continuously. Each horizontal stops at the next vertical,
   // so neither glass nor opaque members overlap at the intersections.
   const column = (x0: number, x1: number) => {
