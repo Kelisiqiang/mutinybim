@@ -139,7 +139,7 @@ export function showcaseDataHall(): readonly Command[] {
     })),
   ];
 
-  // 24 Steel Columns + 24 Reinforced Concrete Pad Footings
+  // 24 Steel Columns + 23 Pad Footings and a Pile Cap
   const structCmds: Command[] = [];
   const shellStageIds: string[] = [
     "slab-dh-l1",
@@ -214,10 +214,10 @@ export function showcaseDataHall(): readonly Command[] {
           kind: "component",
           category: "footing",
           classId: onPiles ? "struct.pile_cap" : "struct.footing_pad",
-          typeId: isCornerOrEdge ? "type-ftg-5x5" : "type-ftg-6x6",
+          typeId: onPiles ? "type-pile-cap-6x6" : isCornerOrEdge ? "type-ftg-5x5" : "type-ftg-6x6",
           label: onPiles ? "6'-0\" x 6'-0\" Pile Cap" : isCornerOrEdge ? "5'-0\" x 5'-0\" x 1'-6\" Footing" : "6'-0\" x 6'-0\" x 1'-6\" Footing",
           placement: { kind: "point", position: pt(gx.x, gy.y) },
-          size: { widthMm: Math.round((isCornerOrEdge ? 5 : 6) * FT), depthMm: Math.round((isCornerOrEdge ? 5 : 6) * FT), heightMm: Math.round(1.5 * FT) },
+          size: { widthMm: Math.round((isCornerOrEdge ? 5 : 6) * FT), depthMm: Math.round((isCornerOrEdge ? 5 : 6) * FT), heightMm: onPiles ? Math.round(20 * IN) : Math.round(1.5 * FT) },
           baseOffsetMm: footingTopMm,
           values: { mark: `FD-${gx.key}${gy.key}` },
         },
@@ -853,7 +853,7 @@ export function showcaseDataHall(): readonly Command[] {
       },
     } as unknown as Command,
 
-    // Grids, Columns, Pad Footings & Structural Steel Framing
+    // Grids, Columns, Foundations & Structural Steel Framing
     ...gridCmds,
     ...structCmds,
 
@@ -1069,7 +1069,7 @@ export function showcaseDataHall(): readonly Command[] {
       ],
     },
 
-    // Sheet S-151: Building B Structural Steel Framing & Pad Footing Plan
+    // Sheet S-151: Building B Structural Steel Framing and Foundation Notes
     {
       type: "create_view",
       viewId: "view-struct-dh",
@@ -1087,8 +1087,8 @@ export function showcaseDataHall(): readonly Command[] {
       at: { x: 41, y: 58 },
       width: 680,
       paragraphs: [
-        { runs: [{ text: "BUILDING B — STRUCTURAL STEEL FRAMING (6×4 GRID: 24× W10×49 COLUMNS, W18×35 GIRDERS, W14×22 INFILL)", bold: true }] },
-        { runs: [{ text: "All 24 steel columns bear on 5'-0\" / 6'-0\" reinforced concrete pad footings; 10\" heavy-duty data hall mat slab & 12\" exterior generator/chiller yard pad." }] },
+        { runs: [{ text: "BUILDING B — STRUCTURAL STEEL FRAMING (6×4 GRID: 24× W10×33 COLUMNS, W18×35 GIRDERS, W14×22 INFILL)", bold: true }] },
+        { runs: [{ text: "D3-DC bears on a pile cap over four 16\" piles, each 40 ft long. The other 23 columns bear on 5 ft or 6 ft concrete pads. Data hall mat slab 10\", yard pad 12\"." }] },
       ],
     },
 

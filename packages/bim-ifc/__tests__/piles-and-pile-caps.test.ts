@@ -37,6 +37,15 @@ const productNamed = (file: StepFile, type: string, name: string): ReadEntity =>
   return found;
 };
 
+/** Follow the occurrence's relationship, since readers may take the subtype from the type. */
+function footingType(file: StepFile, footing: ReadEntity): ReadEntity {
+  const links = ofType(file, "IFCRELDEFINESBYTYPE").filter((r) => refs(r, 4).includes(footing.id));
+  expect(links).toHaveLength(1);
+  const type = links[0] && file.entities.get(ref(links[0], 5));
+  if (type?.type !== "IFCFOOTINGTYPE") throw new Error("Expected a footing type");
+  return type;
+}
+
 /** The one extruded solid in a product's body. */
 function extrusionOf(file: StepFile, product: ReadEntity): ReadEntity {
   const shape = file.entities.get(ref(product, 6)) as ReadEntity;
@@ -106,19 +115,48 @@ describe("exportIfc: piles and pile caps", () => {
     expect(propertyOf(file, productNamed(file, "IFCPILE", "P1"), "MutinyBIM_Structural", "PileLength")).toBeCloseTo(Math.round(40 * FT), 3);
   });
 
+  it.each(["cap", "pad"])("keeps shared dimensions but separates pile cap and pad IFC types with the %s first", (first) => {
+    const m = twoLevels("mixed-footing-types");
+    m.ok({ type: "create_element_type", typeId: "shared", name: "Concrete 1800", forKinds: ["component"], values: { "struct.footing_thickness_mm": 508 } });
+    // The exporter visits elements by id. Put each class first in turn, and reuse both types.
+    for (const [i, mark] of ["cap", "pad", "cap2", "pad2"].entries()) {
+      m.ok({
+        type: "create_element", elementId: mark === first ? "a-first" : mark, levelId: "L1",
+        kind: "component", category: "footing", classId: mark.startsWith("cap") ? "struct.pile_cap" : "struct.footing_pad",
+        typeId: "shared", values: { mark }, size: { widthMm: 1800, depthMm: 1800 },
+        placement: { kind: "point", position: { x: 3000 * i, y: 0 } },
+      });
+    }
+    const { file } = exported(m.head);
+    expect(danglingReferences(file)).toEqual([]);
+    expect(ofType(file, "IFCFOOTINGTYPE")).toHaveLength(2);
+    for (const [mark, subtype] of [["cap", "PILE_CAP"], ["pad", "PAD_FOOTING"]] as const) {
+      const footing = productNamed(file, "IFCFOOTING", mark);
+      const type = footingType(file, footing);
+      expect(text(footing, 8)).toBe(subtype);
+      expect(text(type, 9)).toBe(subtype);
+      expect(footingType(file, productNamed(file, "IFCFOOTING", `${mark}2`)).id).toBe(type.id);
+      expect(num(extrusionOf(file, footing), 3)).toBeCloseTo(508, 3);
+    }
+  });
+
   it("stands Showcase column D3-DC on a pile cap over four piles, written as IfcFooting PILE_CAP and IfcPile", () => {
     const showcase = createShowcaseDemoModel("piles-and-pile-caps-showcase");
     const cap = showcase.elements["ftg-dh-D3-DC"];
     const seat = { kind: "point", levelId: "L1", offsetMm: -Math.round(18 * IN) };
     expect(cap).toMatchObject({ placement: seat });
     expect(showcase.elements["col-dh-D3-DC"]).toMatchObject({ placement: seat });
-    expect(cap).toMatchObject({ kind: "component", category: "footing", classId: "struct.pile_cap" });
+    expect(cap).toMatchObject({ kind: "component", category: "footing", classId: "struct.pile_cap", typeName: expect.stringMatching(/^Pile Cap/) });
     const piles = Object.values(showcase.elements).filter((e) => e.kind === "component" && e.category === "pile");
     expect(piles.map((p) => p.id).sort()).toEqual([1, 2, 3, 4].map((i) => `pile-dh-D3-DC-${i}`));
-    const only = { ...showcase, elements: Object.fromEntries(Object.entries(showcase.elements).filter(([, e]) => e.kind === "level" || e.id === cap?.id || piles.includes(e))) };
+    const only = { ...showcase, elements: Object.fromEntries(Object.entries(showcase.elements).filter(([, e]) => e.kind === "level" || e.kind === "element_type" || e.id === cap?.id || e.id === "ftg-2b" || piles.includes(e))) };
     const { file } = exported(only);
     expect(danglingReferences(file)).toEqual([]);
-    expect(text(productNamed(file, "IFCFOOTING", "FD-D3DC"), 8)).toBe("PILE_CAP");
+    const exportedCap = productNamed(file, "IFCFOOTING", "FD-D3DC");
+    expect(text(exportedCap, 8)).toBe("PILE_CAP");
+    expect(text(footingType(file, exportedCap), 9)).toBe("PILE_CAP");
+    expect(text(footingType(file, productNamed(file, "IFCFOOTING", "F2B")), 9)).toBe("PAD_FOOTING");
+    expect(num(extrusionOf(file, exportedCap), 3)).toBeCloseTo(508, 3);
     expect(ofType(file, "IFCPILE")).toHaveLength(4);
   });
 });

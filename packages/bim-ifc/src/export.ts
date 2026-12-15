@@ -1015,13 +1015,19 @@ export function exportIfc(opts: IfcExportOptions): IfcExportResult {
     contain("building", buildingRef, buildingGuid, item);
   };
 
-  const typeObjects = new Map<string, { readonly ref: StepRef; readonly guid: string; readonly members: StepRef[] }>();
+  const typeObjects = new Map<string, { readonly predefinedType: string; readonly ref: StepRef; readonly guid: string; readonly members: StepRef[] }>();
   const typicalMembers = new Map<string, { readonly levelId: string | null; readonly items: StepRef[] }>();
   const groupMembers = new Map<string, StepRef[]>();
 
   // `userDefined` says what a USERDEFINED type is when it has no `elementType` of its own: what its occurrences say in ObjectType.
-  const writeType = (key: string, entity: string, predefined: string | null, name: string, elementType: string | null, bag: PropertyBag | null, extra: Readonly<Record<string, StepValue>> = {}, userDefined: string | null = null): { ref: StepRef; guid: string; members: StepRef[] } => {
-    const existing = typeObjects.get(key);
+  const writeType = (baseKey: string, entity: string, predefined: string | null, name: string, elementType: string | null, bag: PropertyBag | null, extra: Readonly<Record<string, StepValue>> = {}, userDefined: string | null = null): { ref: StepRef; guid: string; members: StepRef[] } => {
+    // One model type can serve several subtypes of the same entity (e.g. pad footings and pile caps).
+    // Keep the original GlobalId for a single subtype. Only split off incompatible IFC types.
+    const members = predefinedTypes(entity);
+    const predefinedType = predefined && members.has(predefined) ? predefined : "NOTDEFINED";
+    const first = typeObjects.get(baseKey);
+    const key = first && first.predefinedType !== predefinedType ? `${baseKey}|${predefinedType}` : baseKey;
+    const existing = key === baseKey ? first : typeObjects.get(key);
     if (existing) return existing;
     const guid = guids.derived(`type:${key}`);
     const sets = bag && !bag.empty ? writeSets(g, units, bag, (n) => guids.derived(`set:type:${key}:${n}`)) : [];
@@ -1029,9 +1035,7 @@ export function exportIfc(opts: IfcExportOptions): IfcExportResult {
       counts.propertySets += bag.psets.size;
       counts.quantitySets += bag.qtos.size;
     }
-    const members = predefinedTypes(entity);
     const own = ownAttributes(entity);
-    const predefinedType = predefined && members.has(predefined) ? predefined : "NOTDEFINED";
     const tail = own.map((a): StepValue => {
       if (a === "PredefinedType") return en(predefinedType);
       // Required on the type, so a type that states none says so.
@@ -1044,7 +1048,7 @@ export function exportIfc(opts: IfcExportOptions): IfcExportResult {
     const typeName = name.trim() === "" ? "Unnamed type" : name;
     const typeLabel = elementType?.trim() ? elementType : own.includes("PredefinedType") && predefinedType === "USERDEFINED" ? userDefined?.trim() || typeName : "";
     const ref = g.add(entity.toUpperCase(), [str(guid), $, str255(typeName), $, $, sets.length > 0 ? list(sets.map((s) => s.ref)) : $, $, $, str255(typeLabel), ...tail]);
-    const entry = { ref, guid, members: [] as StepRef[] };
+    const entry = { ref, guid, predefinedType, members: [] as StepRef[] };
     typeObjects.set(key, entry);
     counts.types++;
     return entry;
