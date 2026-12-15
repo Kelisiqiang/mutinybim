@@ -69,3 +69,11 @@ it.each([[1e12, 0], [-1e12, 1e12]])("preserves a narrow gap and its model coordi
   });
   expect(planAreaCoverage(target, [], [target])).toMatchObject({ uncoveredArea: area(0), regions: [] });
 });
+
+it.each([50000, -50000])("preserves a one mm² gap when shifting the sweep from x = %i", x => {
+  const finish = rectangle(x, 0, 4000, 1000);
+  const gap = (width: number) => planAreaCoverage(rectangle(x, 0, 4000 + width, 1000), [], [finish]);
+  expect(gap(0.001)).toMatchObject({ uncoveredArea: measure("area", 1, "mm2") });
+  // The target can be supplied at finer precision than the writer's grid.
+  expect(gap(0.00125)).toMatchObject({ uncoveredArea: { value: expect.closeTo(1.25e-6, 12) } });
+});

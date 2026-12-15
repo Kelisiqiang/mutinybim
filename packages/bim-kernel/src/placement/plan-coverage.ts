@@ -18,13 +18,24 @@ const area = (mm2: number) => measure("area", mm2, "mm2");
 const corner = (x: number, y: number): Corner => ({ x: measure("length", x, "mm"), y: measure("length", y, "mm") });
 const tooComplex = "Split the target into smaller zones. This check supports 512 corners, 2048 sweep lines and 128 uncovered pieces.";
 
+const crossingToleranceMm = 1e-7;
+
 // Preserve inclusive area boundaries on the writer's micrometre grid.
 // An interpolated edge or a finer user coordinate keeps its full precision.
+function onGrid(value: number, microns: number): boolean {
+  // Adding a model origin can move a grid point by a floating-point step.
+  return Number.isSafeInteger(microns) && Math.abs(value - microns / 1000) <= Number.EPSILON * Math.abs(value);
+}
+
 function spanMm(high: number, low: number): number {
   const h = Math.round(high * 1000), l = Math.round(low * 1000);
-  if (Number.isSafeInteger(h) && Number.isSafeInteger(l) && Number.isSafeInteger(h - l)
-    && h / 1000 === high && l / 1000 === low) return (h - l) / 1000;
-  return high - low;
+  const span = high - low;
+  // At remote origins, distinct sub-grid coordinates can round-trip as
+  // micrometres. Preserve the stored span if the difference is resolvable.
+  const gridSpan = (h - l) / 1000;
+  if (h !== l && onGrid(high, h) && onGrid(low, l) && Number.isSafeInteger(h - l)
+    && Math.abs(gridSpan - span) <= crossingToleranceMm) return gridSpan;
+  return span;
 }
 
 /**
@@ -39,7 +50,7 @@ export function planAreaCoverage(target: Footprint, exclusions: readonly Footpri
   // A remote model origin can make the interpolation tolerance wider than
   // a real gap. Validate and sweep in a common frame near the target.
   const origin = target?.outline?.[0] ?? { x: 0, y: 0 };
-  const local = (ring: Footprint["outline"]) => ring.map(p => ({ x: p.x - origin.x, y: p.y - origin.y }));
+  const local = (ring: Footprint["outline"]) => ring.map(p => ({ x: spanMm(p.x, origin.x), y: spanMm(p.y, origin.y) }));
   const modelCorner = (x: number, y: number) => corner(x + origin.x, y + origin.y);
   const shapes = [target, ...exclusions, ...measured];
   let corners = 0;
@@ -98,7 +109,7 @@ export function planAreaCoverage(target: Footprint, exclusions: readonly Footpri
       if (!right || !inside.has(0) || excluded) continue;
       const l0 = xAt(left, low), r0 = xAt(right, low);
       const l1 = xAt(left, high), r1 = xAt(right, high);
-      if (l0 - r0 > 1e-7 || l1 - r1 > 1e-7) return "The polygon crossings could not be resolved.";
+      if (l0 - r0 > crossingToleranceMm || l1 - r1 > crossingToleranceMm) return "The polygon crossings could not be resolved.";
       // The same straight side may have extra collinear vertices in one ring.
       // Discard only interpolation noise, independently of the caller's area tolerance.
       const noise = 8 * Number.EPSILON * Math.max(1, Math.abs(l0), Math.abs(r0), Math.abs(l1), Math.abs(r1));
