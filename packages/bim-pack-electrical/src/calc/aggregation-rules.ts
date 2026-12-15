@@ -1,4 +1,5 @@
-import { type ConductorSet } from "@permitzip/bim-kernel";
+import { ELECTRICAL_LOAD_CLASSES, type ConductorSet } from "@permitzip/bim-kernel";
+import { INVENTORY_LARGEST_COUNT } from "../connections/inventory";
 import { type AmpacityAnswer, type DemandInput, type DemandLine, type DemandResult, type ElectricalRules, type MinimumConductors } from "../connections/rules";
 import { NEC_EDITIONS, NEC_LIGHTING_OCCUPANCIES, DemandProfileError, ampsFromVa, assertDemandProfile, necDemandProfileId, continuousClassRule, evaluateDemandProfile, necDwellingOptionalProfile, necEdition, q, type DemandProfile, type NecEdition, type NecEditionYear, CONDUCTOR_SIZES, parseConductorSize, sizeLabel, type LightingOccupancy } from "@permitzip/bim-calc";
 import { demandLoad, type DemandInput as CalcDemandInput } from "./demand";
@@ -112,6 +113,17 @@ export interface ProfileRulesOptions extends NecRulesOptions {
 export function profileElectricalRules(edition: NecEdition | NecEditionYear, profile: DemandProfile, options: ProfileRulesOptions = {}): ElectricalRules {
   const nec = typeof edition === "string" ? necEdition(edition) : edition;
   assertDemandProfile(profile);
+  // This limit belongs to the compact panel inventory. The evaluator can
+  // still apply these rules to exact input or profile-only load classes.
+  for (const line of profile.lines) {
+    if (!("rule" in line) || !ELECTRICAL_LOAD_CLASSES.some((cls) => line.classes.includes(cls))) continue;
+    if (line.rule.kind === "by_count" && (line.rule.floorLargest ?? 0) > INVENTORY_LARGEST_COUNT) {
+      throw new DemandProfileError(`${line.key} needs the largest ${line.rule.floorLargest} loads. Panel inventories keep only the largest ${INVENTORY_LARGEST_COUNT} per class and continuity. Use evaluateDemandProfile with individual loads.`);
+    }
+    if (line.minUnitVa !== undefined) {
+      throw new DemandProfileError(`${line.key} has a per-unit minimum. Panel inventories average smaller loads. Use evaluateDemandProfile with individual loads.`);
+    }
+  }
   const base = necElectricalRules(nec, options);
   const continuous = new Set(profile.continuous.classes);
   return {

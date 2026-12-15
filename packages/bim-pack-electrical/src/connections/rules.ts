@@ -50,7 +50,7 @@ export interface DemandResult {
   readonly demandVa: number;
   /** The share of the calculated load that is continuous. */
   readonly continuousVa: number;
-  /** What conductors and the device are sized for: the calculated load with the continuous part at 125%. */
+  /** Sizing basis from this profile's continuous factor. A separate feeder calculation can use a different factor. */
   readonly sizingVa: number;
   readonly largestMotor: { readonly label: string; readonly va: number; readonly adderVa: number } | null;
   /** The smallest standard overcurrent device for the sizing load, when the rules know the ratings. */
