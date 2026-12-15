@@ -547,13 +547,11 @@ export function resolveLinearPlacement(
   axis2: (t: StepToken | undefined) => Frame,
 ): Frame {
   const rel = entity.args[0] && entity.args[0].kind !== "null" ? resolveParent(entity.args[0]) : IDENTITY;
-  // Prefer exact linear curve evaluation; fall back to CartesianPosition if curve cannot be evaluated.
+  // The writer can supply the exact Cartesian frame alongside a sampled curve.
+  if (entity.args[2]?.kind === "ref") return compose(rel, axis2(entity.args[2]));
   const relEnt = refEnt(file, entity.args[1]);
   const linearFrame = relEnt ? resolveAxis2PlacementLinear(file, relEnt, scale, cache) : null;
   if (linearFrame) return compose(rel, linearFrame);
-  if (entity.args[2] && entity.args[2].kind !== "null") {
-    return compose(rel, axis2(entity.args[2]));
-  }
   return rel;
 }
 
@@ -566,27 +564,6 @@ function strVal(t: StepToken | undefined): string | null {
   if (t.kind === "string") return t.value;
   if (t.kind === "typed") return strVal(t.value);
   return null;
-}
-
-/** Multiplier converting the file's `PLANEANGLEUNIT` to radians (default 1 = radians). */
-export function planeAngleToRad(file: StepFile): number {
-  const project = [...file.entities.values()].find((e) => e.type === "IFCPROJECT");
-  const assignmentRef = project?.args[8];
-  const assignment = assignmentRef?.kind === "ref" ? file.entities.get(assignmentRef.id) : undefined;
-  const unitRefs = assignment?.args[0]?.kind === "list" ? assignment.args[0].items : [];
-  for (const uRef of unitRefs) {
-    const u = refEnt(file, uRef);
-    if (!u || enumVal(u.args[1]) !== "PLANEANGLEUNIT") continue;
-    if (u.type === "IFCSIUNIT") return 1;
-    if (u.type === "IFCCONVERSIONBASEDUNIT") {
-      const name = (strVal(u.args[2]) ?? "").toUpperCase();
-      if (name.includes("DEGREE")) return Math.PI / 180;
-      const measure = refEnt(file, u.args[3]);
-      const factor = measure ? numVal(measure.args[0]) : null;
-      if (factor !== null && factor > 0) return factor;
-    }
-  }
-  return 1;
 }
 
 /** Maps parent entity id -> nested child entity ids from `IfcRelNests` (and `IfcRelAggregates` for alignment trees). */

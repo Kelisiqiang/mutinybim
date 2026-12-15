@@ -369,7 +369,7 @@ export class GeometryWriter {
    * is that shape: the body is then a Tessellation instead, each block a closed triangulated face set of its bottom
    * and top faces and upright sides, the same corners the 3D view draws.
    */
-  blocks(blocks: readonly Block[]): StepRef | null {
+  blocks(blocks: readonly Block[], linear?: { origin: Vec3; tangent: Vec3; lateral: Vec3; up: Vec3 }): StepRef | null {
     const slopesDiffer = (b: Block) => {
       const r0 = b.tilt0?.rise ?? { x: 0, y: 0 };
       const r1 = b.tilt1?.rise ?? { x: 0, y: 0 };
@@ -386,7 +386,16 @@ export class GeometryWriter {
       const depth = tiltedZ(b.z1, b.tilt1, first) - base;
       if (!(depth > EPS)) continue;
       if (Math.abs(rise.x) <= EPS && Math.abs(rise.y) <= EPS) {
-        solids.push(this.extrude(this.g.add("IFCARBITRARYCLOSEDPROFILEDEF", [en("AREA"), $, this.closedPolyline(ring)]), this.axis({ x: 0, y: 0, z: base }), depth));
+        // An upright mast stays vertical even when its alignment slopes. The
+        // extrusion axes are world up and east expressed in the local frame.
+        const dz = base - (linear?.origin.z ?? 0);
+        const position = linear ? this.axis(
+          { x: dz * linear.tangent.z, y: dz * linear.lateral.z, z: dz * linear.up.z },
+          { x: linear.tangent.z, y: linear.lateral.z, z: linear.up.z },
+          { x: linear.tangent.x, y: linear.lateral.x, z: linear.up.x },
+        ) : this.axis({ x: 0, y: 0, z: base });
+        const outline = linear ? ring.map((p) => ({ x: p.x - linear.origin.x, y: p.y - linear.origin.y })) : ring;
+        solids.push(this.extrude(this.g.add("IFCARBITRARYCLOSEDPROFILEDEF", [en("AREA"), $, this.closedPolyline(outline)]), position, depth));
         continue;
       }
       // The sloped face's own frame, at its first corner: z square to the slope, x up the slope over plan x.

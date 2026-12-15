@@ -3,6 +3,7 @@ import {
   MATERIAL_ID_KEY,
   DERIVED_ZONE_RULE_POINT,
   ZONE_PURPOSE_POINT,
+  evaluateAlignmentFrame,
   activeClassRegistry,
   activeServiceRegistry,
   classSolidsOf,
@@ -1454,10 +1455,16 @@ export function exportIfc(opts: IfcExportOptions): IfcExportResult {
       const alignSpec = extractAlignmentSpec(el);
       const secSpec = extractSectionedSolidSpec(el);
       const lpSpec = extractLinearPlacement(el);
-      const secAlign = secSpec ? exportedAlignments.get(secSpec.alignmentId) : undefined;
+      const sectionAxis = secSpec ? exportedAlignments.get(secSpec.alignmentId) : undefined;
+      // The horizontal section writer cannot express the rolled frame. Preserve the full swept mesh.
+      const secAlign = sectionAxis?.spec.cant?.length ? undefined : sectionAxis;
       const lpAlign = lpSpec ? exportedAlignments.get(lpSpec.alignmentId) : undefined;
-      const placement = lpAlign && lpSpec
-        ? writeLinearPlacement(g, lpAlign.frameRef, lpAlign.directrixRef, lpSpec)
+      const linear = lpAlign && lpSpec ? evaluateAlignmentFrame(lpAlign.spec, lpSpec.distanceAlongMm, {
+        lateralOffsetMm: lpSpec.offsetLateralMm, verticalOffsetMm: lpSpec.offsetVerticalMm,
+      }) : null;
+      const placement = lpAlign && lpSpec && linear
+        ? writeLinearPlacement(g, lpAlign.frameRef, lpAlign.directrixRef, lpSpec,
+            geo.axis({ ...linear.origin, z: linear.origin.z - lpAlign.floorMm }, linear.up, linear.tangent))
         : secAlign
           ? geo.placement(secAlign.frameRef, geo.axis({ x: 0, y: 0, z: 0 }))
           : solidFace || alignSpec
@@ -1484,7 +1491,12 @@ export function exportIfc(opts: IfcExportOptions): IfcExportResult {
         // The same blocks the 3D view and sections draw, from above project zero to above its storey.
         const storey = levelId ? els[levelId] : undefined;
         const floorMm = storey?.kind === "level" ? storey.elevationMm : 0;
-        const down = (q: Vec3): Vec3 => ({ x: q.x, y: q.y, z: q.z - floorMm });
+        // Pack solids are in world mm. Project once into the product frame.
+        const down = (q: Vec3): Vec3 => {
+          if (!linear) return { x: q.x, y: q.y, z: q.z - floorMm };
+          const along = (axis: Vec3) => (q.x - linear.origin.x) * axis.x + (q.y - linear.origin.y) * axis.y + (q.z - linear.origin.z) * axis.z;
+          return { x: along(linear.tangent), y: along(linear.lateral), z: along(linear.up) };
+        };
         try {
           const shape = solidFace(el, { elements: els, floorMm, whole: true });
           if (shape?.form === "run") body = geo.sweep(down(shape.a), down(shape.b), bodySectionOf(shape.size));
@@ -1492,18 +1504,22 @@ export function exportIfc(opts: IfcExportOptions): IfcExportResult {
             const vertexCount = Math.floor(shape.positionsMm.length / 3);
             const shifted = new Float64Array(vertexCount * 3);
             for (let i = 0; i < shifted.length; i += 3) {
-              shifted[i] = shape.positionsMm[i] ?? 0;
-              shifted[i + 1] = shape.positionsMm[i + 1] ?? 0;
-              shifted[i + 2] = (shape.positionsMm[i + 2] ?? 0) - floorMm;
+              const local = down({ x: shape.positionsMm[i]!, y: shape.positionsMm[i + 1]!, z: shape.positionsMm[i + 2]! });
+              shifted[i] = local.x;
+              shifted[i + 1] = local.y;
+              shifted[i + 2] = local.z;
             }
             body = geo.mesh(shifted, shape.indices, false);
           } else if (shape?.form === "swept_disk") {
             const shiftedPaths = shape.paths.map((p) => ({
               ...p,
-              pointsMm: p.pointsMm.map((q) => ({ x: q.x, y: q.y, z: q.z - floorMm })),
+              pointsMm: p.pointsMm.map(down),
             }));
             body = geo.sweptDisks(shiftedPaths);
-          } else if (shape) body = geo.blocks((shape.form === "prisms" ? shape.blocks : [shape]).map((b) => ({ ...b, z0: b.z0 - floorMm, z1: b.z1 - floorMm })));
+          } else if (shape) {
+            const blocks = shape.form === "prisms" ? shape.blocks : [shape];
+            body = linear ? geo.blocks(blocks, linear) : geo.blocks(blocks.map((b) => ({ ...b, z0: b.z0 - floorMm, z1: b.z1 - floorMm })));
+          }
         } catch (err) {
           console.error("[bim-ifc] a kind's body did not resolve; exported without a body", { elementId: el.id, kind: el.kind, err });
         }

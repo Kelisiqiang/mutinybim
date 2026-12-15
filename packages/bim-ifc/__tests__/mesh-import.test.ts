@@ -1,3 +1,5 @@
+import { GeometryReader, IDENTITY } from "../src/import/geometry";
+import { readStep } from "../src/read";
 import { MESH_GEOMETRY } from "@permitzip/bim-kernel";
 import { readIfcSource } from "../src";
 
@@ -121,4 +123,66 @@ END-ISO-10303-21;`;
     expect(sig?.geometry.meshes?.[0]?.positionsMm).toHaveLength(12);
     expect(Array.from(sig?.geometry.meshes?.[0]?.indices ?? [])).toEqual([0, 1, 2, 0, 2, 3]);
   });
+});
+
+function shapeReader(items: string) {
+  const file = readStep(
+    HEADER +
+      items +
+        "\n#90=IFCSHAPEREPRESENTATION($,'Body','Tessellation',(#83));\n#91=IFCPRODUCTDEFINITIONSHAPE($,$,(#90));ENDSEC;END-ISO-10303-21;",
+  );
+  const geo = new GeometryReader(file, 1);
+  return () => geo.readShape({ kind: "ref", id: 91 }, IDENTITY);
+}
+
+const opening = [
+  `#81=IFCCARTESIANPOINTLIST3D(((0.,0.,0.),(4000.,0.,0.),(4000.,4000.,0.),(0.,4000.,0.),(1000.,1000.,0.),(1000.,3000.,0.),(3000.,3000.,0.),(3000.,1000.,0.)),$);
+#82=IFCINDEXEDPOLYGONALFACEWITHVOIDS((1,2,3,4),((5,6,7,8)));
+#83=IFCPOLYGONALFACESET(#81,.F.,(#82),$);`,
+  [
+    "#60=IFCCARTESIANPOINT((0.,0.,0.));", "#61=IFCCARTESIANPOINT((4000.,0.,0.));",
+    "#62=IFCCARTESIANPOINT((4000.,4000.,0.));", "#63=IFCCARTESIANPOINT((0.,4000.,0.));",
+    "#64=IFCCARTESIANPOINT((1000.,1000.,0.));", "#65=IFCCARTESIANPOINT((1000.,3000.,0.));",
+    "#66=IFCCARTESIANPOINT((3000.,3000.,0.));", "#67=IFCCARTESIANPOINT((3000.,1000.,0.));",
+    "#70=IFCPOLYLOOP((#60,#61,#62,#63));", "#71=IFCPOLYLOOP((#64,#65,#66,#67));",
+    "#72=IFCFACEOUTERBOUND(#70,.T.);", "#73=IFCFACEBOUND(#71,.T.);",
+    "#74=IFCFACE((#73,#72));", "#75=IFCOPENSHELL((#74));", "#83=IFCSHELLBASEDSURFACEMODEL((#75));",
+  ].join("\n"),
+];
+
+it.each(opening)("leaves the middle of a polygonal face open (case %#)", (source) => {
+  const hole = shapeReader(source)().meshes[0]!;
+  const { indices, positionsMm } = hole;
+  let area = 0;
+  for (let k = 0; k < indices.length; k += 3) {
+    const a = 3 * indices[k]!, b = 3 * indices[k + 1]!, c = 3 * indices[k + 2]!;
+    const x = (i: number) => positionsMm[i]!;
+    const y = (i: number) => positionsMm[i + 1]!;
+    area += Math.abs((x(b) - x(a)) * (y(c) - y(a)) - (x(c) - x(a)) * (y(b) - y(a))) / 2;
+    const edge = (i: number, j: number) => (x(j) - x(i)) * (2000 - y(i)) - (y(j) - y(i)) * (2000 - x(i));
+    expect(Math.min(edge(a, b), edge(b, c), edge(c, a))).toBeLessThan(0);
+  }
+  expect(area).toBe(12e6);
+});
+
+it("retains the open cone and shared indices after 32 instances", () => {
+  const ringPoints = Array.from({ length: 302 }, (_, i) => {
+    const a = (i / 302) * 2 * Math.PI;
+    return "(" + (1000 * Math.cos(a)).toFixed(4) + "," + (1000 * Math.sin(a)).toFixed(4) + ",0.)";
+  });
+  const triangles = ringPoints.map((_, i) => "(1," + (i + 2) + "," + (((i + 1) % 302) + 2) + ")");
+  const repeated = shapeReader(
+    "#81=IFCCARTESIANPOINTLIST3D(((0.,0.,1000.)," +
+      ringPoints.join(",") +
+      "),$);\n#83=IFCTRIANGULATEDFACESET(#81,$,.F.,(" +
+      triangles.join(",") +
+      "),$);",
+  );
+  const first = repeated().meshes[0]!;
+  expect(first.indices).toHaveLength(302 * 3);
+  for (let i = 0; i < 32; i++) {
+    const mesh = repeated().meshes[0]!;
+    expect(mesh.indices).toBe(first.indices);
+    expect(mesh.closed).toBe(false);
+  }
 });

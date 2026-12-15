@@ -1,5 +1,6 @@
 import type { Alignment3dSpec, BimElement, CantAlignmentSegment, HorizontalAlignmentSegment, Vec2, VerticalAlignmentSegment } from "@permitzip/bim-kernel";
-import { $, en, list, real, str, typed, type StepGraph, type StepRef, type StepValue } from "./step";
+import { measureOf } from "./units";
+import { $, bool, en, list, real, str, typed, type StepGraph, type StepRef, type StepValue } from "./step";
 
 /**
  * Parametric IFC 4.3 alignment, linear placement, sectioned-solid, and tendon
@@ -26,6 +27,8 @@ export interface ExportedAlignmentInfo {
 
 export interface AlignmentProfileStation {
   readonly distanceAlongMm: number;
+  readonly lateralOffsetMm?: number;
+  readonly verticalOffsetMm?: number;
   readonly outer: readonly Vec2[];
   readonly holes?: readonly (readonly Vec2[])[];
 }
@@ -170,12 +173,12 @@ export function writeAlignmentCurveRepresentation(
 ): { readonly representation: StepRef; readonly directrixRef: StepRef } {
   const { g, context } = ctx;
   const hSegs = spec.horizontal.map((s, i) => writeHorizontalSegmentCurve(g, s, i === spec.horizontal.length - 1));
-  const horizCurve = g.add("IFCCOMPOSITECURVE", [list(hSegs), en("FALSE")]);
+  const horizCurve = g.add("IFCCOMPOSITECURVE", [list(hSegs), bool(false)]);
   let directrixRef = horizCurve;
 
   if (spec.vertical && spec.vertical.length > 0) {
     const vSegs = spec.vertical.map((s, i) => writeVerticalSegmentCurve(g, s, floorMm, i === spec.vertical!.length - 1));
-    directrixRef = g.add("IFCGRADIENTCURVE", [list(vSegs), en("FALSE"), horizCurve, $]);
+    directrixRef = g.add("IFCGRADIENTCURVE", [list(vSegs), bool(false), horizCurve, $]);
   }
 
   if (spec.cant && spec.cant.length > 0) {
@@ -191,7 +194,7 @@ export function writeAlignmentCurveRepresentation(
         line,
       ]);
     });
-    directrixRef = g.add("IFCSEGMENTEDREFERENCECURVE", [list(cSegs), en("FALSE"), directrixRef, $]);
+    directrixRef = g.add("IFCSEGMENTEDREFERENCECURVE", [list(cSegs), bool(false), directrixRef, $]);
   }
 
   const axisRep = g.add("IFCSHAPEREPRESENTATION", [context, str("Axis"), str("Curve3D"), list([directrixRef])]);
@@ -318,23 +321,16 @@ function closedPolyline2d(g: StepGraph, pts: readonly Vec2[]): StepRef {
   return g.add("IFCPOLYLINE", [list(refs)]);
 }
 
-/**
- * Extracts parametric alignment-swept profile stations from a deck/corridor record
- * (`bridgeDeck` or `railTrack`), if present.
- */
+/** Only use stations that describe the entire member. A track's bed profile omits both rails. */
 export function extractSectionedSolidSpec(
   el: BimElement,
 ): { readonly alignmentId: string; readonly profileStations: readonly AlignmentProfileStation[] } | null {
-  for (const prop of ["bridgeDeck", "railTrack"]) {
-    const obj: unknown = Reflect.get(el, prop);
-    if (typeof obj !== "object" || obj === null) continue;
-    const alignmentId: unknown = Reflect.get(obj, "alignmentId");
-    const stations: unknown = Reflect.get(obj, "profileStations");
-    if (typeof alignmentId === "string" && alignmentId.length > 0 && Array.isArray(stations) && stations.length >= 2) {
-      return { alignmentId, profileStations: stations as readonly AlignmentProfileStation[] };
-    }
-  }
-  return null;
+  const obj: unknown = Reflect.get(el, "bridgeDeck");
+  if (typeof obj !== "object" || obj === null) return null;
+  const alignmentId: unknown = Reflect.get(obj, "alignmentId");
+  const stations: unknown = Reflect.get(obj, "profileStations");
+  if (typeof alignmentId !== "string" || !alignmentId || !Array.isArray(stations) || stations.length < 2) return null;
+  return { alignmentId, profileStations: stations as readonly AlignmentProfileStation[] };
 }
 
 /**
@@ -350,14 +346,16 @@ export function writeSectionedSolidHorizontalBody(
   const positionRefs: StepRef[] = [];
 
   for (const st of stations) {
-    const outerCurve = closedPolyline2d(g, st.outer);
+    // Encode the offset in the profile plane, including voids, so intermediate sections interpolate it too.
+    const shifted = (p: Vec2) => ({ x: p.x + (st.lateralOffsetMm ?? 0), y: p.y + (st.verticalOffsetMm ?? 0) });
+    const outerCurve = closedPolyline2d(g, st.outer.map(shifted));
     const profRef =
       st.holes && st.holes.length > 0
         ? g.add("IFCARBITRARYPROFILEDEFWITHVOIDS", [
             en("AREA"),
             $,
             outerCurve,
-            list(st.holes.map((h) => closedPolyline2d(g, h))),
+            list(st.holes.map((h) => closedPolyline2d(g, h.map(shifted)))),
           ])
         : g.add("IFCARBITRARYCLOSEDPROFILEDEF", [en("AREA"), $, outerCurve]);
     profileRefs.push(profRef);
@@ -416,6 +414,7 @@ export function writeLinearPlacement(
   placementRelTo: StepRef | null,
   directrixRef: StepRef,
   lp: LinearPlacementSpec,
+  cartesian: StepRef,
 ): StepRef {
   const pde = g.add("IFCPOINTBYDISTANCEEXPRESSION", [
     typed("IFCLENGTHMEASURE", real(lp.distanceAlongMm)),
@@ -425,7 +424,7 @@ export function writeLinearPlacement(
     directrixRef,
   ]);
   const axis = g.add("IFCAXIS2PLACEMENTLINEAR", [pde, $, $]);
-  return g.add("IFCLINEARPLACEMENT", [placementRelTo ?? $, axis, $]);
+  return g.add("IFCLINEARPLACEMENT", [placementRelTo ?? $, axis, cartesian]);
 }
 
 /**
@@ -445,8 +444,9 @@ export function extractTendonOwnAttributes(el: BimElement): Record<string, numbe
   if (typeof grade === "string" && grade.trim()) extra.SteelGrade = str(grade.trim());
   if (typeof dia === "number" && Number.isFinite(dia) && dia > 0) {
     extra.NominalDiameter = dia;
-    const count = typeof strands === "number" && Number.isFinite(strands) && strands > 0 ? strands : 1;
-    extra.CrossSectionArea = Math.round(((Math.PI * dia * dia) / 4) * count * 100) / 100;
+    const area: unknown = Reflect.get(spec, "steelAreaMm2");
+    if (typeof area === "number" && area > 0) extra.CrossSectionArea = measureOf(area, "mm2").value;
+    else if (typeof strands === "number" && strands > 0) extra.CrossSectionArea = measureOf((Math.PI * dia * dia * strands) / 4, "mm2").value;
   }
   if (typeof forceKn === "number" && Number.isFinite(forceKn) && forceKn > 0) {
     // IFC Force measure in Newtons (kN -> N).

@@ -1,3 +1,5 @@
+import { writeSectionedSolidHorizontalBody } from "../src/alignment-export";
+import { StepGraph } from "../src/step";
 import { MESH_GEOMETRY } from "@permitzip/bim-kernel";
 import { readIfcSource } from "../src";
 
@@ -73,4 +75,19 @@ describe("IFC 4.3 sectioned & directrix-swept solid import", () => {
       expect(p.geometry.bounds!.max.x - p.geometry.bounds!.min.x).toBeCloseTo(40_000, -1);
     }
   });
+});
+
+it("shifts both the outer and inner profile at each section by its own offsets", () => {
+  const g = new StepGraph();
+  const context = g.add("IFCGEOMETRICREPRESENTATIONSUBCONTEXT", []);
+  const axis = g.add("IFCCOMPOSITECURVE", []);
+  const ring = (w: number) => [{ x: -w, y: -w }, { x: w, y: -w }, { x: w, y: w }, { x: -w, y: w }];
+  writeSectionedSolidHorizontalBody(g, context, axis, [0, 1].map((i) => ({
+    distanceAlongMm: 10000 * i, outer: ring(1000), holes: [ring(250)],
+    lateralOffsetMm: 2000 + 1000 * i, verticalOffsetMm: 500 + 200 * i,
+  })));
+  const points = g.all().filter((e) => e.type === "IFCCARTESIANPOINT");
+  const starts = points.filter((_, i) => i % 4 === 0).map((e) => e.attrs[0]);
+  expect(starts).toEqual([[1000, -500], [1750, 250], [2000, -300], [2750, 450]]
+    .map(([x, y]) => ({ list: [{ real: x }, { real: y }] })));
 });

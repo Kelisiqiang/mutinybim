@@ -1,4 +1,4 @@
-import type { ImportMesh, ImportPoint } from "@permitzip/bim-kernel";
+import { triangulateProfileLoops, type ImportMesh, type ImportPoint } from "@permitzip/bim-kernel";
 import type { ReadEntity, StepFile, StepToken } from "../read";
 import type { Frame } from "./frame";
 
@@ -10,34 +10,9 @@ import type { Frame } from "./frame";
  * Uses per-`StepFile` local-space template caching (`WeakMap`) so `IfcMappedItem`
  * instances (e.g. 9,238 sleepers or 4,020 bolts sharing one representation map)
  * parse & triangulate once in compact typed arrays, share index buffers, push only
- * 2 AABB corners to `outPoints`, and collapse massive high-poly repeated instances
- * (`useCount > 32 && triCount > 300`) to exact 12-triangle oriented bounding boxes.
+ * 2 AABB corners to `outPoints`. Reuse never changes topology.
  */
-
-interface CachedLocalMesh {
-  readonly positionsMm: Float64Array;
-  readonly indices: Uint32Array;
-  readonly closed?: boolean;
-  readonly minX: number;
-  readonly minY: number;
-  readonly minZ: number;
-  readonly maxX: number;
-  readonly maxY: number;
-  readonly maxZ: number;
-  useCount: number;
-}
-
-const BOX_INDICES = new Uint32Array([
-  0, 2, 1, 0, 3, 2, // bottom
-  4, 5, 6, 4, 6, 7, // top
-  0, 1, 5, 0, 5, 4, // -y
-  2, 3, 7, 2, 7, 6, // +y
-  0, 4, 7, 0, 7, 3, // -x
-  1, 2, 6, 1, 6, 5, // +x
-]);
-
-const REPEATED_INSTANCE_THRESHOLD = 32;
-const REPEATED_TRI_THRESHOLD = 300;
+type CachedLocalMesh = Pick<ImportMesh, "indices" | "closed"> & { readonly positionsMm: Float64Array };
 
 const localMeshCache = new WeakMap<StepFile, Map<number, CachedLocalMesh | null>>();
 
@@ -77,36 +52,8 @@ function buildCachedLocalMesh(
   closed: boolean | undefined,
 ): CachedLocalMesh | null {
   if (positionsMm.length < 9 || indices.length < 3) return null;
-  let minX = Infinity;
-  let minY = Infinity;
-  let minZ = Infinity;
-  let maxX = -Infinity;
-  let maxY = -Infinity;
-  let maxZ = -Infinity;
-  for (let i = 0; i + 2 < positionsMm.length; i += 3) {
-    const x = positionsMm[i]!;
-    const y = positionsMm[i + 1]!;
-    const z = positionsMm[i + 2]!;
-    if (x < minX) minX = x;
-    if (x > maxX) maxX = x;
-    if (y < minY) minY = y;
-    if (y > maxY) maxY = y;
-    if (z < minZ) minZ = z;
-    if (z > maxZ) maxZ = z;
-  }
-  if (!Number.isFinite(minX)) return null;
-  return {
-    positionsMm,
-    indices,
-    ...(closed !== undefined ? { closed } : {}),
-    minX,
-    minY,
-    minZ,
-    maxX,
-    maxY,
-    maxZ,
-    useCount: 0,
-  };
+  if (!positionsMm.every(Number.isFinite)) return null;
+  return { positionsMm, indices, ...(closed !== undefined ? { closed } : {}) };
 }
 
 function instantiateCachedMesh(
@@ -114,55 +61,10 @@ function instantiateCachedMesh(
   frame: Frame,
   outPoints: ImportPoint[],
 ): ImportMesh {
-  cached.useCount += 1;
   const fx = frame.x;
   const fy = frame.y;
   const fz = frame.z;
   const fo = frame.o;
-  const triCount = cached.indices.length / 3;
-
-  // High-frequency repeated high-poly template (e.g. 9,238 sleepers / 4,020 bolts):
-  // emit an exact oriented bounding box (8 verts, 12 tris) so memory stays O(1) per instance.
-  if (cached.useCount > REPEATED_INSTANCE_THRESHOLD && triCount > REPEATED_TRI_THRESHOLD) {
-    const { minX, minY, minZ, maxX, maxY, maxZ } = cached;
-    const localCorners = [
-      minX, minY, minZ,
-      maxX, minY, minZ,
-      maxX, maxY, minZ,
-      minX, maxY, minZ,
-      minX, minY, maxZ,
-      maxX, minY, maxZ,
-      maxX, maxY, maxZ,
-      minX, maxY, maxZ,
-    ];
-    const worldPos = new Float64Array(24);
-    let wMinX = Infinity;
-    let wMinY = Infinity;
-    let wMinZ = Infinity;
-    let wMaxX = -Infinity;
-    let wMaxY = -Infinity;
-    let wMaxZ = -Infinity;
-    for (let i = 0; i < 24; i += 3) {
-      const lx = localCorners[i]!;
-      const ly = localCorners[i + 1]!;
-      const lz = localCorners[i + 2]!;
-      const wx = fo.x + fx.x * lx + fy.x * ly + fz.x * lz;
-      const wy = fo.y + fx.y * lx + fy.y * ly + fz.y * lz;
-      const wz = fo.z + fx.z * lx + fy.z * ly + fz.z * lz;
-      worldPos[i] = wx;
-      worldPos[i + 1] = wy;
-      worldPos[i + 2] = wz;
-      if (wx < wMinX) wMinX = wx;
-      if (wx > wMaxX) wMaxX = wx;
-      if (wy < wMinY) wMinY = wy;
-      if (wy > wMaxY) wMaxY = wy;
-      if (wz < wMinZ) wMinZ = wz;
-      if (wz > wMaxZ) wMaxZ = wz;
-    }
-    outPoints.push({ x: wMinX, y: wMinY, z: wMinZ }, { x: wMaxX, y: wMaxY, z: wMaxZ });
-    return { positionsMm: worldPos, indices: BOX_INDICES, closed: true };
-  }
-
   const src = cached.positionsMm;
   const worldPos = new Float64Array(src.length);
   let wMinX = Infinity;
@@ -229,16 +131,17 @@ function triangulatePolygonRing(
   ring: readonly number[],
   positionsMm: ArrayLike<number>,
   outIndices: number[],
-): void {
+  holes: readonly number[][] = [],
+): boolean {
   const n = ring.length;
-  if (n < 3) return;
-  if (n === 3) {
+  if (n < 3) return false;
+  if (n === 3 && !holes.length) {
     outIndices.push(ring[0]!, ring[1]!, ring[2]!);
-    return;
+    return true;
   }
-  if (n === 4) {
+  if (n === 4 && !holes.length) {
     outIndices.push(ring[0]!, ring[1]!, ring[2]!, ring[0]!, ring[2]!, ring[3]!);
-    return;
+    return true;
   }
 
   let nx = 0;
@@ -263,6 +166,15 @@ function triangulatePolygonRing(
   const dropAxis = anz >= anx && anz >= any ? 2 : any >= anx ? 1 : 0;
   const uOff = dropAxis === 0 ? 1 : 0;
   const vOff = dropAxis === 2 ? 1 : 2;
+  if (holes.length) {
+    const project = (loop: readonly number[]) => loop.map((id) => ({
+      x: positionsMm[3 * id + uOff]!, y: positionsMm[3 * id + vOff]!, id,
+    }));
+    const triangles = triangulateProfileLoops(project(ring), holes.map(project));
+    if (!triangles) return false;
+    for (const id of triangles) outIndices.push(id);
+    return true;
+  }
   const u = new Float64Array(n);
   const v = new Float64Array(n);
   for (let i = 0; i < n; i++) {
@@ -315,6 +227,7 @@ function triangulatePolygonRing(
       outIndices.push(ring[left[0]!]!, ring[left[k]!]!, ring[left[k + 1]!]!);
     }
   }
+  return true;
 }
 
 /** Reads `IfcTriangulatedFaceSet` or `IfcTriangulatedIrregularNetwork` into an exact `ImportMesh`. */
@@ -393,21 +306,50 @@ export function readPolygonalFaceSet(
     const rawIndices: number[] = [];
     for (const fRef of facesTok.items) {
       const face = refEntity(file, fRef);
-      const coordIdx = face?.args[0];
-      if (coordIdx?.kind !== "list") continue;
-      const ring: number[] = [];
-      for (const item of coordIdx.items) {
-        const raw = numVal(item);
-        if (raw === null || !Number.isInteger(raw)) continue;
-        const idx = pnMap ? (pnMap[raw - 1] ?? -1) : raw - 1;
-        if (idx >= 0 && idx < vertexCount) ring.push(idx);
-      }
-      triangulatePolygonRing(ring, positionsMm, rawIndices);
+      const loop = (items: StepToken | undefined) => {
+        const ring: number[] = [];
+        if (items?.kind !== "list") return ring;
+        for (const item of items.items) {
+          const raw = numVal(item);
+          if (raw === null || !Number.isInteger(raw)) return [];
+          const idx = pnMap ? (pnMap[raw - 1] ?? -1) : raw - 1;
+          if (idx < 0 || idx >= vertexCount) return [];
+          ring.push(idx);
+        }
+        return ring;
+      };
+      const inner = face?.args[1];
+      const holes = inner?.kind === "list" ? inner.items.map(loop) : [];
+      if (face?.type === "IFCINDEXEDPOLYGONALFACEWITHVOIDS" && !holes.length) return null;
+      if (!triangulatePolygonRing(loop(face?.args[0]), positionsMm, rawIndices, holes)) return null;
     }
     cached = buildCachedLocalMesh(positionsMm, Uint32Array.from(rawIndices), boolVal(entity.args[1]));
     cache.set(entity.id, cached);
   }
   return cached ? instantiateCachedMesh(cached, frame, outPoints) : null;
+}
+
+function appendFace(
+  file: StepFile, bounds: readonly StepToken[], vertexOf: (tok: StepToken) => number | null,
+  positions: number[], indices: number[],
+): boolean {
+  const rings: number[][] = [];
+  for (const ref of bounds) {
+    const bound = refEntity(file, ref);
+    if (!bound) return false;
+    const points = refEntity(file, bound.args[0])?.args[0];
+    if (points?.kind !== "list") return false;
+    const ring: number[] = [];
+    for (const pt of points.items) {
+      const index = vertexOf(pt);
+      if (index === null) return false;
+      ring.push(index);
+    }
+    if (boolVal(bound.args[1]) === false) ring.reverse();
+    if (bound.type === "IFCFACEOUTERBOUND") rings.unshift(ring);
+    else rings.push(ring);
+  }
+  return !!rings[0] && triangulatePolygonRing(rings[0], positions, indices, rings.slice(1));
 }
 
 /** Reads `IfcFacetedBrep` (closed shell of planar faces) into an exact triangulated `ImportMesh`. */
@@ -452,21 +394,7 @@ export function readFacetedBrep(
     for (const fRef of faces) {
       const face = refEntity(file, fRef);
       const bounds = face?.args[0]?.kind === "list" ? face.args[0].items : [];
-      for (const bRef of bounds) {
-        const bound = refEntity(file, bRef);
-        if (!bound) continue;
-        if (bounds.length > 1 && bound.type !== "IFCFACEOUTERBOUND") continue;
-        const loop = refEntity(file, bound.args[0]);
-        const pts = loop?.args[0]?.kind === "list" ? loop.args[0].items : [];
-        const orientation = boolVal(bound.args[1]) ?? true;
-        const ring: number[] = [];
-        for (const pTok of pts) {
-          const idx = vertexOf(pTok);
-          if (idx !== null) ring.push(idx);
-        }
-        if (!orientation) ring.reverse();
-        triangulatePolygonRing(ring, rawPos, rawIndices);
-      }
+      if (!appendFace(file, bounds, vertexOf, rawPos, rawIndices)) return null;
     }
     cached = buildCachedLocalMesh(Float64Array.from(rawPos), Uint32Array.from(rawIndices), true);
     cache.set(entity.id, cached);
@@ -515,21 +443,7 @@ export function readShellBasedSurfaceModel(
       for (const fRef of faces) {
         const face = refEntity(file, fRef);
         const bounds = face?.args[0]?.kind === "list" ? face.args[0].items : [];
-        for (const bRef of bounds) {
-          const bound = refEntity(file, bRef);
-          if (!bound) continue;
-          if (bounds.length > 1 && bound.type !== "IFCFACEOUTERBOUND") continue;
-          const loop = refEntity(file, bound.args[0]);
-          const pts = loop?.args[0]?.kind === "list" ? loop.args[0].items : [];
-          const orientation = boolVal(bound.args[1]) ?? true;
-          const ring: number[] = [];
-          for (const pTok of pts) {
-            const idx = vertexOf(pTok);
-            if (idx !== null) ring.push(idx);
-          }
-          if (!orientation) ring.reverse();
-          triangulatePolygonRing(ring, rawPos, rawIndices);
-        }
+        if (!appendFace(file, bounds, vertexOf, rawPos, rawIndices)) return null;
       }
     }
     cached = buildCachedLocalMesh(Float64Array.from(rawPos), Uint32Array.from(rawIndices), false);

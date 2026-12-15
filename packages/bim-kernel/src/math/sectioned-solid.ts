@@ -217,6 +217,26 @@ function earClip2d(poly: readonly Vec2[]): number[] {
   return out;
 }
 
+/** Triangulate a projected face using the section cap algorithm and preserve the original vertex ids and winding. */
+export function triangulateProfileLoops(
+  outer: readonly (Vec2 & { id: number })[], holes: readonly (readonly (Vec2 & { id: number })[])[],
+): number[] | null {
+  const loops = [outer, ...holes];
+  const ids = new Map(loops.flat().map((p) => [p.x + "," + p.y, p.id]));
+  const area = signedArea2d(outer);
+  const target = Math.abs(area) - holes.reduce((sum, h) => sum + Math.abs(signedArea2d(h)), 0);
+  if (target <= 0 || loops.some((loop) => loop.length < 3)) return null;
+  const poly = bridgeHolesIntoPolygon(orientLoop(outer, true), holes.map((h) => orientLoop(h, false)));
+  const triangles = earClip2d(poly);
+  let covered = 0;
+  for (let i = 0; i < triangles.length; i += 3) {
+    covered += Math.abs(signedArea2d([poly[triangles[i]!]!, poly[triangles[i + 1]!]!, poly[triangles[i + 2]!]!]));
+  }
+  if (Math.abs(covered - target) > 1e-8 * target) return null;
+  if (area < 0) triangles.reverse();
+  return triangles.map((i) => ids.get(poly[i]!.x + "," + poly[i]!.y)!);
+}
+
 function toWorld(frame: SectionFrame3d, p: Vec2, shift?: Vec3Mm): Vec3Mm {
   const sx = shift?.x ?? 0;
   const sy = shift?.y ?? 0;

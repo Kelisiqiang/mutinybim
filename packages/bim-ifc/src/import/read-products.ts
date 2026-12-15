@@ -13,7 +13,7 @@ import { fileUnitCode, isRatioMeasure, measureOf, unitTypeOfMeasure } from "../u
 import { ifcEntityName, isInstantiableEntity, ownAttributes, type StatedEnumAttribute } from "../schema-ifc4x3";
 import { GeometryReader, boundsIn, boundsOf, compose, hostFrame, type Frame } from "./geometry";
 import { hasGlazedLeaf, stylesByItem } from "./glazed-leaf";
-import { buildAlignmentNestsIndex, planeAngleToRad, readSemanticAlignment, type AlignmentCurveCache } from "./alignment-reader";
+import { buildAlignmentNestsIndex, readSemanticAlignment, type AlignmentCurveCache } from "./alignment-reader";
 
 /**
  * Read a linked IFC model into the importer's neutral products (round 9
@@ -1032,7 +1032,7 @@ export function readIfcSource(text: string, opts: IfcReadOptions): ImportSource 
     let semanticAlignment: ImportProduct["alignment"];
     if (e.type === "IFCALIGNMENT") {
       alignmentNests ??= buildAlignmentNestsIndex(file);
-      alignmentAngleToRad ??= planeAngleToRad(file);
+      alignmentAngleToRad ??= projectUnit("PLANEANGLEUNIT") ?? 1;
       alignmentCurveCache ??= new Map();
       const parsed = readSemanticAlignment(file, e, scale, frame, alignmentAngleToRad, alignmentNests, alignmentCurveCache);
       if (parsed) {
@@ -1076,7 +1076,7 @@ export function readIfcSource(text: string, opts: IfcReadOptions): ImportSource 
     const common = openingThermalPset(entity);
     const opening: OpeningProperties | undefined = common ? { common, ratios: {}, measured: {} } : undefined;
     const sets = properties(e.id, type, opening);
-    if (entity === "IfcReinforcingBar" || entity === "IfcReinforcingMesh") {
+    if (entity === "IfcReinforcingBar" || entity === "IfcReinforcingMesh" || entity === "IfcTendon") {
       const ownAttr = (attrName: string): StepToken | undefined => {
         const i = ownIndex(entity, attrName);
         const raw = i !== null ? e.args[i] : undefined;
@@ -1088,7 +1088,8 @@ export function readIfcSource(text: string, opts: IfcReadOptions): ImportSource 
       };
       const reinforcingValue = (attr: string): ParamValue | null => {
         const token = ownAttr(attr);
-        if (attr === "NominalDiameter" || attr === "BarLength") return numberOf(token, scale);
+        if (attr === "NominalDiameter" || attr === "BarLength" || attr === "MinCurvatureRadius") return numberOf(token, scale);
+        if (attr === "TensionForce") return numberOf(token, projectUnit("FORCEUNIT") ?? 1);
         if (attr === "CrossSectionArea") {
           // Normalize occurrence and inherited type areas to mm² alongside the mm lengths.
           const factor = projectUnit("AREAUNIT");
@@ -1098,7 +1099,10 @@ export function readIfcSource(text: string, opts: IfcReadOptions): ImportSource 
         return value(token);
       };
       const reinfProps: Record<string, ParamValue> = { ...(sets[entity] ?? {}) };
-      for (const attr of ["SteelGrade", "NominalDiameter", "CrossSectionArea", "BarLength", "BarSurface", "BendingShapeCode"]) {
+      const attrs = entity === "IfcTendon"
+        ? ["SteelGrade", "NominalDiameter", "CrossSectionArea", "TensionForce", "MinCurvatureRadius"]
+        : ["SteelGrade", "NominalDiameter", "CrossSectionArea", "BarLength", "BarSurface", "BendingShapeCode"];
+      for (const attr of attrs) {
         const v = reinforcingValue(attr);
         if (v !== null) reinfProps[attr] = v;
       }
