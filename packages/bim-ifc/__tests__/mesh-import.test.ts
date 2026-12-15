@@ -90,6 +90,46 @@ END-ISO-10303-21;`;
     expect(world.max.z).toBeCloseTo(5000, 6);
   });
 
+  it("bounds only the faces of each product sharing a point list, including mapped indices", () => {
+    // Two interleaved triangles, hundreds of metres apart. B-3 reuses B-1 after a quarter turn.
+    const step = `${HEADER}
+#10=IFCCARTESIANPOINTLIST3D(((0.,0.,0.),(900.,900.,900.),(2.,0.,0.),(901.,900.,900.),(0.,3.,1.),(900.,902.,900.)),$);
+#11=IFCTRIANGULATEDFACESET(#10,$,.F.,((1,2,3)),(5,1,3));
+#12=IFCSHAPEREPRESENTATION(#2,'Body','Tessellation',(#11));
+#13=IFCPRODUCTDEFINITIONSHAPE($,$,(#12));
+#14=IFCBEARING('0000000000000000000010',$,'B-1',$,$,#8,#13,$,.POT.);
+#15=IFCINDEXEDPOLYGONALFACE((6,4,2));
+#16=IFCPOLYGONALFACESET(#10,.F.,(#15),$);
+#17=IFCSHAPEREPRESENTATION(#2,'Body','Tessellation',(#16));
+#18=IFCPRODUCTDEFINITIONSHAPE($,$,(#17));
+#19=IFCBEARING('0000000000000000000011',$,'B-2',$,$,#8,#18,$,.POT.);
+#20=IFCDIRECTION((0.,1.,0.));
+#21=IFCCARTESIANPOINT((10.,-1.,4.));
+#22=IFCDIRECTION((0.,0.,1.));
+#23=IFCAXIS2PLACEMENT3D(#21,#22,#20);
+#24=IFCLOCALPLACEMENT(#8,#23);
+#25=IFCBEARING('0000000000000000000012',$,'B-3',$,$,#24,#13,$,.POT.);
+#26=IFCRELCONTAINEDINSPATIALSTRUCTURE('0000000000000000000020',$,$,$,(#14,#19,#25),#7);
+ENDSEC;
+END-ISO-10303-21;`;
+    const src = readIfcSource(step, { sourceId: "shared", label: "shared", disciplines: ["structural"] });
+    const first = src.products.find((p) => p.name === "B-1")!;
+    const second = src.products.find((p) => p.name === "B-2")!;
+    const rotated = src.products.find((p) => p.name === "B-3")!;
+    const near = { min: { x: 0, y: 0, z: 0 }, max: { x: 2000, y: 3000, z: 1000 } };
+    expect(first.geometry.bounds).toEqual(near);
+    expect(rotated.placement!.bounds).toEqual(near);
+    expect(rotated.geometry.bounds).toEqual({ min: { x: 7000, y: -1000, z: 4000 }, max: { x: 10000, y: 1000, z: 5000 } });
+    expect(second.geometry.bounds).toEqual({ min: { x: 900000, y: 900000, z: 900000 }, max: { x: 901000, y: 902000, z: 900000 } });
+    const tri = first.geometry.meshes![0]!;
+    const poly = second.geometry.meshes![0]!;
+    expect(Array.from(tri.positionsMm)).toEqual([0, 0, 0, 2000, 0, 0, 0, 3000, 1000]);
+    expect(Array.from(tri.indices)).toEqual([2, 0, 1]);
+    expect(Array.from(poly.positionsMm)).toEqual([900000, 900000, 900000, 901000, 900000, 900000, 900000, 902000, 900000]);
+    expect(Array.from(poly.indices)).toEqual([2, 1, 0]);
+    expect(rotated.geometry.meshes![0]!.indices).toBe(tri.indices);
+  });
+
   it("reads IfcPolygonalFaceSet and triangulates quads and concave polygons", () => {
     const step = `${HEADER}
 #10=IFCCARTESIANPOINTLIST3D(((0.,0.,0.),(4.,0.,0.),(4.,4.,0.),(2.,1.,0.),(0.,4.,0.)));

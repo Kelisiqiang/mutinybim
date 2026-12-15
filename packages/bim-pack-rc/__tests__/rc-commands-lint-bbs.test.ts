@@ -660,6 +660,43 @@ describe("Reinforcement edit and geometry invariants", () => {
     expect(canonicalJson(pair)).toBe(before);
   });
 
+  it.each([
+    { diameterMm: 16, providedLapMm: 639, pass: false },
+    { diameterMm: 16, providedLapMm: 639.5, pass: false },
+    { diameterMm: 16, providedLapMm: 639.999998, pass: false },
+    { diameterMm: 16, providedLapMm: 639.9999995, pass: true },
+    { diameterMm: 16, providedLapMm: 640, pass: true },
+    { diameterMm: 16, providedLapMm: 641, pass: true },
+    { diameterMm: 6, providedLapMm: 299.5, pass: false },
+    { diameterMm: 6, providedLapMm: 300, pass: true },
+  ])("agrees on a $providedLapMm mm lap for B$diameterMm in the calc, splice and joint", ({ diameterMm, providedLapMm, pass }) => {
+    const calc = runPackCalc(PACK_SET, { calc: RC_CALC.lapLengthCheck, inputs: { diameterMm, providedLapMm } });
+    expect(calc).toMatchObject({ ok: true, run: { detail: { pass } } });
+    const lapFindings = (model: ModelState) => runPackLint(model, PACK_SET).filter((f) => f.rule === RC_LINT.lapLength);
+
+    const receiver = applyOk(empty(), {
+      ...bar, diameterMm, id: "receiver", barMark: "B2", frame: { ...bar.frame, originMm: pt(0, 30) },
+    });
+    const splice = applyOk(receiver, { ...bar, diameterMm, dims: { A: providedLapMm }, lapWithMark: "B2" });
+
+    const host = applyOk(empty(), {
+      type: RC_COMMAND.createConcreteStructure, id: "host", levelId: "L1", name: "Headwall", regions: baseHeadwallRegions(),
+    });
+    const joint = applyOk(host, {
+      type: RC_COMMAND.placeConstructionJoint, id: "joint", levelId: "L1", hostId: "host", elevationMm: 550, baseSlabTopZMm: 350,
+    });
+    // Start the vertical bar 100 mm below the joint, so only the remainder projects above it.
+    const starter = applyOk(joint, {
+      ...bar, diameterMm, hostId: "host", dims: { A: 100 + providedLapMm },
+      frame: { originMm: pt(200, 200, 450), uAxis: pt(0, 0, 1), vAxis: pt(1), distributionAxis: pt(0, 1) },
+    });
+    for (const model of [splice, starter]) {
+      const findings = lapFindings(model);
+      expect(findings).toHaveLength(pass ? 0 : 1);
+      if (!pass) expect(findings[0]!.message).toContain(`${providedLapMm} mm`);
+    }
+  });
+
   it.each([false, true])("measures normalized straight lap lengths (shaped receiver: %s)", (shapedReceiver) => {
     const lap = (shape: object) => {
       const receiver = applyOk(empty(), {
