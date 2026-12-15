@@ -47,9 +47,15 @@ test("normalizes typed bounds and exact conditions without treating nameplate in
   expect(reviewComponentRatings(pin(), { ...q, conditions: { ...conditions, ambient: null } }).fields[0]?.status).toBe("conditions_required");
 });
 
-test("equivalent high pressures match the same sample and inclusive extent boundary", () => {
-  const pressure = { value: 8.2, unit: "MPa" } as const;
-  const point = { value: 8200000, unit: "Pa" } as const;
+test.each([
+  [8.2, 8200000],
+  [4.1943044, 4194304.4],
+  [4.1943049, 4194304.9],
+  [4.194304400000001, 4194304.400000001],
+  [4.194304399999999, 4194304.399999999],
+] as const)("matches %s MPa and %s Pa at the sample and inclusive extent boundaries", (mpa, pa) => {
+  const pressure = { value: mpa, unit: "MPa" } as const;
+  const point = { value: pa, unit: "Pa" } as const;
   const sample = { ...heat, conditions: { ...conditions, pressure } };
   const review = (value: number) => ({ ...q, conditions: { ...conditions, pressure: { ...point, value } } });
   const local = pin({ ...catalog, variants: [{ ...catalog.variants[0]!, ratings: [sample] }] });
@@ -59,10 +65,34 @@ test("equivalent high pressures match the same sample and inclusive extent bound
   expect(equivalent.receiptId).toBe(expected.receiptId);
   expect(reviewComponentRatings(local, review(point.value + 1)).fields[0]?.status).toBe("conditions_differ");
 
-  const bounded = { ...sample, testedExtent: { pressure: { lower: point, upper: { ...point, value: 8300000 } } } };
+  expect(equivalent.conditions.pressurePa).toBe(pa);
+  const bounded = { ...sample, testedExtent: { pressure: { lower: point, upper: pressure } } };
   const withExtent = pin({ ...catalog, variants: [{ ...catalog.variants[0]!, ratings: [bounded] }] });
   expect(reviewComponentRatings(withExtent, review(point.value)).fields[0]?.status).toBe("comparable");
-  expect(reviewComponentRatings(withExtent, review(point.value - 1)).fields[0]?.status).toBe("outside_tested_extent");
+  const higher = { ...sample, conditions: { ...conditions, pressure: { ...point, value: pa + 1 } },
+    testedExtent: { pressure: { lower: point, upper: { ...point, value: pa + 2 } } } };
+  const above = pin({ ...catalog, variants: [{ ...catalog.variants[0]!, ratings: [higher] }] });
+  expect(reviewComponentRatings(above, { ...q, conditions: sample.conditions }).fields[0]).toMatchObject({
+    status: "inside_extent_without_sample", range: null,
+  });
+  for (const nearby of [pa - 1e-9, pa + 1e-9]) {
+    expect(reviewComponentRatings(local, review(nearby)).fields[0]?.status).toBe("conditions_differ");
+    expect(reviewComponentRatings(withExtent, review(nearby)).fields[0]?.status).toBe("outside_tested_extent");
+  }
+});
+
+test("normalizes equivalent ranges and uncertainty while retaining a distinct nearby measurement", () => {
+  const first = { ...heat, metric: "pressure_drop", conditions: { ...conditions, pressure: { value: 1, unit: "bar" } },
+    range: { unit: "MPa", minimum: null, typical: 4.1943044, maximum: null }, uncertainty: { value: 4.1943049, unit: "kPa" } } as const;
+  const review = (typical: number) => {
+    const second = { ...first, id: "other-source", range: { ...first.range, unit: "Pa", typical } } as const;
+    const local = pin({ ...catalog, variants: [{ ...catalog.variants[0]!, ratings: [first, second] }] });
+    return reviewComponentRatings(local, { ...q, conditions: first.conditions, metrics: [first.metric] }).fields[0];
+  };
+  const equivalent = review(4194304.4);
+  expect(equivalent).toMatchObject({ status: "comparable", range: { typical: 4194304.4, unit: "Pa" } });
+  expect(equivalent?.evidence[0]?.uncertainty).toEqual({ value: 4194.3049, unit: "Pa" });
+  expect(review(4194304.400000001)).toMatchObject({ status: "conflicting", range: null });
 });
 
 test("refuses conflicting same-condition claims, wrong units, unordered ranges and stale sources", () => {
