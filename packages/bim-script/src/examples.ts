@@ -94,9 +94,9 @@ const ABOUT: readonly Omit<KitExample, "source">[] = [
   },
   {
     name: "component-ratings",
-    title: "Component ratings at measured conditions",
+    title: "Component ratings",
     builds: "Compares tested output and nameplate input from one exact synthetic variant. Reports exact measured conditions, uncertainty and tested extent, without interpolating or promoting a nameplate line into design performance.",
-    topics: ["component", "catalog", "rating", "range", "nameplate", "test conditions"],
+    topics: ["component ratings at measured conditions", "component", "catalog", "rating", "range", "nameplate", "test conditions"],
   },
   {
     name: "schedule-baseline-rebase",
@@ -148,10 +148,10 @@ const ABOUT: readonly Omit<KitExample, "source">[] = [
   },
   {
     name: "power-variant-paths",
-    title: "Compare declared grid and island source paths",
+    title: "Power variant paths",
     builds: "Read-only comparison for a saved Showcase load. A retained grid connection reaches the selected load via a declared transfer, contrary to the island alternative. Missing source evidence stays unresolved; no operation or safety claim.",
     fixture: "showcase",
-    topics: ["power variants", "grid", "island", "source path", "pinned source"],
+    topics: ["compare declared grid and island source paths", "power variants", "grid", "island", "source path", "pinned source"],
   },
   {
     name: "power-scenario",
@@ -162,9 +162,9 @@ const ABOUT: readonly Omit<KitExample, "source">[] = [
   },
   {
     name: "material-flow-variants",
-    title: "Compare directed routes within a saved plan outline",
+    title: "Material flow variants",
     builds: "Compares a shortcut and detour against named receiving, staging and corridor spaces in a saved synthetic production model. If the records are absent, leaves the result unresolved.",
-    topics: ["material flow", "directed path", "edge margin", "saved variant"],
+    topics: ["compare directed routes within a saved plan outline", "material flow", "directed path", "edge margin", "saved variant"],
   },
   {
     name: "material-flow-review",
@@ -272,9 +272,9 @@ const ABOUT: readonly Omit<KitExample, "source">[] = [
   },
   {
     name: "civil-site-constraints",
-    title: "Review pinned civil site constraints",
+    title: "Civil site constraints",
     builds: "Creates a synthetic terrain, parcel, phase limits, access and drainage lines, and a utility run. Checks exact native evidence against supplied criteria and reports missing external evidence separately.",
-    topics: ["civil", "site constraints", "parcel", "phase", "access", "drainage", "utility cover", "datum", "evidence"],
+    topics: ["review pinned civil site constraints", "civil", "site constraints", "parcel", "phase", "access", "drainage", "utility cover", "datum", "evidence"],
   },
   {
     name: "terrain-wall-contact",

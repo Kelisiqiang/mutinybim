@@ -851,7 +851,7 @@ export default defineScript({
 });
 ```
 
-## Component ratings at measured conditions
+## Component ratings
 
 Compares tested output and nameplate input from one exact synthetic variant. Reports exact measured conditions, uncertainty and tested extent, without interpolating or promoting a nameplate line into design performance.
 
@@ -1314,7 +1314,7 @@ export default defineScript({
 });
 ```
 
-## Compare declared grid and island source paths
+## Power variant paths
 
 Read-only comparison for a saved Showcase load. A retained grid connection reaches the selected load via a declared transfer, contrary to the island alternative. Missing source evidence stays unresolved; no operation or safety claim.
 
@@ -1395,7 +1395,7 @@ export default defineScript({
 });
 ```
 
-## Compare directed routes within a saved plan outline
+## Material flow variants
 
 Compares a shortcut and detour against named receiving, staging and corridor spaces in a saved synthetic production model. If the records are absent, leaves the result unresolved.
 
@@ -2724,7 +2724,7 @@ export default defineScript({
 });
 ```
 
-## Review pinned civil site constraints
+## Civil site constraints
 
 Creates a synthetic terrain, parcel, phase limits, access and drainage lines, and a utility run. Checks exact native evidence against supplied criteria and reports missing external evidence separately.
 
