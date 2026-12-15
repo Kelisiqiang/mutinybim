@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 import {
   anchorOf, columnVerticalSpan, elementLevel, fineLengthText, hostedIds, isLiveElement, measureVerticalFaceContact,
-  surfaceFaceKinds, unitSystemOf, type Column, type FaceContactWitness, type ModelState,
+  surfaceFaceKinds, unitSystemOf, type Beam, type Column, type FaceContactWitness, type ModelState,
 } from "@permitzip/bim-kernel";
 import { activePackSet, HOST_VOID_POINT, type RuleDef } from "@permitzip/bim-pack/runtime";
 import { qty, to } from "@permitzip/bim-units";
 import { acceptsUnderside, COLUMN_HEAD_CONTACT, readColumnHeadContact, type ColumnHeadContact } from "./column-head-contact";
+import { sectionNameOf } from "./frame";
+import { sectionById } from "./sections";
 
 type Model = Pick<ModelState, "elements">;
 
@@ -27,6 +29,18 @@ function inputs(model: Model, contact: ColumnHeadContact): Map<string, string> {
 
 function cutters(kind: string): string[] {
   return activePackSet().items(HOST_VOID_POINT).filter(row => row.hostKinds.includes(kind)).map(row => row.kind);
+}
+
+/** Drawing fallbacks can look flush even when the steel section is unknown. */
+function hasKnownSection(model: Model, member: Beam | Column): boolean {
+  if (member.kind === "beam") {
+    if (member.classId === undefined || member.classId === "struct.beam") return true;
+    if (member.classId !== "struct.beam_steel") return false;
+  } else {
+    if (member.classId === undefined || member.classId === "struct.column") return member.material === "concrete";
+    if (member.classId !== "struct.column_steel") return false;
+  }
+  return sectionById(sectionNameOf(model.elements, member) ?? "") !== null;
 }
 
 function hasKnownHead(model: Model, column: Column): boolean {
@@ -103,6 +117,7 @@ export const COLUMN_HEAD_CONTACT_RULE: RuleDef = {
       return isLiveElement(cut) && kinds.includes(cut.kind);
     });
     const ready = acceptsUnderside(target.kind) && !hasCut && hasKnownHead(model, column) &&
+      hasKnownSection(model, column) && (target.kind !== "beam" || hasKnownSection(model, target)) &&
       [...inputs(model, c)].every(([id, kind]) => isLiveElement(model.elements[id]) && model.elements[id]?.kind === kind);
     const result = ready ? measureVerticalFaceContact(model, column, target) : null;
     if (!result) {

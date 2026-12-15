@@ -92,6 +92,30 @@ describe("explicit column head contact (#984)", () => {
     expect(inspect(m.head).find(f => f.subject === "joint/high")!.message).toMatch(/gap of 13\.2 mm/);
   });
 
+  it("refuses drawing fallbacks for a flush column head with an unresolved section", () => {
+    const m = post();
+    const line = { kind: "line", start: { x: -500, y: 0 }, end: { x: 500, y: 0 } };
+    m.ok({ type: "create_element_type", typeId: "w16", name: "W16x26", forKinds: ["beam"], values: { "struct.section": "W16x26" } });
+    m.ok({ type: "create_element", kind: "beam", elementId: "rafter", levelId: "L2", classId: "struct.beam_steel", typeId: "w16", placement: line });
+    m.ok({ type: "set_element_placement", elementId: "rafter", placement: { ...line, levelId: "L2",
+      startOffsetMm: -3000, endOffsetMm: -3000, lateral: "center", vertical: "bottom" } });
+    m.ok(mark);
+    const { rafter, post: column, w16 } = m.head.elements;
+    if (rafter?.kind !== "beam" || column?.kind !== "column" || w16?.kind !== "element_type") throw new Error("missing members");
+    // The 139.7 mm flange fully covers the 120 mm concrete head at 1000 mm.
+    expect(inspect(m.head)).toEqual([]);
+    const check = (changed: BimElement) => inspect({ ...m.head, elements: { ...m.head.elements, [changed.id]: changed } })
+      .map(f => f.subject);
+    for (const section of ["UNKNOWN", 0, false]) {
+      const values = { "struct.section": section };
+      expect(check({ ...w16, values })).toEqual(["joint/unknown"]);
+      expect(check({ ...rafter, values })).toEqual(["joint/unknown"]);
+    }
+    expect(check({ ...column, classId: "struct.column_steel", material: "steel" })).toEqual(["joint/unknown"]);
+    expect(check({ ...column, material: "future-material" })).toEqual(["joint/unknown"]);
+    expect(check({ ...rafter, classId: "future.beam" })).toEqual(["joint/unknown"]);
+  });
+
   it.each([30, 37.3, 61])("treats edges that meet at %s degrees as meeting, within the stored coordinate precision", (deg) => {
     // The post is 120 mm deep and the beam 120 mm wide on the same axis: two head edges lie on the beam's edges.
     const a = (deg * Math.PI) / 180, along = { x: Math.cos(a), y: Math.sin(a) }, side = { x: -along.y, y: along.x };
