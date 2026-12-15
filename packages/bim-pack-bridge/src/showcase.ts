@@ -20,7 +20,7 @@ export interface BridgeShowcaseOptions {
   /** Prefix for every element id the commands create. Default `"brg"`. */
   readonly idPrefix?: string;
   /**
-   * Include named check-scenario elements that trigger each of the six `bridge.*` lint rules
+   * Include named check-scenario elements that trigger each of the seven `bridge.*` lint rules
    * alongside the clean 3-span viaduct baseline. Default `true`.
    */
   readonly includeCheckScenarios?: boolean;
@@ -39,7 +39,7 @@ export const BRIDGE_SHOWCASE_ELEMENTS = {
   "pt-span-1": "Draped 19-strand Y1860S7 post-tensioning tendon T1-A: clean baseline",
   "pile-chk-1": "Check scenario pile P-CHK-01: shallow rock socket (1.5 m < 3.0 m), 115 mm eccentricity, and missing ISO 19650 asset data",
   "brg-chk-1": "Check scenario bearing BRG-CHK-01: fixed bearing given a non-zero +25 mm preset offset",
-  "pt-chk-1": "Check scenario tendon T-CHK-01: 1800 mm bend radius tighter than 5000 mm minimum",
+  "pt-chk-1": "Check scenario tendon T-CHK-01: 1800 mm fillet and a separate path with estimated curvature below the 5000 mm minimum",
   "deck-chk-clear": "Check scenario low-clearance approach span: soffit headroom below 5500 mm minimum",
   "deck-chk-camber": "Check scenario composite span: soffit deviates 350 mm from design precamber (limit ±25 mm)",
 } as const;
@@ -491,6 +491,14 @@ export function bridgeShowcaseCommands(options: BridgeShowcaseOptions): readonly
               { x: cx, y: cy, z: 7000 },
               { x: cx + 7500, y: cy, z: 6600 },
               { x: cx + 15_000, y: cy, z: 7000 },
+            ],
+          },
+          {
+            radiusMm: 50,
+            pointsMm: [
+              { x: cx, y: cy + 500, z: 7000 },
+              { x: cx + 2000, y: cy + 500, z: 6500 },
+              { x: cx + 4000, y: cy + 500, z: 7000 },
             ],
           },
         ],

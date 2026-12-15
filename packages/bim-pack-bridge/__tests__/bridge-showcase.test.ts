@@ -4,7 +4,7 @@
  * Opt-in Showcase integration for `@permitzip/bim-pack-bridge`:
  * - `createShowcaseDemoModel(..., { optIn: [addOnPack] })` pins the add-on and runs `bridge.showcase_commands`
  * - Clean 3-span curved viaduct baseline elements raise zero findings
- * - Named check-scenario elements trigger all six `bridge.*` lint rules
+ * - Named check-scenario elements trigger all seven `bridge.*` lint rules
  * - `packages/bim-script/examples/opt-in/showcase-check.ts` runs end-to-end against a model pinning `bridge`
  */
 import { createShowcaseDemoModel } from "@permitzip/bim-first-party/seed";
@@ -17,6 +17,7 @@ import { SERVER_FEATURES } from "@permitzip/bim-sync";
 import {
   addOnPack,
   BRIDGE_LINT,
+  BRIDGE_LINT_RULES,
   BRIDGE_MANIFEST,
   BRIDGE_PACK_READS,
   BRIDGE_READ,
@@ -46,7 +47,7 @@ describe("@permitzip/bim-pack-bridge Showcase integration", () => {
     expect(summary.totalConcreteM3).toBeGreaterThan(1500);
   });
 
-  it("raises zero findings on the clean baseline viaduct and catches all six bridge lint rules on check scenarios", () => {
+  it("raises zero findings on the clean baseline viaduct and catches all seven bridge lint rules on check scenarios", () => {
     const bridgeFindings = findings.filter((f) => ALL_BRIDGE_RULES.has(f.rule));
     const cleanIds = [
       "brg-al-main",
@@ -72,6 +73,8 @@ describe("@permitzip/bim-pack-bridge Showcase integration", () => {
       expect(bridgeFindings.filter((f) => f.elementIds.includes(cleanId))).toEqual([]);
     }
 
+    const declared = new Map(BRIDGE_LINT_RULES.map((rule) => [rule.id, rule.severity]));
+    for (const finding of bridgeFindings) expect(finding.severity).toBe(declared.get(finding.rule));
     const rulesFound = new Set(bridgeFindings.map((f) => f.rule));
     expect([...rulesFound].sort()).toEqual([...ALL_BRIDGE_RULES].sort());
   });
