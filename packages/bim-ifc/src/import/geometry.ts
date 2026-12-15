@@ -59,6 +59,9 @@ const MESH_PRISM_MAX_FACES = 256;
 /** A slot `slottedPrism` leaves out is no higher than this, mm, from its floor to its ceiling. */
 const MESH_SLOT_MM = 20;
 
+/** Maximum gap between the endpoints of a closed directrix in world millimetres. */
+const CURVE_CLOSE_MM = 1e-2;
+
 export interface Frame {
   readonly o: ImportPoint;
   readonly x: ImportPoint;
@@ -969,7 +972,7 @@ export class GeometryReader {
           if (p) appendPoint(pts, apply(frame, p));
         }
         if (pts.length < 2) return null;
-        const closed = pts.length >= 4 && Math.hypot(pts[0]!.x - pts[pts.length - 1]!.x, pts[0]!.y - pts[pts.length - 1]!.y, pts[0]!.z - pts[pts.length - 1]!.z) <= 1e-2;
+        const closed = pts.length >= 4 && Math.hypot(pts[0]!.x - pts[pts.length - 1]!.x, pts[0]!.y - pts[pts.length - 1]!.y, pts[0]!.z - pts[pts.length - 1]!.z) <= CURVE_CLOSE_MM;
         return { points: closed ? pts.slice(0, -1) : pts, closed };
       }
       case "IFCINDEXEDPOLYCURVE": {
@@ -1001,7 +1004,7 @@ export class GeometryReader {
           }
         }
         if (pts.length < 2) return null;
-        const closed = pts.length >= 4 && Math.hypot(pts[0]!.x - pts[pts.length - 1]!.x, pts[0]!.y - pts[pts.length - 1]!.y, pts[0]!.z - pts[pts.length - 1]!.z) <= 1e-2;
+        const closed = pts.length >= 4 && Math.hypot(pts[0]!.x - pts[pts.length - 1]!.x, pts[0]!.y - pts[pts.length - 1]!.y, pts[0]!.z - pts[pts.length - 1]!.z) <= CURVE_CLOSE_MM;
         return { points: closed ? pts.slice(0, -1) : pts, closed };
       }
       case "IFCCOMPOSITECURVE": {
@@ -1019,7 +1022,7 @@ export class GeometryReader {
           for (const p of ordered) appendPoint(pts, p);
         }
         if (pts.length < 2) return null;
-        const closed = pts.length >= 4 && Math.hypot(pts[0]!.x - pts[pts.length - 1]!.x, pts[0]!.y - pts[pts.length - 1]!.y, pts[0]!.z - pts[pts.length - 1]!.z) <= 1e-2;
+        const closed = pts.length >= 4 && Math.hypot(pts[0]!.x - pts[pts.length - 1]!.x, pts[0]!.y - pts[pts.length - 1]!.y, pts[0]!.z - pts[pts.length - 1]!.z) <= CURVE_CLOSE_MM;
         return { points: closed ? pts.slice(0, -1) : pts, closed };
       }
       case "IFCTRIMMEDCURVE": {
@@ -1076,7 +1079,14 @@ export class GeometryReader {
           if (!Number.isFinite(sweep)) return null;
           const remainder = sweep % turn;
           const revolutions = Math.round(sweep / turn);
-          const closed = sweep === 0 || (revolutions !== 0 && Math.abs(sweep - revolutions * turn) < 1e-12);
+          // Only widen the tolerance for an explicit whole turn in degrees. A short
+          // trim across zero can also have a raw angle difference close to −2π.
+          const errorRad = Math.abs(sweep - revolutions * turn);
+          const degreeTurn = !trim1.point && !trim2.point && trim1.param !== undefined && trim2.param !== undefined
+            && Math.abs(Math.abs(trim2.param - trim1.param) - 360 * Math.abs(revolutions)) < 1e-10;
+          const radiusMm = r * Math.hypot(local.x.x, local.x.y, local.x.z);
+          const rounded = degreeTurn && errorRad <= 1e-5 && errorRad * radiusMm <= CURVE_CLOSE_MM;
+          const closed = sweep === 0 || (revolutions !== 0 && (errorRad < 1e-12 || rounded));
           const delta = closed ? turn : remainder < 0 ? remainder + turn : remainder;
           const dirSign = sense ? 1 : -1;
           const steps = Math.max(3, Math.ceil((delta / (Math.PI / 2)) * 6));
