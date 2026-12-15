@@ -912,6 +912,7 @@ export class ModelViewer3D {
     model.object.applyMatrix4(placement.multiply(toIfc));
     model.object.updateMatrixWorld(true);
     this.referenceRoot.add(model.object);
+    this.gameWalk?.invalidateColliders();
     this.styleReferences(model.object);
     // Lets Fragments skip clipped geometry when streaming and when picking.
     model.getClippingPlanesEvent = () => this.renderer.clippingPlanes;
@@ -920,6 +921,7 @@ export class ModelViewer3D {
     const hiddenIds = Object.values(hidden).flat();
     if (hiddenIds.length > 0) await model.setVisible(hiddenIds, false);
     await this.fragments.update(true);
+    this.gameWalk?.invalidateColliders();
     const levels = await storeyItems(model);
     const info: LoadedReference = { id: spec.id, label: spec.label, discipline: spec.discipline, loadMs: Math.round(performance.now() - t0), levels };
     const entry: LoadedEntry = { model, info, hiddenIds, toneHiddenIds: [], categoryIds: new Map(), dirtyTone: false };
@@ -938,6 +940,7 @@ export class ModelViewer3D {
     this.references.delete(id);
     this.setMarkers(id, []);
     this.referenceRoot.remove(ref.model.object);
+    this.gameWalk?.invalidateColliders();
     this.referencesBoxCache = null;
     await this.fragments.disposeModel(id);
     await this.fragments.update(true);
@@ -970,6 +973,7 @@ export class ModelViewer3D {
     const ref = this.references.get(id);
     if (ref && ref.model.object.visible !== visible) {
       ref.model.object.visible = visible;
+      this.gameWalk?.invalidateColliders();
       this.invalidateShadows();
       this.referencesBoxCache = null;
       void this.refreshOrbitFallback();
@@ -1018,6 +1022,7 @@ export class ModelViewer3D {
     await this.paintReference(id, entry);
     if (hiddenChanged) await this.applyReferenceVisibility(entry);
     await this.fragments.update(true);
+    if (hiddenChanged) this.gameWalk?.invalidateColliders();
   }
 
   /** The whole-model tone on its own materials, category exceptions as opaque overlays, then the selection on top. */
@@ -1104,6 +1109,7 @@ export class ModelViewer3D {
     for (const entry of this.references.values()) await this.applyReferenceVisibility(entry, false);
     if (this.mode === "plan") await this.setPlanCategoriesVisible(false);
     await this.fragments.update(true);
+    this.gameWalk?.invalidateColliders();
   }
 
   /** The isolated level, bookkeeping categories, the view's hidden linked categories and (in plan) roofs and slabs. */
@@ -2754,6 +2760,7 @@ export class ModelViewer3D {
   private async setPlanCategoriesVisible(visible: boolean) {
     for (const entry of this.references.values()) await this.planCategoriesOf(entry, visible);
     await this.fragments.update(true);
+    this.gameWalk?.invalidateColliders();
   }
 
   private async planCategoriesOf(entry: LoadedEntry, visible: boolean) {
@@ -3017,6 +3024,7 @@ export class ModelViewer3D {
       const entries = this.nativeEntriesByElement.get(surf.id);
       if (!entries) continue;
       for (const entry of entries) {
+        if (entry.object.visible !== showTerrain) this.gameWalk?.invalidateColliders();
         entry.object.visible = showTerrain;
       }
     }

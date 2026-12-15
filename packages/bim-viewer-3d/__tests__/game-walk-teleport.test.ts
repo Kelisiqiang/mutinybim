@@ -103,6 +103,42 @@ describe("walk mode teleportCamera (#903)", () => {
     expect(events).toEqual([true, false]);
   });
 
+  it("lands on the visible floor after a linked platform is hidden, shown or removed", async () => {
+    const { viewer, perspective, gameWalk } = viewerRig(makeFloorMesh(20, 20, 0, 0, 0));
+    const platform = makeFloorMesh(4, 4, 3, 0.3, -2);
+    viewer["referenceRoot"].add(platform);
+    Object.assign(viewer, {
+      references: new Map([["link", { model: { object: platform } }]]),
+      referenceTones: new Map(),
+      sessionHiddenReferences: new Set(),
+      markers: new Map(),
+      refreshOrbitFallback: jest.fn(async () => {}),
+    });
+    Object.assign(viewer["fragments"], { disposeModel: jest.fn(async () => {}) });
+    const rebuild = jest.spyOn(gameWalk["spatialIndex"], "rebuild");
+    const land = (eyeY: number) => {
+      viewer.teleportCamera(3000, 2000, 1650);
+      expect(perspective.position.y).toBeCloseTo(eyeY, 3);
+    };
+    viewer.setGameWalk(true);
+    try {
+      land(1.95);
+      viewer.setReferenceVisible("link", false);
+      land(1.65);
+      viewer.setReferenceVisible("link", false);
+      land(1.65);
+      expect(rebuild).toHaveBeenCalledTimes(2);
+      viewer.setReferenceVisible("link", true);
+      land(1.95);
+      await viewer.removeReference("link");
+      land(1.65);
+      expect(rebuild).toHaveBeenCalledTimes(4);
+      expect(viewer.gameWalking()).toBe(true);
+    } finally {
+      viewer.setGameWalk(false);
+    }
+  });
+
   it("keeps pointer lock and reuses clean colliders across teleports until a real exit", () => {
     const { viewer, gameWalk } = viewerRig(makeFloorMesh(20, 20, 0, 0, 0));
     const rebuild = jest.spyOn(gameWalk["spatialIndex"], "rebuild");
