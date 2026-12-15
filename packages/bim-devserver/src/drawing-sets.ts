@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { drawings } from '@permitzip/bim-mcp-packs';
-import type { ObjectStore } from '@permitzip/bim-object-store';
 import { NOTE_FONTS_DIR } from '@permitzip/bim-sheets';
 import { AgentSession } from '@permitzip/bim-sync';
 import { z } from 'zod';
@@ -56,10 +55,11 @@ function fileType(projectId: string, file: string): string | null {
 /** How long the tools say a link lasts; this server's links work while it runs. */
 const LINK_SECONDS = 24 * 60 * 60;
 
-/** Drawing sets kept in `store` (sets under `sets/`, pictures under `images/`), downloaded through this server's own route. */
-export function localDrawingSets(store: ObjectStore, projectId: string, servesModel: (id: string) => Promise<boolean>) {
-  const urlOf = (file: string) => `${ROUTE}file?path=${encodeURIComponent(file)}`;
-  const host = drawings.storeDrawingSetToolsHost(store, (file) => ({ downloadUrl: urlOf(file), expiresInSeconds: LINK_SECONDS }));
+/** Use the local host's storage layout and serve its files through this server. */
+export function localDrawingSets(dir: string, projectId: string, servesModel: (id: string) => Promise<boolean>) {
+  const host = drawings.localDrawingSetToolsHost(dir, {
+    link: (file) => ({ downloadUrl: `${ROUTE}file?path=${encodeURIComponent(file)}`, expiresInSeconds: LINK_SECONDS }),
+  });
   const files = host.setFiles({}, projectId);
   // Model revisions restart with the in-memory model, but the history on disk doesn't.
   const bootId = randomUUID();

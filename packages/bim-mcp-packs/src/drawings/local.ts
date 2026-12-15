@@ -2,9 +2,7 @@ import path from "node:path";
 import type { ObjectStore } from "@permitzip/bim-object-store";
 import { diskObjectStore } from "@permitzip/bim-object-store/disk";
 import { listFolder } from "@permitzip/bim-object-store/list-folder";
-import { parseObjectKey } from "@permitzip/bim-object-store/object-key";
 import { valueOrThrow } from "@permitzip/bim-object-store/result";
-import { scopedObjectStore } from "@permitzip/bim-object-store/scoped";
 import type { LinkedModelStoreys } from "@permitzip/bim-editor/contracts/building-model/linked-levels-contract";
 import { localFileLink, localFirmClasses, localSheetTitle, localSheetImages, localSheetPdfStore } from "../views/local";
 import { memoryBlockSnapshotStore, type BlockSnapshotStore } from "./block-snapshots";
@@ -60,9 +58,9 @@ export function storeDrawingSetFiles(store: ObjectStore, link: DrawingSetLink): 
   };
 }
 
-/** Printed and issued sets as files under `dir` (the tools' own project/model paths below it), linked as file URLs. */
-export function localDrawingSetFiles(dir: string): DrawingSetFilesFor {
-  const files = storeDrawingSetFiles(diskObjectStore(dir), localFileLink(dir));
+/** Printed and issued sets as files under `dir` (the tools' own project/model paths below it), linked as file URLs by default. */
+export function localDrawingSetFiles(dir: string, link: DrawingSetLink = localFileLink(dir)): DrawingSetFilesFor {
+  const files = storeDrawingSetFiles(diskObjectStore(dir), link);
   return () => files;
 }
 
@@ -91,33 +89,21 @@ export function localLinkedStoreys(models: readonly LinkedModelStoreys[] = []): 
   return async () => models;
 }
 
-function folder(store: ObjectStore, name: string): ObjectStore {
-  return scopedObjectStore(store, valueOrThrow(parseObjectKey(name)));
-}
-
-/**
- * The drawing-set host for a server with one store: sets under `sets/` and
- * pictures under `images/`, no backgrounds, no Verify codes, no notices.
- * `link` is given each set file's key under `sets/`.
- */
-export function storeDrawingSetToolsHost(store: ObjectStore, link: DrawingSetLink, overrides: Partial<DrawingSetToolsHost> = {}): DrawingSetToolsHost {
-  const files = storeDrawingSetFiles(folder(store, "sets"), link);
+/** Keep sets and images as separate disk roots: either directory may point to another volume. */
+export function localDrawingSetToolsHost(
+  dir: string,
+  { link, ...overrides }: Partial<DrawingSetToolsHost> & { readonly link?: DrawingSetLink } = {},
+): DrawingSetToolsHost {
   return {
-    setFiles: () => files,
+    setFiles: localDrawingSetFiles(path.join(dir, "sets"), link),
     sheetTitle: localSheetTitle(),
     backgrounds: noLinkedBackgrounds,
-    sheetImages: localSheetImages(folder(store, "images")),
+    sheetImages: localSheetImages(path.join(dir, "images")),
     blockSnapshots: localBlockSnapshots(),
     issueCheck: noIssueApprovalChecks,
     questionNotices: noQuestionNotices,
     ...overrides,
   };
-}
-
-/** The drawing-set host for a local server: sets on disk under `dir`, linked as file URLs. */
-export function localDrawingSetToolsHost(dir: string, overrides: Partial<DrawingSetToolsHost> = {}): DrawingSetToolsHost {
-  const link = localFileLink(dir);
-  return storeDrawingSetToolsHost(diskObjectStore(dir), (key) => link(`sets/${key}`), overrides);
 }
 
 /** The pictures and view-PDF host for a local server: PDFs and kept pictures on disk under `dir`. */

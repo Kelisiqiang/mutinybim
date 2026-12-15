@@ -22,7 +22,6 @@
     "@permitzip/bim-first-party": "*",
     "@permitzip/bim-kernel": "*",
     "@permitzip/bim-mcp-packs": "*",
-    "@permitzip/bim-object-store": "*",
     "@permitzip/bim-pack-mechanical": "*",
     "@permitzip/bim-script": "*",
     "@permitzip/bim-sync": "*",

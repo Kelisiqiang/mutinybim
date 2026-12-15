@@ -1,5 +1,4 @@
 import path from "node:path";
-import type { ObjectStore } from "@permitzip/bim-object-store";
 import { valueOrThrow } from "@permitzip/bim-object-store/result";
 import { diskFileUrl, diskObjectStore } from "@permitzip/bim-object-store/disk";
 import { builtinRegistry, type Registry } from "@permitzip/bim-kernel";
@@ -38,8 +37,8 @@ export function localFirmClasses(registry: Registry = builtinRegistry()): FirmCl
 }
 
 /** Load sheet pictures by file id from the host's image folder. */
-export function localSheetImages(source: string | ObjectStore): SheetImagesFor {
-  const store = typeof source === "string" ? diskObjectStore(source) : source;
+export function localSheetImages(dir: string): SheetImagesFor {
+  const store = diskObjectStore(dir);
   return () => ({
     async load(fileId) {
       const bytes = valueOrThrow(await store.getBytes(fileId));
