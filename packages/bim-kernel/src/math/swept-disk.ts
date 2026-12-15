@@ -255,7 +255,7 @@ export function sweptDiskPathLengthMm(path: SweptDiskPath): number {
   return Math.max(0, total);
 }
 
-/** Fast world bounding box of one or more swept-disk paths in millimetres. */
+/** Conservative world bounds in millimetres, independent of the tessellation density. */
 export function sweptDiskBoundsMm(paths: readonly SweptDiskPath[]): { readonly min: RunPoint; readonly max: RunPoint } | null {
   let minX = Infinity;
   let minY = Infinity;
@@ -266,15 +266,34 @@ export function sweptDiskBoundsMm(paths: readonly SweptDiskPath[]): { readonly m
   for (const path of paths) {
     if (!(Number.isFinite(path.radiusMm) && path.radiusMm > 0)) continue;
     const r = path.radiusMm;
-    const pts = sampleSweptDiskCenterline(path, 3);
-    if (pts.length < 2) continue;
-    for (const p of pts) {
+    const { verts, filletAt } = sweptDiskBends(path);
+    if (verts.length < 2) continue;
+    const include = (p: RunPoint): void => {
       if (p.x - r < minX) minX = p.x - r;
       if (p.y - r < minY) minY = p.y - r;
       if (p.z - r < minZ) minZ = p.z - r;
       if (p.x + r > maxX) maxX = p.x + r;
       if (p.y + r > maxY) maxY = p.y + r;
       if (p.z + r > maxZ) maxZ = p.z + r;
+    };
+    for (let i = 0; i < verts.length; i++) {
+      const bend = filletAt(i);
+      if (!bend) {
+        include(verts[i]!);
+        continue;
+      }
+      include(bend.tIn);
+      include(bend.tOut);
+      // Each coordinate varies as u cos(a) + v sin(a). Its extrema are π apart,
+      // so at most one lies strictly inside a bend shorter than a half turn.
+      const { uVec, vVec, center, effRadius, sweepRad } = bend;
+      for (const axis of ["x", "y", "z"] as const) {
+        const angle = Math.atan2(vVec[axis], uVec[axis]);
+        const a = angle < 0 ? angle + Math.PI : angle;
+        if (a > 0 && a < sweepRad) {
+          include(add(center, add(scale(uVec, effRadius * Math.cos(a)), scale(vVec, effRadius * Math.sin(a)))));
+        }
+      }
     }
   }
   if (!Number.isFinite(minX)) return null;
