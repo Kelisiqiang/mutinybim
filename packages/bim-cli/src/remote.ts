@@ -63,7 +63,7 @@ export async function runRemote(command: string, p: Parsed, io: MutinyIo, print:
   const query = command === "query" ? queryOptions(p.named) : undefined;
   const scope = native ? "native:member" : member || main ? "cli:member:" + target :
     branch ? "cli:branch:" + target : target ? "cli:read:" + target : "cli:read";
-  const token = await credential(origin, action, scope, (url) => {
+  const token = await credential(origin, action || command, scope, (url) => {
     io.stderr("Complete sign-in in your browser at " + url);
     openBrowser(url);
   });

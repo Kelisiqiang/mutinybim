@@ -314,6 +314,22 @@ describe("mutiny mcp: the tool server on a model file", () => {
 });
 
 test.each([
+  ["run", "cli:member:demo", "mutiny auth login --model demo --member"],
+  ["run", "cli:branch:demo~copy_A", "mutiny auth login --model demo --branch copy_A"],
+  ["info", "cli:branch:demo~copy_A", "mutiny auth login"],
+  ["run", "native:member", "mutiny auth login --native --member"],
+])("recovery suggests the grant needed for %s with %s", async (action, scope, login) => {
+  const { credential } = await import("../src/login");
+  jest.replaceProperty(process, "env", {});
+  const origin = "https://example.test";
+  const keychain = jest.fn(async (_account: string, _operation: string): Promise<string | null> => null);
+  expect(await credential(origin, action, scope, jest.fn(), keychain)).toEqual({
+    kind: "login", message: `Run ${login} first. Keep the same --server value.`,
+  });
+  expect(keychain.mock.calls).toEqual([[scope === "native:member" ? origin + "/native" : origin, "get"]]);
+});
+
+test.each([
   ["native:member", "/native", "mutiny auth login --native --member", "mutiny auth logout --native"],
   ["cli:read", "", "mutiny auth login", "mutiny auth logout"],
 ])("login recovery stays on the selected account (%s)", async (scope, suffix, login, logout) => {

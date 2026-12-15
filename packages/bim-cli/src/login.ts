@@ -166,7 +166,11 @@ export async function credential(origin: string, action: string, scope: string, 
   const native = scope === "native:member";
   const account = native ? origin + "/native" : origin;
   const logout = native ? "mutiny auth logout --native" : "mutiny auth logout";
-  const loginCommand = native ? "mutiny auth login --native --member" : "mutiny auth login";
+  // Only a script run needs an edit grant. A read on the same branch can use the default login.
+  const runScope = action === "run" ? /^cli:(?:member|branch):([a-z0-9-]{1,100})(?:~([A-Za-z0-9_-]{1,64}))?$/.exec(scope) : null;
+  const loginCommand = native ? "mutiny auth login --native --member"
+    : runScope ? `mutiny auth login --model ${runScope[1]} ${runScope[2] ? "--branch " + runScope[2] : "--member"}`
+    : "mutiny auth login";
   const serverHint = origin === serverOrigin(process.env.MUTINYBIM_SERVER ?? hosted) ? "" : " Keep the same --server value.";
   const value = await keychain(account, "get");
   if (value === undefined) return failure("keychain", "Unlock your OS keychain and try again.");
