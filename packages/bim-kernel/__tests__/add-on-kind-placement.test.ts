@@ -52,6 +52,28 @@ describe("set_element_placement on an add-on kind", () => {
     expect(m.head).toBe(before);
   });
 
+  it.each([{ lateral: "left" }, { lateral: "right" }, { vertical: "center" }, { vertical: "top" }])("refuses unsupported line alignment %j without moving the stair", (setting) => {
+    const m = withStair();
+    const before = m.head;
+    const placement = line({ x: 100, y: 0 }, { x: 6540, y: 0 });
+    expect(m.refused({ type: "set_element_placement", elementId: "repro-stair", placement: { ...placement, ...setting } })).toContain('use lateral "center" and vertical "bottom"');
+    expect(m.head).toBe(before);
+    m.ok({ type: "set_element_placement", elementId: "repro-stair", placement });
+    expect(asStair(element(m.head, "repro-stair"))?.start).toEqual(placement.start);
+  });
+
+  it.each([{ vertical: "center" }, { vertical: "top" }, { spanDirectionDeg: 0 }, { spanDirectionDeg: 90 }])("refuses unsupported area settings %j without moving the roof", (setting) => {
+    const m = twoLevels();
+    const outline = [{ x: 0, y: 0 }, { x: 1000, y: 0 }, { x: 0, y: 1000 }];
+    m.ok({ type: "create_element", elementId: "roof-1", kind: "architecture.roof", levelId: "L2", placement: { kind: "area", outline } });
+    const before = m.head;
+    const placement = { kind: "area", levelId: "L2", outline: outline.map(({ x, y }) => ({ x: x + 100, y })), offsetMm: 0, vertical: "bottom" };
+    expect(m.refused({ type: "set_element_placement", elementId: "roof-1", placement: { ...placement, ...setting } })).toContain('use vertical "bottom" and omit the span direction');
+    expect(m.head).toBe(before);
+    m.ok({ type: "set_element_placement", elementId: "roof-1", placement });
+    expect(asRoof(element(m.head, "roof-1"))?.outline).toEqual(placement.outline);
+  });
+
   it("rejects a collapsed stair before creation or relocation, including after rounding", () => {
     const m = withStair();
     const before = m.head;
