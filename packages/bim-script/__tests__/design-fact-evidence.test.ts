@@ -20,6 +20,15 @@ it("reports exact, saved native fact pins without editing or including private n
   expect(JSON.stringify(report)).not.toContain("Do not include");
 });
 
+it("accepts a declared whole-model read and returns only the saved public fact", async () => {
+  const script = defineScript({ kind: "layout", reads: { all: true }, parameters: {},
+    run(ctx) { ctx.report("Saved design basis", documents.designFactEvidence(ctx, fact)); } });
+  const slice = sliceModel(model, script.manifest.reads, [], [], {}, { includePrivateNotes: true });
+  const report = await runScript(script, { slice, values: {}, scriptHash: "design-fact-all" });
+  expect(report).toMatchObject({ kind: "edits", steps: 0, report: [{ value: [{ id, version: 1, value: 900, unit: "mm" }] }] });
+  expect(JSON.stringify(report)).not.toContain("Do not include");
+});
+
 it("refuses an incomplete determination slice rather than reporting a missing fact", async () => {
   const script = defineScript({ kind: "layout", reads: { ids: [id] }, parameters: {},
     run(ctx) { ctx.report("Saved design basis", documents.designFactEvidence(ctx, fact)); } });

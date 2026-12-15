@@ -235,7 +235,7 @@ import { drafting, type DetailViewSpec } from "./kit-drafting";
 import { onCompleteWorking, onUneditedInput, onWorking, onWorkingWithTouched, sliceOf } from "./working";
 import { clarificationEvidenceReview, type ClarificationEvidenceReview, type ClarificationEvidenceReviewSpec } from "./clarification-evidence";
 import { openingReviewSchedule, planOpeningReview, type OpeningReviewSchedule, type OpeningReviewSpec } from "./opening-review";
-import { ScriptReadError, sliceAsModel } from "./slice";
+import { ScriptReadError, sliceAsModel, sliceHoldsAll } from "./slice";
 import { underlayControlReview, type UnderlayControlReview, type UnderlayControlReviewSpec } from "./underlay-controls";
 
 /**
@@ -2300,7 +2300,8 @@ export const documents = {
   /** Read public evidence pins for one fact from the saved model. This does not select or approve a baseline. */
   designFactEvidence(ctx: ScriptContext, fact: DesignFactKey): readonly DesignFactPin[] {
     const slice = sliceOf(ctx);
-    if (!slice?.reads.kinds?.includes("determination")) {
+    // Check declared scope. A list of IDs may cover a small snapshot by coincidence.
+    if (!slice || !sliceHoldsAll({ reads: slice.reads }, "determination")) {
       throw new ScriptReadError('Include "determination" in reads.kinds to read the saved facts.');
     }
     return savedDesignFactEvidence(sliceAsModel(slice), fact);
