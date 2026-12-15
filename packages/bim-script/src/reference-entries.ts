@@ -1452,7 +1452,7 @@ export default defineScript({
   },
   {
     name: "documents.previewPublicationMetadata",
-    summary: "Review client correspondence address, physical site, official contact, contract ID and drawing code as separate sourced facts. Masked, pending and registry-only values are withheld from paper. The result is a read-only projection of an optional new publication draft.",
+    summary: "Review client correspondence address, physical site location, official contact, contract ID and drawing code as separate sourced facts. Masked, pending and registry-only values are withheld from paper. The result is a read-only projection of an optional new publication draft.",
     signature: "previewPublicationMetadata(ctx: ScriptContext, input: PublicationMetadataInput): PublicationMetadataReview",
     example: layout(`    const source = { documentId: "practice-brief", revision: "2", digest: "sha256:fa2ee134ff539474ba407a18cd99666f07c54daa9eb7951056c61f2f52f189df",
       locator: { kind: "record" as const, key: "P1" } };
