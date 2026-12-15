@@ -1,3 +1,4 @@
+import { queryOptions } from "./options";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { z } from "zod";
@@ -59,6 +60,7 @@ export async function runRemote(command: string, p: Parsed, io: MutinyIo, print:
   if (member && !native && (!target || branch)) return failure("usage", "Use --member with one Main model.");
   if (command === "run" && Boolean(branch) === main) return failure("usage", "Choose one --branch ID or explicitly select --main.");
   if (!action && command !== "model" && !target) return failure("usage", "Give --model for this server.");
+  const query = command === "query" ? queryOptions(p.named) : undefined;
   const scope = native ? "native:member" : member || main ? "cli:member:" + target :
     branch ? "cli:branch:" + target : target ? "cli:read:" + target : "cli:read";
   const token = await credential(origin, action, scope, (url) => {
@@ -126,10 +128,7 @@ export async function runRemote(command: string, p: Parsed, io: MutinyIo, print:
       command === "query"
         ? await callCore(client, "bim_query_elements", {
             ...args,
-            kinds: p.named.get("kind")?.split(","),
-            ids: p.named.get("ids")?.split(","),
-            level: p.named.get("level"),
-            limit: p.named.has("limit") ? Number(p.named.get("limit")) : undefined,
+            ...query,
           })
         : await callCore(client, command === "check" ? "bim_validation_issues" : "bim_model_summary", args);
     print(body);

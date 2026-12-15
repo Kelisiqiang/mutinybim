@@ -1,8 +1,9 @@
+import { positiveInt, queryOptions, UsageError } from "./options";
 import { z } from "zod";
 import { createHash } from "node:crypto";
 import { installFirstPartyAddOns } from "@permitzip/bim-first-party";
 import { exportIfc } from "@permitzip/bim-ifc";
-import { buildSheetSceneFor, canonicalJson, elementValues, FederationError, payloadDigest, sceneToSvg, type ElementKind, type ModelState } from "@permitzip/bim-kernel";
+import { buildSheetSceneFor, canonicalJson, elementValues, FederationError, payloadDigest, sceneToSvg, type ModelState } from "@permitzip/bim-kernel";
 import { compareSharedSiteClashes, RULESETS, type Ruleset } from "@permitzip/bim-lint";
 import { renderScriptRequests } from "@permitzip/bim-mcp";
 import { runExample, runScriptThroughCoreTools, type CoreToolRun } from "@permitzip/bim-mcp/examples";
@@ -95,8 +96,6 @@ export const USAGE = `usage: mutiny <command> [options]   (add --json to any com
   title-block-review <original.pdf> --expect <review.json>
   examples                                      the example scripts \`new --example\` and \`run\` take`;
 
-/** The command was not understood: the usage follows. */
-class UsageError extends Error {}
 /** The command was understood and can't be done as asked: the message says why and what to do. */
 class Refusal extends Error {}
 
@@ -179,15 +178,6 @@ function exampleNames(): string {
   return KIT_EXAMPLES.map((e) => e.name).join(", ");
 }
 
-const list = (v: string | undefined) => (v ? v.split(",").map((s) => s.trim()).filter(Boolean) : undefined);
-
-function positiveInt(v: string | undefined, name: string, fallback: number): number {
-  if (v === undefined) return fallback;
-  const n = Number(v);
-  if (!Number.isInteger(n) || n < 1) throw new UsageError(`--${name} is a whole number of 1 or more, not ${v}.`);
-  return n;
-}
-
 export type Out = (json: unknown, text?: string) => void;
 
 // ---------------------------------------------------------------- commands
@@ -235,11 +225,9 @@ async function cmdInfo(io: MutinyIo, p: Parsed, out: Out): Promise<number> {
 }
 
 async function cmdQuery(io: MutinyIo, p: Parsed, out: Out): Promise<number> {
+  const options = queryOptions(p.named);
   const model = await readModel(io, p.positional[0]);
-  const kinds = list(p.named.get("kind")) as ElementKind[] | undefined;
-  const ids = list(p.named.get("ids"));
-  const level = p.named.get("level");
-  const result = queryElements(model, { ...(kinds ? { kinds } : {}), ...(ids ? { ids } : {}), ...(level ? { level } : {}), limit: positiveInt(p.named.get("limit"), "limit", 50) });
+  const result = queryElements(model, options);
   const rows = result.rows.map((r) => `  ${r.id}  ${r.kind}  ${r.area}  ${Object.entries(r.facts).map(([k, v]) => `${k}=${String(v)}`).join(" ")}`);
   out(result, [`${plural(result.total, "element")} match; showing ${result.rows.length}.`, ...rows].join("\n"));
   return 0;
