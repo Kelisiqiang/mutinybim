@@ -1036,19 +1036,23 @@ export class GeometryReader {
           stored.push(apply(frame, p));
         }
         if (stored.length < 2) return null;
-        const segments = curve.args[1]?.kind === "list" ? curve.args[1].items : null;
+        const segments = curve.args[1];
         const pts: ImportPoint[] = [];
-        if (!segments || segments.length === 0) {
+        if (!segments || segments.kind === "null") {
           for (const p of stored) appendPoint(pts, p);
         } else {
-          for (const seg of segments) {
-            if (seg.kind !== "typed" || seg.value.kind !== "list") continue;
-            const ids = seg.value.items.flatMap((i) => (i.kind === "number" && Number.isInteger(i.value) && i.value >= 1 && i.value <= stored.length ? [i.value - 1] : []));
-            if (seg.type === "IFCLINEINDEX") {
-              for (const idx of ids) appendPoint(pts, stored[idx]!);
-            } else if (seg.type === "IFCARCINDEX" && ids.length === 3) {
-              const arcPts = sampleArc3Points(stored[ids[0]!]!, stored[ids[1]!]!, stored[ids[2]!]!, 24);
+          if (segments.kind !== "list" || segments.items.length === 0) return null;
+          let previous: number | undefined;
+          for (const seg of segments.items) {
+            // An omitted index or disconnected run would add a chord or lose part of the bar.
+            const ids = indexedRun(seg, stored.length);
+            if (!ids || (previous !== undefined && ids[0] !== previous)) return null;
+            previous = ids.at(-1);
+            if (seg.kind === "typed" && seg.type === "IFCARCINDEX") {
+              const arcPts = sampleArc3Points(stored[ids[0]! - 1]!, stored[ids[1]! - 1]!, stored[ids[2]! - 1]!, 24);
               for (const p of arcPts) appendPoint(pts, p);
+            } else {
+              for (const id of ids) appendPoint(pts, stored[id - 1]!);
             }
           }
         }
@@ -1223,6 +1227,21 @@ function segmentsClose(curve: ReadEntity | null): boolean {
   return start?.kind === "number" && end?.kind === "number" && start.value === end.value;
 }
 
+/** One complete, 1-based segment. Never skip an unreadable index and join its neighbours. */
+function indexedRun(segment: StepToken, count: number): number[] | null {
+  if (segment.kind !== "typed" || segment.value.kind !== "list") return null;
+  const items = segment.value.items;
+  if (segment.type === "IFCLINEINDEX") {
+    if (items.length < 2) return null;
+  } else if (segment.type !== "IFCARCINDEX" || items.length !== 3) return null;
+  const run: number[] = [];
+  for (const item of items) {
+    if (item.kind !== "number" || !Number.isInteger(item.value) || item.value < 1 || item.value > count) return null;
+    run.push(item.value);
+  }
+  return run;
+}
+
 /**
  * The points (1-based) an IfcIndexedPolyCurve's straight segments run through, in order, the closing point left off.
  * Null when the segments don't run on from one another as one line through each point once, or name a point that
@@ -1231,13 +1250,9 @@ function segmentsClose(curve: ReadEntity | null): boolean {
 function indexedPath(segments: readonly StepToken[], count: number): number[] | null {
   const path: number[] = [];
   for (const segment of segments) {
-    if (segment.kind !== "typed" || segment.type !== "IFCLINEINDEX" || segment.value.kind !== "list") return null;
-    const run: number[] = [];
-    for (const item of segment.value.items) {
-      if (item.kind !== "number" || !Number.isInteger(item.value) || item.value < 1 || item.value > count) return null;
-      run.push(item.value);
-    }
-    if (run.length < 2) return null;
+    if (segment.kind !== "typed" || segment.type !== "IFCLINEINDEX") return null;
+    const run = indexedRun(segment, count);
+    if (!run) return null;
     if (path.length === 0) path.push(...run);
     else if (run[0] === path[path.length - 1]) path.push(...run.slice(1));
     else return null;

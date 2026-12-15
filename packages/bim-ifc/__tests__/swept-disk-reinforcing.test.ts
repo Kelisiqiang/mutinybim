@@ -505,7 +505,7 @@ it.each([true, false])("retains the end of a shorter single segment (SameSense %
   expect(wrapped.pointsMm.at(-1)).toEqual(points.at(-1));
 });
 
-function rangedBar(range: string, directrix = "#4", items = "#5", middle = "2.,0.,0.", stations = "#1,#2,#3") {
+function rangedBar(range: string, directrix = "#4", items = "#5", middle = "2.,0.,0.", stations = "#1,#2,#3", segments = "$") {
   const text = [
     "ISO-10303-21;",
     "HEADER;FILE_DESCRIPTION((''),'2;1');FILE_NAME('range.ifc','',(''),(''),'','','');FILE_SCHEMA(('IFC4X3_ADD2'));ENDSEC;",
@@ -520,7 +520,7 @@ function rangedBar(range: string, directrix = "#4", items = "#5", middle = "2.,0
     "#8=IFCTRIMMEDCURVE(#4,(IFCPARAMETERVALUE(0.25)),(IFCPARAMETERVALUE(1.5)),.T.,.PARAMETER.);",
     "#9=IFCSWEPTDISKSOLID(#13,0.008,$,$,$);",
     `#10=IFCCARTESIANPOINTLIST3D(((0.,0.,0.),(${middle}),(2.,1.,0.)));`,
-    "#11=IFCINDEXEDPOLYCURVE(#10,$,.F.);",
+    `#11=IFCINDEXEDPOLYCURVE(#10,${segments},.F.);`,
     "#12=IFCTRIMMEDCURVE(#4,(IFCPARAMETERVALUE(1.5)),(IFCPARAMETERVALUE(0.25)),.F.,.PARAMETER.);",
     "#13=IFCPOLYLINE((#1,#14,#3));",
     "#14=IFCCARTESIANPOINT((2.,0.,0.));",
@@ -579,4 +579,38 @@ it("keeps a consistently planar polyline and the valid disk in the same set", ()
   const shape = rangedBar("0.25,1.5", "#4", "#5,#9", "2.,0.", "#15,#2,#16");
   expect(shape.unread).toBeNull();
   expect(shape.sweptDisks.map((disk) => sweptDiskPathLengthMm(disk))).toEqual([2000, 3000]);
+});
+
+function indexedBar(segments: string, items = "#5") {
+  return rangedBar("$,$", "#11", items, "2.,0.,0.", "#1,#2,#3", segments);
+}
+
+it.each([
+  "(IFCLINEINDEX((1,404,3)))",
+  "(IFCLINEINDEX((1,2.5,3)))",
+  "(IFCLINEINDEX((1,2)),IFCARCINDEX((2,404,3)))",
+  "(IFCLINEINDEX((1,2)),IFCARCINDEX((2,3)))",
+  "(IFCLINEINDEX((1,2)),IFCLINEINDEX((2)))",
+  "(IFCLINEINDEX((1,2)),IFCLINEINDEX((3,1)))",
+  "(IFCLINEINDEX((1,2)),$)",
+  "IFCLINEINDEX((1,2))",
+  "()",
+])("withholds the whole set when an indexed sweep cannot be followed (%s)", (segments) => {
+  for (const items of ["#5,#9", "#9,#5"]) {
+    const shape = indexedBar(segments, items);
+    expect(shape.unread).toMatch(/directrix/);
+    expect(shape.sweptDisks).toHaveLength(0);
+  }
+});
+
+it("keeps implicit lines, connected runs, and a closed arc with its return line", () => {
+  for (const segments of ["$", "(IFCLINEINDEX((1,2)),IFCLINEINDEX((2,3)))"]) {
+    const shape = indexedBar(segments, "#5,#9");
+    expect(shape.unread).toBeNull();
+    expect(shape.sweptDisks.map((disk) => sweptDiskPathLengthMm(disk))).toEqual([3000, 3000]);
+  }
+  const ring = indexedBar("(IFCARCINDEX((1,2,3)),IFCLINEINDEX((3,1)))");
+  expect(ring.unread).toBeNull();
+  expect(ring.sweptDisks[0]!.closed).toBe(true);
+  expect(ring.sweptDisks[0]!.pointsMm).toHaveLength(25);
 });
