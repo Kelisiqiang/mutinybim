@@ -95,7 +95,7 @@ import { ScriptRunError, type ScriptContext } from "./context";
 import { existingLevel, levelOf } from "./levels";
 import { ScriptReadError, sliceHoldsAll } from "./slice";
 import { compareWallAlternatives, type WallAlternativesResult, type WallAlternativesSpec } from "./wall-alternatives";
-import { hasSliceFeature, onWorking, onWorkingIfAny, onWorkingWithTouched, sliceOf } from "./working";
+import { hasSliceFeature, onUneditedInput, onWorking, onWorkingIfAny, sliceOf } from "./working";
 
 export type { WallAlternativeBase, WallAlternativeCheck, WallAlternativeDraft, WallAlternativeEvidence, WallAlternativeRow, WallAlternativesResult, WallAlternativesSpec } from "./wall-alternatives";
 
@@ -801,16 +801,17 @@ function arrivalSlabValue<T extends string | null>(ctx: ScriptContext, slabId: T
 export const building = {
   /** Measure only explicitly selected saved native levels; no current script edits. */
   levelAreaCoverage(ctx: ScriptContext, input: SavedLevelCoverageSpec): SavedLevelCoverage {
-    const slice = sliceOf(ctx);
-    return onWorkingWithTouched(ctx, "building.levelAreaCoverage", (model, touched) => {
+    return onWorking(ctx, "building.levelAreaCoverage", (model) => {
+      const slice = onUneditedInput(ctx, "building.levelAreaCoverage", (saved, source) => saved === model ? source : undefined);
       const snapshot = { modelId: model.modelId, revision: model.revision };
-      if (!slice || touched.length || slice.modelId !== snapshot.modelId || slice.revision !== snapshot.revision) {
+      if (!slice || slice.modelId !== snapshot.modelId || slice.revision !== snapshot.revision) {
         return { state: "not_checked", reason: "Read a saved model without proposing edits in the same script.", ids: [], snapshot };
       }
       if (input.expected && (input.expected.modelId !== snapshot.modelId || input.expected.revision !== snapshot.revision)) {
         return { state: "not_checked", reason: "The model or saved revision changed. Select the level evidence again.", ids: [], snapshot };
       }
-      if (!slice.reads.levels) {
+      // Match ctx.model.levels() declarations even when IDs happen to cover this snapshot.
+      if (!sliceHoldsAll({ reads: slice.reads }, "level")) {
         return { state: "not_checked", reason: "The native levels are not in this read. Add reads.levels.", ids: [], snapshot };
       }
       return { ...nativeLevelCoverage((id) => ctx.model.find(id), ctx.model.levels().filter((el) => el.kind === "level"), input), snapshot };

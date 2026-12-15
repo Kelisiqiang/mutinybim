@@ -69,6 +69,31 @@ test("unread, ambiguous or stale native level evidence does not produce a zero o
   expect((await run(unsupported)).preview?.report).toMatchObject([{ value: { state: "not_checked", ids: [slab.id] } }]);
 }, 120_000);
 
+test("whole-model and level-kind reads cover levels, but selecting every ID does not declare that scope", async () => {
+  const saved = fixture();
+  for (const source of [
+    example.replace(/reads: \{ levels: true, ids: \[.*?\] \}/, "reads: { all: true }"),
+    example.replace("levels: true,", 'kinds: ["level"],'),
+  ]) {
+    expect(source).not.toBe(example);
+    expect((await run(saved, source)).preview?.report).toMatchObject([{ value: { state: "checked", netPlanProjection: area(78) } }]);
+  }
+  const byId = example.replace('levels: true, ids: [', 'ids: ["below", "ground", "mezz", "setback", ');
+  expect((await run(saved, byId)).preview?.report).toMatchObject([{ value: { state: "not_checked", reason: expect.stringMatching(/Add reads.levels/) } }]);
+}, 120_000);
+
+test("a unit change invalidates saved evidence while a no-op leaves it readable", async () => {
+  const saved: ModelState = { ...fixture(), settings: { ...DEFAULT_SETTINGS, unitSystem: "imperial" } };
+  const withUnits = (unit: string) => runScriptThroughCoreTools(saved,
+    example.replace("ctx.report(", `building.setUnitSystem(ctx, "${unit}"); ctx.report(`), { repoRoot, apply: false, acceptReports: true });
+  const same = await withUnits("imperial");
+  expect(same.preview?.report).toMatchObject([{ value: { state: "checked", netPlanProjection: area(78) } }]);
+  const changed = await withUnits("metric");
+  expect(changed.preview?.status).toBe("previewed");
+  expect(changed.preview?.report).toMatchObject([{ value: { state: "not_checked", reason: expect.stringMatching(/without proposing edits/) } }]);
+  expect(changed.model).toBe(saved);
+}, 120_000);
+
 test.each(["plan projection", "overlapping slabs"])("finds the saved level read for %s", (query) => {
   expect(searchReference(query, 3).map((hit) => hit.name)).toContain("building.levelAreaCoverage");
 });
