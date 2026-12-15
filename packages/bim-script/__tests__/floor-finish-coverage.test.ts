@@ -244,3 +244,19 @@ it("does not certify a finish staged by the checking script", async () => {
   const out = await runScript(script, { slice, values: {}, scriptHash: "sample" });
   expect(out.report?.[0]?.value).toMatchObject(unknown);
 });
+
+it.each([
+  { edge: "outline", panel: rect(0, 3999.99951), holes: [], missingM2: 1.47e-6 },
+  { edge: "hole", panel: outline, holes: [rect(1000, 2000.00049, 200, 2800)], missingM2: 1.274e-6 },
+])("preserves a sub-micrometre gap at the panel $edge during translation", async ({ panel, holes, missingM2 }) => {
+  const m = new Log(saved);
+  m.ok({ type: "set_element_placement", elementId: "panel",
+    placement: { kind: "area", levelId: "L1", vertical: "top", offsetMm: 0, outline: panel, holes } });
+  const gap = { status: "fail", uncoveredArea: { value: expect.closeTo(missingM2, 12) } };
+  for (const dx of [0, 100]) {
+    if (dx) m.ok({ type: "move_elements", ids: ["panel"], delta: { x: dx, y: 0 } });
+    const zone = { levelId: "L1", outline: points(rect(dx, 4000 + dx)) };
+    const exclusions = holes.length ? [points(rect(1000 + dx, 2000 + dx, 200, 2800))] : [];
+    expect(await check({ target: { zone }, finishIds: ["panel"], exclusions }, m.head)).toMatchObject(gap);
+  }
+});
