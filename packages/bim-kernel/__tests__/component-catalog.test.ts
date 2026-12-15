@@ -1,5 +1,6 @@
 /** @jest-environment node */
 // SPDX-License-Identifier: Apache-2.0
+import { convert } from "@permitzip/bim-units";
 import { componentCatalogDigest, reviewComponentRatings, type ComponentCatalog, type ComponentRatingQuery } from "../src/documents/component-catalog";
 
 const source = { id: "synthetic-tests", revision: "01", digest: "sha256:" + "a".repeat(64), sourceLine: "Example!6" };
@@ -48,13 +49,14 @@ test("normalizes typed bounds and exact conditions without treating nameplate in
 });
 
 test.each([
-  [8.2, 8200000],
-  [4.1943044, 4194304.4],
-  [4.1943049, 4194304.9],
-  [4.194304400000001, 4194304.400000001],
-  [4.194304399999999, 4194304.399999999],
-] as const)("matches %s MPa and %s Pa at the sample and inclusive extent boundaries", (mpa, pa) => {
-  const pressure = { value: mpa, unit: "MPa" } as const;
+  [8.2, "MPa", 8200000],
+  [4.1943044, "MPa", 4194304.4],
+  [4.1943049, "MPa", 4194304.9],
+  [4.194304400000001, "MPa", 4194304.400000001],
+  [4.194304399999999, "MPa", 4194304.399999999],
+  [convert(7200000, "Pa", "psi"), "psi", 7200000],
+] as const)("matches %s %s and %s Pa at the sample and inclusive extent boundaries", (value, unit, pa) => {
+  const pressure = { value, unit };
   const point = { value: pa, unit: "Pa" } as const;
   const sample = { ...heat, conditions: { ...conditions, pressure } };
   const review = (value: number) => ({ ...q, conditions: { ...conditions, pressure: { ...point, value } } });
@@ -66,6 +68,10 @@ test.each([
   expect(reviewComponentRatings(local, review(point.value + 1)).fields[0]?.status).toBe("conditions_differ");
 
   expect(equivalent.conditions.pressurePa).toBe(pa);
+  for (const step of [-1, 1]) {
+    const adjacent = { unit, value: value + step * value * Number.EPSILON };
+    expect(reviewComponentRatings(local, { ...q, conditions: { ...conditions, pressure: adjacent } }).fields[0]?.status).toBe("conditions_differ");
+  }
   const bounded = { ...sample, testedExtent: { pressure: { lower: point, upper: pressure } } };
   const withExtent = pin({ ...catalog, variants: [{ ...catalog.variants[0]!, ratings: [bounded] }] });
   expect(reviewComponentRatings(withExtent, review(point.value)).fields[0]?.status).toBe("comparable");

@@ -68,6 +68,10 @@ function inUnit(value: number, unit: UnitCode, kind: Kind, target: UnitCode): nu
     if (from.offset === to.offset && scale === 10 ** places) {
       const [coefficient, exponent] = value.toExponential().split("e");
       converted = Number(`${coefficient}e${Number(exponent) + places}`);
+    } else if (Math.abs(converted) >= 1e6) {
+      // For other scales, shorten only when the original measurement is recovered exactly.
+      const shorter = Number(converted.toPrecision(15));
+      if (convert(shorter, target, unit) === value) converted = shorter;
     }
   }
   if (!Number.isFinite(converted) || Math.abs(converted) > 1e12) throw new Error("A catalog quantity is outside the supported numeric range.");
