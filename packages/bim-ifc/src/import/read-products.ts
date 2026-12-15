@@ -105,27 +105,6 @@ export function lengthScale(file: StepFile): number {
   return 1000;
 }
 
-/**
- * Radians per one of the file's plane-angle unit (an arc's trim parameters are in it): an SI radian, or a unit
- * converted from one (Revit writes DEGREE as 0.0174… radians). Radians when the file assigns none.
- */
-export function planeAngleScale(file: StepFile): number {
-  const project = [...file.entities.values()].find((e) => e.type === "IFCPROJECT");
-  const assignment = project ? file.entities.get(refs(project.args[8])[0] ?? -1) : undefined;
-  for (const id of refs(assignment?.args[0])) {
-    const u = file.entities.get(id);
-    if (!u || enumOf(u.args[1]) !== "PLANEANGLEUNIT") continue;
-    if (u.type === "IFCSIUNIT") return 1;
-    if (u.type === "IFCCONVERSIONBASEDUNIT") {
-      const measure = file.entities.get(refs(u.args[3])[0] ?? -1);
-      const factor = measure ? value(measure.args[0]) : null;
-      if (typeof factor === "number" && factor > 0) return factor;
-      if ((str(u.args[2]) ?? "").toUpperCase().startsWith("DEG")) return Math.PI / 180;
-    }
-  }
-  return 1;
-}
-
 /** Millimetres per one of a length unit (SI, or one converted from SI: feet, inches). Null: not a length unit this reads. */
 function lengthUnitScale(file: StepFile, u: ReadEntity | undefined): number | null {
   if (!u) return null;
@@ -382,7 +361,7 @@ export function readIfcSource(text: string, opts: IfcReadOptions): ImportSource 
   const file = readStep(text);
   const legacyOpenings = file.schemas.some((name) => name.toUpperCase().startsWith("IFC2X3"));
   const scale = lengthScale(file);
-  const geo = new GeometryReader(file, scale, planeAngleScale(file));
+  const geo = new GeometryReader(file, scale, () => projectUnit("PLANEANGLEUNIT"));
   const host = hostFrame(opts.placement);
   const byType = new Map<string, ReadEntity[]>();
   for (const e of file.entities.values()) {
@@ -1184,6 +1163,14 @@ function materialName(file: StepFile, id: number, depth = 0): string | null {
   switch (m.type) {
     case "IFCMATERIAL":
       return str(m.args[0]);
+    case "IFCMATERIALPROFILESETUSAGE":
+      return materialName(file, refs(m.args[0])[0] ?? -1, depth + 1);
+    case "IFCMATERIALPROFILESET": {
+      const profiles = refs(m.args[2]);
+      return profiles.length === 1 ? materialName(file, profiles[0] ?? -1, depth + 1) : null;
+    }
+    case "IFCMATERIALPROFILE":
+      return materialName(file, refs(m.args[2])[0] ?? -1, depth + 1);
     case "IFCMATERIALLAYERSETUSAGE":
       return materialName(file, refs(m.args[0])[0] ?? -1, depth + 1);
     case "IFCMATERIALLAYERSET":

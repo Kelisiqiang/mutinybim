@@ -157,6 +157,25 @@ describe("a member whose section isn't a rectangle", () => {
     expect(linkedReasons(plan)).toEqual(["it isn't one straight piece with a constant section"]);
   });
 
+  it("checks a slim T's material through its IFC4 profile set usage", () => {
+    const slimT: readonly P2[] = [[-200, 0], [-200, -100], [-50, -100], [-50, -600], [50, -600], [50, -100], [200, -100], [200, 0]];
+    const f = start();
+    const beam = (name: string, y: number) => {
+      const id = f.product("Level 1", "IFCBEAM", name, [0, y, 3000], f.body([brep(f, tubeFaces(along([0, 6000], () => slimT)))], "Body", "Brep"), ".BEAM.");
+      const material = f.add("IFCMATERIAL", `'${name}',$,$`);
+      const profile = f.add("IFCMATERIALPROFILE", `$,$,#${material},#${f.polygon(slimT)},$,$`);
+      const set = f.add("IFCMATERIALPROFILESET", `$,$,(#${profile}),$`);
+      const usage = f.add("IFCMATERIALPROFILESETUSAGE", `#${set},$,$`);
+      f.add("IFCRELASSOCIATESMATERIAL", `${f.guid()},$,$,$,(#${id}),#${usage}`);
+    };
+    beam("Concrete", 0);
+    beam("Steel", 2000);
+    const plan = importIfc(f.text(), opts);
+    const beams = plan.records.filter((r): r is Beam => r.kind === "beam");
+    expect(beams.map((b) => b.start.y)).toEqual([2000]);
+    expect(linkedReasons(plan)).toEqual(["it isn't one straight piece with a constant section"]);
+  });
+
   it("a steel I beam written as a brep still converts as its box, its note naming it by its ObjectType", () => {
     const f = start();
     const shape = f.body([brep(f, tubeFaces(along([0, 6000], () => I_SECTION)))], "Body", "Brep");
@@ -205,6 +224,38 @@ describe("the tolerant fit of a tessellated member refuses one that isn't straig
     const plan = importIfc(f.text(), opts);
     expect(plan.records.filter((r) => r.kind === "beam")).toEqual([]);
     expect(linkedReasons(plan)).toEqual([expect.stringMatching(/^its shape is a mesh/)]);
+  });
+
+  it("bounds the end search for densely sampled beams before comparing every face pair", () => {
+    const f = start();
+    const beam = (name: string, y: number, count: number) => {
+      // Three sides change slope at each station, by less than the 1 mm section tolerance.
+      const xs = Array.from({ length: count + 1 }, (_, i) => i * 8);
+      const faces = tubeFaces(along(xs, (x) => (x % 16 ? rect(300.4, 600.4) : rect(300, 600))));
+      f.product("Level 1", "IFCBEAM", name, [0, y, 3000], tessellated(f, faces), ".BEAM.");
+    };
+    beam("Dense", 0, 1100); // 3,303 faces after merging, over five million pairs
+    beam("Control", 2000, 200);
+    const plan = importIfc(f.text(), opts);
+    const beams = plan.records.filter((r): r is Beam => r.kind === "beam");
+    expect(beams.map((b) => b.start.y)).toEqual([2000]);
+    expect(linkedReasons(plan)).toEqual(["its shape is a mesh"]);
+  });
+
+  it("keeps a beam with a short reduction to half depth linked even when volume changes by under 5%", () => {
+    const f = start();
+    const stations = [0, 2700, 2900, 3100, 3300, 6000];
+    const beam = (name: string, y: number, depth: (x: number) => number) => {
+      const faces = tubeFaces(along(stations, (x) => rect(300, depth(x))));
+      f.product("Level 1", "IFCBEAM", name, [0, y, 3000], tessellated(f, faces), ".BEAM.");
+    };
+    beam("Notched", 0, (x) => (x === 2900 || x === 3100 ? 300 : 600));
+    beam("Straight", 2000, () => 600);
+    const plan = importIfc(f.text(), opts);
+    const beams = plan.records.filter((r): r is Beam => r.kind === "beam");
+    expect(beams.map((b) => [b.start.y, b.widthMm, b.depthMm])).toEqual([[2000, 300, 600]]);
+    expect(linkedReasons(plan)).toEqual(["its shape is a mesh"]);
+    expect(boxNotes(plan)).toEqual([]);
   });
 
   it("a haunched beam (deeper at both ends) stays linked", () => {

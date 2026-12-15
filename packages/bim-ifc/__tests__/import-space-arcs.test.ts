@@ -25,7 +25,7 @@ const A2 = 180 - A1;
 const THETA = ((A2 - A1) * Math.PI) / 180;
 const EXACT_SQM = (6000 * 4000 + ((R * R) / 2) * (THETA - Math.sin(THETA))) / 1e6;
 
-type Variant = "degrees" | "radians" | "points" | "reversed" | "turned";
+type Variant = "degrees" | "radians" | "milliradians" | "points" | "reversed" | "turned";
 
 /** The file's plane-angle unit: degrees as Revit writes it, or none (radians). */
 function start(degrees: boolean): IfcText {
@@ -40,10 +40,9 @@ function start(degrees: boolean): IfcText {
 }
 const degreeUnit = new WeakMap<IfcText, number>();
 
-function text(f: IfcText): string {
-  const deg = degreeUnit.get(f);
+function text(f: IfcText, angleUnit = degreeUnit.get(f)): string {
   const t = f.text();
-  return deg ? t.replace(/IFCUNITASSIGNMENT\(\(#(\d+)\)\)/, `IFCUNITASSIGNMENT((#$1,#${deg}))`) : t;
+  return angleUnit ? t.replace(/IFCUNITASSIGNMENT\(\(#(\d+)\)\)/, `IFCUNITASSIGNMENT((#$1,#${angleUnit}))`) : t;
 }
 
 function line(f: IfcText, points: readonly (readonly [number, number])[]): number {
@@ -52,8 +51,11 @@ function line(f: IfcText, points: readonly (readonly [number, number])[]): numbe
 
 /** The bowed room's outline as a composite curve, written each of the ways a file may write the arc. */
 function bowedProfile(f: IfcText, variant: Variant): number {
-  const deg = (a: number) => (variant === "radians" ? (a * Math.PI) / 180 : a);
-  const param = (a: number) => `(IFCPARAMETERVALUE(${deg(a)}))`;
+  const inFileUnits = (a: number) => {
+    const rad = (a * Math.PI) / 180;
+    return variant === "milliradians" ? rad * 1000 : variant === "radians" ? rad : a;
+  };
+  const param = (a: number) => `(IFCPARAMETERVALUE(${inFileUnits(a)}))`;
   // "turned": the circle's own x axis points along +y, so its parameters start 90 degrees round.
   const circle = f.add("IFCCIRCLE", `#${f.axis2([...CENTRE], variant === "turned" ? [0, 1] : undefined)},${R}.`);
   const segs: number[] = [];
@@ -100,10 +102,11 @@ function largestStray(outline: readonly { x: number; y: number }[]): number {
 }
 
 describe("a space whose outline has arcs in it", () => {
-  it.each(["degrees", "radians", "points", "reversed", "turned"] as const)("converts with the arc as straight segments within 1 mm of it (arc written by %s)", (variant) => {
-    const f = start(variant !== "radians");
+  it.each(["degrees", "radians", "milliradians", "points", "reversed", "turned"] as const)("converts with the arc as straight segments within 1 mm of it (arc written by %s)", (variant) => {
+    const f = start(variant !== "radians" && variant !== "milliradians");
+    const unit = variant === "milliradians" ? f.add("IFCSIUNIT", "*,.PLANEANGLEUNIT.,.MILLI.,.RADIAN.") : undefined;
     f.product("Level 1", "IFCSPACE", "2AC1", [0, 0, 0], f.body([f.extrude(bowedProfile(f, variant), 3000)]), ".ELEMENT.,.INTERNAL.,$");
-    const plan = importIfc(text(f), opts);
+    const plan = importIfc(text(f, unit), opts);
     expect(linkedReasons(plan)).toEqual([]);
     const [room] = rooms(plan);
     expect(room).toBeDefined();
@@ -120,6 +123,16 @@ describe("a space whose outline has arcs in it", () => {
     expect(largestStray(outline)).toBeLessThanOrEqual(1.05);
     expect(room?.areaSqM).toBeGreaterThanOrEqual(Math.floor(EXACT_SQM * 100) / 100 - 0.01);
     expect(room?.areaSqM).toBeLessThanOrEqual(Math.ceil(EXACT_SQM * 100) / 100);
+  });
+
+  it("keeps parameter trims linked when the assigned angle unit cannot be resolved", () => {
+    const f = start(false);
+    const dim = f.add("IFCDIMENSIONALEXPONENTS", "0,0,0,0,0,0,0");
+    const unit = f.add("IFCCONTEXTDEPENDENTUNIT", `#${dim},.PLANEANGLEUNIT.,'local angle'`);
+    f.product("Level 1", "IFCSPACE", "Unresolved", [0, 0, 0], f.body([f.extrude(bowedProfile(f, "radians"), 3000)]), ".ELEMENT.,.INTERNAL.,$");
+    const plan = importIfc(text(f, unit), opts);
+    expect(rooms(plan)).toEqual([]);
+    expect(linkedReasons(plan)).toEqual(["its outline is a curved outline"]);
   });
 
   it("an outline whose segments don't meet stays linked", () => {

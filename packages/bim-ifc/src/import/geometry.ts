@@ -167,8 +167,7 @@ export class GeometryReader {
   constructor(
     private readonly file: StepFile,
     private readonly scale: number,
-    /** Radians per one of the file's plane-angle unit (an arc's trim parameters are in it). */
-    private readonly angleScale: number = 1,
+    private readonly angleScale: () => number | null = () => 1,
   ) {}
 
   entity(t: StepToken | undefined): ReadEntity | null {
@@ -1097,7 +1096,9 @@ export class GeometryReader {
       const param = items.find((i) => i.kind === "typed" && i.type === "IFCPARAMETERVALUE");
       const point = items.map((i) => this.point(i)).find((p): p is ImportPoint => p !== null);
       const byPoint = point ? Math.atan2(point.y - frame.o.y, point.x - frame.o.x) : null;
-      const byParam = param ? base + turn * (this.num(param) ?? 0) * this.angleScale : null;
+      const raw = this.num(param);
+      const scale = raw === null ? null : this.angleScale();
+      const byParam = raw !== null && scale !== null ? base + turn * raw * scale : null;
       return master === "CARTESIAN" ? (byPoint ?? byParam) : (byParam ?? byPoint);
     };
     const a1 = angle(e.args[1]);
@@ -1232,6 +1233,8 @@ function upAlongLongestEdge(faces: readonly MeshFace[]): { into: (set: readonly 
  * rather than its length. Else, in words, why not.
  */
 function upAlongEnds(faces: readonly MeshFace[]): ReturnType<typeof upAlongLongestEdge> {
+  // Bound the end search before enumerating all pairs, even when no two planes match.
+  if ((faces.length * (faces.length - 1)) / 2 > TESSELLATED_PRISM_MAX_CHECKS) return "too many faces";
   const planes = faces.map((f) => {
     const loop = f.loops[0] ?? [];
     const v = loop.reduce((n, p, i) => {
@@ -1298,7 +1301,7 @@ function meshPrismAlongOf(faces: readonly MeshFace[]): ImportExtrusion | string 
 const TESSELLATED_PRISM_MM = 1;
 /** ...and its volume is that outline's area times its length to this share. */
 const TESSELLATED_VOLUME_SHARE = 0.05;
-/** A cap prism checks at most this many corner-to-side distances (corners times the outline's sides). */
+/** Work limit for each of the end-pair search and the cap boundary checks. */
 const TESSELLATED_PRISM_MAX_CHECKS = 5_000_000;
 
 /**
@@ -1322,14 +1325,34 @@ function capPrismOf(merged: readonly MeshFace[], raw: readonly MeshFace[]): Impo
   const loops = (bottoms[0] as MeshFace).loops;
   const sides = loops.reduce((n, loop) => n + loop.length, 0);
   if (all.length * sides > TESSELLATED_PRISM_MAX_CHECKS) return "too many faces";
-  const near = (p: ImportPoint, set: readonly (readonly ImportPoint[])[]): boolean => set.some((loop) => loop.some((s, i) => {
-    const e = loop[(i + 1) % loop.length] as ImportPoint;
+  let remaining = TESSELLATED_PRISM_MAX_CHECKS;
+  const nearSide = (p: ImportPoint, s: ImportPoint, e: ImportPoint): boolean => {
+    if (--remaining < 0) return false;
     const l2 = (e.x - s.x) ** 2 + (e.y - s.y) ** 2;
     const t = l2 > 0 ? Math.max(0, Math.min(1, ((p.x - s.x) * (e.x - s.x) + (p.y - s.y) * (e.y - s.y)) / l2)) : 0;
     return Math.hypot(s.x + t * (e.x - s.x) - p.x, s.y + t * (e.y - s.y) - p.y) <= TESSELLATED_PRISM_MM;
+  };
+  const near = (p: ImportPoint, set: readonly (readonly ImportPoint[])[], q?: ImportPoint): boolean => set.some((loop) => loop.some((s, i) => {
+    const e = loop[(i + 1) % loop.length] as ImportPoint;
+    return nearSide(p, s, e) && (!q || nearSide(q, s, e));
   }));
   if (!all.every((p) => near(p, loops))) return "corners off its section's outline (it bends, tapers or has something cut from it)";
   if (!loops.flat().every((p) => near(p, (tops[0] as MeshFace).loops))) return "a top narrower than its bottom";
+  // A notch can have every vertex on the perimeter and still cut through the section.
+  // If both endpoints are close to the same segment, the entire edge is close by convexity.
+  // Split edges crossing several segments (e.g. a fillet sampled differently at each end).
+  const follows = (p: ImportPoint, q: ImportPoint, depth: number): boolean => {
+    if (near(p, loops, q)) return true;
+    if (remaining <= 0 || depth === 0) return false;
+    const mid = mul(add(p, q), 0.5);
+    return near(mid, loops) && follows(p, mid, depth - 1) && follows(mid, q, depth - 1);
+  };
+  for (const face of raw) {
+    if (at(face, zMin) || at(face, zMax)) continue;
+    for (const loop of face.loops) {
+      if (!loop.every((p, i) => follows(p, loop[(i + 1) % loop.length] as ImportPoint, 12))) return "a side edge cuts across its section";
+    }
+  }
   // Volume by the divergence theorem, each loop fanned from its first corner: the faces must turn one way round.
   let volume = 0;
   for (const face of raw) {
