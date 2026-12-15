@@ -462,7 +462,8 @@ describe("Phase 4: RC commands, 6 lint rules, greenline edits, fuzzing & BBS", (
   });
 
   it("checks actual mandrel radii after trimming a short leg, including overrides", () => {
-    const clean = buildCleanHeadwallModel();
+    const base = buildCleanHeadwallModel();
+    const clean = { ...base, settings: { ...base.settings, unitSystem: "metric" as const } };
     const findings = (patch: object) => {
       const m = applyOk(clean, { type: RC_COMMAND.updateRebarSet, id: "bm01", ...patch });
       return runPackLint(m, PACK_SET).filter((f) => f.rule === RC_LINT.minBendRadius && f.elementIds.includes("bm01"));
@@ -691,7 +692,13 @@ describe("Reinforcement edit and geometry invariants", () => {
       frame: { originMm: pt(200, 200, 450), uAxis: pt(0, 0, 1), vAxis: pt(1), distributionAxis: pt(0, 1) },
     });
     for (const model of [splice, starter]) {
-      const findings = lapFindings(model);
+      const findings = lapFindings({ ...model, settings: { ...model.settings, unitSystem: "metric" } });
+      const imperial = lapFindings({ ...model, settings: { ...model.settings, unitSystem: "imperial" } });
+      expect(imperial).toHaveLength(pass ? 0 : 1);
+      if (!pass) {
+        expect(imperial[0]!.message).not.toContain(" mm");
+        expect(imperial[0]!.message).toContain('"');
+      }
       expect(findings).toHaveLength(pass ? 0 : 1);
       if (!pass) expect(findings[0]!.message).toContain(`${providedLapMm} mm`);
     }
@@ -704,7 +711,7 @@ describe("Reinforcement edit and geometry invariants", () => {
         ...(shapedReceiver ? shape : {}),
       });
       const model = applyOk(receiver, { ...bar, lapWithMark: "B2", ...(shapedReceiver ? {} : shape) });
-      return runPackLint(model, PACK_SET).filter((f) => f.rule === RC_LINT.lapLength);
+      return runPackLint({ ...model, settings: { ...model.settings, unitSystem: "metric" } }, PACK_SET).filter((f) => f.rule === RC_LINT.lapLength);
     };
     // A redundant station cannot divide a continuous 1 m straight into two 500 mm laps.
     expect(lap({ shapeCode: "99", dims: { pointsMm: [pt(0), pt(500), pt(1000)] } })).toEqual([]);
