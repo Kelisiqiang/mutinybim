@@ -204,7 +204,7 @@ Compare exactly matching variant and measured conditions. Preserve the measured 
 reviewComponentRatings(catalog: PinnedComponentCatalog, request: ComponentRatingQuery): ComponentRatingReview
 ```
 
-Topics: catalog, component, performance, range, conditions, design, nameplate
+Topics: catalog evidence, component ratings, performance, range, operating conditions, design comparison, nameplate lookup, manufacturer ratings, sample pressure
 
 <details><summary>Example script</summary>
 

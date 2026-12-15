@@ -150,7 +150,7 @@ const KIT_ENTRIES_ALL: readonly KitEntry[] = [
     name: "documents.reviewComponentRatings",
     summary: "Compare exactly matching variant and measured conditions. Preserve the measured bounds with uncertainty, exact installation and tested extent. A missing sample stays unresolved, even inside that extent. No model edits or suitability conclusion.",
     signature: "reviewComponentRatings(catalog: PinnedComponentCatalog, request: ComponentRatingQuery): ComponentRatingReview",
-    topics: ["catalog", "component", "performance", "range", "conditions", "design", "nameplate"],
+    topics: ["catalog evidence", "component ratings", "performance", "range", "operating conditions", "design comparison", "nameplate lookup", "manufacturer ratings", "sample pressure"],
     example: KIT_EXAMPLE_SOURCES["component-ratings"] ?? "",
   },
   {

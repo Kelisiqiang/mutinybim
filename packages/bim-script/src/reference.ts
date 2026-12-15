@@ -1832,12 +1832,34 @@ export interface ComponentCatalog {
 export interface PinnedComponentCatalog { readonly catalog: ComponentCatalog; readonly digest: string }
 export interface ComponentRatingQuery { readonly variantId: string; readonly metrics: readonly ComponentMetric[];
   readonly purpose: "design_comparison" | "nameplate_lookup"; readonly conditions: ComponentConditions }
+/** Normalized coordinates in a rating receipt. Catalog inputs keep their supplied units. */
+export interface ComponentSample {
+  readonly mode: ComponentConditions["mode"]; readonly installation: ComponentInstallation | null;
+  readonly ambientK: number | null; readonly inletK: number | null; readonly pressurePa: number | null;
+}
+export interface ComponentExtentBounds { readonly lower: number; readonly upper: number }
+export interface ComponentTestedExtent {
+  readonly ambientK: ComponentExtentBounds | null; readonly inletK: ComponentExtentBounds | null;
+  readonly pressurePa: ComponentExtentBounds | null;
+}
+export type ComponentResultUnit = "kW" | "m3/s" | "L/s" | "Pa" | "mm" | "kg";
+export interface ComponentResultRange extends ComponentRange { readonly unit: ComponentResultUnit }
+export interface ComponentResultEvidence {
+  readonly id: string; readonly source: ComponentRating["source"]; readonly range: ComponentResultRange;
+  readonly uncertainty: { readonly value: number; readonly unit: ComponentResultUnit } | null;
+  readonly extent: ComponentTestedExtent | null;
+}
 export interface ComponentRatingReview {
   readonly format: "mutiny-component-rating-review/v1"; readonly receiptId: string;
-  readonly fields: readonly { readonly metric: ComponentMetric; readonly status: string; readonly range: ComponentRange | null; readonly otherConditions: number;
-    readonly evidence: readonly { readonly id: string; readonly basis: ComponentRating["basis"]; readonly range: ComponentRange;
-      readonly source: ComponentRating["source"]; readonly uncertainty: CatalogMeasure | null }[];
-    readonly coverage: readonly { readonly id: string; readonly match: "inside" | "outside"; readonly source: ComponentRating["source"] }[] }[];
+  readonly catalog: { readonly id: string; readonly revision: string; readonly digest: string };
+  readonly variant: Omit<ComponentCatalog["variants"][number], "ratings">;
+  readonly purpose: ComponentRatingQuery["purpose"]; readonly conditions: ComponentSample;
+  readonly limits: readonly string[];
+  readonly fields: readonly { readonly metric: ComponentMetric; readonly status: string;
+    readonly range: ComponentResultRange | null; readonly otherConditions: number;
+    readonly evidence: readonly (ComponentResultEvidence & { readonly basis: ComponentRating["basis"] })[];
+    readonly coverage: readonly (ComponentResultEvidence & { readonly match: "inside" | "outside"; readonly sample: ComponentSample })[];
+  }[];
 }
 export interface PlanPoint { readonly x: Measure; readonly y: Measure }
 export interface HandoffSnapshot { readonly modelId: string; readonly revision: number }
