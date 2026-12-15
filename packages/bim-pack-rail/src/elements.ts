@@ -1,3 +1,4 @@
+import { z } from "zod";
 import {
   asElementId,
   evaluateHorizontal2d,
@@ -586,6 +587,22 @@ function boundsCenterAndSize(product: ImportProduct) {
   return null;
 }
 
+// Quantities are authored along the alignment. An axis-aligned box cannot
+// recover station lengths, type or gauge. Keep incomplete sources linked.
+const trackProperties = z.object({
+  [RAIL_PARAM.startDistanceMm]: z.number().finite(),
+  [RAIL_PARAM.endDistanceMm]: z.number().finite(),
+  [RAIL_PARAM.trackLengthM]: z.number().finite().positive(),
+  [RAIL_PARAM.gaugeMm]: z.number().finite().positive(),
+  [RAIL_PARAM.trackForm]: z.enum(["ballasted", "slab", "embedded"]),
+  [RAIL_PARAM.railProfile]: z.enum(["UIC60", "54E1", "115RE", "136RE", "BS113A", "60E2"]),
+  [RAIL_PARAM.designSpeedKmh]: z.number().finite().positive(),
+  [RAIL_PARAM.railSteelKg]: z.number().finite().nonnegative(),
+  [RAIL_PARAM.sleeperSpacingMm]: z.number().finite().positive(),
+  [RAIL_PARAM.sleeperCount]: z.number().int().nonnegative(),
+  [RAIL_PARAM.ballastVolumeM3]: z.number().finite().nonnegative(),
+});
+
 function makeTrackImportRule(classId: string, label: string): ImportRuleDef {
   return {
     id: classId,
@@ -597,7 +614,13 @@ function makeTrackImportRule(classId: string, label: string): ImportRuleDef {
       if (!box && !mesh) return { ok: false, reason: "it has no readable track geometry or placement" };
       const level = ctx.level(product);
       if (!level) return { ok: false, reason: "it isn't on a storey this model has a level for" };
-      const lenM = box ? Math.round((Math.max(box.w, box.d) / 1000) * 100) / 100 : 0;
+      const properties = trackProperties.safeParse(product.properties.MutinyBIM_Parameters);
+      if (!properties.success || !mesh) return { ok: false, reason: "track geometry or schedule properties are incomplete" };
+      const values = properties.data;
+      const span = values[RAIL_PARAM.endDistanceMm] - values[RAIL_PARAM.startDistanceMm];
+      if (span <= 0 || Math.abs(span - values[RAIL_PARAM.trackLengthM] * 1000) > 5.001) {
+        return { ok: false, reason: "track length disagrees with station limits" };
+      }
       const rec: RailTrackCorridorRecord = {
         id: asElementId(ctx.idFor(product.sourceId)),
         kind: RAIL_KIND.trackCorridor,
@@ -605,23 +628,21 @@ function makeTrackImportRule(classId: string, label: string): ImportRuleDef {
         authoredRev: {},
         levelId: level.id,
         classId,
-        values: {
-          [RAIL_PARAM.trackLengthM]: lenM,
-          [RAIL_PARAM.gaugeMm]: 1435,
-        },
+        values,
         railTrack: {
           name: product.name ?? product.entity,
-          startDistanceMm: 0,
-          endDistanceMm: lenM * 1000,
-          gaugeMm: 1435,
-          railProfile: "UIC60",
-          trackForm: "ballasted",
-          designSpeedKmh: 160,
-          trackLengthM: lenM,
-          railSteelKg: Math.round(lenM * 2 * RAIL_MASS_KG_PER_M.UIC60 * 10) / 10,
-          sleeperCount: Math.round(lenM / 0.6),
-          ballastVolumeM3: 0,
-          ...(mesh ? { mesh } : {}),
+          startDistanceMm: values[RAIL_PARAM.startDistanceMm],
+          endDistanceMm: values[RAIL_PARAM.endDistanceMm],
+          gaugeMm: values[RAIL_PARAM.gaugeMm],
+          railProfile: values[RAIL_PARAM.railProfile],
+          trackForm: values[RAIL_PARAM.trackForm],
+          designSpeedKmh: values[RAIL_PARAM.designSpeedKmh],
+          trackLengthM: values[RAIL_PARAM.trackLengthM],
+          railSteelKg: values[RAIL_PARAM.railSteelKg],
+          sleeperSpacingMm: values[RAIL_PARAM.sleeperSpacingMm],
+          sleeperCount: values[RAIL_PARAM.sleeperCount],
+          ballastVolumeM3: values[RAIL_PARAM.ballastVolumeM3],
+          mesh,
         },
       };
       return { ok: true, records: [rec as unknown as BimElement] };

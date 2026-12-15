@@ -87,6 +87,17 @@ function extractObstacleBox(el: BimElement): ObstacleBox | null {
     }
   }
 
+  const signal = decodeRailSignalingAsset(el)?.railSignal;
+  if (signal && (signal.category === "signal" || signal.category === "lineside_cabinet" || signal.category === "telecom_mast")) {
+    // Balises, axle counters and train protection equipment are deliberately track-mounted.
+    const hw = Math.max(50, signal.widthMm / 2);
+    const hd = Math.max(50, signal.depthMm / 2);
+    return {
+      id: el.id, label: signal.mark,
+      minX: signal.xMm - hw, maxX: signal.xMm + hw, minY: signal.yMm - hd, maxY: signal.yMm + hd,
+      minZ: signal.zMm, maxZ: signal.zMm + Math.max(100, signal.heightMm),
+    };
+  }
   const ole = decodeRailOleStructure(el);
   if (ole) {
     const o = ole.railOle;

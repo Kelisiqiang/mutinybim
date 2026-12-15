@@ -194,6 +194,12 @@ function appendMesh(
   for (let i = 0; i < indices.length; i++) accIdx.push(indices[i]! + base);
 }
 
+function freshId(working: Readonly<Record<string, BimElement>>, raw: string) {
+  const id = asElementId(raw);
+  if (working[id]) refuse("invalid_value", "Element id " + raw + " is already in use.", [id]);
+  return id;
+}
+
 function execCreateTrackCorridor(model: ModelState, command: PackCommand): ExecuteResult {
   const parsed = createTrackCorridorSchema.safeParse(command);
   if (!parsed.success) refuse("invalid_value", `Invalid ${RAIL_COMMAND.createTrackCorridor}: ${parsed.error.issues[0]?.message ?? "invalid fields"}`);
@@ -202,6 +208,7 @@ function execCreateTrackCorridor(model: ModelState, command: PackCommand): Execu
 
   const reader = new TrackedReader(model);
   const working = draftElements(model.elements);
+  const id = freshId(working, d.id);
   requireLevel(working, d.levelId);
   const alignment = requireAlignment(working, d.alignmentId);
 
@@ -259,16 +266,19 @@ function execCreateTrackCorridor(model: ModelState, command: PackCommand): Execu
     if (railMesh) appendMesh(accPos, accIdx, railMesh.positionsMm, railMesh.indices);
   }
 
-  const id = asElementId(d.id);
   const rec: RailTrackCorridorRecord = {
     id,
     kind: RAIL_KIND.trackCorridor,
-    version: (working[id]?.version ?? 0) + 1,
+    version: 1,
     authoredRev: {},
     levelId: d.levelId,
     classId: RAIL_CLASS.trackCorridor,
     values: {
       [RAIL_PARAM.gaugeMm]: d.gaugeMm,
+      [RAIL_PARAM.trackForm]: d.trackForm,
+      [RAIL_PARAM.startDistanceMm]: d.startDistanceMm,
+      [RAIL_PARAM.endDistanceMm]: d.endDistanceMm,
+      [RAIL_PARAM.sleeperSpacingMm]: d.sleeperSpacingMm,
       [RAIL_PARAM.designSpeedKmh]: d.designSpeedKmh,
       [RAIL_PARAM.railProfile]: d.railProfile,
       [RAIL_PARAM.trackLengthM]: trackLengthM,
@@ -313,15 +323,15 @@ function execPlaceTurnout(model: ModelState, command: PackCommand): ExecuteResul
   const d = parsed.data;
   const reader = new TrackedReader(model);
   const working = draftElements(model.elements);
+  const id = freshId(working, d.id);
   requireLevel(working, d.levelId);
   const alignment = requireAlignment(working, d.alignmentId);
   const frame = evaluateAlignmentFrame(alignment, d.distanceAlongMm);
 
-  const id = asElementId(d.id);
   const rec: RailTurnoutRecord = {
     id,
     kind: RAIL_KIND.turnout,
-    version: (working[id]?.version ?? 0) + 1,
+    version: 1,
     authoredRev: {},
     levelId: d.levelId,
     classId: RAIL_CLASS.turnout,
@@ -359,6 +369,7 @@ function execPlaceOleStructure(model: ModelState, command: PackCommand): Execute
   const d = parsed.data;
   const reader = new TrackedReader(model);
   const working = draftElements(model.elements);
+  const id = freshId(working, d.id);
   requireLevel(working, d.levelId);
   const alignment = requireAlignment(working, d.alignmentId);
   const frame = evaluateAlignmentFrame(alignment, d.distanceAlongMm, {
@@ -366,11 +377,10 @@ function execPlaceOleStructure(model: ModelState, command: PackCommand): Execute
     verticalOffsetMm: d.offsetVerticalMm,
   });
 
-  const id = asElementId(d.id);
   const rec: RailOleStructureRecord = {
     id,
     kind: RAIL_KIND.oleStructure,
-    version: (working[id]?.version ?? 0) + 1,
+    version: 1,
     authoredRev: {},
     levelId: d.levelId,
     classId: RAIL_CLASS.oleStructure,
@@ -412,6 +422,7 @@ function execCreateOleWireSpan(model: ModelState, command: PackCommand): Execute
 
   const reader = new TrackedReader(model);
   const working = draftElements(model.elements);
+  const id = freshId(working, d.id);
   requireLevel(working, d.levelId);
   const alignment = requireAlignment(working, d.alignmentId);
 
@@ -464,11 +475,10 @@ function execCreateOleWireSpan(model: ModelState, command: PackCommand): Execute
   ];
   const wireLengthM = oleWireLengthM(paths.slice(0, 2));
 
-  const id = asElementId(d.id);
   const rec: RailOleWireRecord = {
     id,
     kind: RAIL_KIND.oleWire,
-    version: (working[id]?.version ?? 0) + 1,
+    version: 1,
     authoredRev: {},
     levelId: d.levelId,
     classId: RAIL_CLASS.oleContactWire,
@@ -510,6 +520,7 @@ function execPlaceSignalingAsset(model: ModelState, command: PackCommand): Execu
   const d = parsed.data;
   const reader = new TrackedReader(model);
   const working = draftElements(model.elements);
+  const id = freshId(working, d.id);
   requireLevel(working, d.levelId);
   const alignment = requireAlignment(working, d.alignmentId);
   const frame = evaluateAlignmentFrame(alignment, d.distanceAlongMm, {
@@ -524,11 +535,10 @@ function execPlaceSignalingAsset(model: ModelState, command: PackCommand): Execu
         ? RAIL_CLASS.commsAppliance
         : RAIL_CLASS.sensor;
 
-  const id = asElementId(d.id);
   const rec: RailSignalingAssetRecord = {
     id,
     kind: RAIL_KIND.signalingAsset,
-    version: (working[id]?.version ?? 0) + 1,
+    version: 1,
     authoredRev: {},
     levelId: d.levelId,
     classId,
@@ -569,6 +579,7 @@ function execCreateClearanceEnvelope(model: ModelState, command: PackCommand): E
 
   const reader = new TrackedReader(model);
   const working = draftElements(model.elements);
+  const id = freshId(working, d.id);
   requireLevel(working, d.levelId);
   const alignment = requireAlignment(working, d.alignmentId);
 
@@ -594,11 +605,10 @@ function execCreateClearanceEnvelope(model: ModelState, command: PackCommand): E
   }
   const swept = sweepSectionAlongAlignment(alignment, stations, { stepMm: d.stepMm, cantMode: "follow" });
 
-  const id = asElementId(d.id);
   const rec: RailClearanceEnvelopeRecord = {
     id,
     kind: RAIL_KIND.clearanceEnvelope,
-    version: (working[id]?.version ?? 0) + 1,
+    version: 1,
     authoredRev: {},
     levelId: d.levelId,
     classId: RAIL_CLASS.clearanceEnvelope,

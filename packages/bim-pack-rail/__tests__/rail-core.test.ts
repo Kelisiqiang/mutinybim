@@ -1,10 +1,11 @@
 import { asElementId, asRevision, DEFAULT_SETTINGS, executeCommand, type Command, type Level, type ModelState } from "@permitzip/bim-kernel";
-import { exportIfc, importIfc, readStep } from "@permitzip/bim-ifc";
+import { exportIfc, importIfc, readIfcSource, readStep } from "@permitzip/bim-ifc";
 import { PackSet, runPackLint, withPackSet } from "@permitzip/bim-pack";
 import { BRIDGE_COMMAND, BRIDGE_PACK } from "@permitzip/bim-pack-bridge";
 import {
   buildRailOleSchedule,
   buildRailSummary,
+  decodeRailTrackCorridor,
   buildRailTrackSchedule,
   RAIL_COMMAND,
   RAIL_LINT,
@@ -307,6 +308,77 @@ describe("@permitzip/bim-pack-rail standalone pack", () => {
       expect(rules.has(RAIL_LINT.cantDeficiency)).toBe(true);
       expect(rules.has(RAIL_LINT.oleStaggerHeight)).toBe(true);
       expect(rules.has(RAIL_LINT.uniclassAssetData)).toBe(true);
+    });
+  });
+});
+
+describe("Rail geometry, quantities and placement", () => {
+  const packs = PackSet.create([BRIDGE_PACK, RAIL_PACK]);
+  function line(angle = 0, slope = 0) {
+    return exec(makeBaseModel(), {
+      type: BRIDGE_COMMAND.createAlignment, id: "align", levelId: "lv-rail", name: "Straight",
+      horizontal: [{ kind: "line", startPoint: { x: 0, y: 0 }, startDirectionRad: angle, lengthMm: 100000 }],
+      vertical: [{ kind: "constant_gradient", startDistMm: 0, horizontalLengthMm: 100000, startHeightMm: 0, startGradient: slope }],
+    });
+  }
+  const span = { levelId: "lv-rail", alignmentId: "align", startDistanceMm: 0, endDistanceMm: 100000 };
+  const mast = { type: RAIL_COMMAND.placeOleStructure, id: "mast", levelId: "lv-rail", alignmentId: "align",
+    mark: "M", distanceAlongMm: 50000, offsetLateralMm: 3200, offsetVerticalMm: 0 };
+  const track = { type: RAIL_COMMAND.createTrackCorridor, id: "track", name: "Track", ...span,
+    gaugeMm: 1600, trackForm: "slab", railProfile: "54E1", designSpeedKmh: 120 };
+  const file = (model: ModelState) => exportIfc({ model, project: { id: "rt", name: "Track" },
+    facility: { kind: "railway" }, timeStamp: "2026-12-11T10:00:00Z" }).text;
+  const opts = { sourceId: "t", label: "track", referenceId: "rt", sourceKey: "t", disciplines: ["structural", "civil", "electrical"] };
+
+  it("refuses to overwrite a level, an alignment or a previous mast", () => {
+    withPackSet(packs, () => {
+      const model = exec(line(), mast);
+      const before = JSON.stringify(model);
+      for (const cmd of [mast, { ...mast, id: "align" }, { ...track, id: "lv-rail" }]) expect(() => exec(model, cmd)).toThrow(/already in use/);
+      expect(JSON.stringify(model)).toBe(before);
+    });
+  });
+
+  it.each([[0, 0], [Math.PI / 4, 0], [Math.PI / 2, 0.02]])("places an upright mast only once at heading %f and slope %f", (angle, grade) => {
+    withPackSet(packs, () => {
+      const text = file(exec(line(angle, grade), mast));
+      const b = readIfcSource(text, opts).products.find((p) => p.entity === "IfcElementAssembly")!.geometry.bounds!;
+      expect((b.min.x + b.max.x) / 2).toBeCloseTo(50000 * Math.cos(angle) - 3200 * Math.sin(angle), 3);
+      expect((b.min.y + b.max.y) / 2).toBeCloseTo(50000 * Math.sin(angle) + 3200 * Math.cos(angle), 3);
+      expect(b.min.z).toBeCloseTo(50000 * grade, 3);
+      expect(b.max.z - b.min.z).toBeCloseTo(7800, 3);
+    });
+  });
+
+  it.each([0, Math.PI / 4])("retains both rail heads, slab bed and schedule at heading %f", (angle) => {
+    withPackSet(packs, () => {
+      const text = file(exec(line(angle), track));
+      const convert = (source: string) => importIfc(source, { ...opts, model: makeBaseModel() }).records.map(decodeRailTrackCorridor).find(Boolean)?.railTrack;
+      const result = convert(text)!;
+      expect(result).toMatchObject({ trackLengthM: 100, gaugeMm: 1600, railProfile: "54E1", trackForm: "slab", sleeperCount: 0, designSpeedKmh: 120, railSteelKg: 10954 });
+      const v = result.mesh!.positionsMm;
+      const sides = new Set<number>();
+      let low = Infinity;
+      for (let i = 0; i < v.length; i += 3) {
+        low = Math.min(low, v[i + 2]!);
+        if (Math.abs(v[i + 2]!) < 0.01) sides.add(Math.sign(v[i + 1]! * Math.cos(angle) - v[i]! * Math.sin(angle)));
+      }
+      expect(sides).toEqual(new Set([-1, 1]));
+      expect(low).toBeCloseTo(-480, 2);
+      expect(convert(text.replace("rail.track_form", "unknown"))).toBeUndefined();
+    });
+  });
+
+  it("flags a lineside cabinet inside the envelope and excludes track-mounted sensors", () => {
+    withPackSet(packs, () => {
+      const base = exec(line(), { ...span, type: RAIL_COMMAND.createClearanceEnvelope, id: "env", name: "Envelope" });
+      const clashes = (category: string, offsetLateralMm: number) => runPackLint(exec(base, {
+        type: RAIL_COMMAND.placeSignalingAsset, id: "s", levelId: "lv-rail", alignmentId: "align", mark: "S",
+        category, distanceAlongMm: 50000, offsetLateralMm, offsetVerticalMm: 1000, widthMm: 1000, depthMm: 1000, heightMm: 1500,
+      }), packs).some((f) => f.rule === RAIL_LINT.kinematicClearance);
+      expect(clashes("lineside_cabinet", 0)).toBe(true);
+      expect(clashes("lineside_cabinet", 4000)).toBe(false);
+      expect(clashes("etcs_balise", 0)).toBe(false);
     });
   });
 });

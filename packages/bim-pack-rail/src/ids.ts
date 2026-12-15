@@ -62,6 +62,10 @@ export const RAIL_READ = {
 
 export const RAIL_PARAM = {
   gaugeMm: "rail.gauge_mm",
+  trackForm: "rail.track_form",
+  startDistanceMm: "rail.start_distance_mm",
+  endDistanceMm: "rail.end_distance_mm",
+  sleeperSpacingMm: "rail.sleeper_spacing_mm",
   designSpeedKmh: "rail.design_speed_kmh",
   railProfile: "rail.rail_profile",
   trackLengthM: "rail.track_length_m",
