@@ -1,3 +1,5 @@
+import { formatter, PROFILE_METRIC_MM } from "@permitzip/bim-units";
+import { lengthText, type UnitSystem } from "../display-units";
 import type { ProfileBandRow } from "../documents";
 import { alignment3dLengthMm, evaluateAlignmentFrame, evaluateHorizontal2d, type Alignment3dSpec } from "../math/alignment-3d";
 
@@ -407,6 +409,9 @@ export function projectDevelopedElevation(
   return results;
 }
 
+// Radius is a corridor-scale measurement. Keep metric bands compact in metres.
+const radiusMetres = formatter("length", PROFILE_METRIC_MM, { unit: "m", precision: { kind: "decimals", digits: 3 }, trimZeros: true });
+
 /**
  * Generates horizontal curvature/radius, vertical grade, and applied cant `ProfileBandRow[]`
  * compatible with `renderProfileView` (`profile-view.ts`).
@@ -414,6 +419,7 @@ export function projectDevelopedElevation(
 export function buildAlignmentProfileBands(
   alignment: Alignment3dSpec,
   stationsMm: readonly number[],
+  units: UnitSystem = "metric",
 ): readonly ProfileBandRow[] {
   const startStationMm = alignment.startStationMm ?? 0;
   const railGaugeMm = alignment.railHeadDistanceMm ?? 1500;
@@ -426,12 +432,13 @@ export function buildAlignmentProfileBands(
     const h = evaluateHorizontal2d(alignment.horizontal, s);
     const st = startStationMm + s;
     const absK = Math.abs(h.curvaturePerMm);
-    const radiusText = absK > 1e-11 ? `R=${Math.round(1 / h.curvaturePerMm / 1000)}m` : "TAN";
+    const radiusMm = absK > 1e-11 ? 1 / h.curvaturePerMm : null;
+    const radiusText = radiusMm === null ? "TAN" : `R=${units === "metric" ? radiusMetres(radiusMm / 1000) : lengthText(radiusMm, units)}`;
     const gradePct = (f.gradient * 100).toFixed(2);
-    const cantMm = Math.round(Math.sin(f.cantRad) * railGaugeMm);
+    const cantMm = Math.sin(f.cantRad) * railGaugeMm;
     radiusEntries.push({ stationMm: st, text: radiusText });
     gradeEntries.push({ stationMm: st, text: `${gradePct}%` });
-    cantEntries.push({ stationMm: st, text: `${cantMm}mm` });
+    cantEntries.push({ stationMm: st, text: lengthText(cantMm, units) });
   }
 
   return [
