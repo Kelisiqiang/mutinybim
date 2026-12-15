@@ -971,9 +971,7 @@ export class ModelViewer3D {
   private showReference(id: string) {
     const visible = this.referenceShown(id);
     const ref = this.references.get(id);
-    if (ref && ref.model.object.visible !== visible) {
-      ref.model.object.visible = visible;
-      this.gameWalk?.invalidateColliders();
+    if (ref && this.setWalkColliderVisible(ref.model.object, visible)) {
       this.invalidateShadows();
       this.referencesBoxCache = null;
       void this.refreshOrbitFallback();
@@ -1889,6 +1887,13 @@ export class ModelViewer3D {
     return this.palette.colors;
   }
 
+  private setWalkColliderVisible(object: THREE.Object3D, visible: boolean): boolean {
+    if (object.visible === visible) return false;
+    object.visible = visible;
+    this.gameWalk?.invalidateColliders();
+    return true;
+  }
+
   setVisualStyle(style: ViewerVisualStyle) {
     if (style === this.visualStyle) return;
     const wasRealistic = this.visualStyle === "realistic";
@@ -1901,7 +1906,7 @@ export class ModelViewer3D {
     const showVisualAssets = style !== "wireframe" && style !== "hidden_line";
     this.visualAssetRoot.visible = showVisualAssets;
     for (const fallbacks of this.visualFallbackMeshes.values()) {
-      for (const obj of fallbacks) obj.visible = !showVisualAssets;
+      for (const obj of fallbacks) this.setWalkColliderVisible(obj, !showVisualAssets);
     }
     this.renderDirty = true;
     if (wasRealistic !== nowRealistic && this.lastAuthored) {
@@ -2456,7 +2461,7 @@ export class ModelViewer3D {
                 const tracked = this.visualFallbackMeshes.get(s.elementId) ?? [];
                 for (const ne of allEntries) {
                   if (this.cropCaps && ne.object.visible) this.assetCapsDirty = true;
-                  ne.object.visible = false;
+                  this.setWalkColliderVisible(ne.object, false);
                   if (!tracked.includes(ne.object)) tracked.push(ne.object);
                 }
                 this.visualFallbackMeshes.set(s.elementId, tracked);
@@ -3026,8 +3031,7 @@ export class ModelViewer3D {
       const entries = this.nativeEntriesByElement.get(surf.id);
       if (!entries) continue;
       for (const entry of entries) {
-        if (entry.object.visible !== showTerrain) this.gameWalk?.invalidateColliders();
-        entry.object.visible = showTerrain;
+        this.setWalkColliderVisible(entry.object, showTerrain);
       }
     }
     if (this.groundShadowPlane) {
