@@ -96,6 +96,21 @@ function numberList(token: StepToken | undefined, dimensions: 2 | 3): token is {
   return token?.kind === "list" && token.items.length === dimensions && token.items.every((v) => v.kind === "number" && Number.isFinite(v.value));
 }
 
+function diskSense(token: StepToken | undefined): boolean | null {
+  const value = token?.kind === "enum" ? token.value.toUpperCase() : "";
+  return value === "T" ? true : value === "F" ? false : null;
+}
+
+function diskGap(a: ImportPoint, b: ImportPoint): number {
+  return Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+}
+
+interface DiskTrim {
+  readonly point?: ImportPoint;
+  readonly dimensions?: 2 | 3;
+  readonly param?: number;
+}
+
 /** Reads entity graph geometry in file units times `scale` (mm per file unit). */
 export class GeometryReader {
   private readonly placements = new Map<number, Frame>();
@@ -985,6 +1000,54 @@ export class GeometryReader {
     return Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(z) ? { x, y, z } : null;
   }
 
+  private diskPoint(ref: StepToken | undefined) {
+    const entity = this.entity(ref);
+    if (entity?.type !== "IFCCARTESIANPOINT" || entity.args.length !== 1) return null;
+    const dimensions: 2 | 3 = numberList(entity.args[0], 2) ? 2 : 3;
+    const point = this.diskStation(entity.args[0], dimensions);
+    return point ? { point, dimensions } : null;
+  }
+
+  /** Trim sets can identify an endpoint by point, parameter, or one of each. Never ignore a bad member. */
+  private diskTrim(arg: StepToken | undefined): DiskTrim | null {
+    if (arg?.kind !== "list" || !arg.items.length || arg.items.length > 2) return null;
+    let cartesian: ReturnType<GeometryReader["diskPoint"]> = null;
+    let param: number | undefined;
+    for (const item of arg.items) {
+      if (item.kind === "ref" && !cartesian) {
+        cartesian = this.diskPoint(item);
+        if (!cartesian) return null;
+      } else if (item.kind === "typed" && item.type === "IFCPARAMETERVALUE" && param === undefined) {
+        const n = this.num(item.value);
+        if (n === null || !Number.isFinite(n)) return null;
+        param = n;
+      } else return null;
+    }
+    return { ...cartesian, ...(param !== undefined ? { param } : {}) };
+  }
+
+  private diskLine(basis: ReadEntity, frame: Frame, first: DiskTrim, last: DiskTrim, sense: boolean) {
+    const origin = this.diskPoint(basis.args[0]);
+    const vector = this.entity(basis.args[1]);
+    if (!origin || vector?.type !== "IFCVECTOR" || !this.readsDirection(vector.args[0], origin.dimensions)) return null;
+    const magnitude = this.num(vector.args[1]);
+    if (magnitude === null || !(magnitude > 0 && Number.isFinite(magnitude))) return null;
+    const dir = this.direction(vector.args[0], { x: 0, y: 0, z: 0 });
+    const distance = (trim: DiskTrim) => {
+      if (trim.dimensions && trim.dimensions !== origin.dimensions) return null;
+      const t = trim.param !== undefined ? trim.param * magnitude * this.scale : dot(add(trim.point!, mul(origin.point, -1)), dir);
+      if (!Number.isFinite(t)) return null;
+      // A Cartesian trim must lie on the line and agree with its parameter if both are supplied.
+      if (trim.point && diskGap(trim.point, add(origin.point, mul(dir, t))) > CURVE_CLOSE_MM) return null;
+      return t;
+    };
+    const a = distance(first);
+    const b = distance(last);
+    if (a === null || b === null || (sense ? a >= b : a <= b)) return null;
+    // Trim1 is the start even when the line runs against its basis.
+    return { points: [a, b].map((t) => apply(frame, add(origin.point, mul(dir, t)))), closed: false };
+  }
+
   /** Each IfcPolyline segment spans one parameter unit, irrespective of its length. */
   private polyline3d(curve: ReadEntity, frame: Frame, start: number | null = 0, end?: number | null) {
     const items = curve.args[0]?.kind === "list" ? curve.args[0].items : [];
@@ -992,14 +1055,13 @@ export class GeometryReader {
     const stop = end === undefined ? last : end;
     if (start === null || stop === null || !(0 <= start && start < stop && stop <= last)) return null;
     // Validate the whole basis, including stations outside the selected interval.
-    const dimensions = numberList(this.entity(items[0])?.args[0], 2) ? 2 : 3;
+    let dimensions: 2 | 3 | undefined;
     const stations: ImportPoint[] = [];
     for (const ref of items) {
-      const point = this.entity(ref);
-      if (point?.type !== "IFCCARTESIANPOINT" || point.args.length !== 1) return null;
-      const p = this.diskStation(point.args[0], dimensions);
-      if (!p) return null;
-      stations.push(p);
+      const station = this.diskPoint(ref);
+      if (!station || (dimensions && dimensions !== station.dimensions)) return null;
+      dimensions = station.dimensions;
+      stations.push(station.point);
     }
     const station = (u: number): ImportPoint => {
       const i = Math.floor(u);
@@ -1047,19 +1109,30 @@ export class GeometryReader {
           stored.push(apply(frame, p));
         }
         if (stored.length < 2) return null;
-        const segments = curve.args[1]?.kind === "list" ? curve.args[1].items : null;
+        const segments = curve.args[1];
         const pts: ImportPoint[] = [];
-        if (!segments || segments.length === 0) {
-          for (const p of stored) appendPoint(pts, p);
+        if (!segments || segments.kind === "null") {
+          for (const p of stored) {
+            if (pts.length && diskGap(pts.at(-1)!, p) <= 1e-3) return null;
+            pts.push(p);
+          }
         } else {
-          for (const seg of segments) {
-            if (seg.kind !== "typed" || seg.value.kind !== "list") continue;
-            const ids = seg.value.items.flatMap((i) => (i.kind === "number" && Number.isInteger(i.value) && i.value >= 1 && i.value <= stored.length ? [i.value - 1] : []));
-            if (seg.type === "IFCLINEINDEX") {
-              for (const idx of ids) appendPoint(pts, stored[idx]!);
-            } else if (seg.type === "IFCARCINDEX" && ids.length === 3) {
-              const arcPts = sampleArc3Points(stored[ids[0]!]!, stored[ids[1]!]!, stored[ids[2]!]!, 24);
+          if (segments.kind !== "list" || segments.items.length === 0) return null;
+          let previous: number | undefined;
+          for (const seg of segments.items) {
+            // An omitted index or disconnected run would add a chord or lose part of the bar.
+            const ids = indexedRun(seg, stored.length);
+            if (!ids || (previous !== undefined && ids[0] !== previous)) return null;
+            // Shared endpoints across runs are expected. Inside a run coincident stations are invalid.
+            for (let i = 1; i < ids.length; i++) {
+              if (diskGap(stored[ids[i - 1]! - 1]!, stored[ids[i]! - 1]!) <= 1e-3) return null;
+            }
+            previous = ids.at(-1);
+            if (seg.kind === "typed" && seg.type === "IFCARCINDEX") {
+              const arcPts = sampleArc3Points(stored[ids[0]! - 1]!, stored[ids[1]! - 1]!, stored[ids[2]! - 1]!, 24);
               for (const p of arcPts) appendPoint(pts, p);
+            } else {
+              for (const id of ids) appendPoint(pts, stored[id - 1]!);
             }
           }
         }
@@ -1075,17 +1148,20 @@ export class GeometryReader {
           const seg = this.entity(ref);
           // Omitting an unreadable segment would shorten the path or invent a straight chord.
           if (!seg || seg.type !== "IFCCOMPOSITECURVESEGMENT") return null;
-          const sameSense = seg.args[1]?.kind === "enum" ? seg.args[1].value !== "F" : true;
+          const transition = seg.args[0]?.kind === "enum" ? seg.args[0].value.toUpperCase() : "";
+          const sameSense = diskSense(seg.args[1]);
+          if (sameSense === null || openEnd || !["DISCONTINUOUS", "CONTINUOUS", "CONTSAMEGRADIENT", "CONTSAMEGRADIENTSAMECURVATURE"].includes(transition)) return null;
           const sub = this.readCurve3d(seg.args[2], frame, depth + 1);
           if (!sub || sub.points.length < 2) return null;
           const points = sub.closed ? [...sub.points, sub.points[0]!] : sub.points;
           const ordered = sameSense ? points : [...points].reverse();
           // Only the first station can duplicate the preceding segment's end.
           // Filtering inside a short arc can discard its actual endpoint.
-          appendPoint(pts, ordered[0]!);
+          if (pts.length && diskGap(pts.at(-1)!, ordered[0]!) > CURVE_CLOSE_MM) return null;
+          if (!pts.length) pts.push(ordered[0]!);
           for (let i = 1; i < ordered.length; i++) pts.push(ordered[i]!);
           // IfcCompositeCurve.ClosedCurve uses the last segment's transition.
-          openEnd = seg.args[0]?.kind === "enum" && seg.args[0].value === "DISCONTINUOUS";
+          openEnd = transition === "DISCONTINUOUS";
           // A lone open segment has no joins. Its endpoints can be closer than the
           // composite seam tolerance without forming a loop (e.g. a short circular trim).
           if (segRefs.length === 1 && !sub.closed) return pts.length >= 2 ? { points: pts, closed: false } : null;
@@ -1097,48 +1173,32 @@ export class GeometryReader {
       case "IFCTRIMMEDCURVE": {
         const basis = this.entity(curve.args[0]);
         if (!basis) return null;
-        const sense = curve.args[3]?.kind === "enum" ? curve.args[3].value !== "F" : true;
-        const readTrim = (arg: StepToken | undefined): { point?: ImportPoint; param?: number } => {
-          const items = arg?.kind === "list" ? arg.items : arg ? [arg] : [];
-          let point: ImportPoint | undefined;
-          let param: number | undefined;
-          for (const it of items) {
-            if (it.kind === "ref") {
-              const p = this.point(it);
-              if (p) point = apply(frame, p);
-            } else if (it.kind === "typed" && it.type === "IFCPARAMETERVALUE") {
-              const n = this.num(it.value);
-              if (n !== null) param = n;
-            }
-          }
-          return { ...(point ? { point } : {}), ...(param !== undefined ? { param } : {}) };
-        };
-        const trim1 = readTrim(curve.args[1]);
-        const trim2 = readTrim(curve.args[2]);
-        if (basis.type === "IFCLINE") {
-          const p0 = this.point(basis.args[0]);
-          const vecEnt = this.entity(basis.args[1]);
-          const dir = vecEnt?.type === "IFCVECTOR" ? this.direction(vecEnt.args[0], { x: 1, y: 0, z: 0 }) : { x: 1, y: 0, z: 0 };
-          const mag = vecEnt?.type === "IFCVECTOR" ? (this.num(vecEnt.args[1]) ?? 1) * this.scale : this.scale;
-          const a = trim1.point ?? (p0 && trim1.param !== undefined ? apply(frame, add(p0, mul(dir, trim1.param * mag))) : null);
-          const b = trim2.point ?? (p0 && trim2.param !== undefined ? apply(frame, add(p0, mul(dir, trim2.param * mag))) : null);
-          if (!a || !b) return null;
-          return { points: sense ? [a, b] : [b, a], closed: false };
-        }
+        const sense = diskSense(curve.args[3]);
+        const trim1 = this.diskTrim(curve.args[1]);
+        const trim2 = this.diskTrim(curve.args[2]);
+        if (sense === null || !trim1 || !trim2) return null;
+        if (basis.type === "IFCLINE") return this.diskLine(basis, frame, trim1, trim2, sense);
         if (basis.type === "IFCCIRCLE") {
-          const local = compose(frame, this.axis2(basis.args[0]));
+          const dimensions = this.entity(basis.args[0])?.type === "IFCAXIS2PLACEMENT2D" ? 2 : 3;
+          if (!this.readsAxisPlacement(basis.args[0], dimensions)) return null;
+          const placement = this.axis2(basis.args[0]);
+          const local = compose(frame, placement);
           const r = (this.num(basis.args[1]) ?? 0) * this.scale;
-          if (!(r > 0)) return null;
-          const angleOf = (trim: { point?: ImportPoint; param?: number }): number | null => {
-            if (trim.point) {
-              const d = { x: trim.point.x - local.o.x, y: trim.point.y - local.o.y, z: trim.point.z - local.o.z };
-              return Math.atan2(dot(d, local.y), dot(d, local.x));
-            }
-            if (trim.param !== undefined) {
-              const factor = this.angleScale();
-              return factor === null ? null : trim.param * factor;
-            }
-            return null;
+          if (!(r > 0 && Number.isFinite(r))) return null;
+          const angleOf = (trim: DiskTrim): number | null => {
+            if (trim.dimensions && trim.dimensions !== dimensions) return null;
+            const scale = trim.param !== undefined ? this.angleScale() : null;
+            if (trim.param !== undefined && scale === null) return null;
+            const parameter = trim.param !== undefined && scale !== null ? trim.param * scale : null;
+            if (!trim.point) return parameter;
+            // Validate in the circle's coordinate system, before applying the host transform.
+            const d = add(trim.point, mul(placement.o, -1));
+            const x = dot(d, placement.x);
+            const y = dot(d, placement.y);
+            if (!(Math.hypot(x, y) > 0)) return null;
+            const angle = parameter ?? Math.atan2(y, x);
+            const expected = apply(placement, { x: Math.cos(angle) * r, y: Math.sin(angle) * r, z: 0 });
+            return diskGap(trim.point, expected) <= CURVE_CLOSE_MM ? angle : null;
           };
           const a1 = angleOf(trim1);
           const a2 = angleOf(trim2);
@@ -1234,6 +1294,21 @@ function segmentsClose(curve: ReadEntity | null): boolean {
   return start?.kind === "number" && end?.kind === "number" && start.value === end.value;
 }
 
+/** One complete, 1-based segment. Never skip an unreadable index and join its neighbours. */
+function indexedRun(segment: StepToken, count: number): number[] | null {
+  if (segment.kind !== "typed" || segment.value.kind !== "list") return null;
+  const items = segment.value.items;
+  if (segment.type === "IFCLINEINDEX") {
+    if (items.length < 2) return null;
+  } else if (segment.type !== "IFCARCINDEX" || items.length !== 3) return null;
+  const run: number[] = [];
+  for (const item of items) {
+    if (item.kind !== "number" || !Number.isInteger(item.value) || item.value < 1 || item.value > count) return null;
+    run.push(item.value);
+  }
+  return run;
+}
+
 /**
  * The points (1-based) an IfcIndexedPolyCurve's straight segments run through, in order, the closing point left off.
  * Null when the segments don't run on from one another as one line through each point once, or name a point that
@@ -1242,13 +1317,9 @@ function segmentsClose(curve: ReadEntity | null): boolean {
 function indexedPath(segments: readonly StepToken[], count: number): number[] | null {
   const path: number[] = [];
   for (const segment of segments) {
-    if (segment.kind !== "typed" || segment.type !== "IFCLINEINDEX" || segment.value.kind !== "list") return null;
-    const run: number[] = [];
-    for (const item of segment.value.items) {
-      if (item.kind !== "number" || !Number.isInteger(item.value) || item.value < 1 || item.value > count) return null;
-      run.push(item.value);
-    }
-    if (run.length < 2) return null;
+    if (segment.kind !== "typed" || segment.type !== "IFCLINEINDEX") return null;
+    const run = indexedRun(segment, count);
+    if (!run) return null;
     if (path.length === 0) path.push(...run);
     else if (run[0] === path[path.length - 1]) path.push(...run.slice(1));
     else return null;
