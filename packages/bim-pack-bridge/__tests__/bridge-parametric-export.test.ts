@@ -10,7 +10,7 @@ import {
   type ModelState,
 } from "@permitzip/bim-kernel";
 import { PackSet, withPackSet } from "@permitzip/bim-pack";
-import { BRIDGE_COMMAND, BRIDGE_KIND, BRIDGE_PACK, decodeBridgeAlignment } from "../src";
+import { BRIDGE_COMMAND, BRIDGE_KIND, BRIDGE_PACK, computePileVolumeM3, computeTendonSteelMassKg, decodeBridgeAlignment, decodeBridgeDeckSegment, decodeBridgePile, decodeBridgeTendon } from "../src";
 import { exportIfc, importIfc, readIfcSource, readStep } from "@permitzip/bim-ifc";
 
 function makeBaseModel(): ModelState {
@@ -33,7 +33,7 @@ function exec(model: ModelState, cmd: Record<string, unknown>): ModelState {
 describe("IFC 4.3 parametric alignment, sectioned-solid, and tendon export", () => {
   const packSet = PackSet.create([BRIDGE_PACK]);
 
-  it("emits parametric IfcAlignment, IfcSectionedSolidHorizontal, and IfcTendon attributes and round-trips through readIfcSource", () => {
+  it.each([true, false])("preserves alignment, deck and tendon geometry (cant %s)", (rolled) => {
     withPackSet(packSet, () => {
       let model = makeBaseModel();
 
@@ -49,9 +49,9 @@ describe("IFC 4.3 parametric alignment, sectioned-solid, and tendon export", () 
         vertical: [
           { kind: "parabolic_arc", startDistMm: 0, horizontalLengthMm: 40_000, startHeightMm: 10_000, startGradient: 0.015, endGradient: -0.015 },
         ],
-        cant: [
+        cant: rolled ? [
           { kind: "bloss_curve", startDistMm: 0, horizontalLengthMm: 40_000, startCantLeftMm: 0, endCantLeftMm: 80, startCantRightMm: 0, endCantRightMm: 0 },
-        ],
+        ] : undefined,
       });
 
       const outer = [{ x: -5000, y: -2500 }, { x: 5000, y: -2500 }, { x: 5000, y: 0 }, { x: -5000, y: 0 }];
@@ -105,17 +105,17 @@ describe("IFC 4.3 parametric alignment, sectioned-solid, and tendon export", () 
       expect(types.has("IFCALIGNMENT")).toBe(true);
       expect(types.has("IFCALIGNMENTHORIZONTAL")).toBe(true);
       expect(types.has("IFCALIGNMENTVERTICAL")).toBe(true);
-      expect(types.has("IFCALIGNMENTCANT")).toBe(true);
+      expect(types.has("IFCALIGNMENTCANT")).toBe(rolled);
       expect(types.has("IFCALIGNMENTSEGMENT")).toBe(true);
       expect(types.has("IFCCOMPOSITECURVE")).toBe(true);
       expect(types.has("IFCGRADIENTCURVE")).toBe(true);
-      expect(types.has("IFCSEGMENTEDREFERENCECURVE")).toBe(true);
+      expect(types.has("IFCSEGMENTEDREFERENCECURVE")).toBe(rolled);
       expect(types.has("IFCCLOTHOID")).toBe(true);
       expect(types.has("IFCPOLYNOMIALCURVE")).toBe(true);
-      expect(types.has("IFCSECTIONEDSOLIDHORIZONTAL")).toBe(true);
-      expect(types.has("IFCARBITRARYPROFILEDEFWITHVOIDS")).toBe(true);
-      expect(types.has("IFCPOINTBYDISTANCEEXPRESSION")).toBe(true);
-      expect(types.has("IFCAXIS2PLACEMENTLINEAR")).toBe(true);
+      expect(types.has("IFCSECTIONEDSOLIDHORIZONTAL")).toBe(!rolled);
+      expect(types.has("IFCARBITRARYPROFILEDEFWITHVOIDS")).toBe(!rolled);
+      expect(types.has("IFCPOINTBYDISTANCEEXPRESSION")).toBe(!rolled);
+      expect(types.has("IFCAXIS2PLACEMENTLINEAR")).toBe(!rolled);
       expect(types.has("IFCTENDON")).toBe(true);
 
       // Verify IfcTendon own attributes (SteelGrade, NominalDiameter, CrossSectionArea, TensionForce, MinCurvatureRadius)
@@ -126,7 +126,8 @@ describe("IFC 4.3 parametric alignment, sectioned-solid, and tendon export", () 
       expect(tendonEnt!.args[12]).toEqual({ kind: "number", value: 3_800_000 });
       expect(tendonEnt!.args[16]).toEqual({ kind: "number", value: 5000 });
 
-      // Full round-trip: readIfcSource + importIfc reads back the sectioned solid horizontal deck and tendon!
+      expect(exported.text).not.toContain(".FALSE.");
+      expect(tendonEnt!.args[11]).toMatchObject({ kind: "number", value: expect.closeTo(0.00367826, 7) });
       const source = readIfcSource(exported.text, { sourceId: "rt", label: "rt", disciplines: ["structural", "civil"] });
       const deckProduct = source.products.find((p) => p.entity === "IfcBeam" && p.predefinedType === "GIRDER_SEGMENT");
       expect(deckProduct).toBeDefined();
@@ -142,6 +143,16 @@ describe("IFC 4.3 parametric alignment, sectioned-solid, and tendon export", () 
       });
       // All 3 authored elements round-trip: bridge.alignment, bridge.deck_segment, and bridge.tendon.
       expect(imported.report.converted).toBeGreaterThanOrEqual(3);
+      if (rolled) {
+        const bounds = decodeBridgeDeckSegment(model.elements["aa-deck"])!.bridgeDeck.boundsMm!;
+        expect(deckProduct!.geometry.bounds!.max.z).toBeCloseTo(bounds.maxZ, 2);
+        expect(deckProduct!.geometry.bounds!.min.z).toBeCloseTo(bounds.minZ, 2);
+      }
+      const steel = imported.records.map(decodeBridgeTendon).find(Boolean)!.bridgeTendon;
+      expect(steel.nominalDiameterMm).toBeCloseTo(15.7);
+      expect(steel.steelAreaMm2).toBeCloseTo(Math.PI * 15.7 ** 2 * 19 / 4, 3);
+      expect(steel.jackingForceKn).toBe(3800);
+      expect(computeTendonSteelMassKg(steel)).toBeCloseTo(computeTendonSteelMassKg(decodeBridgeTendon(model.elements["pt-1"])!.bridgeTendon));
 
       const importedAlignment = imported.records
         .map((el) => decodeBridgeAlignment(el))
@@ -153,8 +164,7 @@ describe("IFC 4.3 parametric alignment, sectioned-solid, and tendon export", () 
       expect(importedAlignment!.alignmentSpec.horizontal[0]!.lengthMm).toBeCloseTo(40_000, 3);
       expect(importedAlignment!.alignmentSpec.vertical).toHaveLength(1);
       expect(importedAlignment!.alignmentSpec.vertical![0]!.kind).toBe("parabolic_arc");
-      expect(importedAlignment!.alignmentSpec.cant).toHaveLength(1);
-      expect(importedAlignment!.alignmentSpec.cant![0]!.kind).toBe("bloss_curve");
+      if (rolled) expect(importedAlignment!.alignmentSpec.cant?.[0]?.kind).toBe("bloss_curve");
 
       // Evaluated 3D endpoint + cant roll match the original parametric alignment to sub-millimetre precision.
       const origAlignment = decodeBridgeAlignment(model.elements[asElementId("zz-align")])!;
@@ -235,5 +245,34 @@ describe("IFC 4.3 parametric alignment, sectioned-solid, and tendon export", () 
       expect(mid.stationMm).toBeCloseTo(2_425_000, 1);
       expect(mid.cantRad).toBeCloseTo(Math.asin(45 / 1500), 4);
     });
+  });
+});
+
+it.each([0, 1200])("uses physical pile ends for a toe offset of %s mm", (dx) => {
+  withPackSet(PackSet.create([BRIDGE_PACK]), () => {
+    const base = makeBaseModel();
+    const pile = { type: BRIDGE_COMMAND.placePile, levelId: "lv-deck", id: "p", mark: "P",
+      diameterMm: 1000, xMm: 500, yMm: 400, cutOffElevationMm: 10000, designToeElevationMm: 0, toeOffsetMm: { x: dx, y: 0 } };
+    expect(() => exec(base, { ...pile, id: "lv-deck" })).toThrow(/already in use/);
+    const model = exec(base, pile);
+    expect(() => exec(model, pile)).toThrow(/already in use/);
+    const file = exportIfc({ model, project: { id: "pile", name: "Pile" }, facility: { kind: "bridge" }, timeStamp: "2026-12-11T10:00:00Z" });
+    const result = importIfc(file.text, { model: base, sourceId: "p", label: "pile", referenceId: "r", sourceKey: "p", disciplines: ["structural", "civil"] });
+    const spec = result.records.map(decodeBridgePile).find(Boolean)!.bridgePile;
+    expect(spec).toMatchObject({ cutOffElevationMm: 10000, designToeElevationMm: 0, diameterMm: 1000, toeOffsetMm: { x: dx, y: 0 } });
+    expect(computePileVolumeM3(spec)).toBeCloseTo(Math.PI / 4 * Math.hypot(10, dx / 1000), 3);
+  });
+});
+
+it("exports an authored single strand in project area units", () => {
+  withPackSet(PackSet.create([BRIDGE_PACK]), () => {
+    const model = exec(makeBaseModel(), {
+      type: BRIDGE_COMMAND.placeTendon, id: "single", mark: "T", levelId: "lv-deck", nominalDiameterMm: 16,
+      paths: [{ radiusMm: 50, pointsMm: [{ x: 0, y: 0, z: 0 }, { x: 1000, y: 0, z: 0 }] }],
+    });
+    const file = exportIfc({ model, project: { id: "pt", name: "PT" }, facility: { kind: "bridge" }, timeStamp: "2026-12-11T10:00:00Z" });
+    const tendon = readIfcSource(file.text, { sourceId: "pt", label: "PT", disciplines: ["structural"] })
+      .products.find((p) => p.entity === "IfcTendon")!;
+    expect(tendon.properties.IfcTendon?.CrossSectionArea).toBeCloseTo(64 * Math.PI, 5);
   });
 });

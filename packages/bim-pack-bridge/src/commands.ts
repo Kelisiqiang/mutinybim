@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { asElementId, draftElements, finish, guard, refuse, TrackedReader, type BimElement, type ExecuteResult, type ModelState, type PackCommand } from "@permitzip/bim-kernel";
+import { asElementId, canonicalJson, draftElements, finish, guard, refuse, TrackedReader, type BimElement, type ExecuteResult, type ModelState, type PackCommand } from "@permitzip/bim-kernel";
 import { alignment3dLengthMm, sweepSectionAlongAlignment, tessellateSectionedSolid, type Alignment3dSpec, type PackCommandDef } from "@permitzip/bim-pack/runtime";
 import {
   computePileVolumeM3,
@@ -242,7 +242,7 @@ const placeTendonSchema = z
       .min(1),
     nominalDiameterMm: z.number().finite().positive(),
     ductDiameterMm: z.number().finite().positive().optional(),
-    strandCount: z.number().int().min(1).max(100).optional(),
+    strandCount: z.number().int().min(1).max(100).default(1),
     steelGrade: z.string().trim().min(1).max(40).default("Y1860S7"),
     jackingForceKn: z.number().finite().positive().optional(),
     minBendRadiusMm: z.number().finite().positive().optional(),
@@ -256,14 +256,20 @@ function requireLevel(working: Record<string, BimElement>, levelId: string): voi
   if (!lv || lv.kind !== "level") refuse("invalid_value", `Level "${levelId}" was not found.`);
 }
 
+function freshId(working: Readonly<Record<string, BimElement>>, raw: string) {
+  const id = asElementId(raw);
+  if (working[id]) refuse("invalid_value", "Element id " + raw + " is already in use.", [id]);
+  return id;
+}
+
 function execCreateAlignment(model: ModelState, command: PackCommand): ExecuteResult {
   const parsed = createAlignmentSchema.safeParse(command);
   if (!parsed.success) refuse("invalid_value", `Invalid ${BRIDGE_COMMAND.createAlignment}: ${parsed.error.issues[0]?.message ?? "invalid fields"}`);
   const d = parsed.data;
   const reader = new TrackedReader(model);
   const working = draftElements(model.elements);
+  const id = freshId(working, d.id);
   requireLevel(working, d.levelId);
-  const id = asElementId(d.id);
   const spec: Alignment3dSpec = {
     id: d.id,
     name: d.name,
@@ -278,7 +284,7 @@ function execCreateAlignment(model: ModelState, command: PackCommand): ExecuteRe
   const rec: BridgeAlignmentRecord = {
     id,
     kind: BRIDGE_KIND.alignment,
-    version: (working[id]?.version ?? 0) + 1,
+    version: 1,
     authoredRev: {},
     levelId: d.levelId,
     classId: BRIDGE_CLASS.alignment,
@@ -301,6 +307,7 @@ function execCreateDeckSegment(model: ModelState, command: PackCommand): Execute
   const d = parsed.data;
   const reader = new TrackedReader(model);
   const working = draftElements(model.elements);
+  const id = freshId(working, d.id);
   requireLevel(working, d.levelId);
   const alignRec = decodeBridgeAlignment(working[d.alignmentId]);
   if (!alignRec) refuse("invalid_value", `Bridge alignment "${d.alignmentId}" was not found.`);
@@ -327,11 +334,10 @@ function execCreateDeckSegment(model: ModelState, command: PackCommand): Execute
   }
 
   const volRounded = Math.round(swept.volumeM3 * 1000) / 1000;
-  const id = asElementId(d.id);
   const rec: BridgeDeckSegmentRecord = {
     id,
     kind: BRIDGE_KIND.deckSegment,
-    version: (working[id]?.version ?? 0) + 1,
+    version: 1,
     authoredRev: {},
     levelId: d.levelId,
     classId: BRIDGE_CLASS.deckSegment,
@@ -371,6 +377,7 @@ function execCreateCompositeGirder(model: ModelState, command: PackCommand): Exe
   if (d.endDistanceMm <= d.startDistanceMm) refuse("invalid_value", "endDistanceMm must be greater than startDistanceMm.");
   const reader = new TrackedReader(model);
   const working = draftElements(model.elements);
+  const id = freshId(working, d.id);
   requireLevel(working, d.levelId);
   const alignRec = decodeBridgeAlignment(working[d.alignmentId]);
   if (!alignRec) refuse("invalid_value", `Bridge alignment "${d.alignmentId}" was not found.`);
@@ -426,11 +433,10 @@ function execCreateCompositeGirder(model: ModelState, command: PackCommand): Exe
   const steelAreaMm2 = d.girderCount * (d.webDepthMm * 24 + 2 * d.flangeWidthMm * 40);
   const steelMassKg = Math.round(spanM * 1000 * steelAreaMm2 * 7.85e-6);
 
-  const id = asElementId(d.id);
   const rec: BridgeDeckSegmentRecord = {
     id,
     kind: BRIDGE_KIND.deckSegment,
-    version: (working[id]?.version ?? 0) + 1,
+    version: 1,
     authoredRev: {},
     levelId: d.levelId,
     classId: BRIDGE_CLASS.deckSegment,
@@ -478,8 +484,8 @@ function execPlaceSubstructure(model: ModelState, command: PackCommand): Execute
   if (d.topZMm <= d.baseZMm) refuse("invalid_value", "Substructure topZMm must be greater than baseZMm.");
   const reader = new TrackedReader(model);
   const working = draftElements(model.elements);
+  const id = freshId(working, d.id);
   requireLevel(working, d.levelId);
-  const id = asElementId(d.id);
   let volumeM3 = 0;
   if (d.topOutlineMm && d.topOutlineMm.length >= 3) {
     const loft = tessellateSectionedSolid([
@@ -506,7 +512,7 @@ function execPlaceSubstructure(model: ModelState, command: PackCommand): Execute
   const rec: BridgeSubstructureRecord = {
     id,
     kind: BRIDGE_KIND.substructure,
-    version: (working[id]?.version ?? 0) + 1,
+    version: 1,
     authoredRev: {},
     levelId: d.levelId,
     classId: BRIDGE_CLASS.substructure,
@@ -540,8 +546,8 @@ function execPlacePile(model: ModelState, command: PackCommand): ExecuteResult {
   if (d.cutOffElevationMm <= d.designToeElevationMm) refuse("invalid_value", "Pile cutOffElevationMm must be above designToeElevationMm.");
   const reader = new TrackedReader(model);
   const working = draftElements(model.elements);
+  const id = freshId(working, d.id);
   requireLevel(working, d.levelId);
-  const id = asElementId(d.id);
   const spec = {
     mark: d.mark,
     pileType: d.pileType,
@@ -563,7 +569,7 @@ function execPlacePile(model: ModelState, command: PackCommand): ExecuteResult {
   const rec: BridgePileRecord = {
     id,
     kind: BRIDGE_KIND.pile,
-    version: (working[id]?.version ?? 0) + 1,
+    version: 1,
     authoredRev: {},
     levelId: d.levelId,
     classId: BRIDGE_CLASS.pile,
@@ -614,7 +620,9 @@ function execUpdatePileAsBuilt(model: ModelState, command: PackCommand): Execute
     bridgePile: nextSpec,
   };
   working[id] = nextRec as unknown as BimElement;
-  return finish(reader, working, [id], [], () => [], {
+  const writes = Object.entries(d).filter(([key]) => key !== "type" && key !== "id")
+    .map(([field, value]) => ({ elementId: id, field, value: canonicalJson(value) }));
+  return finish(reader, working, [id], writes, () => [], {
     summary: [`Updated as-built record for pile ${nextSpec.mark}.`],
   });
 }
@@ -625,12 +633,12 @@ function execPlaceBearing(model: ModelState, command: PackCommand): ExecuteResul
   const d = parsed.data;
   const reader = new TrackedReader(model);
   const working = draftElements(model.elements);
+  const id = freshId(working, d.id);
   requireLevel(working, d.levelId);
-  const id = asElementId(d.id);
   const rec: BridgeBearingRecord = {
     id,
     kind: BRIDGE_KIND.bearing,
-    version: (working[id]?.version ?? 0) + 1,
+    version: 1,
     authoredRev: {},
     levelId: d.levelId,
     classId: BRIDGE_CLASS.bearing,
@@ -693,7 +701,9 @@ function execUpdateBearing(model: ModelState, command: PackCommand): ExecuteResu
     bridgeBearing: nextSpec,
   };
   working[id] = nextRec as unknown as BimElement;
-  return finish(reader, working, [id], [], () => [], {
+  const writes = Object.entries(d).filter(([key]) => key !== "type" && key !== "id")
+    .map(([field, value]) => ({ elementId: id, field, value: canonicalJson(value) }));
+  return finish(reader, working, [id], writes, () => [], {
     summary: [`Updated bearing ${nextSpec.mark}.`],
   });
 }
@@ -704,14 +714,14 @@ function execPlaceTendon(model: ModelState, command: PackCommand): ExecuteResult
   const d = parsed.data;
   const reader = new TrackedReader(model);
   const working = draftElements(model.elements);
+  const id = freshId(working, d.id);
   requireLevel(working, d.levelId);
-  const id = asElementId(d.id);
   const spec = {
     mark: d.mark,
     paths: d.paths,
     nominalDiameterMm: d.nominalDiameterMm,
     ...(d.ductDiameterMm !== undefined ? { ductDiameterMm: d.ductDiameterMm } : {}),
-    ...(d.strandCount !== undefined ? { strandCount: d.strandCount } : {}),
+    strandCount: d.strandCount,
     steelGrade: d.steelGrade,
     ...(d.jackingForceKn !== undefined ? { jackingForceKn: d.jackingForceKn } : {}),
     ...(d.minBendRadiusMm !== undefined ? { minBendRadiusMm: d.minBendRadiusMm } : {}),
@@ -722,7 +732,7 @@ function execPlaceTendon(model: ModelState, command: PackCommand): ExecuteResult
   const rec: BridgeTendonRecord = {
     id,
     kind: BRIDGE_KIND.tendon,
-    version: (working[id]?.version ?? 0) + 1,
+    version: 1,
     authoredRev: {},
     levelId: d.levelId,
     classId: BRIDGE_CLASS.tendon,

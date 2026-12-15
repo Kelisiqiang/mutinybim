@@ -188,6 +188,8 @@ export interface BridgeTendonSpec {
   readonly mark: string;
   readonly paths: readonly SweptDiskPath[];
   readonly nominalDiameterMm: number;
+  /** Net steel area stated independently of the visible tendon envelope. */
+  readonly steelAreaMm2?: number;
   readonly ductDiameterMm?: number;
   readonly strandCount?: number;
   readonly steelGrade?: string;
@@ -297,7 +299,7 @@ export function decodeBridgeGeotechStratum(el: BimElement | undefined): BridgeGe
 
 export function computeTendonSteelMassKg(spec: BridgeTendonSpec): number {
   const radiusMm = Math.max(1, spec.nominalDiameterMm / 2);
-  const areaMm2 = Math.PI * radiusMm * radiusMm * Math.max(1, spec.strandCount ?? 1);
+  const areaMm2 = spec.steelAreaMm2 ?? Math.PI * radiusMm * radiusMm * Math.max(1, spec.strandCount ?? 1);
   let totalLenMm = 0;
   for (const path of spec.paths) totalLenMm += sweptDiskPathLengthMm(path);
   return Math.round(totalLenMm * areaMm2 * STEEL_DENSITY_KG_PER_MM3 * 100) / 100;
@@ -893,18 +895,26 @@ export const BRIDGE_IFC_IMPORT_RULES: readonly ImportRuleDef[] = [
       const level = ctx.level(product);
       if (!level) return { ok: false, reason: "it isn't on a storey this model has a level for" };
       const mesh = mergeImportMeshes(product.geometry.meshes);
-      const diameterMm = Math.round(Math.min(box.w, box.d));
+      const disks = product.geometry.sweptDisks;
+      const disk = disks?.length === 1 ? disks[0] : undefined;
+      if (disks?.length && (!disk || disk.closed || disk.pointsMm.length !== 2)) {
+        return { ok: false, reason: "a straight pile needs one unambiguous head and toe" };
+      }
+      const [a, b] = disk?.pointsMm ?? [];
+      const head = a && b && a.z < b.z ? b : a;
+      const toe = a && b && a.z < b.z ? a : b;
       const pt = (product.predefinedType ?? "BORED").toLowerCase();
       const pileType: BridgePileSpec["pileType"] =
         pt === "driven" ? "driven" : pt === "cohesion" || pt === "friction" ? "cfa" : "bored";
       const spec: BridgePileSpec = {
         mark: product.tag ?? product.name ?? product.sourceId,
         pileType,
-        xMm: box.cx,
-        yMm: box.cy,
-        cutOffElevationMm: box.maxZ,
-        designToeElevationMm: box.minZ,
-        diameterMm: Math.max(150, diameterMm),
+        xMm: head?.x ?? box.cx,
+        yMm: head?.y ?? box.cy,
+        cutOffElevationMm: head?.z ?? box.maxZ,
+        designToeElevationMm: toe?.z ?? box.minZ,
+        ...(head && toe ? { toeOffsetMm: { x: toe.x - head.x, y: toe.y - head.y } } : {}),
+        diameterMm: disk ? disk.radiusMm * 2 : Math.max(150, Math.round(Math.min(box.w, box.d))),
         ...(mesh ? { mesh } : {}),
       };
       const rec: BridgePileRecord = {
@@ -985,11 +995,21 @@ export const BRIDGE_IFC_IMPORT_RULES: readonly ImportRuleDef[] = [
       if (paths.length === 0 && !mesh && !product.geometry.bounds) {
         return { ok: false, reason: "it has no tendon path or mesh geometry" };
       }
-      const nominalDiameterMm = paths[0] ? Math.round(paths[0].radiusMm * 2) : 15.7;
+      const attrs = product.properties.IfcTendon;
+      const nominalDiameterMm = attrs?.NominalDiameter;
+      const steelAreaMm2 = attrs?.CrossSectionArea;
+      if (!paths.length || typeof nominalDiameterMm !== "number" || nominalDiameterMm <= 0 ||
+          typeof steelAreaMm2 !== "number" || steelAreaMm2 <= 0) {
+        return { ok: false, reason: "the tendon path, nominal diameter or steel area is unknown" };
+      }
       const spec: BridgeTendonSpec = {
         mark: product.tag ?? product.name ?? product.sourceId,
         paths,
         nominalDiameterMm,
+        steelAreaMm2,
+        ...(typeof attrs?.SteelGrade === "string" ? { steelGrade: attrs.SteelGrade } : {}),
+        ...(typeof attrs?.TensionForce === "number" ? { jackingForceKn: attrs.TensionForce / 1000 } : {}),
+        ...(typeof attrs?.MinCurvatureRadius === "number" ? { minBendRadiusMm: attrs.MinCurvatureRadius } : {}),
         ...(mesh ? { mesh } : {}),
       };
       const rec: BridgeTendonRecord = {
