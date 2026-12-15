@@ -316,6 +316,13 @@ const ABOUT: readonly Omit<KitExample, "source">[] = [
     topics: ["wall", "wall top", "structure above", "slab underside", "junctions", "clearance", "offset"],
   },
   {
+    name: "floor-finish-coverage",
+    title: "Check floor finish coverage",
+    builds: "Checks the saved limestone pavers on Showcase A-101. Finds a 0.30 m² gap and checks the same zone with a planned border.",
+    fixture: "showcase",
+    topics: ["floor finish", "coverage", "finish zone", "uncovered area", "flooring gaps", "exclusions"],
+  },
+  {
     name: "stair-arrival",
     title: "Check a stair at its upper slab",
     builds: "Binds a stair to its upper slab, extends the opening by 500 mm and restores it. Reports both the arrival status and the junction findings at each step.",

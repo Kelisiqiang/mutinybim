@@ -2530,6 +2530,13 @@ export default defineScript({
     topics: ["connector disposition", "connectorDispositions", "open_as_designed", "future port", "free connector", "unconnected port"],
   },
   {
+    name: "checks.floorFinishCoverage",
+    summary: "Find gaps in a floor finish before staging edits. Give target { roomId } for a saved room or closed space, or { zone: { levelId, outline, offset? } } for an open plan. List only known finish pieces from one phase in finishIds. Supports flat arch.slab finish slabs and floor_finish components with a saved top area on the same level and plane. The zone offset defaults to zero above its level. No slab selection, phase filtering or box fallback. Supply implicitly closed PlanPoint rings for the zone and optional exclusions such as a stair opening. The check preserves saved holes, counts overlaps once, and reports disjoint uncovered polygons and areas. Pass if total uncovered area is within tolerance (default 1 mm² for numerical noise), fail otherwise. The area tolerance never changes the floor plane. Missing reads, slopes, hosted cuts or invalid geometry return not_verified with a reason. Read the IDs, all levels and registered cutter kinds. Limit 64 finish IDs, 64 exclusions, 512 corners in total, 2048 sweep lines and 128 gap pieces.",
+    signature: "floorFinishCoverage(ctx: ScriptContext, spec: FloorFinishCoverageSpec): FloorFinishCoverage",
+    example: KIT_EXAMPLE_SOURCES["floor-finish-coverage"]!,
+    topics: ["floor finish coverage", "flooring gaps", "finish zone", "uncovered area", "room finish", "stair opening", "exclusions", "missing flooring", "floor_finish"],
+  },
+  {
     name: "checks.stairArrival",
     summary: "Read a native stair by ID. Across the full final exit, slab material must begin within tolerance in the direction of travel, excluding authored holes. The floor takes the last rise. The same tolerance (default 12.7 mm) applies to arrivalMm versus slabTopMm. The top is the slab level plus offsetMm plus zero (top), half (center) or all (bottom) of the thickness. A legacy slab without placement tops out at its level. Status is valid, invalid, missing (confirmed absent target), unknown (incomplete data, slope, invalid rings or registered cutter) or unbound. The point in mm marks the exit or a gap, falling back to the foot for unresolved layouts. uncoveredWidthMm totals the missed spans. gapMm measures the gap at the marker if material lies ahead. This check covers neither landing depth, headroom, load capacity nor code compliance.",
     signature: "stairArrival(ctx: ScriptContext, stairId: string, spec?: { readonly tolerance?: Measure }): StairArrivalCheck",

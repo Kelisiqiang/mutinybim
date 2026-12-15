@@ -1,0 +1,56 @@
+/** @jest-environment node */
+import { measure } from "@permitzip/bim-units";
+import { planAreaCoverage } from "../src";
+
+const area = (m2: number) => measure("area", m2, "m2");
+const rectangle = (x: number, y: number, w: number, h: number) => ({
+  outline: [{ x, y }, { x: x + w, y }, { x: x + w, y: y + h }, { x, y: y + h }] as const,
+});
+const square = rectangle(0, 0, 4000, 4000);
+
+it.each([[0, 0, 4000], [123000, -52000, 2000]])("splits the gap at the crossing of two diagonals at origin (%i, %i), side %i mm", (x, y, side) => {
+  const target = rectangle(x, y, side, side);
+  const [a, b, c, d] = target.outline;
+  // Each triangle covers half the square. They overlap on the bottom quarter.
+  const result = planAreaCoverage(target, [], [{ outline: [a, b, c] }, { outline: [a, b, d] }]);
+  const total = (side / 1000) ** 2;
+  const point = (dx: number, dy: number) => ({ x: measure("length", x + dx, "mm"), y: measure("length", y + dy, "mm") });
+  expect(result).toEqual({
+    expectedArea: area(total), coveredArea: area(total * 3 / 4), uncoveredArea: area(total / 4),
+    regions: [{ area: area(total / 4), outline: [point(side / 2, side / 2), point(side, side), point(0, side)] }],
+  });
+});
+
+it("keeps the missing corner and the interior hole out of a concave target", () => {
+  const target = {
+    outline: [{ x: 0, y: 0 }, { x: 4000, y: 0 }, { x: 4000, y: 2000 },
+      { x: 2000, y: 2000 }, { x: 2000, y: 4000 }, { x: 0, y: 4000 }],
+    holes: [rectangle(500, 500, 1000, 1000).outline],
+  };
+  expect(planAreaCoverage(target, [], [rectangle(0, 0, 4000, 3000)])).toMatchObject({
+    expectedArea: area(11), coveredArea: area(9), uncoveredArea: area(2),
+  });
+});
+
+it("subtracts overlapping exclusions along an edge once, even where a measured area covers them", () => {
+  const exclusions = [rectangle(0, 0, 2000, 2000), rectangle(1000, 0, 2000, 2000)];
+  expect(planAreaCoverage(square, exclusions, [rectangle(0, 0, 3000, 4000)])).toMatchObject({
+    expectedArea: area(10), coveredArea: area(6), uncoveredArea: area(4),
+  });
+});
+
+it("refuses self-crossings, invalid holes, nonfinite corners and a completely excluded target", () => {
+  const crossed = { outline: [{ x: 0, y: 0 }, { x: 4000, y: 4000 }, { x: 0, y: 3000 }, { x: 3000, y: 0 }] };
+  expect(planAreaCoverage(square, [], [square, crossed])).toMatch(/cross|touch/i);
+  expect(planAreaCoverage({ ...square, holes: [rectangle(0, 500, 500, 500).outline] }, [], [square])).toMatch(/hole/i);
+  expect(planAreaCoverage(square, [rectangle(NaN, 0, 200, 200)], [square])).toMatch(/finite/i);
+  expect(planAreaCoverage(square, [square], [square])).toMatch(/positive area/i);
+});
+
+it("treats a split collinear edge as the same boundary, even at zero tolerance", () => {
+  const a = { x: 16.036, y: 0 }, b = { x: 2016.036, y: 1200 }, c = { x: 16.036, y: 1200 };
+  const triangle = { outline: [a, b, c] };
+  const split = { outline: [a, { x: 1016.036, y: 600 }, b, c] };
+  expect(planAreaCoverage(triangle, [split], [])).toMatch(/positive area/);
+  expect(planAreaCoverage(triangle, [], [split])).toMatchObject({ uncoveredArea: area(0), regions: [] });
+});

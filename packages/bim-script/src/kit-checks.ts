@@ -47,7 +47,10 @@ import { measureIn, type Measure } from "@permitzip/bim-units";
 import type { ScriptContext } from "./context";
 import { ScriptReadError, sliceHoldsAll, type ModelSlice } from "./slice";
 import { ScriptBuildError, onCompleteWorking, onWorking, onWorkingWithTouched, sliceOf } from "./working";
+import { floorFinishCoverage } from "./floor-finish-coverage";
 import { orphanRuns, type OrphanRunsOptions, type OrphanRunsReport } from "./kit-reachability";
+
+export type { FloorFinishCoverage, FloorFinishCoverageSpec } from "./floor-finish-coverage";
 
 /**
  * `checks`: the coordination check (clashes, clearances, documents) on the
@@ -547,6 +550,8 @@ export interface SetRoutingZoneRulesResult {
 }
 
 export const checks = {
+  /** Compare a saved room or explicit zone with the named finish areas, before any script edits. */
+  floorFinishCoverage,
   /**
    * Segments and fittings that reach no equipment: by default no part joined
    * to a run of `system`, directly (`run_segment.links`) or through a fitting

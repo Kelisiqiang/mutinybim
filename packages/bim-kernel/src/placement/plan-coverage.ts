@@ -1,0 +1,112 @@
+// SPDX-License-Identifier: Apache-2.0
+import { measure, type Measure } from "@permitzip/bim-units";
+import { areaRingsProblem } from "./area-holes";
+import { ringEdges, xAt, type Edge } from "./area-pieces";
+import type { AreaPlacement } from "./geometric";
+
+type Footprint = Pick<AreaPlacement, "outline" | "holes">;
+type Corner = { readonly x: Measure; readonly y: Measure };
+export type PlanAreaCoverage = {
+  readonly expectedArea: Measure;
+  readonly coveredArea: Measure;
+  readonly uncoveredArea: Measure;
+  /** Disjoint convex pieces of the uncovered area, in model coordinates. */
+  readonly regions: readonly { readonly outline: readonly Corner[]; readonly area: Measure }[];
+};
+
+const area = (mm2: number) => measure("area", mm2, "mm2");
+const corner = (x: number, y: number): Corner => ({ x: measure("length", x, "mm"), y: measure("length", y, "mm") });
+const tooComplex = "Split the target into smaller zones. This check supports 512 corners, 2048 sweep lines and 128 uncovered pieces.";
+
+/**
+ * Target minus exclusions minus the union of the measured areas. Rings within
+ * each footprint obey the writer's simple, disjoint hole rules, so crossing
+ * any ring toggles that footprint. Different footprints may freely overlap.
+ * Split at edge intersections as well as vertices: inside each horizontal
+ * band the order is fixed and every strip has two straight sides.
+ */
+export function planAreaCoverage(target: Footprint, exclusions: readonly Footprint[], measured: readonly Footprint[]): PlanAreaCoverage | string {
+  const edges: Edge[] = [];
+  const shapes = [target, ...exclusions, ...measured];
+  let corners = 0;
+  for (const [i, shape] of shapes.entries()) {
+    if (!Array.isArray(shape?.outline) || (shape.holes !== undefined && !Array.isArray(shape.holes))) return "Supply a polygon with readable holes.";
+    if ((shape.holes?.length ?? 0) > 512) return tooComplex;
+    for (const ring of [shape.outline, ...(shape.holes ?? [])]) {
+      if (!Array.isArray(ring)) return "Supply a closed polygon for each hole.";
+      corners += ring.length;
+      if (corners > 512) return tooComplex;
+      for (const p of ring) if (!Number.isFinite(p?.x) || !Number.isFinite(p?.y)) return "Each corner needs two finite coordinates.";
+    }
+    const problem = areaRingsProblem(shape.outline, shape.holes);
+    if (problem) {
+      const name = i === 0 ? "target" : i <= exclusions.length ? `exclusion ${i}` : `measured area ${i - exclusions.length}`;
+      return `Check the ${name}. Its ${problem}.`;
+    }
+    // Keep even shallow edges. A drawing's sliver suppression would change the proof.
+    ringEdges(shape.outline, i, edges, 0);
+    for (const hole of shape.holes ?? []) ringEdges(hole, i, edges, 0);
+  }
+
+  const lines = new Set(edges.flatMap(e => [e.y0, e.y1]));
+  for (let i = 0; i < edges.length; i++) {
+    const a = edges[i]!;
+    for (let j = 0; j < i; j++) {
+      const b = edges[j]!;
+      if (a.ring === b.ring) continue;
+      const low = Math.max(a.y0, b.y0), high = Math.min(a.y1, b.y1);
+      if (low >= high) continue;
+      const d0 = xAt(a, low) - xAt(b, low), d1 = xAt(a, high) - xAt(b, high);
+      if (d0 * d1 < 0) lines.add(low + (high - low) * (d0 / (d0 - d1)));
+      if (lines.size > 2048) return tooComplex;
+    }
+  }
+
+  const ys = [...lines].sort((a, b) => a - b);
+  const regions: PlanAreaCoverage["regions"][number][] = [];
+  let covered = 0, uncovered = 0;
+  const inside = new Set<number>();
+  for (let i = 1; i < ys.length; i++) {
+    const low = ys[i - 1]!, high = ys[i]!;
+    const active = edges.filter(e => e.y0 <= low && high <= e.y1);
+    for (const e of active) e.mid = (xAt(e, low) + xAt(e, high)) / 2;
+    active.sort((a, b) => a.mid - b.mid);
+    let excluded = 0;
+    for (const [j, left] of active.entries()) {
+      const id = left.ring;
+      const added = !inside.has(id);
+      if (added) inside.add(id);
+      else inside.delete(id);
+      if (id > 0 && id <= exclusions.length) excluded += added ? 1 : -1;
+      const right = active[j + 1];
+      if (!right || !inside.has(0) || excluded) continue;
+      const l0 = xAt(left, low), r0 = xAt(right, low);
+      const l1 = xAt(left, high), r1 = xAt(right, high);
+      if (l0 - r0 > 1e-7 || l1 - r1 > 1e-7) return "The polygon crossings could not be resolved.";
+      // The same straight side may have extra collinear vertices in one ring.
+      // Discard only interpolation noise, independently of the caller's area tolerance.
+      const noise = 8 * Number.EPSILON * Math.max(1, Math.abs(l0), Math.abs(r0), Math.abs(l1), Math.abs(r1));
+      const width0 = r0 - l0 > noise ? r0 - l0 : 0;
+      const width1 = r1 - l1 > noise ? r1 - l1 : 0;
+      const mm2 = (high - low) * (width0 + width1) / 2;
+      if (!Number.isFinite(mm2)) return "The polygon coordinates are outside the supported range.";
+      if (mm2 === 0) continue;
+      // The target is active and no exclusions are active. Any other owner covers this strip once.
+      if (inside.size > 1) {
+        covered += mm2;
+      } else {
+        if (regions.length >= 128) return tooComplex;
+        const outline = [corner(l0, low)];
+        if (width0 > 0) outline.push(corner(r0, low));
+        outline.push(corner(r1, high));
+        if (width1 > 0) outline.push(corner(l1, high));
+        regions.push({ outline, area: area(mm2) });
+        uncovered += mm2;
+      }
+    }
+    if (inside.size) return "The polygon boundary does not close.";
+  }
+  const expected = covered + uncovered;
+  if (!Number.isFinite(expected) || expected <= 0) return "Supply a target with positive area after exclusions.";
+  return { expectedArea: area(expected), coveredArea: area(covered), uncoveredArea: area(uncovered), regions };
+}
