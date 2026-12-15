@@ -313,6 +313,22 @@ describe("mutiny mcp: the tool server on a model file", () => {
   });
 });
 
+test.each([
+  ["native:member", "/native", "mutiny auth login --native --member for this server", "mutiny auth logout --native for this server"],
+  ["cli:read", "", "mutiny auth login", "mutiny auth logout"],
+])("login recovery stays on the selected account (%s)", async (scope, suffix, login, logout) => {
+  const { credential } = await import("../src/login");
+  jest.replaceProperty(process, "env", {});
+  const origin = "https://example.test";
+  const saved = JSON.stringify({ access: "fixture", expires: 0, scope });
+  const keychain = jest.fn(async (_account: string, _operation: string): Promise<string | null> => saved);
+  keychain.mockResolvedValueOnce(null);
+  const run = (action: string) => credential(origin, action, scope, jest.fn(), keychain);
+  expect(await run("status")).toMatchObject({ message: expect.stringContaining(login + " first") });
+  expect(await run("login")).toMatchObject({ message: expect.stringContaining(logout + " to replace") });
+  expect(keychain.mock.calls).toEqual([[origin + suffix, "get"], [origin + suffix, "get"]]);
+});
+
 test.each(["{broken", '{"unexpected":"field"}'])("an unreadable login can still be removed locally (%s)", async value => {
   const { credential } = await import("../src/login");
   jest.replaceProperty(process, "env", {});

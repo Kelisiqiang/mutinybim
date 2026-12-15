@@ -185,8 +185,10 @@ export async function credential(origin: string, action: string, scope: string, 
     }
     return "";
   }
-  if (action === "login" && saved) return failure("login", "Sign out first with mutiny auth logout to replace your login.");
-  if (!saved && action !== "login") return failure("login", "Run mutiny auth login first.");
+  const logout = native ? "mutiny auth logout --native for this server" : "mutiny auth logout";
+  const loginCommand = native ? "mutiny auth login --native --member for this server" : "mutiny auth login";
+  if (action === "login" && saved) return failure("login", `Sign out first with ${logout} to replace your login.`);
+  if (!saved && action !== "login") return failure("login", `Run ${loginCommand} first.`);
   if (saved && saved.expires > Date.now() + 60000) return saved.access;
   if (saved && (!saved.client || !saved.refresh)) return failure("login", "Session expired. Sign out and log in again.");
   const next = saved?.client && saved.refresh
