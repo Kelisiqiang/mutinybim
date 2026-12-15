@@ -6,10 +6,30 @@
  */
 import type { RuleContext } from "@permitzip/bim-pack/runtime";
 import { clip, doorName, quoted, type Door } from "bim-pack-openings";
-import type { ModelVerdict } from "../check-door";
+import { checkDoor, type DoorCheck, type ModelVerdict } from "../check-door";
 import type { State, Violation } from "../explore";
 import type { OpeningId } from "../ids";
 import { meaningOf, stepWords } from "../words";
+
+// On a catalog edit lint visits every opening once per reader. Reuse each door's result across those passes,
+// even when more than 64 different verdicts evict one another. The changed set is fresh for each lint run
+// and shared by severity overrides. A full check already runs all four rules together on each door.
+const scopedChecks = new WeakMap<RuleContext["changed"], { elements: RuleContext["model"]["elements"]; doors: WeakMap<Door, DoorCheck> }>();
+
+export function checkForRule(ctx: RuleContext, door: Door): DoorCheck {
+  const { elements } = ctx.model;
+  if (!ctx.changed.size) return checkDoor(elements, door);
+  let scope = scopedChecks.get(ctx.changed);
+  if (!scope || scope.elements !== elements) {
+    scope = { elements, doors: new WeakMap() };
+    scopedChecks.set(ctx.changed, scope);
+  }
+  const hit = scope.doors.get(door);
+  if (hit) return hit;
+  const result = checkDoor(elements, door);
+  scope.doors.set(door, result);
+  return result;
+}
 
 /** STA-1's re-entry properties: door_detailer.fire_reentry's claim. */
 export const FIRE_REENTRY_PROPERTIES: readonly string[] = ["FireReentry", "PowerLossReentry"];

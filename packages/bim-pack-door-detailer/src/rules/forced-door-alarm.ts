@@ -9,9 +9,8 @@
  */
 import type { RuleDef } from "@permitzip/bim-pack/runtime";
 import { doorOf } from "bim-pack-openings";
-import { checkDoor } from "../check-door";
 import { PACK_ID, RULE_IDS } from "../ids";
-import { at, isForcedDoorAlarm, modelMessage, modelSubject } from "./finding";
+import { at, checkForRule, isForcedDoorAlarm, modelMessage, modelSubject } from "./finding";
 
 const forcedDoorAlarm: RuleDef = {
   id: RULE_IDS.forcedDoorAlarm,
@@ -25,7 +24,7 @@ const forcedDoorAlarm: RuleDef = {
   run(ctx, el) {
     const door = doorOf(el);
     if (!door) return;
-    const check = checkDoor(ctx.model.elements, el);
+    const check = checkForRule(ctx, door);
     if (check.s !== "checked") return;
     const own = check.verdict.violations.filter(isForcedDoorAlarm);
     const message = modelMessage(ctx, door, check.setId, check.verdict, own);

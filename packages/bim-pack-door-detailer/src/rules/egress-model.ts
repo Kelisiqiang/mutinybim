@@ -16,9 +16,9 @@
  */
 import type { RuleDef } from "@permitzip/bim-pack/runtime";
 import { clip, doorName, doorOf, quoted } from "bim-pack-openings";
-import { checkDoor, orphanedDetailingId } from "../check-door";
+import { orphanedDetailingId } from "../check-door";
 import { PACK_ID, RULE_IDS } from "../ids";
-import { at, isEgressModel, modelMessage, modelSubject } from "./finding";
+import { at, checkForRule, isEgressModel, modelMessage, modelSubject } from "./finding";
 
 const egressModel: RuleDef = {
   id: RULE_IDS.egressModel,
@@ -33,7 +33,7 @@ const egressModel: RuleDef = {
   run(ctx, el) {
     const door = doorOf(el);
     if (!door) return;
-    const check = checkDoor(ctx.model.elements, el);
+    const check = checkForRule(ctx, door);
     if (check.s !== "checked") return;
     const own = check.verdict.violations.filter(isEgressModel);
     const message = modelMessage(ctx, door, check.setId, check.verdict, own);
@@ -66,7 +66,7 @@ const modelNotChecked: RuleDef = {
     }
     const door = doorOf(el);
     if (!door) return;
-    const check = checkDoor(ctx.model.elements, el);
+    const check = checkForRule(ctx, door);
     if (check.s !== "not_checked") return;
     ctx.emit({
       rule: RULE_IDS.modelNotChecked,
