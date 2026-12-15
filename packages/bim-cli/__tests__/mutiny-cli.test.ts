@@ -13,7 +13,7 @@ import path from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { installFirstPartyAddOns } from "@permitzip/bim-first-party";
-import { danglingReferences, entityCounts, importIfc, readStep } from "@permitzip/bim-ifc";
+import { danglingReferences, entityCounts, exportIfc4Architecture, importIfc, readStep } from "@permitzip/bim-ifc";
 import { asRevision, commandSchema, executeCommand, withUpgradePolicy, type Command, type ModelState, type RunSegment } from "@permitzip/bim-kernel";
 import { CORE_TOOL_BUDGET } from "@permitzip/bim-mcp";
 import { starterModel } from "@permitzip/bim-mcp/local";
@@ -270,6 +270,62 @@ describe("mutiny export ifc and render sheet", () => {
     expect(readFileSync(output, "utf8")).toBe("previous report");
     expect((await mutiny("export", "ifc", file, "--schema", "IFC2X3", "--out", output)).code).toBe(2);
   });
+
+  it("keeps IFC4 project and building names exact or preserves the previous file", async () => {
+    const file = at("named.model.json");
+    const dest = at("named.ifc");
+    expect((await mutiny("new", file, "--example", "ifc-interchange-architecture")).code).toBe(0);
+    const name = "N".repeat(255);
+    const sentinel = Buffer.from([0, 255, 42]);
+    writeFileSync(dest, sentinel);
+    const run = (label: string, ...args: string[]) => mutiny("export", "ifc", file, "--out", dest, "--name", label, ...args);
+    const refused = await run(name + "Z", "--schema", "IFC4");
+    expect(refused.code).toBe(1);
+    expect(refused.err).toMatch(/project name/i);
+    expect(readFileSync(dest)).toEqual(sentinel);
+    expect((await run(name, "--schema", "IFC4")).code).toBe(0);
+    const text = readFileSync(dest, "utf8");
+    for (const row of ["IFCPROJECT(", "IFCBUILDING("]) {
+      expect(text.split("\n").find(line => line.includes(row))).toContain(`'${name}'`);
+    }
+    expect((await run(name + "Z")).code).toBe(0);
+    expect(readStep(readFileSync(dest, "utf8")).schemas).toEqual(["IFC4X3_ADD2"]);
+  }, 120_000);
+
+  it("validates the composed IFC4 building label, including the space after the number", async () => {
+    const file = at("numbered.model.json");
+    expect((await mutiny("new", file, "--example", "ifc-interchange-architecture")).code).toBe(0);
+    const model = modelAt(file);
+    const write = (name: string, number = "P") => exportIfc4Architecture({ model, timeStamp: "2026-12-04T00:00:00Z",
+      project: { id: model.modelId, number, name } });
+    const name = "N".repeat(253);
+    expect(write(name).text).toContain(`'P ${name}'`);
+    expect(() => write(name + "Z")).toThrow(/building name/i);
+    expect(() => write("A", " ".repeat(256))).toThrow(/project number/i);
+  }, 120_000);
+
+  it("refuses IFC4 label loss and openings detached from the authored wall before writing", async () => {
+    const file = at("labels.model.json");
+    expect((await mutiny("new", file, "--example", "ifc-interchange-architecture")).code).toBe(0);
+    const model = modelAt(file);
+    const door = model.elements["exchange-door"];
+    const wall = door?.kind === "opening" ? model.elements[door.hostId] : undefined;
+    if (door?.kind !== "opening" || wall?.kind !== "wall") throw new Error("Missing exchange witness.");
+    const dest = at("labels.ifc");
+    for (const [el, reason] of [
+      [{ ...door, mark: "D".repeat(256) }, /opening mark/i],
+      [{ ...wall, wallType: "W".repeat(256) }, /wall type/i],
+      [{ ...door, position: { ...door.position, x: door.position.x + 1000 } }, /host line/i],
+      [{ ...door, width: 5000 }, /wall bounds/i],
+      [{ ...door, height: 4000 }, /wall bounds/i],
+    ] as const) {
+      writeFileSync(file, JSON.stringify({ ...model, elements: { ...model.elements, [el.id]: el } }));
+      const result = await mutiny("export", "ifc", file, "--schema", "IFC4", "--out", dest);
+      expect(result.code).toBe(1);
+      expect(result.err).toMatch(reason);
+      expect(existsSync(dest)).toBe(false);
+    }
+  }, 120_000);
 
   it("keeps supported imported storey names exact and refuses truncation before replacing the output", async () => {
     const source = at("interchange.model.json");

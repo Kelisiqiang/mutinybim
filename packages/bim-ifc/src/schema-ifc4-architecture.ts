@@ -1,4 +1,4 @@
-import type { ModelState } from "@permitzip/bim-kernel";
+import { distance, openingPosition, openingSillMm, wallLength, type ModelState } from "@permitzip/bim-kernel";
 import type { StepGraph, StepValue } from "./step";
 
 export const IFC4_ARCHITECTURE_SCHEMA = "IFC4" as const;
@@ -38,7 +38,14 @@ const NON_PRODUCT = new Set(["determination", "organization", "sheet", "view", "
 const COMMON_FIELDS = ["architecture.is_external", "mark"];
 const OPENING_FIELDS = ["opening.sill_mm"];
 
-export function assertIfc4ArchitectureSource(model: ModelState): void {
+function checkLabel(field: string, value: string | undefined): void {
+  if (value !== undefined && value.length > IFC_LABEL_MAX) reject(`${field} exceeds the IFC label limit of ${IFC_LABEL_MAX} characters.`);
+}
+
+export function assertIfc4ArchitectureSource(model: ModelState, projectName: string, number: string | undefined, buildingName: string): void {
+  checkLabel("Project name", projectName);
+  checkLabel("Project number", number);
+  checkLabel("Building name", buildingName);
   if (model.connections.length) reject("The native model carries non-architectural connections.");
   const rows = Object.values(model.elements);
   const walls = rows.filter((el) => el.kind === "wall");
@@ -71,6 +78,7 @@ export function assertIfc4ArchitectureSource(model: ModelState): void {
     const levelId = storey(el.partition?.level);
     if (!levelId) reject(`${el.id} does not name an existing storey.`);
     if (el.kind === "wall") {
+      checkLabel(`${el.id} wall type`, el.wallType);
       const p = el.placement;
       if (el.bodyProfile?.length || (p && (p.kind !== "line" || p.startOffsetMm !== 0 || p.endOffsetMm !== 0 || p.lateral !== "center" || p.vertical !== "bottom"))) {
         reject(`${el.id} is not a straight, constant-height wall based at its storey.`);
@@ -79,9 +87,15 @@ export function assertIfc4ArchitectureSource(model: ModelState): void {
       if (![el.start.x, el.start.y, el.end.x, el.end.y, el.height, el.thickness].every(Number.isFinite)
         || el.height <= 0 || el.thickness <= 0 || (el.start.x === el.end.x && el.start.y === el.end.y)) reject(`${el.id} has no finite wall body.`);
     } else {
+      checkLabel(`${el.id} opening mark`, el.mark);
       const host = model.elements[el.hostId];
-      if (el.placement || host?.kind !== "wall" || storey(host.partition?.level) !== levelId) reject(`${el.id} needs an ordinary wall host on its own storey.`);
+      if (el.placement || host?.kind !== "wall" || storey(host.partition?.level) !== levelId) return reject(`${el.id} needs an ordinary wall host on its own storey.`);
       if (![el.position.x, el.position.y, el.offset, el.width, el.height].every(Number.isFinite) || el.width <= 0 || el.height <= 0) reject(`${el.id} has no finite opening body.`);
+      // The writer places the fill at its saved centre but cuts the wall at its offset.
+      // Imported plan coordinates can be rounded to 0.1 mm per axis.
+      if (distance(el.position, openingPosition(host, el.offset)) > 0.1) reject(`${el.id} does not match its offset on the host line.`);
+      if (el.offset < el.width / 2 || el.offset + el.width / 2 > wallLength(host) ||
+          openingSillMm(el, model.elements) + el.height > host.height) reject(`${el.id} extends beyond the wall bounds.`);
     }
     const keys = new Set([...COMMON_FIELDS, ...(el.kind === "opening" ? OPENING_FIELDS : []),
       ...(kind === "door" ? ["architecture.door_operation"] : kind === "window" ? ["architecture.window_partitioning"] : [])]);

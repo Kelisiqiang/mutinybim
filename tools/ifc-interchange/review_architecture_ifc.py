@@ -86,6 +86,7 @@ def verify(model, schema):
     ]
     for row, origin, lo, hi in geometry + [(opening_by_fill[p.id()], origin, lo, hi) for p, origin, lo, hi in geometry[1:]]:
         key = f"{row.is_a()}:{row.Name}"
+        require(key not in read_products, f"duplicate product key: {key}")
         local = placement.get_local_placement(row.ObjectPlacement)
         vector(local[:3, 3] * scale, origin, key + " origin (m)")
         vector(local[:3, 0], [0, 1, 0], key + " local x axis")
@@ -147,11 +148,16 @@ def main():
                 for representation in representations:
                     m.remove(representation)
 
+            def duplicate_opening_name(m):
+                first, second = m.by_type("IfcOpeningElement")
+                second.Name = first.Name
+
             def wrong_unit(m):
                 next(row for row in m.by_type("IfcProject")[0].UnitsInContext.Units if row.UnitType == "LENGTHUNIT").Prefix = None
 
             controls = {}
             for name, mutate, reason in [
+                ("duplicate_opening_name", duplicate_opening_name, "duplicate product key"),
                 ("missing_fill", no_fill, "opening relationships"),
                 ("missing_body", no_body, "missing body"),
                 ("wrong_unit", wrong_unit, "project length unit"),
