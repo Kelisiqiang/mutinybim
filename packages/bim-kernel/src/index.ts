@@ -122,6 +122,7 @@ export * from "./annotation/detailing";
 export * from "./annotation/detail-modify";
 export * from "./annotation/detail-curves";
 export * from "./annotation/detail-lines";
+export * from "./annotation/detail-assemblies";
 export * from "./annotation/drafting-migrations";
 export * from "./schema-version";
 export * from "./annotation/detail-snaps";
@@ -330,3 +331,5 @@ export { roundBore } from "./placement/area-holes";
 // Saved 3D view lighting, solar time, HDRI, exposure, and site-context atmosphere state.
 export * from "./view-atmosphere";
 export * from "./camera-path";
+// Configurable spatial containment and routing-zone policy rules.
+export * from "./policy/routing-zones";
