@@ -1,5 +1,5 @@
-import { DEFAULT_SETTINGS, PROJECT_PARAMETERS_FEATURE, PROJECT_PUBLICATION_FEATURE, asRevision, commandSchema, executeCommand, preparePublicationReview, projectParameterId,
-  projectParametersOf, projectPublicationMetadataOf, publicationRegistryKey, sheetFieldValues, withUpgradePolicy,
+import { DEFAULT_SETTINGS, PROJECT_PARAMETERS_FEATURE, PROJECT_PUBLICATION_FEATURE, asRevision, buildSheetSceneFor, commandSchema, executeCommand, preparePublicationReview, projectParameterId,
+  projectParametersOf, projectPublicationMetadataOf, publicationRegistryKey, sceneToSvg, sheetFieldValues, withUpgradePolicy,
   type Command, type ModelState, type PublicationClaim } from "../src";
 
 const source = { documentId: "practice-brief", revision: "02",
@@ -33,7 +33,7 @@ describe("source-reviewed project publication metadata", () => {
       expect.objectContaining({ field: "drawing_project_code", state: "confirmed", value: "SAMPLE-A17" }),
     ]);
     expect(prepared.report.draft?.fields).toEqual({ address: "Fictional Parcel West", client_correspondence_address: "WITHHELD",
-      official_project_contact: "WITHHELD", contract_id: "NOT CONFIRMED", project_number: "SAMPLE-A17" });
+      official_project_contact: "WITHHELD", contract_id: "NOT CONFIRMED", contract_number: "WITHHELD", project_number: "SAMPLE-A17" });
     expect(JSON.stringify(prepared.report)).not.toMatch(/Masked secret address|Candidate contract code|Confirmed internal contact/);
     expect(JSON.stringify(prepared.claims)).not.toMatch(/Masked secret address|Candidate contract code/);
   });
@@ -123,6 +123,30 @@ describe("source-reviewed project publication metadata", () => {
     expect(check(empty, { type: "set_project_parameters", values: { [publicationRegistryKey("contract_id")]: "unsafe route" } }))
       .toMatchObject({ ok: false, error: { message: expect.stringContaining("reviewed publication metadata") } });
     expect(() => preparePublicationReview(empty, { claims: [publicClaims[0], publicClaims[0]] })).toThrow("one disposition");
+  });
+
+  it("keeps an earlier contract number off the new paper without changing older sheets", () => {
+    const project = run(empty, commandSchema.parse({
+      type: "set_project_parameters", define: [{ key: "contract_number", label: "Contract number", valueType: "text" }],
+      values: { contract_number: "OLD-778" },
+    }));
+    const model = run(project, { type: "create_sheet", sheetId: "past", number: "A-001", name: "Past drawing" });
+    const render = (state: ModelState, id: string) => sceneToSvg(buildSheetSceneFor(state, id, { projectName: "Sample" }));
+    const before = render(model, "past");
+    expect(before).toContain("OLD-778");
+    for (const claim of [
+      { field: "contract_id", source, state: "masked" },
+      { field: "contract_id", source, state: "unconfirmed", aliasOf: "drawing_project_code" },
+      { field: "contract_id", source, state: "confirmed", use: "draft-paper", value: "APPROVED-42", reviewRef: "review-2" },
+    ] as const) {
+      const review = preparePublicationReview(model, { claims: [claim], draft });
+      const next = run(model, { type: "create_sheet", sheetId: "fresh", ...draft, fields: { ...review.report.draft!.fields } });
+      const drawn = render(next, "fresh");
+      expect(drawn).not.toContain("OLD-778");
+      expect(review.report.draft!.fields.contract_number).toBe("WITHHELD");
+      if (claim.state === "confirmed") expect(drawn).toContain("APPROVED-42");
+      expect(render(next, "past")).toContain("OLD-778");
+    }
   });
 
   it("overrides old sheet fallbacks in a new draft when a value is missing or masked", () => {

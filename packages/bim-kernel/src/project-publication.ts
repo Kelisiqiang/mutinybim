@@ -93,6 +93,8 @@ export function printablePublicationFields(claims: readonly PublicationClaim[]):
     fields[draftKeys[field]] = claim?.state === "confirmed" && claim.use === "draft-paper" ? claim.value
       : claim?.state === "masked" || claim?.state === "confirmed" ? "WITHHELD" : "NOT CONFIRMED";
   }
+  // The standard CONTRACT NO. cell reads a separate key. No claim here authorizes that project default.
+  fields.contract_number = "WITHHELD";
   return fields;
 }
 
@@ -118,7 +120,7 @@ export function preparePublicationReview(
   for (const claim of claims) effective.set(claim.field, claim);
   const next = PUBLICATION_FIELDS.flatMap((field) => effective.get(field) ?? []);
   const fields = printablePublicationFields(next);
-  const digest = payloadDigest(canonicalBytes(["project-publication-review-v1", model.modelId, model.revision, current, claims, draft ?? null]));
+  const digest = payloadDigest(canonicalBytes(["project-publication-review-v1", model.modelId, model.revision, current, claims, draft ? { ...draft, fields } : null]));
   return {
     claims,
     report: { status: "review-only" as const, modelId: model.modelId, baseRevision: model.revision, digest,
