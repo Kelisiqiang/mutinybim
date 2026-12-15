@@ -47,3 +47,15 @@ test('read-only native review exposes context controls but no apply/rebase/retur
   expect(screen.queryByRole('complementary')).toBeNull()
   expect(close).toHaveBeenCalled()
 })
+
+test('a seller publication preview is visibly unpublished and returns to separate confirmation', () => {
+  const back = jest.fn()
+  render(<PublishedModelReviewPanel review={{ ...review, publicationPreview: true }} model={model} connected branchId={null}
+    onClose={() => {}} onDetails={back} detailsLabel="Return to publication" viewer={null} selectedIds={[]} onShowInModel={() => {}} />)
+  expect(screen.getByRole('complementary')).toHaveAccessibleName('Publication preview comparison')
+  expect(screen.getByText(/Not yet published/)).toBeVisible()
+  expect(screen.getByRole('list', { name: 'Selected changes' })).toHaveTextContent('Cooling unit A')
+  expect(screen.queryByRole('button', { name: /Approve|Publish review|Decline|Rebase/i })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Return to publication' }))
+  expect(back).toHaveBeenCalledTimes(1)
+})

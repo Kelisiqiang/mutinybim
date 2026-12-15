@@ -44,9 +44,10 @@ type Props = Omit<AgentProposalQueueDrawerProps, 'queue' | 'readOnly' | 'rationa
   readonly branchId: string | null
   readonly onClose: () => void
   readonly onDetails?: () => void
+  readonly detailsLabel?: string
 }
 
-export function PublishedModelReviewPanel({ review, connected, branchId, onClose, onDetails, ...props }: Props) {
+export function PublishedModelReviewPanel({ review, connected, branchId, onClose, onDetails, detailsLabel, ...props }: Props) {
   const proposal = useMemo(() => props.model && connected && branchId === review.branchId
     ? publishedProposal(props.model, review) : null, [props.model, connected, branchId, review])
   useEffect(() => { if (!proposal) onClose() }, [proposal, onClose])
@@ -68,7 +69,8 @@ export function PublishedModelReviewPanel({ review, connected, branchId, onClose
   const rationales = useMemo(() => Object.fromEntries(review.comparison.changes.map(change => [change.id, change.rationale])), [review])
   if (!proposal) return null
   return <>
-    {onDetails && <Button type="button" variant="outline" size="sm" onClick={onDetails}>Review details / respond</Button>}
-    <AgentProposalQueueDrawer {...props} queue={queue} readOnly rationales={rationales} open onOpenChange={open => { if (!open) onClose() }} />
+    {onDetails && <Button type="button" variant="outline" size="sm" onClick={onDetails}>{detailsLabel ?? 'Review details / respond'}</Button>}
+    <AgentProposalQueueDrawer {...props} queue={queue} readOnly publicationPreview={review.publicationPreview}
+      rationales={rationales} open onOpenChange={open => { if (!open) onClose() }} />
   </>
 }

@@ -211,6 +211,7 @@ function HostedEditor() {
     <EditorHostProvider host={host}>
       <BuildingModelSurface projectId={data.modelId} projectName={data.modelName} projectNumber="" userId={data.userId} userName={data.displayName} initialView={initialView}
         publishedReview={!signedOut ? comparison?.review : null} onClosePublishedReview={comparison?.close} onPublishedReviewDetails={comparison?.details}
+        publishedReviewDetailsLabel={comparison?.detailsLabel}
         onBranchChange={data.reviewsEnabled && !signedOut ? setActiveCopy : undefined} />
     </EditorHostProvider>
   </>

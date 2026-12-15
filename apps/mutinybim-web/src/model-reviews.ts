@@ -294,8 +294,8 @@ export function parseReviewAlternativeResponse(
 
 export type ReviewPublicationRequest =
   | { readonly method: "list"; readonly version: string }
-  | { readonly method: "preview"; readonly version: string; readonly key: string; readonly revision: number }
-  | { readonly method: "publish"; readonly version: string; readonly key: string; readonly revision: number; readonly confirmation: string };
+  | { readonly method: "preview"; readonly version: string; readonly key: string; readonly revision: number; readonly previewComparison?: true }
+  | { readonly method: "publish"; readonly version: string; readonly key: string; readonly revision: number; readonly confirmation: string; readonly includeComparison?: true };
 
 export interface ReviewPublicationChoice {
   readonly key: string;
@@ -319,9 +319,13 @@ export function parseReviewPublicationRequest(value: unknown): ReviewPublication
   if ("key" in value && "revision" in value) {
     const key = confirmation(value.key);
     const revision = grid(value.revision, Number.MAX_SAFE_INTEGER);
-    if (value.method === "preview" && fields === 4) return { method: "preview", version, key, revision };
-    if (value.method === "publish" && fields === 5 && "confirmation" in value) {
-      return { method: "publish", version, key, revision, confirmation: confirmation(value.confirmation) };
+    const previewComparison = "previewComparison" in value && value.previewComparison === true;
+    if (value.method === "preview" && (fields === 4 || fields === 5 && previewComparison)) return { method: "preview", version, key, revision,
+      ...(previewComparison ? { previewComparison: true as const } : {}) };
+    const includeComparison = "includeComparison" in value && value.includeComparison === true;
+    if (value.method === "publish" && (fields === 5 || fields === 6 && includeComparison) && "confirmation" in value) {
+      return { method: "publish", version, key, revision, confirmation: confirmation(value.confirmation),
+        ...(includeComparison ? { includeComparison: true as const } : {}) };
     }
   }
   throw new Error("Invalid publication");
@@ -356,8 +360,9 @@ export function parseReviewPublicationResponse(value: unknown, input: ReviewPubl
     const choice = publicationChoice(value.choice);
     if (choice.key !== input.key || choice.revision !== input.revision) throw new ReviewContextChanged();
     const detail = parseReviewDetail(value.detail, { detailKey: input.key, revision: input.revision });
-    // The author can only inspect the sheet and marks. Never confirm unseen changes.
-    if (detail.comparison) throw new ReviewContextChanged();
+    // A sheet-only caller cannot inspect native changes. Negotiate the existing
+    // native preview explicitly; publication still requires separate consent.
+    if (detail.comparison && input.previewComparison !== true) throw new ReviewContextChanged();
     const names = new Set<string>();
     const audience = Array.from(value.audience, (recipient: unknown) => {
       if (!recipient || typeof recipient !== "object" || !("name" in recipient) ||

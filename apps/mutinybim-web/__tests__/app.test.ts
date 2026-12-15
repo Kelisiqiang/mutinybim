@@ -2026,6 +2026,14 @@ test("hosted reviews publish the exact recorded choice independently of recipien
   expect((await send(preview)).status).toBe(503);
   reviews.publication = async () => ({ choices: [{ ...choice, project: userId }] });
   expect((await send(list)).status).toBe(503);
+  reviews.publication = async () => ({ choice, detail: { ...detail, comparison: {
+    title: "Hidden catalog option", summary: "Must remain unavailable.", changes: [{ id: "private-part", label: "Unit",
+      rationale: "Review access", after: { kind: "part", typeId: "private-type", levelId: "private-level",
+        position: { x: 1, y: 2 }, offsetMm: 0, rotationDeg: 0, mark: "Unit", values: {} } }],
+  } }, audience, confirmation });
+  const privateContext = await send({ ...preview, previewComparison: true });
+  expect(privateContext.status).toBe(409);
+  expect(await privateContext.text()).not.toMatch(/private-part|private-type|private-level|Hidden catalog/);
   reviews.publication = async () => { version = "changed"; return { choices: [choice] }; };
   const stale = await send(list);
   expect(stale.status).toBe(409);

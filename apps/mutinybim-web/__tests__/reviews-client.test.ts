@@ -802,3 +802,45 @@ test('published model comparison retains its live watch outside the dialog and c
   await act(async () => live.stream.close())
   expect(onComparison).toHaveBeenLastCalledWith(null)
 })
+
+test.each([false, true])('publication requires native comparison review and keeps its current preview checks alive (%s)', async changed => {
+  jest.useFakeTimers()
+  try {
+    const comparison = { title: 'Additional equipment', summary: 'Review the proposed location.', changes: [{ id: 'unit-b',
+      label: 'Unit B', rationale: 'Review service access.', after: { kind: 'part', typeId: 'catalog:type', levelId: 'L1',
+        position: { x: 1, y: 2 }, offsetMm: 0, rotationDeg: 0, mark: 'B', values: {} } }] }
+    const shown = { ...preview, detail: { ...preview.detail, comparison } }
+    const onComparison = jest.fn()
+    const request = jest.fn()
+      .mockResolvedValueOnce(result({ context: activeList.context, publication: true, reviews: [] }))
+      .mockResolvedValueOnce(result({ choices: [recorded] }))
+      .mockResolvedValueOnce(result(shown))
+      .mockResolvedValueOnce(result(changed ? { ...shown, confirmation: 'Z'.repeat(43) } : { published: true }))
+    globalThis.fetch = request
+    historyRouter.replace(main + '?branch=west')
+    render(createElement(Reviews, { router: historyRouter, modelId: 'sample', modelName: 'Community Hall', userId: 'reader', onOpen: () => {}, onComparison }))
+    await act(async () => open())
+    await act(async () => clickButton('Preview publication'))
+    expect(screen.getByRole('button', { name: 'Publish review' })).toBeDisabled()
+    await act(async () => clickButton('Review selected changes in model'))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    const session = onComparison.mock.calls.at(-1)![0]
+    expect(JSON.parse(request.mock.calls[2]![1].body)).toMatchObject({ method: 'preview', previewComparison: true })
+    expect(session.review.comparison).toEqual(comparison)
+    expect(session.detailsLabel).toBe('Return to publication')
+    expect(request).toHaveBeenCalledTimes(3)
+    if (changed) {
+      await act(async () => jest.advanceTimersByTimeAsync(15_001))
+      expect(onComparison).toHaveBeenLastCalledWith(null)
+      expect(screen.getByRole('alert')).toHaveTextContent('changed')
+      expect(screen.queryByRole('button', { name: 'Publish review' })).toBeNull()
+    } else {
+      await act(async () => session.details())
+      expect(screen.getByRole('button', { name: 'Publish review' })).toBeEnabled()
+      expect(request).toHaveBeenCalledTimes(3) // returning never confirms
+      await act(async () => clickButton('Publish review'))
+      expect(screen.getByText('Review published.')).toBeVisible()
+      expect(JSON.parse(request.mock.calls.at(-1)![1].body)).toMatchObject({ method: 'publish', confirmation, includeComparison: true })
+    }
+  } finally { jest.useRealTimers() }
+})

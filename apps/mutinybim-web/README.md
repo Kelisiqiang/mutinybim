@@ -751,6 +751,17 @@ must independently authorize these selected fields for that exact publication,
 recipient, sign-in, firm, model/copy and revision, including on every watch pulse.
 Merely supplying a model ID or an element ID does not authorize publication.
 
+Only a native-preview-capable client sends `previewComparison: true`; sheet-only
+preview requests still refuse comparison geometry and its confirmation.
+When a publication preview includes a comparison, the seller opens the same
+native Before/After view, marked **Publication preview — Not yet published**.
+The preview continues checking its exact scope while that view is open. Returning
+to the named audience enables a separate explicit Publish action; it does not
+publish automatically. A changed preview retires the comparison and consent.
+The publish request includes `includeComparison: true` only for this reviewed
+comparison. Providers must require that explicit flag for sealed model changes,
+so an older client that ignores comparison fields cannot confirm unseen geometry.
+
 The existing editor supplies the surrounding model, type definitions, levels,
 phases and sheets from its normal authorized connection. It overlays only the
 published fields using the existing native proposal/sheet renderer; missing

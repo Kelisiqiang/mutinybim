@@ -19,4 +19,6 @@ export interface PublishedModelReview {
   readonly branchId: string | null
   readonly revision: number
   readonly comparison: PublishedComparison
+  /** Local UI mode for an authorized seller preview, never consent. */
+  readonly publicationPreview?: boolean
 }
