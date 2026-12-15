@@ -54,3 +54,18 @@ it("treats a split collinear edge as the same boundary, even at zero tolerance",
   expect(planAreaCoverage(triangle, [split], [])).toMatch(/positive area/);
   expect(planAreaCoverage(triangle, [], [split])).toMatchObject({ uncoveredArea: area(0), regions: [] });
 });
+
+it.each([[1e12, 0], [-1e12, 1e12]])("preserves a narrow gap and its model coordinates near (%i, %i)", (x, y) => {
+  // This stored width is exactly representable even at the shifted origin.
+  const width = 1 / 1024;
+  const target = rectangle(x, y, 5000, 4096);
+  const finish = rectangle(x, y, 5000 - width, 4096);
+  const gap = measure("area", 4, "mm2");
+  const outline = rectangle(x + 5000 - width, y, width, 4096).outline.map(p => ({
+    x: measure("length", p.x, "mm"), y: measure("length", p.y, "mm"),
+  }));
+  expect(planAreaCoverage(target, [], [finish])).toMatchObject({
+    expectedArea: measure("area", 5000 * 4096, "mm2"), uncoveredArea: gap, regions: [{ area: gap, outline }],
+  });
+  expect(planAreaCoverage(target, [], [target])).toMatchObject({ uncoveredArea: area(0), regions: [] });
+});

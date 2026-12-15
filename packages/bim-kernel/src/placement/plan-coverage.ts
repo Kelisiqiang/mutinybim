@@ -27,6 +27,11 @@ const tooComplex = "Split the target into smaller zones. This check supports 512
  */
 export function planAreaCoverage(target: Footprint, exclusions: readonly Footprint[], measured: readonly Footprint[]): PlanAreaCoverage | string {
   const edges: Edge[] = [];
+  // A remote model origin can make the interpolation tolerance wider than
+  // a real gap. Validate and sweep in a common frame near the target.
+  const origin = target?.outline?.[0] ?? { x: 0, y: 0 };
+  const local = (ring: Footprint["outline"]) => ring.map(p => ({ x: p.x - origin.x, y: p.y - origin.y }));
+  const modelCorner = (x: number, y: number) => corner(x + origin.x, y + origin.y);
   const shapes = [target, ...exclusions, ...measured];
   let corners = 0;
   for (const [i, shape] of shapes.entries()) {
@@ -38,14 +43,16 @@ export function planAreaCoverage(target: Footprint, exclusions: readonly Footpri
       if (corners > 512) return tooComplex;
       for (const p of ring) if (!Number.isFinite(p?.x) || !Number.isFinite(p?.y)) return "Each corner needs two finite coordinates.";
     }
-    const problem = areaRingsProblem(shape.outline, shape.holes);
+    const outline = local(shape.outline);
+    const holes = shape.holes?.map(local);
+    const problem = areaRingsProblem(outline, holes);
     if (problem) {
       const name = i === 0 ? "target" : i <= exclusions.length ? `exclusion ${i}` : `measured area ${i - exclusions.length}`;
       return `Check the ${name}. Its ${problem}.`;
     }
     // Keep even shallow edges. A drawing's sliver suppression would change the proof.
-    ringEdges(shape.outline, i, edges, 0);
-    for (const hole of shape.holes ?? []) ringEdges(hole, i, edges, 0);
+    ringEdges(outline, i, edges, 0);
+    for (const hole of holes ?? []) ringEdges(hole, i, edges, 0);
   }
 
   const lines = new Set(edges.flatMap(e => [e.y0, e.y1]));
@@ -96,10 +103,10 @@ export function planAreaCoverage(target: Footprint, exclusions: readonly Footpri
         covered += mm2;
       } else {
         if (regions.length >= 128) return tooComplex;
-        const outline = [corner(l0, low)];
-        if (width0 > 0) outline.push(corner(r0, low));
-        outline.push(corner(r1, high));
-        if (width1 > 0) outline.push(corner(l1, high));
+        const outline = [modelCorner(l0, low)];
+        if (width0 > 0) outline.push(modelCorner(r0, low));
+        outline.push(modelCorner(r1, high));
+        if (width1 > 0) outline.push(modelCorner(l1, high));
         regions.push({ outline, area: area(mm2) });
         uncovered += mm2;
       }
