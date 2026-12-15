@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { Citation } from "@permitzip/bim-calc";
-import type { BimElement } from "@permitzip/bim-kernel";
+import { fineLengthText, unitSystemOf, type BimElement } from "@permitzip/bim-kernel";
 import { defineCalc, type PackReadDef, type PackRefusal } from "@permitzip/bim-pack/runtime";
 import {
   decodeRailClearanceEnvelope,
@@ -183,7 +183,8 @@ export const RAIL_CALCS = [
       })
       .strict(),
     example: { speedKmh: 200, radiusM: 2500, appliedCantMm: 100 },
-    run(input) {
+    run(input, ctx) {
+      const units = unitSystemOf(ctx.model);
       const dEq = Math.round(((11.8 * input.speedKmh * input.speedKmh) / input.radiusM) * 10) / 10;
       const def = Math.round((dEq - input.appliedCantMm) * 10) / 10;
       return {
@@ -192,8 +193,8 @@ export const RAIL_CALCS = [
           { key: "cant_deficiency_mm", label: "Cant deficiency", value: def, unit: "mm", cite: [EN13803_CITE] },
         ],
         steps: [
-          { label: "Equilibrium cant", detail: `D_eq = 11.8 × ${input.speedKmh}² / ${input.radiusM} = ${dEq} mm`, cite: [EN13803_CITE] },
-          { label: "Cant deficiency", detail: `I = ${dEq} - ${input.appliedCantMm} = ${def} mm`, cite: [EN13803_CITE] },
+          { label: "Equilibrium cant", detail: `D_eq (11.8 × ${input.speedKmh}² / ${input.radiusM} in millimetres) = ${fineLengthText(dEq, units)}`, cite: [EN13803_CITE] },
+          { label: "Cant deficiency", detail: `I = ${fineLengthText(dEq, units)} - ${fineLengthText(input.appliedCantMm, units)} = ${fineLengthText(def, units)}`, cite: [EN13803_CITE] },
         ],
         issues: [],
         detail: { equilibriumCantMm: dEq, cantDeficiencyMm: def },

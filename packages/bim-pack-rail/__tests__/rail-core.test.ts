@@ -307,6 +307,11 @@ describe("@permitzip/bim-pack-rail standalone pack", () => {
       expect(rules.has(RAIL_LINT.kinematicClearance)).toBe(true);
       expect(rules.has(RAIL_LINT.cantDeficiency)).toBe(true);
       expect(rules.has(RAIL_LINT.oleStaggerHeight)).toBe(true);
+      const stagger = (unitSystem: "metric" | "imperial") =>
+        runPackLint({ ...model, settings: { ...model.settings, unitSystem } }, packSet)
+          .find((finding) => finding.rule === RAIL_LINT.oleStaggerHeight && finding.message.includes("stagger"))?.message;
+      expect(stagger("metric")).toContain("stagger ±420 mm");
+      expect(stagger("imperial")).toContain(`stagger ±1'-4 9/16"`);
       expect(rules.has(RAIL_LINT.uniclassAssetData)).toBe(true);
     });
   });

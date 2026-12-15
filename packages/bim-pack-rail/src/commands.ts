@@ -4,8 +4,10 @@ import {
   evaluateAlignmentFrame,
   finish,
   guard,
+  lengthText,
   refuse,
   TrackedReader,
+  unitSystemOf,
   type BimElement,
   type ExecuteResult,
   type ModelState,
@@ -415,7 +417,7 @@ function execPlaceOleStructure(model: ModelState, command: PackCommand): Execute
   };
   working[id] = rec as unknown as BimElement;
   return finish(reader, working, [id], [], () => [], {
-    summary: [`Placed ${d.voltageKv} kV OLE ${d.structureType} "${d.mark}" at s=${(d.distanceAlongMm / 1000).toFixed(1)} m (offset ${d.offsetLateralMm} mm).`],
+    summary: [`Placed ${d.voltageKv} kV OLE ${d.structureType} "${d.mark}" at s=${(d.distanceAlongMm / 1000).toFixed(1)} m (offset ${lengthText(d.offsetLateralMm, unitSystemOf(model))}).`],
   });
 }
 
@@ -515,7 +517,7 @@ function execCreateOleWireSpan(model: ModelState, command: PackCommand): Execute
   };
   working[id] = rec as unknown as BimElement;
   return finish(reader, working, [id], [], () => [], {
-    summary: [`Created OLE contact + catenary wire span "${d.name}" (${wireLengthM} m total wire, stagger ±${d.staggerMm} mm, ${dropperPaths.length} droppers).`],
+    summary: [`Created OLE contact + catenary wire span "${d.name}" (${wireLengthM} m total wire, stagger ±${lengthText(d.staggerMm, unitSystemOf(model))}, ${dropperPaths.length} droppers).`],
   });
 }
 
@@ -602,7 +604,7 @@ function execMoveSignalingAsset(model: ModelState, command: PackCommand): Execut
   };
   working[id] = next as unknown as BimElement;
   return finish(reader, working, [id], [{ elementId: id, field: "railSignal.distanceAlongMm", value: distanceAlongMm }], () => [], {
-    summary: ["Moved " + existing.railSignal.mark + " to " + distanceAlongMm + " mm along its alignment."],
+    summary: [`Moved ${existing.railSignal.mark} to ${lengthText(distanceAlongMm, unitSystemOf(model))} along its alignment.`],
   });
 }
 

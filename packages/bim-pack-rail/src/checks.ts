@@ -1,4 +1,4 @@
-import { evaluateAlignmentFrame, evaluateHorizontal2d } from "@permitzip/bim-kernel";
+import { evaluateAlignmentFrame, evaluateHorizontal2d, lengthText, unitSystemOf } from "@permitzip/bim-kernel";
 import { qty, to } from "@permitzip/bim-units";
 import type { BimElement, RuleContext, RuleDef } from "@permitzip/bim-pack/runtime";
 import {
@@ -126,6 +126,7 @@ const kinematicClearanceRule: RuleDef = {
   scope: "element",
   kinds: [RAIL_KIND.clearanceEnvelope],
   run(ctx, el): void {
+    const units = unitSystemOf(ctx.model);
     const rec = decodeRailClearanceEnvelope(el);
     if (!rec) return;
     const env = rec.railEnvelope;
@@ -237,7 +238,7 @@ const kinematicClearanceRule: RuleDef = {
                 ox,
                 oy,
                 oz,
-                `Structure-gauge clash: "${ob.label}" (${ob.id}) fouls ${env.gaugeStandard} kinematic envelope "${env.name}" at s=${(s / 1000).toFixed(1)} m (half-width ${Math.round(hw)} mm incl. ${Math.round(versineMm)} mm curve throw, height ${Math.round(topZ)} mm; lat overlap ${latIntrusion} mm, vert overlap ${vertIntrusion} mm).`,
+                `Structure-gauge clash: "${ob.label}" (${ob.id}) fouls ${env.gaugeStandard} kinematic envelope "${env.name}" at s=${(s / 1000).toFixed(1)} m (half-width ${lengthText(hw, units)} incl. ${lengthText(versineMm, units)} curve throw, height ${lengthText(topZ, units)}; lat overlap ${lengthText(latIntrusion, units)}, vert overlap ${lengthText(vertIntrusion, units)}).`,
               );
             }
           }
@@ -256,6 +257,7 @@ const cantDeficiencyRule: RuleDef = {
   scope: "element",
   kinds: [RAIL_KIND.trackCorridor],
   run(ctx, el): void {
+    const units = unitSystemOf(ctx.model);
     const rec = decodeRailTrackCorridor(el);
     if (!rec) return;
     const t = rec.railTrack;
@@ -302,7 +304,7 @@ const cantDeficiencyRule: RuleDef = {
         pt.x,
         pt.y,
         pt.z,
-        `Track "${t.name}" applied cant ${Math.round(worstCant)} mm exceeds maximum ${maxAppliedCantMm} mm.`,
+        `Track "${t.name}" applied cant ${lengthText(worstCant, units)} exceeds maximum ${lengthText(maxAppliedCantMm, units, { round: "down" })}.`,
       );
     }
     if (worstDef > maxDefMm + 0.5) {
@@ -314,7 +316,7 @@ const cantDeficiencyRule: RuleDef = {
         pt.x,
         pt.y,
         pt.z,
-        `Track "${t.name}" cant deficiency ${Math.round(worstDef)} mm at s=${(worstDefStationMm / 1000).toFixed(1)} m (V=${vKmh} km/h, R=${Math.round(worstDefRadiusM)} m) exceeds limit ${maxDefMm} mm.`,
+        `Track "${t.name}" cant deficiency ${lengthText(worstDef, units)} at s=${(worstDefStationMm / 1000).toFixed(1)} m (V=${vKmh} km/h, R=${Math.round(worstDefRadiusM)} m) exceeds limit ${lengthText(maxDefMm, units, { round: "down" })}.`,
       );
     }
   },
@@ -329,6 +331,7 @@ const oleStaggerHeightRule: RuleDef = {
   scope: "element",
   kinds: [RAIL_KIND.oleWire],
   run(ctx, el): void {
+    const units = unitSystemOf(ctx.model);
     const rec = decodeRailOleWire(el);
     if (!rec) return;
     const w = rec.railWire;
@@ -345,7 +348,7 @@ const oleStaggerHeightRule: RuleDef = {
         p0.x,
         p0.y,
         p0.z,
-        `OLE span "${w.name}" stagger ±${w.staggerMm} mm exceeds pantograph dewirement limit ±${maxStagger} mm.`,
+        `OLE span "${w.name}" stagger ±${lengthText(w.staggerMm, units)} exceeds pantograph dewirement limit ±${lengthText(maxStagger, units, { round: "down" })}.`,
       );
     }
     if (w.contactHeightMm < minH || w.contactHeightMm > maxH) {
@@ -357,7 +360,7 @@ const oleStaggerHeightRule: RuleDef = {
         p0.x,
         p0.y,
         p0.z,
-        `OLE span "${w.name}" contact wire height ${w.contactHeightMm} mm is outside [${minH}, ${maxH}] mm.`,
+        `OLE span "${w.name}" contact wire height ${lengthText(w.contactHeightMm, units)} is outside [${lengthText(minH, units, { round: "up" })}, ${lengthText(maxH, units, { round: "down" })}].`,
       );
     }
   },
