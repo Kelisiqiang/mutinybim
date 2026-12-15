@@ -17,5 +17,7 @@ export function queryOptions(named: ReadonlyMap<string, string>) {
   const kinds = list(named.get("kind")) as ElementKind[] | undefined;
   const ids = list(named.get("ids"));
   const level = named.get("level");
-  return { ...(kinds ? { kinds } : {}), ...(ids ? { ids } : {}), ...(level ? { level } : {}), limit: positiveInt(named.get("limit"), "limit", 50) };
+  // queryElements caps file results at 500. The MCP schema rejects larger limits.
+  const limit = Math.min(positiveInt(named.get("limit"), "limit", 50), 500);
+  return { ...(kinds ? { kinds } : {}), ...(ids ? { ids } : {}), ...(level ? { level } : {}), limit };
 }

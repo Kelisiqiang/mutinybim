@@ -9,3 +9,10 @@ test("file and remote queries trim filters and ignore trailing commas", () => {
 test.each(["0", "-1", "1.5", "abc"])("refuses invalid query limit %s", (limit) => {
   expect(() => queryOptions(new Map([["limit", limit]]))).toThrow(UsageError);
 });
+
+test.each([[1, 1], [499, 499], [500, 500], [501, 500]])(
+  "file and remote queries normalize --limit %i to %i before I/O",
+  (requested, expected) => {
+    expect(queryOptions(new Map([["limit", String(requested)]])).limit).toBe(expected);
+  },
+);
