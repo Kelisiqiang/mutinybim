@@ -79,12 +79,17 @@ it("checks only named saved pieces, leaves the model unchanged and locates the m
   expect(canonicalJson(saved)).toBe(before);
 });
 
-it("keeps the default one-square-millimetre threshold inclusive at a translated edge", async () => {
-  const zone = { levelId: "L1", outline: points(rect(0, 4000.001, 0, 1000)) };
+it.each([[0, 1], [0.002, 1], [0, 20], [0.002, 20]] as const)("keeps 1 mm² inclusive from x=%s across %s bands", async (left, bands) => {
+  const boundary = (right: number) => {
+    const ring = rect(left, right, 0, 1000);
+    for (let i = 1; i < bands; i++) ring.splice(i + 1, 0, { x: right, y: i * 1000 / bands });
+    return points(ring);
+  };
+  const zone = { levelId: "L1", outline: boundary(4000.001) };
   expect(await check({ target: { zone }, finishIds: ["full"] })).toMatchObject({
     status: "pass", uncoveredArea: { value: expect.closeTo(1e-6, 12) },
   });
-  const larger = { ...zone, outline: points(rect(0, 4000.002, 0, 1000)) };
+  const larger = { ...zone, outline: boundary(4000.002) };
   expect(await check({ target: { zone: larger }, finishIds: ["full"] })).toMatchObject({ status: "fail" });
 });
 

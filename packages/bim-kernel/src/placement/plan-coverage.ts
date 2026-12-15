@@ -91,7 +91,7 @@ export function planAreaCoverage(target: Footprint, exclusions: readonly Footpri
 
   const ys = [...lines].sort((a, b) => a - b);
   const regions: PlanAreaCoverage["regions"][number][] = [];
-  let covered = 0, uncovered = 0;
+  let covered = 0, uncovered = 0, compensation = 0;
   const inside = new Set<number>();
   for (let i = 1; i < ys.length; i++) {
     const low = ys[i - 1]!, high = ys[i]!;
@@ -128,7 +128,11 @@ export function planAreaCoverage(target: Footprint, exclusions: readonly Footpri
         outline.push(modelCorner(r1, high));
         if (width1 > 0) outline.push(modelCorner(l1, high));
         regions.push({ outline, area: area(mm2) });
-        uncovered += mm2;
+        // Compensated addition keeps extra collinear vertices from tipping a gap over the tolerance.
+        const adjusted = mm2 - compensation;
+        const next = uncovered + adjusted;
+        compensation = (next - uncovered) - adjusted;
+        uncovered = next;
       }
     }
     if (inside.size) return "The polygon boundary does not close.";
