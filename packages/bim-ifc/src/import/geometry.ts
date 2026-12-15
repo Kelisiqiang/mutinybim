@@ -1020,11 +1020,13 @@ export class GeometryReader {
         const pts: ImportPoint[] = [];
         for (const ref of segRefs) {
           const seg = this.entity(ref);
-          if (!seg || seg.type !== "IFCCOMPOSITECURVESEGMENT") continue;
+          // Omitting an unreadable segment would shorten the path or invent a straight chord.
+          if (!seg || seg.type !== "IFCCOMPOSITECURVESEGMENT") return null;
           const sameSense = seg.args[1]?.kind === "enum" ? seg.args[1].value !== "F" : true;
           const sub = this.readCurve3d(seg.args[2], frame, depth + 1);
-          if (!sub || sub.points.length < 2) continue;
-          const ordered = sameSense ? sub.points : [...sub.points].reverse();
+          if (!sub || sub.points.length < 2) return null;
+          const points = sub.closed ? [...sub.points, sub.points[0]!] : sub.points;
+          const ordered = sameSense ? points : [...points].reverse();
           for (const p of ordered) appendPoint(pts, p);
         }
         if (pts.length < 2) return null;
@@ -1080,17 +1082,22 @@ export class GeometryReader {
           const a1 = angleOf(trim1);
           const a2 = angleOf(trim2);
           if (a1 === null || a2 === null) return null;
-          let delta = sense ? a2 - a1 : a1 - a2;
-          while (delta <= 0) delta += Math.PI * 2;
-          while (delta > Math.PI * 2 + 1e-5) delta -= Math.PI * 2;
+          const turn = 2 * Math.PI;
+          const sweep = sense ? a2 - a1 : a1 - a2;
+          if (!Number.isFinite(sweep)) return null;
+          const remainder = sweep % turn;
+          const revolutions = Math.round(sweep / turn);
+          const closed = sweep === 0 || (revolutions !== 0 && Math.abs(sweep - revolutions * turn) < 1e-12);
+          const delta = closed ? turn : remainder < 0 ? remainder + turn : remainder;
           const dirSign = sense ? 1 : -1;
           const steps = Math.max(3, Math.ceil((delta / (Math.PI / 2)) * 6));
           const pts: ImportPoint[] = [];
-          for (let i = 0; i <= steps; i++) {
+          // The kernel joins a closed path itself. Repeating the seam as an open path adds two end caps.
+          for (let i = 0; i < (closed ? steps : steps + 1); i++) {
             const ang = a1 + dirSign * (delta * i) / steps;
             pts.push(apply(local, { x: Math.cos(ang) * r, y: Math.sin(ang) * r, z: 0 }));
           }
-          return { points: pts, closed: false };
+          return { points: pts, closed };
         }
         if (basis.type === "IFCPOLYLINE" || basis.type === "IFCINDEXEDPOLYCURVE") {
           return this.readCurve3d(curve.args[0], frame, depth + 1);
