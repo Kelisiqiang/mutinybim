@@ -50,6 +50,19 @@ ENDSEC;
 END-ISO-10303-21;`;
 
 describe("IFC 4.3 IfcLinearPlacement & alignment curve resolution", () => {
+  it("reads an unplaced alignment axis without accepting a missing column placement", () => {
+    const text = LINEAR_PLACEMENT_IFC.replace("ENDSEC;\nEND-ISO", `#60=IFCSHAPEREPRESENTATION(#2,'Axis','Curve3D',(#36));
+#61=IFCPRODUCTDEFINITIONSHAPE($,$,(#60));
+#62=IFCALIGNMENT('0000000000000000000062',$,'Axis',$,$,$,#61,$,.NOTDEFINED.);
+#63=IFCCOLUMN('0000000000000000000063',$,'Unplaced',$,$,$,#54,$,.PIERSTEM.);
+ENDSEC;
+END-ISO`);
+    const src = readIfcSource(text, { sourceId: "axis", label: "Axis", disciplines: ["structural"] });
+    const axis = src.products.find((p) => p.entity === "IfcAlignment");
+    expect(axis?.alignment?.horizontal.reduce((sum, segment) => sum + segment.lengthMm, 0)).toBeCloseTo(100_000, -1);
+    expect(src.products.filter((p) => p.entity === "IfcColumn")).toHaveLength(1);
+  });
+
   it("resolves IfcLinearPlacement with IfcGradientCurve + lateral/vertical offsets into world mm", () => {
     const src = readIfcSource(LINEAR_PLACEMENT_IFC, { sourceId: "lp1", label: "lp1", disciplines: ["structural"] });
     const pier = src.products.find((p) => p.entity === "IfcColumn");
