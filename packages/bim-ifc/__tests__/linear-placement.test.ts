@@ -1,3 +1,7 @@
+import { GeometryWriter } from "../src/geometry";
+import { boundsOf, GeometryReader } from "../src/import/geometry";
+import { readStep } from "../src/read";
+import { serializeStep, StepGraph } from "../src/step";
 import { readIfcSource } from "../src";
 
 const LINEAR_PLACEMENT_IFC = `ISO-10303-21;
@@ -57,4 +61,29 @@ describe("IFC 4.3 IfcLinearPlacement & alignment curve resolution", () => {
     expect(pier!.placement!.origin.z).toBeCloseTo(11_500, -2);
     expect(pier!.geometry.extrusions).toHaveLength(1);
   });
+});
+
+it.each([true, false])("places sloped blocks in their alignment frame once (parallel faces %s)", (parallel) => {
+  const graph = new StepGraph();
+  const writer = new GeometryWriter(graph, graph.add("IFCGEOMETRICREPRESENTATIONSUBCONTEXT", []));
+  const origin = { x: 30000, y: 50000, z: 2000 };
+  const tangent = { x: 0, y: 1, z: 0 }, lateral = { x: -1, y: 0, z: 0 }, up = { x: 0, y: 0, z: 1 };
+  const outline = [{ x: 30000, y: 50000 }, { x: 31000, y: 50000 }, { x: 31000, y: 52000 }, { x: 30000, y: 52000 }];
+  const tilt = { at: outline[0]!, rise: { x: 0, y: 0.25 } };
+  const shape = writer.blocks([{
+    outline, z0: 2000, z1: 3000, tilt1: tilt, ...(parallel ? { tilt0: tilt } : {}),
+  }], { origin, tangent, lateral, up });
+  const file = readStep(serializeStep({
+    description: ["Sloped block"], implementationLevel: "2;1", fileName: "slope.ifc", timeStamp: "2026-12-11T09:00:00",
+    author: [], organization: [], preprocessor: "", originatingSystem: "", authorization: "", schemas: ["IFC4X3_ADD2"],
+  }, graph));
+  const body = new GeometryReader(file, 1, () => 1).readShape({ kind: "ref", id: shape!.ref }, {
+    o: origin, x: tangent, y: lateral, z: up,
+  });
+  expect(parallel ? body.extrusions : body.meshes).toHaveLength(1);
+  const bounds = boundsOf([...body.points, ...body.meshWorldCorners])!;
+  for (const axis of ["x", "y", "z"] as const) {
+    expect(bounds.min[axis]).toBeCloseTo(origin[axis], 3);
+    expect(bounds.max[axis]).toBeCloseTo({ x: 31000, y: 52000, z: 3500 }[axis], 3);
+  }
 });

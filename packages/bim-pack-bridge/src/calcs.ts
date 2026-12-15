@@ -10,6 +10,7 @@ import {
   decodeBridgePile,
   decodeBridgeSubstructure,
   decodeBridgeTendon,
+  pileLengthMm,
 } from "./elements";
 import { BRIDGE_CALC, BRIDGE_READ } from "./ids";
 import { bridgeShowcaseCommands } from "./showcase";
@@ -61,8 +62,7 @@ export function buildPileSchedule(elements: Readonly<Record<string, BimElement>>
     const rec = decodeBridgePile(el);
     if (!rec) continue;
     const p = rec.bridgePile;
-    const toe = p.actualToeElevationMm ?? p.designToeElevationMm;
-    const lengthM = round3(Math.hypot(p.toeOffsetMm?.x ?? 0, p.toeOffsetMm?.y ?? 0, Math.max(0, p.cutOffElevationMm - toe)) / 1000);
+    const lengthM = round3(pileLengthMm(p) / 1000);
     rows.push({
       elementId: rec.id,
       mark: p.mark,
@@ -128,8 +128,7 @@ export function buildBridgeSummary(elements: Readonly<Record<string, BimElement>
     if (pile) {
       pileCount++;
       pileConcreteM3 += computePileVolumeM3(pile.bridgePile);
-      const toe = pile.bridgePile.actualToeElevationMm ?? pile.bridgePile.designToeElevationMm;
-      totalPileLengthM += Math.hypot(pile.bridgePile.toeOffsetMm?.x ?? 0, pile.bridgePile.toeOffsetMm?.y ?? 0, Math.max(0, pile.bridgePile.cutOffElevationMm - toe)) / 1000;
+      totalPileLengthM += pileLengthMm(pile.bridgePile) / 1000;
       continue;
     }
     if (decodeBridgeBearing(el)) {

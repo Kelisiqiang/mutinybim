@@ -305,12 +305,24 @@ export function computeTendonSteelMassKg(spec: BridgeTendonSpec): number {
   return Math.round(totalLenMm * areaMm2 * STEEL_DENSITY_KG_PER_MM3 * 100) / 100;
 }
 
-export function computePileVolumeM3(spec: BridgePileSpec): number {
+export function pileElevationIssue(spec: BridgePileSpec): string | null {
+  if (spec.cutOffElevationMm <= spec.designToeElevationMm) return "Pile cutOffElevationMm must be above designToeElevationMm.";
+  if (spec.actualToeElevationMm !== undefined && spec.cutOffElevationMm <= spec.actualToeElevationMm) {
+    return "Pile cutOffElevationMm must be above actualToeElevationMm.";
+  }
+  return null;
+}
+
+export function pileLengthMm(spec: BridgePileSpec): number {
   const toe = spec.actualToeElevationMm ?? spec.designToeElevationMm;
   const dz = Math.max(0, spec.cutOffElevationMm - toe);
   const dx = spec.toeOffsetMm?.x ?? 0;
   const dy = spec.toeOffsetMm?.y ?? 0;
-  const lengthMm = Math.hypot(dx, dy, dz);
+  return Math.hypot(dx, dy, dz);
+}
+
+export function computePileVolumeM3(spec: BridgePileSpec): number {
+  const lengthMm = pileLengthMm(spec);
   const r = Math.max(0, spec.diameterMm / 2);
   return Math.round(((Math.PI * r * r * lengthMm) / 1e9) * 1000) / 1000;
 }
@@ -917,6 +929,8 @@ export const BRIDGE_IFC_IMPORT_RULES: readonly ImportRuleDef[] = [
         diameterMm: disk ? disk.radiusMm * 2 : Math.max(150, Math.round(Math.min(box.w, box.d))),
         ...(mesh ? { mesh } : {}),
       };
+      const issue = pileElevationIssue(spec);
+      if (issue) return { ok: false, reason: issue };
       const rec: BridgePileRecord = {
         id: asElementId(ctx.idFor(product.sourceId)),
         kind: BRIDGE_KIND.pile,

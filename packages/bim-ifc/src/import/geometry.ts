@@ -77,6 +77,8 @@ export interface ShapeReading {
   /** Held apart from points so each coordinate frame can bound the analytic bends. */
   readonly sweptDisks: ImportSweptDisk[];
   readonly meshes: ImportMesh[];
+  /** These diagonal endpoints are extrema only in world axes, not vertices of the mesh. */
+  readonly meshWorldCorners: ImportPoint[];
   readonly points: ImportPoint[];
   unread: string | null;
   /** An outline with holes was read, holes and all. Only that: `unread` says anything else that wasn't read. */
@@ -232,7 +234,7 @@ export class GeometryReader {
 
   /** Read a product's (or a type's) representation items under `frame`. */
   readShape(representation: StepToken | undefined, frame: Frame, opts: ReadShapeOptions = {}): ShapeReading {
-    const out: ShapeReading = { extrusions: [], sweptDisks: [], meshes: [], points: [], unread: null };
+    const out: ShapeReading = { extrusions: [], sweptDisks: [], meshes: [], meshWorldCorners: [], points: [], unread: null };
     const shape = this.entity(representation);
     if (!shape) return out;
     const reps = shape.args[2]?.kind === "list" ? shape.args[2].items : [];
@@ -362,7 +364,7 @@ export class GeometryReader {
       }
       case "IFCBOOLEANCLIPPINGRESULT":
       case "IFCBOOLEANRESULT": {
-        const first: ShapeReading = { extrusions: [], sweptDisks: [], meshes: [], points: [], unread: null };
+        const first: ShapeReading = { extrusions: [], sweptDisks: [], meshes: [], meshWorldCorners: [], points: [], unread: null };
         this.item(e.args[1] ?? { kind: "null" }, frame, first, depth + 1, opts);
         // Revit often writes a cut whose plane lies on the wall's face: it removes nothing, so the wall reads as uncut.
         const cuts = !this.removesNothing(e, frame, first);
@@ -371,6 +373,7 @@ export class GeometryReader {
         out.extrusions.push(...(top ? [withTopCut(first.extrusions[0] as ImportExtrusion, top)] : first.extrusions));
         out.sweptDisks.push(...first.sweptDisks);
         out.meshes.push(...first.meshes);
+        out.meshWorldCorners.push(...first.meshWorldCorners);
         out.points.push(...first.points);
         if (first.holed) out.holed = true;
         if (first.topCut || top) out.topCut = true;
@@ -398,13 +401,13 @@ export class GeometryReader {
       }
       case "IFCTRIANGULATEDFACESET":
       case "IFCTRIANGULATEDIRREGULARNETWORK": {
-        const mesh = readTriangulatedFaceSet(this.file, e, this.scale, frame, out.points);
+        const mesh = readTriangulatedFaceSet(this.file, e, this.scale, frame, out.meshWorldCorners);
         if (mesh) out.meshes.push(mesh);
         out.unread ??= MESH_GEOMETRY;
         return;
       }
       case "IFCPOLYGONALFACESET": {
-        const mesh = readPolygonalFaceSet(this.file, e, this.scale, frame, out.points);
+        const mesh = readPolygonalFaceSet(this.file, e, this.scale, frame, out.meshWorldCorners);
         if (mesh) out.meshes.push(mesh);
         out.unread ??= MESH_GEOMETRY;
         return;
@@ -425,7 +428,7 @@ export class GeometryReader {
           for (const p of prism.base) out.points.push(p, add(p, prism.along));
           return;
         }
-        const mesh = readFacetedBrep(this.file, e, this.scale, frame, out.points);
+        const mesh = readFacetedBrep(this.file, e, this.scale, frame, out.meshWorldCorners);
         if (mesh) out.meshes.push(mesh);
         else this.brepPoints(e.args[0], frame, out);
         out.unread ??= MESH_GEOMETRY;
@@ -443,14 +446,14 @@ export class GeometryReader {
           for (const p of prism.base) out.points.push(p, add(p, prism.along));
           return;
         }
-        const mesh = readShellBasedSurfaceModel(this.file, e, this.scale, frame, out.points);
+        const mesh = readShellBasedSurfaceModel(this.file, e, this.scale, frame, out.meshWorldCorners);
         if (mesh) out.meshes.push(mesh);
         else for (const set of sets) this.brepPoints(set, frame, out);
         out.unread ??= MESH_GEOMETRY;
         return;
       }
       case "IFCSECTIONEDSOLIDHORIZONTAL": {
-        const mesh = readSectionedSolidHorizontal(this, e, frame, out.points);
+        const mesh = readSectionedSolidHorizontal(this, e, frame, out.meshWorldCorners);
         if (mesh) {
           out.meshes.push(mesh);
           out.unread ??= MESH_GEOMETRY;
@@ -461,7 +464,7 @@ export class GeometryReader {
       }
       case "IFCFIXEDREFERENCESWEPTAREASOLID":
       case "IFCDIRECTRIXDERIVEDREFERENCESWEPTAREASOLID": {
-        const mesh = readDirectrixSweptAreaSolid(this, e, frame, out.points);
+        const mesh = readDirectrixSweptAreaSolid(this, e, frame, out.meshWorldCorners);
         if (mesh) {
           out.meshes.push(mesh);
           out.unread ??= MESH_GEOMETRY;
@@ -1017,11 +1020,13 @@ export class GeometryReader {
         const pts: ImportPoint[] = [];
         for (const ref of segRefs) {
           const seg = this.entity(ref);
-          if (!seg || seg.type !== "IFCCOMPOSITECURVESEGMENT") continue;
+          // Omitting an unreadable segment would shorten the path or invent a straight chord.
+          if (!seg || seg.type !== "IFCCOMPOSITECURVESEGMENT") return null;
           const sameSense = seg.args[1]?.kind === "enum" ? seg.args[1].value !== "F" : true;
           const sub = this.readCurve3d(seg.args[2], frame, depth + 1);
-          if (!sub || sub.points.length < 2) continue;
-          const ordered = sameSense ? sub.points : [...sub.points].reverse();
+          if (!sub || sub.points.length < 2) return null;
+          const points = sub.closed ? [...sub.points, sub.points[0]!] : sub.points;
+          const ordered = sameSense ? points : [...points].reverse();
           for (const p of ordered) appendPoint(pts, p);
         }
         if (pts.length < 2) return null;
@@ -1077,17 +1082,22 @@ export class GeometryReader {
           const a1 = angleOf(trim1);
           const a2 = angleOf(trim2);
           if (a1 === null || a2 === null) return null;
-          let delta = sense ? a2 - a1 : a1 - a2;
-          while (delta <= 0) delta += Math.PI * 2;
-          while (delta > Math.PI * 2 + 1e-5) delta -= Math.PI * 2;
+          const turn = 2 * Math.PI;
+          const sweep = sense ? a2 - a1 : a1 - a2;
+          if (!Number.isFinite(sweep)) return null;
+          const remainder = sweep % turn;
+          const revolutions = Math.round(sweep / turn);
+          const closed = sweep === 0 || (revolutions !== 0 && Math.abs(sweep - revolutions * turn) < 1e-12);
+          const delta = closed ? turn : remainder < 0 ? remainder + turn : remainder;
           const dirSign = sense ? 1 : -1;
           const steps = Math.max(3, Math.ceil((delta / (Math.PI / 2)) * 6));
           const pts: ImportPoint[] = [];
-          for (let i = 0; i <= steps; i++) {
+          // The kernel joins a closed path itself. Repeating the seam as an open path adds two end caps.
+          for (let i = 0; i < (closed ? steps : steps + 1); i++) {
             const ang = a1 + dirSign * (delta * i) / steps;
             pts.push(apply(local, { x: Math.cos(ang) * r, y: Math.sin(ang) * r, z: 0 }));
           }
-          return { points: pts, closed: false };
+          return { points: pts, closed };
         }
         if (basis.type === "IFCPOLYLINE" || basis.type === "IFCINDEXEDPOLYCURVE") {
           return this.readCurve3d(curve.args[0], frame, depth + 1);
@@ -1196,7 +1206,12 @@ export function boundsOf(points: readonly ImportPoint[], disks?: readonly Import
  * its own axes (`apply` undone; a frame's axes are unit vectors at right
  * angles). One pass and no second list of points, since a mesh has many.
  */
-export function boundsIn(frame: Frame, points: readonly ImportPoint[], disks?: readonly ImportSweptDisk[]): { min: ImportPoint; max: ImportPoint } | null {
+export function boundsIn(
+  frame: Frame,
+  points: readonly ImportPoint[],
+  disks?: readonly ImportSweptDisk[],
+  meshes?: readonly ImportMesh[],
+): { min: ImportPoint; max: ImportPoint } | null {
   const { o, x: ax, y: ay, z: az } = frame;
   // Rotating opposite corners of a world box can collapse an entire local axis.
   // Rotate each path into the product frame before finding its extrema instead.
@@ -1207,13 +1222,13 @@ export function boundsIn(frame: Frame, points: readonly ImportPoint[], disks?: r
       return { x: dot(ax, d), y: dot(ay, d), z: dot(az, d) };
     }),
   }))) : null;
-  if (points.length === 0) return box;
+  if (points.length === 0 && !meshes?.length) return box;
   const min = box ? { ...box.min } : { x: Infinity, y: Infinity, z: Infinity };
   const max = box ? { ...box.max } : { x: -Infinity, y: -Infinity, z: -Infinity };
-  for (const p of points) {
-    const dx = p.x - o.x;
-    const dy = p.y - o.y;
-    const dz = p.z - o.z;
+  const include = (px: number, py: number, pz: number) => {
+    const dx = px - o.x;
+    const dy = py - o.y;
+    const dz = pz - o.z;
     const x = ax.x * dx + ax.y * dy + ax.z * dz;
     const y = ay.x * dx + ay.y * dy + ay.z * dz;
     const z = az.x * dx + az.y * dy + az.z * dz;
@@ -1223,6 +1238,12 @@ export function boundsIn(frame: Frame, points: readonly ImportPoint[], disks?: r
     max.x = Math.max(max.x, x);
     max.y = Math.max(max.y, y);
     max.z = Math.max(max.z, z);
+  };
+  for (const p of points) include(p.x, p.y, p.z);
+  if (meshes) {
+    for (const { positionsMm: p } of meshes) {
+      for (let i = 0; i + 2 < p.length; i += 3) include(p[i]!, p[i + 1]!, p[i + 2]!);
+    }
   }
-  return { min, max };
+  return Number.isFinite(min.x) ? { min, max } : null;
 }

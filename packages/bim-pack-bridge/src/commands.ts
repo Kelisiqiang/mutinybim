@@ -7,6 +7,7 @@ import {
   decodeBridgeAlignment,
   decodeBridgeBearing,
   decodeBridgePile,
+  pileElevationIssue,
   type BridgeAlignmentRecord,
   type BridgeBearingRecord,
   type BridgeDeckSegmentRecord,
@@ -543,7 +544,8 @@ function execPlacePile(model: ModelState, command: PackCommand): ExecuteResult {
   const parsed = placePileSchema.safeParse(command);
   if (!parsed.success) refuse("invalid_value", `Invalid ${BRIDGE_COMMAND.placePile}: ${parsed.error.issues[0]?.message ?? "invalid fields"}`);
   const d = parsed.data;
-  if (d.cutOffElevationMm <= d.designToeElevationMm) refuse("invalid_value", "Pile cutOffElevationMm must be above designToeElevationMm.");
+  const issue = pileElevationIssue(d);
+  if (issue) refuse("invalid_value", issue);
   const reader = new TrackedReader(model);
   const working = draftElements(model.elements);
   const id = freshId(working, d.id);
@@ -606,6 +608,8 @@ function execUpdatePileAsBuilt(model: ModelState, command: PackCommand): Execute
     ...(d.cutOffElevationMm !== undefined ? { cutOffElevationMm: d.cutOffElevationMm } : {}),
     ...(d.asBuiltEccentricityMm !== undefined ? { asBuiltEccentricityMm: d.asBuiltEccentricityMm } : {}),
   };
+  const issue = pileElevationIssue(nextSpec);
+  if (issue) refuse("invalid_value", issue, [id]);
   const vol = computePileVolumeM3(nextSpec);
   const nextRec: BridgePileRecord = {
     ...existing,
