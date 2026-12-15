@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import {
-  HOST_VOID_POINT, asElementId, elementsOfKind, flatSlabTopOffsetMm, hostedIds, isLiveElement, planAreaCoverage, roundVec,
+  HOST_VOID_POINT, areaOf, asElementId, elementsOfKind, flatSlabTopOffsetMm, hostedIds, isLiveElement, planAreaCoverage, roundVec,
   type AreaPlacement, type BimElement, type ModelState, type PlanAreaCoverage, type Vec2,
 } from "@permitzip/bim-kernel";
 import { activePackSet } from "@permitzip/bim-kernel/packs";
@@ -154,6 +154,18 @@ export function floorFinishCoverage(ctx: ScriptContext, spec: FloorFinishCoverag
     }
     const result = planAreaCoverage(target, Array.from(exclusions, r => ({ outline: polygon(r) })), finishes);
     if (typeof result === "string") return unknown(result);
+    // Area placements mirror their rounded centroid to the component anchor.
+    // An older move may have updated only that anchor, leaving a stale polygon.
+    // Check after ring validation so malformed inputs still return a reason.
+    for (const id of finishIds) {
+      const el = model.elements[id];
+      if (el?.kind !== "component" || el.placement?.kind !== "area") continue;
+      const center = areaOf(el.placement).centroid;
+      const anchor = center && roundVec(center);
+      if (!anchor || anchor.x !== el.position?.x || anchor.y !== el.position?.y) {
+        return unknown(`Finish ${id} has inconsistent position and area. Reapply its area placement before checking coverage.`);
+      }
+    }
     return {
       status: result.uncoveredArea.value <= tolerance.value ? "pass" : "fail",
       levelId: target.levelId, offset: measure("length", target.offsetMm, "mm"), finishIds, tolerance, ...result,

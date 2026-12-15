@@ -79,6 +79,15 @@ it("checks only named saved pieces, leaves the model unchanged and locates the m
   expect(canonicalJson(saved)).toBe(before);
 });
 
+it("keeps the default one-square-millimetre threshold inclusive at a translated edge", async () => {
+  const zone = { levelId: "L1", outline: points(rect(0, 4000.001, 0, 1000)) };
+  expect(await check({ target: { zone }, finishIds: ["full"] })).toMatchObject({
+    status: "pass", uncoveredArea: { value: expect.closeTo(1e-6, 12) },
+  });
+  const larger = { ...zone, outline: points(rect(0, 4000.002, 0, 1000)) };
+  expect(await check({ target: { zone: larger }, finishIds: ["full"] })).toMatchObject({ status: "fail" });
+});
+
 it("takes a closed zone on a specific plane, including non-rectangular boundaries", async () => {
   const zone = { levelId: "L1", outline: points(outline.slice(0, 3)), offset: units.mm(20) };
   expect(await check({ target: { zone }, finishIds: ["raised"] })).toMatchObject({
@@ -148,6 +157,37 @@ it.each(["cut", "panel"])("keeps the saved hole in %s unless excluded or occupie
     status: "pass", expectedArea: area(11), coveredArea: area(11), uncoveredArea: area(0),
   });
   expect(await check({ target, finishIds: [id, "infill"] })).toMatchObject({ status: "pass", coveredArea: area(12) });
+});
+
+it("refuses stale area anchors", async () => {
+  const panel = saved.elements.panel;
+  if (panel?.kind !== "component" || panel.placement?.kind !== "area") throw new Error("Missing panel.");
+  const spec = { target, finishIds: ["panel", "infill"] };
+  const position = { x: panel.position.x + 100, y: panel.position.y };
+  const stale = { ...saved, elements: { ...saved.elements, panel: { ...panel, position } } };
+  expect(await check(spec, stale)).toMatchObject(unknown);
+});
+
+it("moves the panel outline and hole together and restores coverage on undo", async () => {
+  const panel = saved.elements.panel;
+  if (panel?.kind !== "component" || panel.placement?.kind !== "area") throw new Error("Missing panel.");
+  const spec = { target, finishIds: ["panel", "infill"] };
+  const position = { x: panel.position.x + 100, y: panel.position.y };
+  const m = new Log(saved);
+  const move = { type: "move_elements", ids: ["panel"], delta: { x: 100, y: 0 } };
+  m.refused(move, feature => feature !== "elements:core");
+  expect(await check(spec, m.head)).toMatchObject({ status: "pass" });
+  const cs = m.ok(move);
+  expect(m.head.elements.panel).toMatchObject({
+    position, placement: { outline: rect(100, 4100), holes: [rect(1100, 2100, 1000, 2000)] },
+  });
+  expect(m.head.elements.infill).toEqual(saved.elements.infill);
+  expect(await check(spec, m.head)).toMatchObject({
+    status: "fail", uncoveredArea: { value: expect.closeTo(0.4, 12) },
+  });
+  m.ok({ type: "undo", revision: cs.revision });
+  expect(m.head.elements.panel).toMatchObject({ position: panel.position, placement: panel.placement });
+  expect(await check(spec, m.head)).toMatchObject({ status: "pass" });
 });
 
 it("unions disjoint and overlapping pieces without counting any patch twice", async () => {

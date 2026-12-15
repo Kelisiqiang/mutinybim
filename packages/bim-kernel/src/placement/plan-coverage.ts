@@ -18,6 +18,15 @@ const area = (mm2: number) => measure("area", mm2, "mm2");
 const corner = (x: number, y: number): Corner => ({ x: measure("length", x, "mm"), y: measure("length", y, "mm") });
 const tooComplex = "Split the target into smaller zones. This check supports 512 corners, 2048 sweep lines and 128 uncovered pieces.";
 
+// Preserve inclusive area boundaries on the writer's micrometre grid.
+// An interpolated edge or a finer user coordinate keeps its full precision.
+function spanMm(high: number, low: number): number {
+  const h = Math.round(high * 1000), l = Math.round(low * 1000);
+  if (Number.isSafeInteger(h) && Number.isSafeInteger(l) && Number.isSafeInteger(h - l)
+    && h / 1000 === high && l / 1000 === low) return (h - l) / 1000;
+  return high - low;
+}
+
 /**
  * Target minus exclusions minus the union of the measured areas. Rings within
  * each footprint obey the writer's simple, disjoint hole rules, so crossing
@@ -93,9 +102,9 @@ export function planAreaCoverage(target: Footprint, exclusions: readonly Footpri
       // The same straight side may have extra collinear vertices in one ring.
       // Discard only interpolation noise, independently of the caller's area tolerance.
       const noise = 8 * Number.EPSILON * Math.max(1, Math.abs(l0), Math.abs(r0), Math.abs(l1), Math.abs(r1));
-      const width0 = r0 - l0 > noise ? r0 - l0 : 0;
-      const width1 = r1 - l1 > noise ? r1 - l1 : 0;
-      const mm2 = (high - low) * (width0 + width1) / 2;
+      const width0 = r0 - l0 > noise ? spanMm(r0, l0) : 0;
+      const width1 = r1 - l1 > noise ? spanMm(r1, l1) : 0;
+      const mm2 = spanMm(high, low) * (width0 + width1) / 2;
       if (!Number.isFinite(mm2)) return "The polygon coordinates are outside the supported range.";
       if (mm2 === 0) continue;
       // The target is active and no exclusions are active. Any other owner covers this strip once.
