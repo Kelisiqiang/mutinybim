@@ -510,7 +510,7 @@ function sectionBoxNote(p: ImportProduct, ctx: ImportRuleContext, width: number,
   if (!p.geometry.extrusions[0]?.outerBound) return;
   const name = (p.sectionName?.trim() || p.typeName?.trim() || p.objectType?.trim())?.slice(0, 80);
   const size = `${lengthText(width)} × ${lengthText(depth)}`;
-  ctx.note(`${name ? `Section "${name}"` : `A ${size} section`} isn't a rectangle in the file (a rolled steel shape, or a rectangle with rounded or cut corners): its beams and columns came in as the ${size} box around it`);
+  ctx.note(`${name ? `Section "${name}"` : `A ${size} section`} isn't a rectangle in the file (a rolled steel shape, a hollow section, or a rectangle with rounded or cut corners). Its beams and columns came in as the ${size} box around it. The solid box can overstate material volume.`);
 }
 
 /** How deep a record's body is as the model draws it on its level, or null when it draws none. */

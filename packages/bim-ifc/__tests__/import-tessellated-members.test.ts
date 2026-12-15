@@ -10,7 +10,7 @@
  *
  * Fails on main: every one of these stayed linked as "its shape is a mesh".
  */
-import type { Beam, Column, Slab } from "@permitzip/bim-kernel";
+import { signedArea, type Beam, type Column, type Slab } from "@permitzip/bim-kernel";
 import { importIfc } from "../src";
 import { hostModel, IfcText } from "./i9-fixtures";
 
@@ -27,9 +27,9 @@ function pointList(f: IfcText, points: readonly P3[]): number {
 
 /**
  * A closed triangulated prism through `stations`: each station is the section's corners (the same count, in the same
- * order round) at one place along it. Side quads are split into two triangles; each end is fanned from its first corner.
+ * order round) at one place along it. Side quads are split into two triangles; convex ends use a fan, concave ones need an explicit cap.
  */
-function triangulatedTube(f: IfcText, stations: readonly (readonly P3[])[], drop = 0): number {
+function triangulatedTube(f: IfcText, stations: readonly (readonly P3[])[], drop = 0, cap?: readonly P3[]): number {
   const n = (stations[0] as readonly P3[]).length;
   const points = stations.flat();
   const at = (s: number, i: number) => s * n + (i % n) + 1;
@@ -40,7 +40,8 @@ function triangulatedTube(f: IfcText, stations: readonly (readonly P3[])[], drop
     }
   }
   const last = stations.length - 1;
-  for (let i = 1; i + 1 < n; i++) tris.push([at(0, 0), at(0, i + 1), at(0, i)], [at(last, 0), at(last, i), at(last, i + 1)]);
+  const ends = cap ?? Array.from({ length: n - 2 }, (_, i) => [0, i + 1, i + 2] as const);
+  for (const [a, b, c] of ends) tris.push([at(0, a), at(0, c), at(0, b)], [at(last, a), at(last, b), at(last, c)]);
   const kept = tris.slice(drop);
   return f.add("IFCTRIANGULATEDFACESET", `#${pointList(f, points)},$,.T.,(${kept.map((t) => `(${t.join(",")})`).join(",")}),$`);
 }
@@ -53,6 +54,13 @@ const upward = (zs: readonly number[], footprint: readonly (readonly [number, nu
 /** An I section 200 wide and 400 deep, web 10, flanges 16, centred on its line; anticlockwise. */
 const I_SECTION: readonly (readonly [number, number])[] = [
   [-100, -200], [100, -200], [100, -184], [5, -184], [5, 184], [100, 184], [100, 200], [-100, 200], [-100, 184], [-5, 184], [-5, -184], [-100, -184],
+];
+
+// Bottom flange, web and top flange. A single fan here would cut through air between the flanges.
+const I_CAP: readonly P3[] = [
+  [0, 1, 3], [1, 2, 3], [0, 3, 10], [0, 10, 11],
+  [10, 3, 4], [10, 4, 9],
+  [9, 4, 7], [4, 6, 7], [4, 5, 6], [9, 7, 8],
 ];
 
 /** A 200 x 400 section whose top right corner is rounded (radius 10), its arc sampled at `angles` (degrees, 0 to 90). */
@@ -75,6 +83,36 @@ function start(): IfcText {
 const tessellation = (f: IfcText, items: readonly number[]) => f.body(items, "Body", "Tessellation");
 
 describe("a member or slab written as a closed triangulated or polygonal face set", () => {
+  it.each([
+    { form: "triangles", closed: ".F.", converts: false },
+    { form: "polygons", closed: ".F.", converts: false },
+    { form: "four indices per triangle", closed: ".T.", converts: false },
+    { form: "missing void loops", closed: ".T.", converts: false },
+    { form: "polygons", closed: "$", converts: true },
+    { form: "triangles", closed: ".T.", converts: true },
+  ])("checks $form with Closed=$closed before promoting the mesh to a solid", ({ form, closed, converts }) => {
+    const f = start();
+    const pts = pointList(f, upward([0, 3000], [[0, 0], [400, 0], [400, 300], [0, 300]]).flat());
+    const faces = [[1, 4, 3, 2], [5, 6, 7, 8], [1, 2, 6, 5], [2, 3, 7, 6], [3, 4, 8, 7], [4, 1, 5, 8]];
+    let set: number;
+    if (form === "polygons" || form === "missing void loops") {
+      const refs = faces.map((indices, i) => {
+        const loop = `(${indices.join(",")})`;
+        return i === 0 && form === "missing void loops"
+          ? f.add("IFCINDEXEDPOLYGONALFACEWITHVOIDS", `${loop},$`)
+          : f.add("IFCINDEXEDPOLYGONALFACE", loop);
+      });
+      set = f.add("IFCPOLYGONALFACESET", `#${pts},${closed},(${refs.map((x) => `#${x}`).join(",")}),$`);
+    } else {
+      const loops = form === "triangles" ? faces.flatMap(([a, b, c, d]) => [[a, b, c], [a, c, d]]) : faces;
+      set = f.add("IFCTRIANGULATEDFACESET", `#${pts},$,${closed},(${loops.map((loop) => `(${loop.join(",")})`).join(",")}),$`);
+    }
+    f.product("Level 1", "IFCCOLUMN", "C1", [0, 0, 0], tessellation(f, [set]), ".COLUMN.");
+    const plan = importIfc(f.text(), opts);
+    expect(plan.records.filter((r) => r.kind === "column")).toHaveLength(converts ? 1 : 0);
+    expect(linkedReasons(plan)).toEqual(converts ? [] : ["its shape is a mesh"]);
+  });
+
   it("a column converts as the box it is", () => {
     const f = start();
     const box = triangulatedTube(f, upward([0, 3000], [[-200, -150], [200, -150], [200, 150], [-200, 150]]));
@@ -111,7 +149,7 @@ describe("a member or slab written as a closed triangulated or polygonal face se
 
   it("a straight I beam converts as the box around its section, with the note", () => {
     const f = start();
-    const tube = triangulatedTube(f, along([0, 6000], () => I_SECTION));
+    const tube = triangulatedTube(f, along([0, 6000], () => I_SECTION), 0, I_CAP);
     f.product("Level 1", "IFCBEAM", "B1", [0, 0, 2800], tessellation(f, [tube]), ".BEAM.");
     const plan = importIfc(f.text(), opts);
     expect(linkedReasons(plan)).toEqual([]);
@@ -119,7 +157,13 @@ describe("a member or slab written as a closed triangulated or polygonal face se
     expect(beam?.widthMm).toBeCloseTo(200, 1);
     expect(beam?.depthMm).toBeCloseTo(400, 1);
     expect([beam?.start, beam?.end]).toEqual([{ x: 0, y: 0 }, { x: 6000, y: 0 }]);
-    expect(plan.report.notes.filter((n) => /isn't a rectangle in the file/.test(n))).toHaveLength(1);
+    // The box keeps the outer dimensions but 200 x 400 is not the steel area.
+    const steelArea = signedArea(I_SECTION.map(([u, v]) => ({ u, v, near: 0 })));
+    expect(steelArea * 6000 / 1e9).toBeCloseTo(0.06048, 6);
+    expect(beam!.widthMm! * beam!.depthMm! * 6000 / 1e9).toBeCloseTo(0.48, 6);
+    expect(plan.report.notes.filter((n) => /isn't a rectangle in the file/.test(n))).toEqual([
+      expect.stringContaining("The solid box can overstate material volume."),
+    ]);
   });
 
   it("an angle (L) beam converts upright as its 90 x 200 box, not the smaller box that lies across it", () => {
@@ -154,7 +198,7 @@ describe("a member or slab written as a closed triangulated or polygonal face se
       const a = (k * 5 * Math.PI) / 180;
       return I_SECTION.map(([u, v]) => [(20000 + u) * Math.sin(a), 20000 - (20000 + u) * Math.cos(a), v] as const);
     });
-    f.product("Level 1", "IFCBEAM", "Curved", [0, 0, 2800], tessellation(f, [triangulatedTube(f, stations)]), ".BEAM.");
+    f.product("Level 1", "IFCBEAM", "Curved", [0, 0, 2800], tessellation(f, [triangulatedTube(f, stations, 0, I_CAP)]), ".BEAM.");
     const plan = importIfc(f.text(), opts);
     expect(plan.records.filter((r) => r.kind === "beam")).toEqual([]);
     expect(linkedReasons(plan)).toEqual(["its shape is a mesh"]);

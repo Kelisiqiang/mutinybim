@@ -445,7 +445,7 @@ export class GeometryReader {
       case "IFCTRIANGULATEDFACESET":
       case "IFCPOLYGONALFACESET": {
         // Revit's IFC4 Reference View writes every body so: a closed set that is one prism reads as one, as a brep does.
-        const prism = this.fitFaces(this.faceSetFaces(e, frame), opts);
+        const prism = opts.meshPrisms || opts.meshPrismsAlong ? this.fitFaces(this.faceSetFaces(e, frame), opts) : null;
         if (prism && typeof prism !== "string") {
           this.pushPrism(prism, out);
           return;
@@ -707,6 +707,14 @@ export class GeometryReader {
    * each its loops with the outer bound first. Else, in words, why not.
    */
   faceSetFaces(e: ReadEntity, frame: Frame): MeshFace[] | string {
+    const triangles = e.type === "IFCTRIANGULATEDFACESET";
+    // Closed is optional. A missing flag still needs the topology check in fitFaces.
+    // An explicitly open surface cannot become a solid just because its edges coincide.
+    const closed = e.args[triangles ? 2 : 1];
+    if (closed?.kind === "enum" && closed.value === "F") return "an open face set";
+    const faceRefs = triangles ? (e.args[3]?.kind === "list" ? e.args[3].items : []) : e.args[2]?.kind === "list" ? e.args[2].items : [];
+    if (faceRefs.length === 0) return "no faces";
+    if (faceRefs.length > MESH_MAX_PIECES) return "too many faces";
     const list = this.entity(e.args[0]);
     const coords = list?.args[0]?.kind === "list" ? list.args[0].items : [];
     const points = coords.map((c) => {
@@ -714,7 +722,6 @@ export class GeometryReader {
       const [x, y, z] = c.items.map((i) => this.num(i));
       return x === null || y === null || z === null || x === undefined || y === undefined || z === undefined ? null : apply(frame, { x: x * this.scale, y: y * this.scale, z: z * this.scale });
     });
-    const triangles = e.type === "IFCTRIANGULATEDFACESET";
     const pnRef = triangles ? e.args[4] : e.args[3];
     const pn = pnRef?.kind === "list" ? pnRef.items.map((i) => this.num(i)) : null;
     const corner = (t: StepToken): ImportPoint | null => {
@@ -723,28 +730,37 @@ export class GeometryReader {
       const at = pn ? pn[k - 1] : k;
       return typeof at === "number" && Number.isInteger(at) ? (points[at - 1] ?? null) : null;
     };
+    let corners = 0;
     const loopOf = (t: StepToken | undefined): ImportPoint[] | null => {
       const items = t?.kind === "list" ? t.items : [];
+      corners += items.length;
+      if (corners > MESH_MAX_CORNERS) return null;
       const pts = items.map(corner);
       return pts.length >= 3 && pts.every((p): p is ImportPoint => p !== null) ? pts : null;
     };
-    const faceRefs = triangles ? (e.args[3]?.kind === "list" ? e.args[3].items : []) : e.args[2]?.kind === "list" ? e.args[2].items : [];
-    if (faceRefs.length === 0) return "no faces";
-    if (faceRefs.length > MESH_MAX_PIECES) return "too many faces";
     const faces: MeshFace[] = [];
     for (const f of faceRefs) {
       if (triangles) {
         const loop = loopOf(f);
-        if (!loop) return "a face that couldn't be read";
+        if (!loop || loop.length !== 3) return "a face that couldn't be read";
         faces.push({ loops: [loop] });
         continue;
       }
       const face = this.entity(f);
       if (face?.type !== "IFCINDEXEDPOLYGONALFACE" && face?.type !== "IFCINDEXEDPOLYGONALFACEWITHVOIDS") return "a face that couldn't be read";
       const outer = loopOf(face.args[0]);
-      const inner = face.type === "IFCINDEXEDPOLYGONALFACEWITHVOIDS" && face.args[1]?.kind === "list" ? face.args[1].items.map(loopOf) : [];
-      if (!outer || inner.some((l) => !l)) return "a face that couldn't be read";
-      faces.push({ loops: [outer, ...(inner as ImportPoint[][])] });
+      if (!outer) return "a face that couldn't be read";
+      const loops = [outer];
+      if (face.type === "IFCINDEXEDPOLYGONALFACEWITHVOIDS") {
+        const inner = face.args[1];
+        if (inner?.kind !== "list" || inner.items.length === 0) return "a face that couldn't be read";
+        for (const hole of inner.items) {
+          const loop = loopOf(hole);
+          if (!loop) return "a face that couldn't be read";
+          loops.push(loop);
+        }
+      }
+      faces.push({ loops });
     }
     return faces;
   }
