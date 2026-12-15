@@ -219,9 +219,12 @@ export function feederProposal(model: ModelState, nec: NecEdition, panelId: stri
   const continuousA = report.demand.continuousVa / per;
   const noncontinuousA = Math.max(0, report.demand.demandVa - report.demand.continuousVa) / per;
   const sized = proposeFeederType(nec, PERMITZIP_DESIGN_CRITERIA, { system: info.supply, continuousA, noncontinuousA, ...(options.lengthFt ? { lengthFt: options.lengthFt } : {}), ...(options.material ? { material: options.material } : {}), ...(options.conduit ? { conduit: options.conduit } : {}) });
-  return sized.entry
-    ? { for: info.name, entry: sized.entry, schedule: feederTypeText(sized.entry), steps: sized.run.steps.map((st) => `${st.label}: ${st.detail}`), issues: sized.run.issues.map((i) => i.message) }
-    : { for: info.name, refused: sized.refusal };
+  if (!sized.entry) return { for: info.name, refused: sized.refusal };
+  // Report the actual circuit result, without repeating its continuous
+  // factor here or treating a rounded device rating as the load.
+  const { demandVa, continuousVa, sizingVa, notes } = report.demand;
+  const loadBasis = { demandVa, continuousVa, sizingVa, feederSizingVa: sized.run.detail.requiredA * per, notes };
+  return { for: info.name, loadBasis, entry: sized.entry, schedule: feederTypeText(sized.entry), steps: sized.run.steps.map((st) => `${st.label}: ${st.detail}`), issues: sized.run.issues.map((i) => i.message) };
 }
 
 const demandChoice = (data: { readonly occupancy?: LightingOccupancy | undefined; readonly method?: NecDemandMethod | undefined; readonly profile?: Record<string, unknown> | undefined; readonly facts?: Record<string, number> | undefined }): ElectricalDemandChoice => ({

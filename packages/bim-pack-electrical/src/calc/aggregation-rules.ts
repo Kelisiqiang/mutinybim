@@ -1,6 +1,7 @@
-import { type ConductorSet } from "@permitzip/bim-kernel";
+import { ELECTRICAL_LOAD_CLASSES, type ConductorSet } from "@permitzip/bim-kernel";
+import { INVENTORY_LARGEST_COUNT } from "../connections/inventory";
 import { type AmpacityAnswer, type DemandInput, type DemandLine, type DemandResult, type ElectricalRules, type MinimumConductors } from "../connections/rules";
-import { NEC_EDITIONS, NEC_LIGHTING_OCCUPANCIES, DemandProfileError, ampsFromVa, assertDemandProfile, createDemandProfileRegistry, demandUnitOf, necDemandProfile, necDemandProfileId, continuousClassRule, evaluateDemandProfile, necDwellingOptionalProfile, necEdition, q, type DemandProfile, type DemandProfileRegistry, type StoredDemandProfile, type NecEdition, type NecEditionYear, CONDUCTOR_SIZES, parseConductorSize, sizeLabel, type LightingOccupancy } from "@permitzip/bim-calc";
+import { NEC_EDITIONS, NEC_LIGHTING_OCCUPANCIES, DemandProfileError, ampsFromVa, assertDemandProfile, createDemandProfileRegistry, demandUnitOf, necDemandProfile, necDemandProfileId, continuousClassRule, evaluateDemandProfile, necDwellingOptionalProfile, necEdition, q, type DemandProfile, type DemandProfileRegistry, type DemandRule, type StoredDemandProfile, type NecEdition, type NecEditionYear, CONDUCTOR_SIZES, parseConductorSize, sizeLabel, type LightingOccupancy } from "@permitzip/bim-calc";
 import { demandLoad, type DemandInput as CalcDemandInput } from "./demand";
 import { motorFullLoad } from "./motor";
 import { conductorAmpacity, defaultTerminalTemp, egcFromTable, nextStandardRating, protection } from "./nec";
@@ -142,6 +143,25 @@ export function necElectricalRules(edition: NecEdition | NecEditionYear, options
   };
 }
 
+/** Why a rule can't be worked from a panel's compact inventory, or null when it can. */
+function inventoryLimit(rule: DemandRule): string | null {
+  switch (rule.kind) {
+    case "by_count":
+      return (rule.floorLargest ?? 0) > INVENTORY_LARGEST_COUNT ? `needs the largest ${rule.floorLargest} loads.` : null;
+    case "ranked": {
+      const ranked = rule.ranks.reduce((a, r) => a + (r.units ?? 0), 0);
+      return ranked > INVENTORY_LARGEST_COUNT ? `ranks the largest ${ranked} loads one by one.` : null;
+    }
+    case "formula":
+      return /\{smallest\}|\bloads\b/.test(rule.expression) ? "has a formula that reads the loads one by one." : null;
+    case "larger_of":
+    case "smaller_of":
+      return rule.rules.map(inventoryLimit).find((p) => p !== null) ?? null;
+    default:
+      return null;
+  }
+}
+
 export interface ProfileRulesOptions extends NecRulesOptions {
   /** Facts about the project the profile reads (`floor_area_m2`, `small_appliance_circuits`); absent: the profile's own fallbacks. */
   readonly facts?: Readonly<Record<string, number>>;
@@ -160,6 +180,17 @@ export function profileElectricalRules(edition: NecEdition | NecEditionYear, pro
   const out = demandUnitOf(profile);
   if (profile.loadUnit.unit !== "VA" || out.unit !== "VA") {
     throw new DemandProfileError(`${profile.label} works in ${profile.loadUnit.unit}${out.unit === profile.loadUnit.unit ? "" : ` and gives ${out.unit}`}. An electrical panel's loads and its calculated load are in VA: choose a profile whose load unit is VA.`);
+  }
+  // This limit belongs to the compact panel inventory, which keeps the
+  // largest loads of each class and the rest as their average. The evaluator
+  // itself applies these rules exactly to individual loads.
+  for (const line of profile.lines) {
+    if (!("rule" in line) || !ELECTRICAL_LOAD_CLASSES.some((cls) => line.classes.includes(cls))) continue;
+    if (line.minUnitValue !== undefined) {
+      throw new DemandProfileError(`${line.key} has a per-unit minimum. Panel inventories average smaller loads. Use evaluateDemandProfile with individual loads.`);
+    }
+    const problem = inventoryLimit(line.rule);
+    if (problem) throw new DemandProfileError(`${line.key} ${problem} Panel inventories keep only the largest ${INVENTORY_LARGEST_COUNT} per class and continuity. Use evaluateDemandProfile with individual loads.`);
   }
   const base = necElectricalRules(nec, options);
   const continuous = new Set(profile.continuous.classes);

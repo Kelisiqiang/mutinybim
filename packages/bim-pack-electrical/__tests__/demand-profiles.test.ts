@@ -6,9 +6,9 @@
  * node of the reference building, the occupancy and optional-method rule sets
  * are registered under stable ids, and a read can ask for them.
  */
-import { NEC_EDITIONS, NEC_LIGHTING_OCCUPANCIES, evaluateDemandProfile, necDemandProfile, necDwellingOptionalProfile, necEdition } from "@permitzip/bim-calc";
+import { NEC_EDITIONS, NEC_LIGHTING_OCCUPANCIES, evaluateDemandProfile, type DemandRule, necDemandProfile, necDwellingOptionalProfile, necEdition } from "@permitzip/bim-calc";
 import { ELECTRICAL_SCRIPT_READS, ElectricalLoadEngine, demandLoad, necElectricalRules, necRuleSets, necRulesFor, profileElectricalRules, resolveModelElectricalRules, type LoadClass } from "@permitzip/bim-pack-electrical";
-import { referenceBuilding } from "../../bim-kernel/__tests__/fixtures/electrical-building";
+import { Building, distributionType, loadType, referenceBuilding } from "../../bim-kernel/__tests__/fixtures/electrical-building";
 
 type Load = { class: LoadClass; va: number; quantity: number; label: string; continuous?: boolean };
 const load = (cls: LoadClass, va: number, quantity = 1, continuous?: boolean): Load => ({ class: cls, va, quantity, label: `${cls} ${va}`, ...(continuous === undefined ? {} : { continuous }) });
@@ -45,6 +45,60 @@ describe("the NEC profile and demandLoad agree", () => {
       expect(profile.sizing).toBeCloseTo(calc.sizingVa, 6);
       expect(profile.omitted).toEqual(calc.omittedNoncoincident ? [calc.omittedNoncoincident] : []);
     }
+  });
+});
+
+describe("the limits of a panel inventory", () => {
+  const base = necDemandProfile(necEdition("2023"));
+  const custom = (floorLargest: number) => ({
+    ...base,
+    lines: base.lines.map((line) => "rule" in line && line.rule.kind === "by_count"
+      ? { ...line, rule: { ...line.rule, floorLargest, rows: [{ minUnits: 1, factor: 0.5 }] } }
+      : line),
+  });
+  const loads = [1_000, 900, 800, 100].map((va) => load("kitchen", va));
+  const exact = loads.map(({ va, ...l }) => ({ ...l, value: va }));
+
+  it("preserves largest-three evaluation for exact units and refuses a lossy panel adapter", () => {
+    const profile = custom(3);
+    expect(evaluateDemandProfile(profile, { loads: exact }).demand).toBe(2_700);
+    expect(() => profileElectricalRules("2023", profile)).toThrow(/kitchen.*largest 3.*2/);
+  });
+
+  it("supports a two-unit floor through a real panel with four distinct loads", () => {
+    const b = new Building();
+    b.place("panel", "panel208", { panel_name: "P" });
+    for (const [i, item] of loads.entries()) {
+      const elementId = b.place("unit-" + i, "kitchen", { load_va: item.va, load_class: item.class });
+      b.ok({ type: "create_service_link", linkId: "branch-" + i, sourceId: "panel", members: [{ elementId }] });
+    }
+    const engine = new ElectricalLoadEngine(profileElectricalRules("2023", custom(2)));
+    expect(engine.report(b.head, "panel")!.demand).toMatchObject({ connectedVa: 2_800, demandVa: 1_900 });
+  });
+
+  it("refuses the new rules that read loads one by one, and takes those the inventory keeps exactly", () => {
+    const withRule = (rule: DemandRule) => ({ ...base, lines: base.lines.map((line) => (line.key === "kitchen" && "rule" in line ? { ...line, rule } : line)) });
+    expect(() => profileElectricalRules("2023", withRule({ kind: "ranked", ranks: [{ units: 3, factor: 1 }, { units: null, factor: 0.5 }] }))).toThrow(/kitchen ranks the largest 3 loads one by one/);
+    expect(() => profileElectricalRules("2023", withRule({ kind: "formula", expression: "{smallest} * {units}" }))).toThrow(/kitchen has a formula that reads the loads one by one/);
+    expect(() => profileElectricalRules("2023", withRule({ kind: "larger_of", rules: [{ kind: "full" }, { kind: "formula", expression: "sum(loads, {value})" }] }))).toThrow(/reads the loads one by one/);
+    // The two largest, the total and the count are exact in a panel inventory.
+    const b = new Building();
+    b.place("panel", "panel208", { panel_name: "P" });
+    for (const [i, item] of loads.entries()) {
+      const elementId = b.place("unit-" + i, "kitchen", { load_va: item.va, load_class: item.class });
+      b.ok({ type: "create_service_link", linkId: "branch-" + i, sourceId: "panel", members: [{ elementId }] });
+    }
+    const ranked = withRule({ kind: "ranked", ranks: [{ units: 1, factor: 1 }, { units: 1, factor: 0.5 }, { units: null, factor: 0.25 }] });
+    expect(new ElectricalLoadEngine(profileElectricalRules("2023", ranked)).report(b.head, "panel")!.demand.demandVa).toBeCloseTo(1_000 + 450 + 225, 6);
+    expect(evaluateDemandProfile(ranked, { loads: exact }).demand).toBeCloseTo(1_675, 6);
+    const formula = withRule({ kind: "formula", expression: "max({total} * 0.5, {largest})" });
+    expect(new ElectricalLoadEngine(profileElectricalRules("2023", formula)).report(b.head, "panel")!.demand.demandVa).toBeCloseTo(1_400, 6);
+  });
+
+  it("also refuses a per-unit minimum that would change after averaging", () => {
+    const profile = { ...base, lines: base.lines.map((line) => line.key === "kitchen" ? { ...line, minUnitValue: 500 } : line) };
+    expect(evaluateDemandProfile(profile, { loads: exact }).demand).toBe(2_560);
+    expect(() => profileElectricalRules("2023", profile)).toThrow(/kitchen.*per-unit minimum/);
   });
 });
 
@@ -178,6 +232,31 @@ describe("profile selection across direct and script callers", () => {
     const out = read("electrical.loads", { ...optional, facts: { floor_area: 100 } }) as { demand: { notes: string[] }; rules: { label: string } };
     expect(out.rules.label).toContain("UNVERIFIED");
     expect(out.demand.notes).toContain("Floor area of the dwelling unit: 100 m2.");
+  });
+
+  it("reports the optional demand and the independent feeder sizing basis on the same panel", () => {
+    const b = new Building();
+    const panel = distributionType("Panelboard", "120/240 V", 240, "1", 24, 225, "MLO", { voltage_system: "120/240 1PH 3W" });
+    b.ok({ type: "place_part", partId: "mp", typeId: "mp-type", partType: panel, levelId: "lvl-1", position: { x: 0, y: 0 }, values: { panel_name: "MP" } });
+    for (const [i, [name, cls, va, continuous]] of ([
+      ["Range", "other", 12_000, false],
+      ["Heat pump", "hvac", 5_800, false],
+      ["Heat", "heating", 9_600, true],
+    ] as const).entries()) {
+      const type = loadType(name, "mechanical_equipment", 2);
+      const partType = { ...type, connectors: type.connectors.map((c) => ({ ...c, continuous })) };
+      const id = "member-" + i;
+      b.ok({ type: "place_part", partId: id, typeId: id + "-type", partType, levelId: "lvl-1", position: { x: (i + 1) * 1000, y: 0 }, values: { voltage: 240, load_va: va, load_class: cls } });
+      b.ok({ type: "create_service_link", linkId: "c-" + i, sourceId: "mp", members: [{ elementId: id }] });
+    }
+    const ask = (id: string) => ELECTRICAL_SCRIPT_READS.find((entry) => entry.id === id)!.run(b.head, { ...optional, panel: "MP" });
+    const basis = { demandVa: 24_640, continuousVa: 6_240, sizingVa: 24_640 };
+    expect(ask("electrical.loads")).toMatchObject({ demand: basis });
+    // Preserve the two existing paths pending licensed review. Both round to the same 110 A device.
+    expect(ask("electrical.feeder_proposal")).toMatchObject({
+      entry: { ratingA: 110 },
+      loadBasis: { ...basis, feederSizingVa: expect.closeTo(26_200, 6), notes: expect.arrayContaining([expect.stringContaining("not yet checked")]) },
+    });
   });
 
   it("evaluates fixed and fact loads even when no devices are modelled", () => {

@@ -112,7 +112,7 @@ export function necDwellingOptionalProfile(nec: NecEdition): DemandProfile {
       { name: "small_appliance_circuits", label: "Small-appliance branch circuits", kind: "count", unit: "ea" },
       { name: "laundry_circuits", label: "Laundry branch circuits", kind: "count", unit: "ea" },
     ],
-    // The optional method's result is the load the service or feeder is sized for.
+    // This unverified profile reports demand unchanged. Feeder sizing applies its own continuous factor.
     continuous: { factor: 1, classes: [] },
     factLoads: [{ key: "general_lighting_area", class: "general_lighting", label: "General lighting and receptacles by floor area", fact: "floor_area", perUnit: 33, replaces: ["lighting", "receptacle"], cite: [clauseCite(nec, "220.82(B)(1)", "33 VA per square metre (3 VA per square foot)")] }],
     fixedLoads: [
