@@ -38,6 +38,16 @@ function spanMm(high: number, low: number): number {
   return span;
 }
 
+// For grid-aligned gaps the trapezoid rule gives an exact integer in
+// half-square-micrometre units. Rounding each band to mm² before summing
+// can turn a single inclusive boundary into a failure, even with compensation.
+function gridArea2(height: number, width0: number, width1: number): number | null {
+  const h = Math.round(height * 1000), a = Math.round(width0 * 1000), b = Math.round(width1 * 1000);
+  if (h / 1000 !== height || a / 1000 !== width0 || b / 1000 !== width1) return null;
+  const twiceArea = h * (a + b);
+  return Number.isSafeInteger(twiceArea) ? twiceArea : null;
+}
+
 /**
  * Target minus exclusions minus the union of the measured areas. Rings within
  * each footprint obey the writer's simple, disjoint hole rules, so crossing
@@ -91,7 +101,7 @@ export function planAreaCoverage(target: Footprint, exclusions: readonly Footpri
 
   const ys = [...lines].sort((a, b) => a - b);
   const regions: PlanAreaCoverage["regions"][number][] = [];
-  let covered = 0, uncovered = 0, compensation = 0;
+  let covered = 0, uncovered = 0, compensation = 0, gridTotal2 = 0;
   const inside = new Set<number>();
   for (let i = 1; i < ys.length; i++) {
     const low = ys[i - 1]!, high = ys[i]!;
@@ -115,7 +125,8 @@ export function planAreaCoverage(target: Footprint, exclusions: readonly Footpri
       const noise = 8 * Number.EPSILON * Math.max(1, Math.abs(l0), Math.abs(r0), Math.abs(l1), Math.abs(r1));
       const width0 = r0 - l0 > noise ? spanMm(r0, l0) : 0;
       const width1 = r1 - l1 > noise ? spanMm(r1, l1) : 0;
-      const mm2 = spanMm(high, low) * (width0 + width1) / 2;
+      const height = spanMm(high, low);
+      const mm2 = height * (width0 + width1) / 2;
       if (!Number.isFinite(mm2)) return "The polygon coordinates are outside the supported range.";
       if (mm2 === 0) continue;
       // The target is active and no exclusions are active. Any other owner covers this strip once.
@@ -128,7 +139,12 @@ export function planAreaCoverage(target: Footprint, exclusions: readonly Footpri
         outline.push(modelCorner(r1, high));
         if (width1 > 0) outline.push(modelCorner(l1, high));
         regions.push({ outline, area: area(mm2) });
-        // Compensated addition keeps extra collinear vertices from tipping a gap over the tolerance.
+        const exact = gridArea2(height, width0, width1);
+        if (exact !== null && Number.isSafeInteger(gridTotal2 + exact)) {
+          gridTotal2 += exact;
+          continue;
+        }
+        // Compensate the remaining terms without snapping interpolated coordinates.
         const adjusted = mm2 - compensation;
         const next = uncovered + adjusted;
         compensation = (next - uncovered) - adjusted;
@@ -137,6 +153,7 @@ export function planAreaCoverage(target: Footprint, exclusions: readonly Footpri
     }
     if (inside.size) return "The polygon boundary does not close.";
   }
+  uncovered += gridTotal2 / 2_000_000;
   const expected = covered + uncovered;
   if (!Number.isFinite(expected) || expected <= 0) return "Supply a target with positive area after exclusions.";
   return { expectedArea: area(expected), coveredArea: area(covered), uncoveredArea: area(uncovered), regions };

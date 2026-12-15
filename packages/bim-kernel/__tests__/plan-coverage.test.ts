@@ -77,3 +77,14 @@ it.each([50000, -50000])("preserves a one mm² gap when shifting the sweep from 
   // The target can be supplied at finer precision than the writer's grid.
   expect(gap(0.00125)).toMatchObject({ uncoveredArea: { value: expect.closeTo(1.25e-6, 12) } });
 });
+
+it("keeps an unevenly split micrometre strip at the exact inclusive area boundary", () => {
+  const finish = rectangle(0, 0, 4000, 500);
+  const gap = (right: number) => {
+    const [a, b, c, d] = rectangle(0, 0, right, 500).outline;
+    return planAreaCoverage({ outline: [a, b, { x: right, y: 377.946 }, c, d] }, [], [finish]);
+  };
+  expect(gap(4000.002)).toMatchObject({ uncoveredArea: measure("area", 1, "mm2") });
+  expect(gap(4000.004)).toMatchObject({ uncoveredArea: measure("area", 2, "mm2") });
+  expect(gap(4000.0021)).toMatchObject({ uncoveredArea: { value: expect.closeTo(1.05e-6, 12) } });
+});
