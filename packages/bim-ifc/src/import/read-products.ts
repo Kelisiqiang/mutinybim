@@ -1077,32 +1077,29 @@ export function readIfcSource(text: string, opts: IfcReadOptions): ImportSource 
     const opening: OpeningProperties | undefined = common ? { common, ratios: {}, measured: {} } : undefined;
     const sets = properties(e.id, type, opening);
     if (entity === "IfcReinforcingBar" || entity === "IfcReinforcingMesh") {
-      const ownAttr = (attrName: string, isLength: boolean): ParamValue | null => {
+      const ownAttr = (attrName: string): StepToken | undefined => {
         const i = ownIndex(entity, attrName);
         const raw = i !== null ? e.args[i] : undefined;
-        if (raw && raw.kind !== "null") {
-          return isLength ? numberOf(raw, scale) : value(raw);
+        if (raw && raw.kind !== "null") return raw;
+        if (!type) return undefined;
+        const typeName = ifcEntityName(type.type);
+        const ti = typeName ? ownAttributes(typeName).indexOf(attrName) : -1;
+        return ti >= 0 ? type.args[TYPE_OWN_START + ti] : undefined;
+      };
+      const reinforcingValue = (attr: string): ParamValue | null => {
+        const token = ownAttr(attr);
+        if (attr === "NominalDiameter" || attr === "BarLength") return numberOf(token, scale);
+        if (attr === "CrossSectionArea") {
+          // Normalize occurrence and inherited type areas to mm² alongside the mm lengths.
+          const factor = projectUnit("AREAUNIT");
+          const areaSI = factor === null ? null : numberOf(token, factor);
+          return areaSI === null ? null : fromSI(areaSI, "mm2");
         }
-        if (type) {
-          const typeName = ifcEntityName(type.type);
-          const ti = typeName ? ownAttributes(typeName).indexOf(attrName) : -1;
-          const traw = ti >= 0 ? type.args[TYPE_OWN_START + ti] : undefined;
-          if (traw && traw.kind !== "null") {
-            return isLength ? numberOf(traw, scale) : value(traw);
-          }
-        }
-        return null;
+        return value(token);
       };
       const reinfProps: Record<string, ParamValue> = { ...(sets[entity] ?? {}) };
-      for (const [attr, isLen] of [
-        ["SteelGrade", false],
-        ["NominalDiameter", true],
-        ["CrossSectionArea", false],
-        ["BarLength", true],
-        ["BarSurface", false],
-        ["BendingShapeCode", false],
-      ] as const) {
-        const v = ownAttr(attr, isLen);
+      for (const attr of ["SteelGrade", "NominalDiameter", "CrossSectionArea", "BarLength", "BarSurface", "BendingShapeCode"]) {
+        const v = reinforcingValue(attr);
         if (v !== null) reinfProps[attr] = v;
       }
       if (Object.keys(reinfProps).length > 0) sets[entity] = reinfProps;
@@ -1158,11 +1155,11 @@ export function readIfcSource(text: string, opts: IfcReadOptions): ImportSource 
         extrusions: shape.extrusions,
         ...(shape.sweptDisks.length > 0 ? { sweptDisks: shape.sweptDisks } : {}),
         ...(shape.meshes.length > 0 ? { meshes: shape.meshes } : {}),
-        bounds: boundsOf(shape.points),
+        bounds: boundsOf(shape.points, shape.sweptDisks),
         unread: shape.unread ?? (shape.topCut ? TOP_CUTS : shape.holed ? OUTLINE_WITH_HOLES : null),
       },
       ...(semanticAlignment ? { alignment: semanticAlignment } : {}),
-      placement: local || placement?.type === "IFCLINEARPLACEMENT" ? { origin: frame.o, xAxis: frame.x, zAxis: frame.z, bounds: boundsIn(frame, shape.points) } : null,
+      placement: local || placement?.type === "IFCLINEARPLACEMENT" ? { origin: frame.o, xAxis: frame.x, zAxis: frame.z, bounds: boundsIn(frame, shape.points, shape.sweptDisks) } : null,
       ...(lineFace ? { lineFace } : {}),
       ...(entity === "IfcColumn" && typeof topStorey === "string" && topStorey ? { topStoreyId: topStorey } : {}),
       ...(statedClassId ? { statedClassId } : {}),

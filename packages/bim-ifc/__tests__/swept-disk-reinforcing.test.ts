@@ -273,6 +273,37 @@ describe("IFC 4.3 IfcSweptDiskSolid(Polygonal) and reinforcing round-trip", () =
     expect(bar!.properties.IfcReinforcingBar?.BarLength).toBeCloseTo(1550, 1);
   });
 
+  it("bounds a rotated polygonal bend in both world and product frames", () => {
+    const text = [
+      "ISO-10303-21;",
+      "HEADER;FILE_DESCRIPTION((''),'2;1');FILE_NAME('bend.ifc','',(''),(''),'','','');FILE_SCHEMA(('IFC4X3_ADD2'));ENDSEC;",
+      "DATA;",
+      "#1=IFCSIUNIT(*,.LENGTHUNIT.,.MILLI.,.METRE.);",
+      "#2=IFCUNITASSIGNMENT((#1));",
+      "#3=IFCCARTESIANPOINT((0.,0.,0.));",
+      "#4=IFCAXIS2PLACEMENT3D(#3,$,$);",
+      "#5=IFCGEOMETRICREPRESENTATIONCONTEXT($,'Model',3,1.E-5,#4,$);",
+      "#6=IFCPROJECT('0000000000000000000001',$,'Unit Test',$,$,$,$,(#5),#2);",
+      "#7=IFCLOCALPLACEMENT($,#4);",
+      "#20=IFCCARTESIANPOINTLIST3D(((0.,0.,0.),(1000.,0.,0.),(1000.,-1000.,0.)));",
+      "#21=IFCINDEXEDPOLYCURVE(#20,$,.F.);",
+      "#22=IFCSWEPTDISKSOLIDPOLYGONAL(#21,10.,$,$,$,500.);",
+      "#23=IFCSHAPEREPRESENTATION(#5,'Body','AdvancedSweptSolid',(#22));",
+      "#24=IFCPRODUCTDEFINITIONSHAPE($,$,(#23));",
+      "#25=IFCREINFORCINGBAR('0000000000000000000008',$,'Bar-1',$,$,#7,#24,'BM01',$,20.,$,$,.MAIN.,$);",
+      "ENDSEC;END-ISO-10303-21;",
+    ].join("\n");
+    const source = readIfcSource(text, {
+      sourceId: "bend", label: "Rotated bend", disciplines: ["structure"],
+      placement: { dx: 0, dy: 100, dz: 0, rotationDeg: 45 },
+    });
+    const bar = source.products.find((p) => p.entity === "IfcReinforcingBar")!;
+    // The circle centre (500, -500) rotates onto the x axis, then shifts 100 mm up.
+    expect(bar.geometry.bounds!.max.y).toBeCloseTo(100 + 500 + 10, 7);
+    expect(bar.placement!.bounds!.max.y).toBeCloseTo(10, 7);
+    expect(bar.placement!.bounds!.min.y).toBeCloseTo(-1010, 7);
+  });
+
   it("survives adversarial malformed STEP swept-disk inputs with zero uncaught exceptions", () => {
     const badIfc = [
       "ISO-10303-21;",

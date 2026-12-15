@@ -107,7 +107,7 @@ import { ParameterHomes, PropertyBag, UNMAPPED_PARAMETER_SET, baselinePartParame
 import { ENVELOPE_THERMAL_PSET, GLAZING_AUXILIARY, GLAZING_PSET, LEGACY_GLAZING_PSET, OPENING_GLAZING_AREA, OPENING_GLAZING_AREA_HOME, OPTICAL_PROPERTIES, SEASONAL_U_PROPERTIES, SHGC_PROPERTY, THERMAL_TRANSMITTANCE, glassLabel, glassLayerCount, glazingEntity, openingThermalPset, opticalFraction, positiveGlassLength, shgcFraction } from "./glazing-pset";
 import { ownAttributes, predefinedTypes, statedEnumMembers, type StatedEnumAttribute } from "./schema-ifc4x3";
 import { $, bool, en, int, list, opt, real, str, serializeStep, StepGraph, StepValueError, type StepRef, type StepValue } from "./step";
-import { UnitSet } from "./units";
+import { measureOf, UnitSet } from "./units";
 
 /**
  * Kernel model → IFC 4.3 ADD2 (KERNEL-FOUNDATION §4.3).
@@ -1525,7 +1525,8 @@ export function exportIfc(opts: IfcExportOptions): IfcExportResult {
         const surface = typeof vals.bar_surface === "string" ? vals.bar_surface : typeof vals["rc.bar_surface"] === "string" ? vals["rc.bar_surface"] : undefined;
         if (dia !== undefined && dia > 0) {
           extra.NominalDiameter = dia;
-          extra.CrossSectionArea = Math.round(((Math.PI * dia * dia) / 4) * 100) / 100;
+          // IfcAreaMeasure uses the project's area unit, independent of its length unit.
+          extra.CrossSectionArea = measureOf((Math.PI * dia * dia) / 4, "mm2").value;
         }
         if (barLen !== undefined && barLen > 0) extra.BarLength = barLen;
         if (grade) extra.SteelGrade = str(grade);

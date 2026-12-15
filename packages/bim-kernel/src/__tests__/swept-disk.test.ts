@@ -153,6 +153,23 @@ describe("swept-disk kernel primitive", () => {
     expect(sweptDiskBoundsMm([path])).not.toBeNull();
   });
 
+  it("bounds a fillet between samples at any tessellation density", () => {
+    const path: SweptDiskPath = {
+      pointsMm: [{ x: -1000, y: -1000, z: 0 }, { x: 0, y: 0, z: 0 }, { x: 1000, y: -1000, z: 0 }],
+      radiusMm: 10,
+      filletRadiusMm: 500,
+    };
+    // The 45° sides put the bend centre 500√2 below the vertex. Only the arc midpoint reaches the crest.
+    const bounds = sweptDiskBoundsMm([path])!;
+    expect(bounds.max.y).toBeCloseTo(510 - 500 * Math.SQRT2, 8);
+    for (const arcSegmentsPerQuarter of [3, 4, 16]) {
+      const mesh = tessellateSweptDisk([path], { radialSegments: 8, arcSegmentsPerQuarter });
+      expect(mesh.boundsMm!.max.y).toBeLessThanOrEqual(bounds.max.y + 1e-8);
+    }
+    const inverted = path.pointsMm.map(({ x, y }) => ({ x, y: 0, z: -y }));
+    expect(sweptDiskBoundsMm([{ ...path, pointsMm: inverted }])!.min.z).toBeCloseTo(500 * Math.SQRT2 - 510, 8);
+  });
+
   it("safely clamps oversized fillet radii and handles collinear / duplicate vertices without NaN", () => {
     const oversized: SweptDiskPath = {
       pointsMm: [
