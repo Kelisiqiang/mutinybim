@@ -308,23 +308,31 @@ export function computeCurveVersineMm(bogieCentersMm: number, radiusMm: number):
   return (bogieCentersMm * bogieCentersMm) / (8 * Math.abs(radiusMm));
 }
 
-/** Builds a kinematic cross-section polygon in local track `(lateral, vertical)` mm at station `s`. */
-export function buildKinematicGaugePolygon(
+/** Local track dimensions in mm, shared by the swept geometry and the clearance rule. */
+export function kinematicGaugeSection(
   spec: RailClearanceEnvelopeSpec,
   alignment: Alignment3dSpec,
   distanceAlongMm: number,
-): readonly Vec2[] {
+) {
   const h = evaluateHorizontal2d(alignment.horizontal, distanceAlongMm);
   const absK = Math.abs(h.curvaturePerMm);
   const radiusMm = absK > 1e-11 ? 1 / absK : Infinity;
   const versineMm = Number.isFinite(radiusMm) ? computeCurveVersineMm(spec.bogieCentersMm, radiusMm) : 0;
   const hw = spec.halfWidthMm + versineMm + spec.lateralMarginMm;
   const topZ = spec.heightMm + spec.verticalMarginMm;
-  const roofChamferW = hw * 0.72;
-  const shoulderZ = topZ * 0.78;
+  return { hw, topZ, versineMm, roofChamferW: hw * 0.72, shoulderZ: topZ * 0.78, baseZ: 100 };
+}
+
+/** Builds a kinematic cross-section polygon in local track `(lateral, vertical)` mm at station `s`. */
+export function buildKinematicGaugePolygon(
+  spec: RailClearanceEnvelopeSpec,
+  alignment: Alignment3dSpec,
+  distanceAlongMm: number,
+): readonly Vec2[] {
+  const { hw, topZ, roofChamferW, shoulderZ, baseZ } = kinematicGaugeSection(spec, alignment, distanceAlongMm);
   return [
-    { x: -hw, y: 100 },
-    { x: hw, y: 100 },
+    { x: -hw, y: baseZ },
+    { x: hw, y: baseZ },
     { x: hw, y: shoulderZ },
     { x: roofChamferW, y: topZ },
     { x: -roofChamferW, y: topZ },
@@ -590,6 +598,8 @@ function boundsCenterAndSize(product: ImportProduct) {
 // Quantities are authored along the alignment. An axis-aligned box cannot
 // recover station lengths, type or gauge. Keep incomplete sources linked.
 const trackProperties = z.object({
+  [RAIL_PARAM.assetId]: z.string().trim().min(1).max(120).optional(),
+  [RAIL_PARAM.uniclassCode]: z.string().trim().min(1).max(60).optional(),
   [RAIL_PARAM.startDistanceMm]: z.number().finite(),
   [RAIL_PARAM.endDistanceMm]: z.number().finite(),
   [RAIL_PARAM.trackLengthM]: z.number().finite().positive(),
@@ -616,7 +626,7 @@ function makeTrackImportRule(classId: string, label: string): ImportRuleDef {
       if (!level) return { ok: false, reason: "it isn't on a storey this model has a level for" };
       const properties = trackProperties.safeParse(product.properties.MutinyBIM_Parameters);
       if (!properties.success || !mesh) return { ok: false, reason: "track geometry or schedule properties are incomplete" };
-      const values = properties.data;
+      const { [RAIL_PARAM.assetId]: assetId, [RAIL_PARAM.uniclassCode]: uniclassCode, ...values } = properties.data;
       const span = values[RAIL_PARAM.endDistanceMm] - values[RAIL_PARAM.startDistanceMm];
       if (span <= 0 || Math.abs(span - values[RAIL_PARAM.trackLengthM] * 1000) > 5.001) {
         return { ok: false, reason: "track length disagrees with station limits" };
@@ -628,8 +638,13 @@ function makeTrackImportRule(classId: string, label: string): ImportRuleDef {
         authoredRev: {},
         levelId: level.id,
         classId,
-        values,
+        values: {
+          ...values,
+          ...(assetId ? { [RAIL_PARAM.assetId]: assetId } : {}),
+          ...(uniclassCode ? { [RAIL_PARAM.uniclassCode]: uniclassCode } : {}),
+        },
         railTrack: {
+          ...(assetId || uniclassCode ? { meta: { ...(assetId ? { assetId } : {}), ...(uniclassCode ? { uniclassCode } : {}) } } : {}),
           name: product.name ?? product.entity,
           startDistanceMm: values[RAIL_PARAM.startDistanceMm],
           endDistanceMm: values[RAIL_PARAM.endDistanceMm],

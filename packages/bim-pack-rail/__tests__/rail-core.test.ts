@@ -387,6 +387,45 @@ describe("Rail geometry, quantities and placement", () => {
     });
   });
 
+  it("retains track asset identity in the schedule and stored parameters after IFC import", () => {
+    withPackSet(packs, () => {
+      const meta = { assetId: "TRACK-015", uniclassCode: "Ss_70_30_60" };
+      const text = file(exec(line(Math.PI / 4), { ...track, meta }));
+      const records = importIfc(text, { ...opts, model: makeBaseModel() }).records;
+      const elements = Object.fromEntries(records.map((r) => [r.id, r]));
+      expect(buildRailTrackSchedule(elements)).toMatchObject([{ assetId: meta.assetId }]);
+      const imported = records.map(decodeRailTrackCorridor).find(Boolean)!;
+      expect(imported.railTrack.meta).toEqual(meta);
+      expect(imported.values).toMatchObject({ "rail.asset_id": meta.assetId, "rail.uniclass_code": meta.uniclassCode });
+    });
+  });
+
+  it("respects the modeled roof chamfers and station limits for lineside assets", () => {
+    withPackSet(packs, () => {
+      const base = exec(line(), {
+        ...span, type: RAIL_COMMAND.createClearanceEnvelope, id: "env", name: "Envelope",
+        startDistanceMm: 40000, endDistanceMm: 41000, halfWidthMm: 2000, heightMm: 5000,
+        lateralMarginMm: 0, verticalMarginMm: 0,
+      });
+      const clashes = (distanceAlongMm: number, offsetLateralMm: number, offsetVerticalMm: number) =>
+        runPackLint(exec(base, {
+          type: RAIL_COMMAND.placeSignalingAsset, id: "s", levelId: "lv-rail", alignmentId: "align", mark: "S",
+          category: "lineside_cabinet", distanceAlongMm, offsetLateralMm, offsetVerticalMm,
+          widthMm: 100, depthMm: 100, heightMm: 100,
+        }), packs).some((f) => f.rule === RAIL_LINT.kinematicClearance);
+      // Halfway from the 3900 mm shoulder to the 5000 mm roof, the half-width is (2000 + 1440) / 2.
+      for (const side of [-1, 1]) {
+        expect(clashes(40500, side * 1771, 4450)).toBe(false);
+        expect(clashes(40500, side * 1769, 4450)).toBe(true);
+      }
+      // Both end caps are inside one nominal 5 m sampling interval. Probe 1 mm either side.
+      expect(clashes(39949, 0, 1000)).toBe(false);
+      expect(clashes(39951, 0, 1000)).toBe(true);
+      expect(clashes(41051, 0, 1000)).toBe(false);
+      expect(clashes(41049, 0, 1000)).toBe(true);
+    });
+  });
+
   it("flags a lineside cabinet inside the envelope and excludes track-mounted sensors", () => {
     withPackSet(packs, () => {
       const base = exec(line(), { ...span, type: RAIL_COMMAND.createClearanceEnvelope, id: "env", name: "Envelope" });

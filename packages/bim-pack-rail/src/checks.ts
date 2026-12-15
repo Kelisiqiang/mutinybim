@@ -2,7 +2,7 @@ import { evaluateAlignmentFrame, evaluateHorizontal2d } from "@permitzip/bim-ker
 import { qty, to } from "@permitzip/bim-units";
 import type { BimElement, RuleContext, RuleDef } from "@permitzip/bim-pack/runtime";
 import {
-  computeCurveVersineMm,
+  kinematicGaugeSection,
   decodeRailClearanceEnvelope,
   decodeRailOleStructure,
   decodeRailOleWire,
@@ -141,7 +141,6 @@ const kinematicClearanceRule: RuleDef = {
     if (obstacles.length === 0) return;
 
     const stepMm = Math.max(1000, env.stepMm ?? 5000);
-    const halfStep = stepMm / 2;
     const count = Math.max(2, Math.ceil((env.endDistanceMm - env.startDistanceMm) / stepMm) + 1);
     const reportedObstacles = new Set<string>();
 
@@ -169,12 +168,13 @@ const kinematicClearanceRule: RuleDef = {
     for (let i = 0; i < count; i++) {
       const s = env.startDistanceMm + ((env.endDistanceMm - env.startDistanceMm) * i) / (count - 1);
       const frame = evaluateAlignmentFrame(alignment, s, { cantMode: "follow" });
-      const horiz = evaluateHorizontal2d(alignment.horizontal, s);
-      const absK = Math.abs(horiz.curvaturePerMm);
-      const radiusMm = absK > 1e-11 ? 1 / absK : Infinity;
-      const versineMm = Number.isFinite(radiusMm) ? computeCurveVersineMm(env.bogieCentersMm, radiusMm) : 0;
-      const hw = env.halfWidthMm + versineMm + env.lateralMarginMm;
-      const topZ = env.heightMm + env.verticalMarginMm;
+      const { hw, topZ, versineMm, baseZ, shoulderZ, roofChamferW } = kinematicGaugeSection(env, alignment, s);
+      // Stations are horizontal distances. Project the actual interval onto the
+      // graded tangent and stop at both end planes, even on sub-step spans.
+      const planScale = Math.hypot(frame.tangent.x, frame.tangent.y);
+      const halfStep = (env.endDistanceMm - env.startDistanceMm) / (2 * (count - 1) * planScale);
+      const startLon = i === 0 ? 0 : -halfStep;
+      const endLon = i === count - 1 ? 0 : halfStep;
       const ox = frame.origin.x;
       const oy = frame.origin.y;
       const oz = frame.origin.z;
@@ -220,10 +220,15 @@ const kinematicClearanceRule: RuleDef = {
                 }
               }
             }
-            if (maxLon >= -halfStep && minLon <= halfStep && maxLat >= -hw && minLat <= hw && maxVert >= 100 && minVert <= topZ) {
+            if (maxLon < startLon || minLon > endLon || maxVert < baseZ || minVert > topZ) continue;
+            // The profile narrows monotonically above the shoulder. The lowest
+            // point of the projected box sees the widest intersecting section.
+            const fraction = Math.max(0, minVert - shoulderZ) / (topZ - shoulderZ);
+            const limit = hw - fraction * (hw - roofChamferW);
+            if (maxLat >= -limit && minLat <= limit) {
               reportedObstacles.add(ob.id);
-              const latIntrusion = Math.round(hw - Math.min(Math.abs(minLat), Math.abs(maxLat)));
-              const vertIntrusion = Math.round(topZ - minVert);
+              const latIntrusion = Math.round(Math.min(limit, maxLat) - Math.max(-limit, minLat));
+              const vertIntrusion = Math.round(Math.min(topZ, maxVert) - Math.max(baseZ, minVert));
               emitPoint(
                 ctx,
                 el,
