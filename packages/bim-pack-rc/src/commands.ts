@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { asElementId, canonicalJson, draftElements, finish, guard, refuse, TrackedReader, type BimElement, type ExecuteResult, type ModelState, type PackCommand } from "@permitzip/bim-kernel";
-import type { PackCommandDef } from "@permitzip/bim-pack/runtime";
+import { sweptDiskBends, type PackCommandDef } from "@permitzip/bim-pack/runtime";
 import { CONCRETE_REGION_ROLES, PENETRATION_SHAPES, type ConcreteStructureSpec, type RcConstructionJointSpec, type RcPenetrationSpec } from "./concrete";
 import {
   concreteStructureRecord,
@@ -536,14 +536,27 @@ function execUpdatePenetration(model: ModelState, command: PackCommand): Execute
 }
 
 function validateBars(spec: RebarSetSpec): void {
-  const bars = expandRebarSetBars(spec);
-  const omitted = new Set((spec.barOverrides ?? []).filter((o) => o.omitted).map((o) => o.index));
-  if (spec.lapExtraIds?.some((id) => !spec.extraBars?.some((b) => b.id === id))) {
+  const slots = new Set<number>();
+  let omitted = 0;
+  for (const override of spec.barOverrides ?? []) {
+    if (override.index >= spec.count || slots.has(override.index)) {
+      refuse("invalid_value", "Each override must name a different bar index within the set.", [asElementId(spec.id)]);
+    }
+    slots.add(override.index);
+    if (override.omitted) omitted++;
+  }
+  const extraIds = new Set(spec.extraBars?.map((bar) => bar.id));
+  if (extraIds.size !== (spec.extraBars?.length ?? 0)) {
+    refuse("invalid_value", "Each extra bar must have a unique ID within the set.", [asElementId(spec.id)]);
+  }
+  if (spec.lapExtraIds?.some((id) => !extraIds.has(id))) {
     refuse("invalid_value", "An explicit lap refers to a missing extra bar.", [asElementId(spec.id)]);
   }
-  const expected = spec.count - omitted.size + (spec.extraBars?.length ?? 0);
+  const bars = expandRebarSetBars(spec);
+  const expected = spec.count - omitted + extraIds.size;
   if (!bars.length || bars.length !== expected || bars.some(({ cutLengthMm, path }) =>
     !Number.isFinite(cutLengthMm) || cutLengthMm <= 0 ||
+    (path.closed && sweptDiskBends(path).verts.length < 3) ||
     path.pointsMm.some((p, i, points) => i > 0 && Math.hypot(p.x - points[i-1]!.x, p.y - points[i-1]!.y, p.z - points[i-1]!.z) < 1e-6)
   )) refuse("invalid_value", "Each bar needs a usable path with positive leg lengths.", [asElementId(spec.id)]);
 }
