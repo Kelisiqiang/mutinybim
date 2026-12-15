@@ -520,6 +520,12 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
     return found ? models.copyAdmission(baseId, modelId, personId, found.access !== "view") : null;
   }
 
+  /** A share can outlive a signed-out browser. Verify both after storage I/O. */
+  async function liveFileGrant<T>(req: IncomingMessage, user: UserRow, lookup: Promise<T>): Promise<T | null> {
+    const grant = await lookup;
+    return grant && (await sessionUser(req))?.id === user.id ? grant : null;
+  }
+
   /** Recheck the grant after bucket I/O, immediately before releasing a bearer URL. */
   async function redirectDownload(res: ServerResponse, fileId: string, key: string, name: string, contentType: string,
     stillAllowed: () => Promise<boolean>, expectedBytes?: number): Promise<void> {
@@ -1495,18 +1501,21 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
 
     const filesRoute = pathname.match(/^\/models\/([a-z0-9-]+)\/files$/);
     if (user && method === "GET" && filesRoute?.[1]) {
-      const { model, access } = await reachableModel(user, filesRoute[1]);
+      const { model } = await reachableModel(user, filesRoute[1]);
       const branchId = url.searchParams.get("branch");
       if (branchId !== null) {
         const scope = `${model.id}~${branchId}`;
-        const copy = await copyExportAccess(user.id, scope);
-        if (!copy) throw new Refusal(404, NO_FILE);
-        const files = await fileStore.copyExports(scope);
         if (!await copyExportAccess(user.id, scope)) throw new Refusal(404, NO_FILE);
+        const files = await fileStore.copyExports(scope);
+        const copy = await liveFileGrant(req, user, copyExportAccess(user.id, scope));
+        if (!copy) throw new Refusal(404, NO_FILE);
         return html(res, 200, filesPage(config, user, model, copy.canWrite ? "edit" : "view", files, new Map(), { id: branchId, name: copy.name }), { "cache-control": "private, no-store" });
       }
       const files = await db.files.of(model.id);
-      return html(res, 200, filesPage(config, user, model, access, files, await fileStore.describe(files)));
+      const details = await fileStore.describe(files);
+      const current = await liveFileGrant(req, user, db.accessTo(user.id, model.id));
+      if (!current) throw new Refusal(404, NO_FILE);
+      return html(res, 200, filesPage(config, user, current.model, current.access, files, details));
     }
     const copyFileRoute = pathname.match(/^\/models\/([a-z0-9-]+)\/files\/copy\/([A-Za-z0-9_-]{1,64})\/(f-[0-9a-f]{32})$/);
     if (user && method === "GET" && copyFileRoute?.[1] && copyFileRoute[2] && copyFileRoute[3]) {
@@ -1514,16 +1523,16 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
       if (!await copyExportAccess(user.id, scope)) throw new Refusal(404, NO_FILE);
       const file = await fileStore.copyExport(scope, copyFileRoute[3]);
       if (!file) throw new Refusal(404, NO_FILE);
+      const stillAllowed = async () => Boolean(await liveFileGrant(req, user, copyExportAccess(user.id, scope)));
       if (fileStore.remoteDownloads?.signReadUrl) {
-        return redirectDownload(res, file.id, file.storage_key, file.download_name, file.content_type,
-          async () => Boolean(await copyExportAccess(user.id, scope)), file.size_bytes);
+        return redirectDownload(res, file.id, file.storage_key, file.download_name, file.content_type, stillAllowed, file.size_bytes);
       }
       const stored = openedOrRefuse(await fileStore.open(file), file.id);
       if (!stored) throw new Refusal(404, NO_FILE);
       let sendable = false;
       try {
         // Checked again after opening: access can change while the file opens.
-        sendable = stored.info.sizeBytes === file.size_bytes && Boolean(await copyExportAccess(user.id, scope));
+        sendable = stored.info.sizeBytes === file.size_bytes && await stillAllowed();
       } finally {
         if (!sendable) await stored.body.cancel().catch(() => undefined);
       }
@@ -1546,7 +1555,7 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
       const key = manifest ? file.storage_key.replace(/[^/]+$/, "manifest.json") : file.storage_key;
       const name = manifest ? "manifest.json" : downloadName(found.model.name, file);
       const contentType = manifest ? "application/json" : file.content_type;
-      const stillAllowed = async () => Boolean(await db.accessTo(user.id, file.model_id));
+      const stillAllowed = async () => Boolean(await liveFileGrant(req, user, db.accessTo(user.id, file.model_id)));
       if (fileStore.remoteDownloads?.signReadUrl) {
         return redirectDownload(res, file.id, key, name, contentType, stillAllowed);
       }

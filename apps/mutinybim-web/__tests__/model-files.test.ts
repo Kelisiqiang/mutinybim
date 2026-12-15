@@ -623,8 +623,15 @@ test("withdrawing a live-model share denies an existing issued PDF link without 
   expect(sha(new Uint8Array(await retained.arrayBuffer()))).toBe(sha(bytes));
 });
 
-test.each(["", "/manifest"])("rechecks access before sending a remote issued file%s", async (suffix) => {
-  const bucket = memoryObjectStore();
+test.each([
+  { suffix: "", revoke: "share" },
+  { suffix: "/manifest", revoke: "share" },
+  { suffix: "", revoke: "session" },
+  { suffix: "/manifest", revoke: "session" },
+  { suffix: "", revoke: "signing" },
+  { suffix: "", revoke: "listing" },
+])("rechecks access to remote issued file$suffix after revocation ($revoke)", async ({ suffix, revoke }) => {
+  const bucket: ObjectStore = memoryObjectStore();
   const running = await start(bucket);
   const ownerEmail = "owner@example.test";
   const reviewerEmail = "reviewer@example.test";
@@ -647,6 +654,33 @@ test.each(["", "/manifest"])("rechecks access before sending a remote issued fil
   expect(before.status).toBe(200);
   const bytes = new Uint8Array(await before.arrayBuffer());
 
+  const logout = async () => { expect((await post("/logout", {}, reviewer)).status).toBe(303); };
+  if (revoke === "signing") {
+    const signed = "https://example.invalid/synthetic";
+    bucket.signReadUrl = async () => { await logout(); return ok(signed); };
+    const denied = await get(file, reviewer);
+    expect(denied.status).toBe(404);
+    expect(denied.headers.get("location")).toBeNull();
+    bucket.signReadUrl = async () => ok(signed);
+    expect((await get(file, owner)).headers.get("location")).toBe(signed);
+    return;
+  }
+  if (revoke === "listing") {
+    const page = `/models/${modelId}/files`;
+    expect((await get(page, reviewer)).status).toBe(200);
+    const read = bucket.getBytes.bind(bucket);
+    jest.spyOn(bucket, "getBytes").mockImplementationOnce(async (key, options) => {
+      const record = await read(key, options);
+      await logout();
+      return record;
+    });
+    const denied = await get(page, reviewer);
+    expect(denied.status).toBe(404);
+    expect(await denied.text()).not.toContain("Studio issue");
+    expect(await (await get(page, owner)).text()).toContain("Studio issue");
+    return;
+  }
+
   const open = bucket.get.bind(bucket);
   const cancelled = jest.fn();
   jest.spyOn(bucket, "get").mockImplementationOnce(async (key) => {
@@ -655,8 +689,11 @@ test.each(["", "/manifest"])("rechecks access before sending a remote issued fil
     const body = stored.value.body;
     const cancel = body.cancel.bind(body);
     jest.spyOn(body, "cancel").mockImplementation(async () => { cancelled(); await cancel(); });
-    const removed = await post(`/models/${modelId}/share/${userId(reviewerEmail)}/delete`, {}, owner);
-    expect(removed.status).toBe(200);
+    if (revoke === "session") await logout();
+    else {
+      const removed = await post(`/models/${modelId}/share/${userId(reviewerEmail)}/delete`, {}, owner);
+      expect(removed.status).toBe(200);
+    }
     return stored;
   });
   expect((await get(file, reviewer)).status).toBe(404);
