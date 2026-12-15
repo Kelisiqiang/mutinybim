@@ -1298,7 +1298,7 @@ export function DrawingCanvas({ target, model, privatePartPositionPreview, histo
         }
         return
       }
-      if (e.key === 'Escape' && draftInput.cancel()) return
+      if (e.key === 'Escape' && !e.defaultPrevented && draftInput.cancel()) return
       if (e.key === 'F8') {
         e.preventDefault()
         draft.setSettings({ ...draft.settings, ortho: !draft.settings.ortho, ...(draft.settings.ortho ? {} : { polarDeg: null }) })
@@ -1313,7 +1313,7 @@ export function DrawingCanvas({ target, model, privatePartPositionPreview, histo
         }
         return
       }
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && !e.defaultPrevented) {
         if (cancelMarkupSession()) return
         if (tabPreview) {
           setTabPreview(null)
@@ -2750,6 +2750,7 @@ export function DrawingCanvas({ target, model, privatePartPositionPreview, histo
               {questions && floorPlanView && <QuestionPinsLayer model={model} view={floorPlanView} onOpen={questions.onOpen} focusedQuestionId={questions.focusedQuestionId ?? null} />}
               {modelEdit && modelView && placing && !tracing && (
                 <PlaceOnDrawingLayer
+                  backgrounds={backgrounds?.[modelView.view.id]}
                   model={model}
                   view={modelView}
                   spec={placing}
@@ -2762,6 +2763,7 @@ export function DrawingCanvas({ target, model, privatePartPositionPreview, histo
               )}
               {modelEdit && modelView && tool === 'select' && !noteEdit && !placing && !tracing && (
                 <ModelDrawingLayer
+                  backgrounds={backgrounds?.[modelView.view.id]}
                   model={model}
                   view={modelView}
                   bridge={modelEdit}
