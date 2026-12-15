@@ -3,7 +3,7 @@ import { STEEL_BEAM_BODY } from "../src/bodies";
 import { frameOf } from "../src/frame";
 import { beamSectionUnresolved } from "../src/lint";
 import { BEAM_SECTION_UNRESOLVED_RULE } from "../src/pack";
-import { twoBayFrame } from "./two-bay-frame";
+import { BEAM_TYPE, twoBayFrame } from "./two-bay-frame";
 
 const beam = {
   id: "sample",
@@ -57,6 +57,22 @@ describe("unresolved steel beam sections", () => {
     expect(frameOf(current).beams.find((b) => b.id === "B1")).toMatchObject({ sectionName: unknown, section: null });
     expect(STEEL_BEAM_BODY.solids(member, { elements: current.elements, floorMm: 0 })).toEqual([]);
     expect(beamSectionUnresolved(current, member)).toMatchObject({ elementIds: ["B1"], message: expect.stringContaining(unknown) });
+  });
+
+  it.each(["instance", "type"])("keeps a numeric %s section unresolved despite the legacy W16X26", (source) => {
+    const frame = twoBayFrame();
+    const member = frame.elements.B1;
+    const type = frame.elements[BEAM_TYPE];
+    if (member?.kind !== "beam" || type?.kind !== "element_type") throw new Error("missing beam or type");
+    const owner = source === "instance" ? member : type;
+    const changed = { ...owner, values: { ...owner.values, "struct.section": 42 } };
+    const current = { ...frame, elements: { ...frame.elements, [owner.id]: changed } };
+    const beamToCheck = current.elements.B1;
+    if (beamToCheck?.kind !== "beam") throw new Error("missing B1");
+
+    expect(frameOf(current).beams.find((b) => b.id === "B1")?.section).toBeNull();
+    expect(STEEL_BEAM_BODY.solids(beamToCheck, { elements: current.elements, floorMm: 0 })).toEqual([]);
+    expect(beamSectionUnresolved(current, beamToCheck)).toMatchObject({ elementIds: ["B1"] });
   });
 
   it("uses the resolved type depth even when the legacy name is unknown", () => {
