@@ -19,6 +19,8 @@ It rebuilds the chain on commits between a good and a later bad commit (a binary
 
 Use a new folder for `--work`. Its contents are disposable. The command reuses only a detached scratch worktree that it created for this repository. Pick another folder if you have a scratch checkout from an older version. Both endpoints must lie on the same first-parent line.
 
+Add `--trace-reads` (before any step files) to record what each step read, so the model carries its own bill of evidence. Each entry in `chain-steps.json` then has a `reads` field: the step's source file (path from the repository root and digest), the reads it declared, the model it was given (element count and digest of the slice) and the model it ran on (revision and digest). `chain-reads.json` lists the files the runner read itself (`expected.json`, the public export, and `STEPS.txt` when no steps are given) and each version of each step file it read once (a step file that changed between passes is listed once per version), with their digests. Each digest names its algorithm (`sha512:<hex>`), the form `CONTENT_DIGEST_RE` checks; the hash of the bytes the runner parsed, not of a second read. The model built is the same with or without the flag, and a run without it removes any `chain-reads.json` an earlier traced run left in the folder. The trace covers what the runner hands a step; a step that opens files itself is not traced.
+
 ## What runs today
 
 **28 of the chain's 30 steps**, from the levels and walls to the bay doors: 6,413 elements on today's engine. The export has 6,417; the chain matched it exactly on `43d4e911`, and three engine changes since then (listed below) build 205 elements differently. A full rebuild takes about 25 s on a laptop.
