@@ -34,16 +34,31 @@ const MAX_QUANTITY_PACKAGE_SHEETS = 12;
 export function readQuantityPackageSelection(bytes: Uint8Array): readonly QuantityPackageSelection[] {
   const message = 'Use a JSON array with 1 to 12 explicit {"sheet":"number or id","schedule":"view id"} records.';
   if (!bytes.length || bytes.length > 65536) throw new QuantityPackageError(message);
+  let source: string;
   let value: unknown;
-  try { value = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes)); }
+  try {
+    source = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    value = JSON.parse(source);
+  }
   catch { throw new QuantityPackageError(message); }
   if (!Array.isArray(value) || !value.length || value.length > MAX_QUANTITY_PACKAGE_SHEETS) throw new QuantityPackageError(message);
   const text = (input: unknown): input is string => typeof input === "string" && Boolean(input.trim()) && input.length <= 200;
-  return value.map((item: unknown) => {
+  const pairs = value.map((item: unknown) => {
     if (!item || typeof item !== "object" || Object.keys(item).length !== 2 ||
         !("sheet" in item) || !text(item.sheet) || !("schedule" in item) || !text(item.schedule)) throw new QuantityPackageError(message);
     return { sheet: item.sheet, viewId: item.schedule };
   });
+  // JSON.parse keeps only the last occurrence. Each validated pair has two string fields,
+  // so any extra member separator outside a string means a field was overwritten.
+  let quoted = false;
+  let members = 0;
+  for (let i = 0; i < source.length; i++) {
+    if (quoted && source[i] === "\\") i++;
+    else if (source[i] === '"') quoted = !quoted;
+    else if (!quoted && source[i] === ":") members++;
+  }
+  if (members !== pairs.length * 2) throw new QuantityPackageError("Name sheet and schedule exactly once per selection.");
+  return pairs;
 }
 
 function quantityPackageIdentity(model: ModelState, options: QuantityPackageSnapshot) {

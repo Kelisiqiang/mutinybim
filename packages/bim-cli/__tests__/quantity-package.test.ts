@@ -182,6 +182,27 @@ test("paired quantities and drawings from two explicit sheets reopen independent
   expect(json(unzipSync(zip), "sheets/02/report.json").lines[0].value).toBe(10);
 }, 60_000);
 
+test("a repeated JSON field cannot silently replace a selected sheet or schedule", async () => {
+  // Supply the original file bytes. Re-serializing an object would already have discarded the first key.
+  for (const source of [
+    '[{"sheet":"Q-103","sheet":"Q-101","schedule":"lower-wall-quantities"}]',
+    String.raw`[{"sheet":"Q-101","schedule":"lower-wall-quantities"},{"sheet":"Q-102","schedule":"missing","sched\u0075le":"upper-wall-quantities"}]`,
+  ]) {
+    const result = await cli({ readFile: async () => new TextEncoder().encode(source) }, setArgs);
+    expect(result.code).toBe(1);
+    expect(result.errors.join(" ")).toContain("exactly once");
+    expect(result.files.has("handoff.zip")).toBe(false);
+    expect(result.files.get("model.json")).toEqual(result.source);
+  }
+}, 60_000);
+
+test("selection field names may be escaped and punctuation inside values stays literal", () => {
+  const source = String.raw`[{"sched\u0075le":"view:\"upper\"\\north","sheet":"Q:101"}]`;
+  expect(readQuantityPackageSelection(new TextEncoder().encode(source))).toEqual([
+    { sheet: "Q:101", viewId: 'view:"upper"\\north' },
+  ]);
+});
+
 test("an invalid second pair, duplicate sheet alias, or mixed selection mode never reserves a package", async () => {
   for (const [selection, message] of [
     [[selected[0], { sheet: "Q-102", schedule: "lower-wall-quantities" }], "Selection 2 (Q-102)"],

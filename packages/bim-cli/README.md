@@ -32,6 +32,8 @@ To pair drawing PDFs and workbooks for several explicitly selected sheets
 from the same saved revision, use `--selection pairs.json` instead of
 `--sheet` and `--schedule`. The selection file is ordered and names one
 schedule per sheet by exact sheet ID or unique number.
+Give each pair exactly one `sheet` and one `schedule` field. Repeating either
+field refuses the whole selection.
 
 ```json
 [
