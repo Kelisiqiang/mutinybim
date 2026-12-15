@@ -461,6 +461,21 @@ describe("Phase 4: RC commands, 6 lint rules, greenline edits, fuzzing & BBS", (
     expect(runPackLint(shortLap, PACK_SET).some((f) => f.rule === RC_LINT.lapLength && f.elementIds.includes("bm01"))).toBe(true);
   });
 
+  it("checks actual mandrel radii after trimming a short leg, including overrides", () => {
+    const clean = buildCleanHeadwallModel();
+    const findings = (patch: object) => {
+      const m = applyOk(clean, { type: RC_COMMAND.updateRebarSet, id: "bm01", ...patch });
+      return runPackLint(m, PACK_SET).filter((f) => f.rule === RC_LINT.minBendRadius && f.elementIds.includes("bm01"));
+    };
+    // B16, right angle. The 30 mm end leg limits the centreline to 29.4 mm.
+    // Subtract the bar radius of 8 mm to get 21.4 mm inside, below the 32 mm minimum.
+    const short = { dims: { B: 30 }, dimsEnd: { B: 30 } };
+    for (const patch of [short, { ...short, bendRadiusMm: 32 }, { barOverrides: [{ index: 1, dimsOverride: { B: 30 } }] }]) {
+      expect(findings(patch)).toEqual([expect.objectContaining({ message: expect.stringContaining("21.4 mm") })]);
+    }
+    expect(findings({ bendRadiusMm: 32, dims: { B: 100 }, dimsEnd: { B: 100 } })).toEqual([]);
+  });
+
   it("refuses invalid commands cleanly with zero state mutation", () => {
     const m = buildCleanHeadwallModel("rc-p4-model");
     const snap = canonicalJson(m);

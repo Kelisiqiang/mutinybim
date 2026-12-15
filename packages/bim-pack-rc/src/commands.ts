@@ -12,6 +12,7 @@ import {
   isValidConcreteRegion,
   penetrationRecord,
   rebarSetRecord,
+  type RebarSetRecord,
 } from "./elements";
 import { RC_COMMAND } from "./ids";
 import { REBAR_LAYERS, REBAR_SHAPE_CODES, REBAR_SURFACES, type RebarSetSpec } from "./shapes";
@@ -566,6 +567,20 @@ function execPlaceRebarSet(model: ModelState, command: PackCommand): ExecuteResu
   });
 }
 
+// Imported disks are independent paths. The fallback spec describes the first
+// one only, so regenerating an array from it would lose the other bars.
+const REBAR_METADATA_KEYS = new Set(["type", "id", "barMark", "markRange", "steelGrade", "barSurface", "layer", "coverMm", "lapWithMark", "note"]);
+
+function editedRebarSet(existing: BimElement, next: RebarSetSpec, metadataOnly = false): BimElement {
+  const prev = existing as unknown as RebarSetRecord;
+  if (prev.importedPaths?.length && !metadataOnly) {
+    refuse("invalid_value", "Imported bar paths cannot be reshaped as a parametric set. Edit the source geometry or place a new set.", [existing.id]);
+  }
+  const rebuilt = rebarSetRecord(next, prev.partition?.level, existing.version + 1, prev.importedPaths) as unknown as RebarSetRecord;
+  // Keep the original partition, provenance, authored revisions and custom values.
+  return { ...prev, version: rebuilt.version, rcRebar: next, values: { ...prev.values, ...rebuilt.values } } as unknown as BimElement;
+}
+
 function execUpdateRebarSet(model: ModelState, command: PackCommand): ExecuteResult {
   const parsed = updateRebarSetSchema.safeParse(command);
   if (!parsed.success) refuse("invalid_value", `Invalid ${RC_COMMAND.updateRebarSet}: ${parsed.error.issues[0]?.message ?? "invalid fields"}`);
@@ -599,7 +614,7 @@ function execUpdateRebarSet(model: ModelState, command: PackCommand): ExecuteRes
     ...(d.lapWithMark !== undefined ? { lapWithMark: d.lapWithMark } : {}),
     ...(d.note !== undefined ? { note: d.note } : {}),
   };
-  working[id] = rebarSetRecord(next, levelNameOf(working, next.levelId), existing.version + 1);
+  working[id] = editedRebarSet(existing, next, Object.keys(d).every((key) => REBAR_METADATA_KEYS.has(key)));
   return finish(reader, working, [id], [], () => [], { summary: [`Updated rebar set ${next.barMark}.`] });
 }
 
@@ -622,7 +637,7 @@ function execExtendRebarSet(model: ModelState, command: PackCommand): ExecuteRes
     ...(d.markRange !== undefined ? { markRange: d.markRange } : {}),
     ...(d.note !== undefined ? { note: d.note } : {}),
   };
-  working[id] = rebarSetRecord(next, levelNameOf(working, next.levelId), existing.version + 1);
+  working[id] = editedRebarSet(existing, next);
   return finish(reader, working, [id], [], () => [], {
     summary: [`Extended rebar set ${next.barMark} from ${dec.spec.count} to ${next.count} bars.`],
   });
@@ -661,7 +676,7 @@ function execMoveRebarBars(model: ModelState, command: PackCommand): ExecuteResu
     barOverrides: [...byIdx.values()].sort((a, b) => a.index - b.index),
     ...(d.note !== undefined ? { note: d.note } : {}),
   };
-  working[id] = rebarSetRecord(next, levelNameOf(working, next.levelId), existing.version + 1);
+  working[id] = editedRebarSet(existing, next);
   return finish(reader, working, [id], [], () => [], {
     summary: [`Moved ${d.moves.length} bar(s) in rebar set ${next.barMark}.`],
   });
@@ -691,7 +706,7 @@ function execAddRebarBars(model: ModelState, command: PackCommand): ExecuteResul
     ...(d.lapWithMark !== undefined ? { lapWithMark: d.lapWithMark } : {}),
     ...(d.note !== undefined ? { note: d.note } : {}),
   };
-  working[id] = rebarSetRecord(next, levelNameOf(working, next.levelId), existing.version + 1);
+  working[id] = editedRebarSet(existing, next);
   return finish(reader, working, [id], [], () => [], {
     summary: [`Added ${d.bars.length} bar(s) to rebar set ${next.barMark}.`],
   });
@@ -726,7 +741,7 @@ function execInvertRebarLayout(model: ModelState, command: PackCommand): Execute
       : {}),
     ...(d.note !== undefined ? { note: d.note } : {}),
   };
-  working[id] = rebarSetRecord(next, levelNameOf(working, next.levelId), existing.version + 1);
+  working[id] = editedRebarSet(existing, next);
   return finish(reader, working, [id], [], () => [], {
     summary: [`${nextInverted ? "Inverted" : "Restored"} layout of rebar set ${next.barMark}.`],
   });

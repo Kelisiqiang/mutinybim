@@ -13,19 +13,22 @@
 import * as WebIFC from "web-ifc";
 import { runPackConformance } from "@permitzip/bim-pack";
 import { exportIfc, importIfc } from "@permitzip/bim-ifc";
-import type { ModelState } from "@permitzip/bim-kernel";
+import { canonicalJson, executeCommand, withUpgradePolicy, type Command, type ModelState } from "@permitzip/bim-kernel";
 import { bindModelPacks, PackSet, unbindModelPacks, withModelPacks } from "@permitzip/bim-kernel/packs";
 import { twoLevels } from "../../bim-kernel/__tests__/a13a-fixtures";
 import {
+  buildBbsSchedule,
   buildConcreteStructureMesh,
   computeBarMassKg,
   computeConcreteVolumeSummary,
   concretePointCover,
   concreteStructureRecord,
   constructionJointRecord,
+  decodeRebarSet,
   expandRebarSetBars,
   minMandrelRadiusMm,
   penetrationRecord,
+  RC_COMMAND,
   RC_PACK,
   REBAR_SHAPE_CODES,
   rebarSetRecord,
@@ -348,5 +351,34 @@ describe("@permitzip/bim-pack-rc core model & geometry", () => {
     const importedValues = (importedBars[0] as unknown as { values: Record<string, unknown> }).values;
     expect(importedValues["rc.bar_count"]).toBe(6);
     expect(importedValues["rc.diameter_mm"]).toBe(16);
+
+    // A fallback frame cannot reproduce the six independently positioned IFC paths.
+    const bar = importedBars[0]!;
+    const paths = decodeRebarSet(bar)!.importedPaths!;
+    expect(new Set(paths.map((path) => path.pointsMm[0]!.y)).size).toBe(6);
+    const imported: ModelState = { ...base, elements: { ...base.elements, [bar.id]: bar } };
+    const edit = (cmd: object) => withModelPacks(imported.modelId, () =>
+      withUpgradePolicy(() => true, () => executeCommand(imported, { ...cmd, id: bar.id } as unknown as Command)),
+    );
+    const before = canonicalJson(imported);
+    const renamed = edit({ type: RC_COMMAND.updateRebarSet, barMark: "BM01A", note: "From IFC" });
+    if (!renamed.ok) throw new Error(renamed.error.message);
+    const changed = renamed.model.elements[bar.id]!;
+    expect(decodeRebarSet(changed)).toMatchObject({ spec: { barMark: "BM01A", note: "From IFC" }, importedPaths: paths });
+    expect(changed).toMatchObject({ partition: bar.partition, provenance: (bar as { provenance?: unknown }).provenance });
+    const original = buildBbsSchedule(imported.elements);
+    expect(buildBbsSchedule(renamed.model.elements)).toMatchObject({
+      totalBarCount: 6, totalMassKg: original.totalMassKg, totalLengthM: original.totalLengthM,
+    });
+    for (const cmd of [
+      { type: RC_COMMAND.updateRebarSet, spacingMm: 200 },
+      { type: RC_COMMAND.extendRebarSet, count: 12 },
+      { type: RC_COMMAND.moveRebarBars, moves: [{ index: 0, deltaMm: { x: 10, y: 0, z: 0 } }] },
+      { type: RC_COMMAND.addRebarBars, bars: [{ id: "new-bar" }] },
+      { type: RC_COMMAND.invertRebarLayout },
+    ]) {
+      expect(edit(cmd)).toMatchObject({ ok: false, error: { message: expect.stringMatching(/imported/i) } });
+    }
+    expect(canonicalJson(imported)).toBe(before);
   });
 });
