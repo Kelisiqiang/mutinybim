@@ -92,6 +92,21 @@ it("keeps a sub-millimetre strip when its total area exceeds the default toleran
   expect(result).toMatchObject({ status: "fail", uncoveredArea: { value: expect.closeTo(1.47e-6, 12) } });
 });
 
+it("measures edited outlines at the saved material boundary without rounding the caller's zone", async () => {
+  const m = new Log(saved);
+  // The editor keeps the full placement but mirrors the actual outline at 0.001 mm.
+  const ring = rect(0, 4000.00049);
+  const placement = { kind: "area", levelId: "L1", offsetMm: 0, outline: ring } as const;
+  m.ok({ type: "set_element_placement", elementId: "full", placement: { ...placement, vertical: "top" } });
+  expect(m.head.elements.full).toMatchObject({ outline, placement: { outline: ring } });
+  const zone = { levelId: "L1", outline: points(ring) };
+  expect(await check({ target: { zone }, finishIds: ["full"] }, m.head)).toMatchObject({
+    status: "fail", uncoveredArea: { value: expect.closeTo(1.47e-6, 12) },
+  });
+  m.ok({ type: "set_element_placement", elementId: "studio", placement: { ...placement, vertical: "bottom" } });
+  expect(await check(full, m.head)).toMatchObject({ status: "pass", expectedArea: area(12), coveredArea: area(12) });
+});
+
 it("rejects an open space even if its last saved outline would pass", async () => {
   const m = new Log(saved);
   m.ok({ type: "create_space", spaces: [{ spaceId: "bay", levelId: "L1", number: "B", name: "Bay", outline }] });

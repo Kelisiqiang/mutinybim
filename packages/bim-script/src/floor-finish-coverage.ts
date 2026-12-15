@@ -48,7 +48,9 @@ const polygon = (points: readonly PlanPoint[]): Vec2[] => Array.isArray(points) 
   ? points.map(p => ({ x: mm(p?.x), y: mm(p?.y) })) : [];
 
 // A legacy edit can leave a placement behind. Don't combine a stale hole
-// or surface offset with a different flat outline.
+// or surface offset with a different flat outline. Once they agree, measure
+// the mirrored outline used for material and mesh geometry. The
+// set_element_placement command can retain extra decimals in the placement.
 function agrees(outline: readonly Vec2[], p: AreaPlacement): boolean {
   return Array.isArray(outline) && Array.isArray(p.outline) && p.outline.length === outline.length &&
     p.outline.every((v, i) => {
@@ -95,7 +97,7 @@ function targetSurface(model: ModelState, slice: ModelSlice, target: FloorFinish
   if (el.placement !== undefined) {
     const p = el.placement;
     if (p?.kind !== "area" || p.slope !== undefined || p.vertical !== "bottom" || !agrees(el.outline, p)) return "Read a flat room floor with a consistent outline.";
-    return p;
+    return { ...p, outline: el.outline };
   }
   // Older native rooms only carry a level name. A fuzzy or partial match is unsafe.
   const levels = elementsOfKind(model.elements, "level").filter(l => l.name === el.partition?.level);
@@ -119,7 +121,7 @@ function finishSurface(model: ModelState, slice: ModelSlice, id: string): Surfac
   if (!["top", "bottom", "center"].includes(p.vertical) || !Number.isFinite(el.thickness) || el.thickness <= 0 || !agrees(el.outline, p)) {
     return `Check the outline and thickness of finish ${id}. Its top face is uncertain.`;
   }
-  return { ...p, offsetMm: flatSlabTopOffsetMm(el) };
+  return { ...p, outline: el.outline, offsetMm: flatSlabTopOffsetMm(el) };
 }
 
 export function floorFinishCoverage(ctx: ScriptContext, spec: FloorFinishCoverageSpec): FloorFinishCoverage {
