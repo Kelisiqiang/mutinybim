@@ -127,6 +127,47 @@ describe("private local source intake", () => {
     expect(await call("health")).toMatchObject({ identityChanged: ["survey"], bindingChanges: [] });
   });
 
+  it.each(["omit", "replace"])("blocks a batch that would %s a live link's pin until undo", async (change) => {
+    const first = await call("apply", option(["approve-digest", approval(await call("preview"))]));
+    const next = contents();
+    const mount = next.mounts[0]!;
+    next.requests = [{ ...next.requests[0]!, destination: "Review/Second.dxf" }];
+    if (change === "omit") {
+      mount.files = mount.files.filter(({ id }) => id !== "note");
+    } else {
+      await writeFile(file("new/Replacement.txt"), "replacement");
+      mount.files[1] = { id: "note", path: "Replacement.txt", sha256: hash("replacement") };
+    }
+    await writeFile(manifest, JSON.stringify(next));
+    expect(await call("health")).toMatchObject({ identityChanged: ["survey"], bindingChanges: [] });
+    const blocked = await call("preview");
+    expect(blocked).toMatchObject({ status: "blocked", rows: [{ status: "source-unavailable" }], bindingChanges: [] });
+    await expect(call("apply", option(["approve-digest", approval(blocked)]))).rejects.toThrow("No exact binding");
+    expect(await call("history")).toMatchObject({ head: receipt(first) });
+    expect(await call("verify", option(["alias", "Drawings/Notes.txt"]))).toMatchObject({ status: "verified" });
+
+    const undo = await call("undo-preview", option(["receipt", receipt(first)]));
+    await call("undo", option(["receipt", receipt(first)], ["approve-digest", approval(undo)]));
+    const released = await call("preview");
+    expect(released).toMatchObject({ status: "ready", identityChanged: [] });
+    expect(await call("apply", option(["approve-digest", approval(released)]))).toMatchObject({ status: "recorded" });
+  });
+
+  it("allows a copied pin to drop out while a live link moves with identical bytes", async () => {
+    await call("apply", option(["approve-digest", approval(await call("preview"))]));
+    const next = contents();
+    next.requests = [];
+    await rename(file("new/Original note.txt"), file("new/Moved.txt"));
+    next.mounts[0]!.files = [{ id: "note", path: "Moved.txt", sha256: hash(original) }];
+    await writeFile(manifest, JSON.stringify(next));
+    const preview = await call("preview");
+    expect(preview).toMatchObject({ identityChanged: [], bindingChanges: [{ id: "survey" }] });
+    await call("apply", option(["approve-digest", approval(preview)]));
+    for (const alias of ["Drawings/Issued.dxf", "Drawings/Notes.txt"]) {
+      expect(await call("verify", option(["alias", alias]))).toMatchObject({ status: "verified" });
+    }
+  });
+
   it("reports incomplete inventory without selecting the first match or issuing a preview approval", async () => {
     const config = contents();
     config.mounts[0]!.candidates = [{ id: "new", root: "new", readOnly: true }, { id: "mirror", root: "mirror" }];

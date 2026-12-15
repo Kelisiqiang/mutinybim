@@ -15,6 +15,23 @@ describe("source intake review", () => {
     expect(JSON.stringify(out)).not.toContain("secret-root");
   });
 
+  it("requires distinct nonblank file IDs within each mount and permits reuse across mounts", () => {
+    const review = (pinnedFileIds: string[]) => reviewSourceIntake({
+      mounts: [
+        { id: "survey", pinnedFileIds, candidates: [{ id: "root", status: "available" }] },
+        { id: "civil", pinnedFileIds: ["plan"], candidates: [{ id: "root", status: "read-only" }] },
+      ],
+      requests: [
+        { id: "one", mountId: "survey", fileId: "plan", destination: "Survey.dxf", transfer: "link" },
+        { id: "two", mountId: "civil", fileId: "plan", destination: "Civil.dxf", transfer: "copy" },
+      ],
+      occupiedAliases: [],
+    });
+    expect(() => review(["plan", "plan"])).toThrow("pinned file");
+    expect(() => review(["plan", " "])).toThrow("pinned file");
+    expect(review(["plan"]).status).toBe("ready");
+  });
+
   it("does not select a known match when a possible second match was not checked", () => {
     const review = reviewSourceIntake({
       mounts: [{ id: "survey", pinnedFileIds: ["plan"], candidates: [

@@ -136,6 +136,17 @@ async function checkStore(manifest: Manifest): Promise<string> {
 
 async function prepare(manifest: Manifest, store: string, ledger: Ledger, budget?: SourceReadBudget) {
   assertUnique(manifest.mounts.map(({ id }) => id), "logical mount");
+  // Replacing a binding replaces its whole file list. Every live link must still
+  // resolve by ID and digest, even when this batch requests only other files.
+  const pins = new Map(manifest.mounts.map((mount) => [mount.id, new Map(mount.files.map(({ id, sha256 }) => [id, sha256]))]));
+  const brokenLinks = new Set<string>();
+  const occupiedAliases: string[] = [];
+  for (const { row } of ledger.aliases.values()) {
+    occupiedAliases.push(row.destination);
+    if (row.transfer !== "link") continue;
+    const files = pins.get(row.mountId);
+    if (files && files.get(row.fileId) !== row.sha256) brokenLinks.add(row.mountId);
+  }
   const proofs = new Map<string, Binding>();
   const identityChanged: string[] = [];
   const witnesses = [];
@@ -143,7 +154,7 @@ async function prepare(manifest: Manifest, store: string, ledger: Ledger, budget
     assertUnique(mount.files.map(({ id }) => id), "pinned file");
     assertUnique(mount.candidates.map(({ id }) => id), "source candidate");
     const current = ledger.bindings.get(mount.id);
-    const changed = current && current.sentinel.sha256 !== mount.sentinel.sha256;
+    const changed = brokenLinks.has(mount.id) || (current && current.sentinel.sha256 !== mount.sentinel.sha256);
     if (changed) identityChanged.push(mount.id);
     const candidates = [];
     for (const candidate of mount.candidates) {
@@ -155,8 +166,7 @@ async function prepare(manifest: Manifest, store: string, ledger: Ledger, budget
     }
     witnesses.push({ id: mount.id, candidates, pinnedFileIds: mount.files.map(({ id }) => id) });
   }
-  const review = reviewSourceIntake({ mounts: witnesses, requests: manifest.requests,
-    occupiedAliases: Array.from(ledger.aliases.values(), ({ row }) => row.destination) });
+  const review = reviewSourceIntake({ mounts: witnesses, requests: manifest.requests, occupiedAliases });
   const verified = new Map<string, Binding>();
   const changes = [];
   for (const mount of review.mounts) {

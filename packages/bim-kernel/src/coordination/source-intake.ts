@@ -66,16 +66,17 @@ export function sourceAliasKey(name: string): string | undefined {
 
 const states: ReadonlySet<SourceCandidateStatus> = new Set(["available", "read-only", "missing", "disconnected", "wrong", "not-checked"]);
 
-function uniqueIds(rows: readonly { readonly id: string }[], label: string): void {
+function uniqueIds(values: readonly string[], label: string): Set<string> {
   const ids = new Set<string>();
-  for (const { id } of rows) {
+  for (const id of values) {
     if (typeof id !== "string" || !id.trim() || id.trim() !== id || ids.has(id)) throw new Error(`Give each ${label} its own identifier.`);
     ids.add(id);
   }
+  return ids;
 }
 
 function selectMount(mount: SourceMountWitness): SourceMountReview {
-  uniqueIds(mount.candidates, "source candidate");
+  uniqueIds(mount.candidates.map(({ id }) => id), "source candidate");
   const candidates = mount.candidates.map(({ id, status }) => {
     if (!states.has(status)) throw new Error("A source candidate has an unknown probe status.");
     return { id, status };
@@ -97,11 +98,11 @@ function selectMount(mount: SourceMountWitness): SourceMountReview {
  * are performed by the script. Private paths are not part of this contract.
  */
 export function reviewSourceIntake(input: SourceIntakeInput): SourceIntakeReview {
-  uniqueIds(input.mounts, "logical mount");
-  uniqueIds(input.requests, "intake row");
+  uniqueIds(input.mounts.map(({ id }) => id), "logical mount");
+  uniqueIds(input.requests.map(({ id }) => id), "intake row");
   const mounts = input.mounts.map(selectMount);
   const selected = new Map(mounts.map((mount) => [mount.id, mount.candidateId]));
-  const files = new Map(input.mounts.map(({ id, pinnedFileIds }) => [id, new Set(pinnedFileIds)]));
+  const files = new Map(input.mounts.map(({ id, pinnedFileIds }) => [id, uniqueIds(pinnedFileIds, "pinned file")]));
   const counts = new Map<string, number>();
   const occupied = new Set(input.occupiedAliases.flatMap((name) => {
     const key = sourceAliasKey(name);
