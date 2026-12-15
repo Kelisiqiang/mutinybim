@@ -13,6 +13,28 @@ const rows = [
   { outcome: 'unreadable', sourceId: '000000000000000000001C', entity: 'IfcCurtainWall', name: null, reason: 'it has no shape of its own' },
 ] as const
 
+it.each(['light', 'dark'] as const)('keeps section warnings after the fifth import note accessible in %s mode', (colorScheme) => {
+  const notes = ['Levels matched', 'Steel A', 'Steel B', 'Steel C', 'Steel D']
+  const view = (messages: string[]) => (
+    <MutinyThemeProvider colorScheme={colorScheme}>
+      <ImportReport report={importReportSchema.parse({ ...summary, notes: messages })} />
+    </MutinyThemeProvider>
+  )
+  const { rerender } = render(view(notes))
+  expect(screen.queryByText(/more import notes?/)).toBeNull()
+  rerender(view([...notes, 'Beam E was converted as its box']))
+  expect(screen.getByText(/Levels matched.*Steel D/)).toBeVisible()
+  const toggle = screen.getByText('1 more import note')
+  expect(screen.getByText(/Beam E was converted/)).not.toBeVisible()
+  fireEvent.click(toggle)
+  expect(screen.getByText(/Beam E was converted/)).toBeVisible()
+  rerender(view([...notes, 'Beam E was converted as its box', 'Column F was converted as its box']))
+  expect(screen.getByText('2 more import notes')).toBeVisible()
+  expect(screen.getByText(/Beam E.*Column F/)).toBeVisible()
+  fireEvent.click(screen.getByText('2 more import notes'))
+  expect(screen.getByText(/Column F/)).not.toBeVisible()
+})
+
 it.each(['light', 'dark'] as const)('shows bounded source slope evidence without implying it landed in %s mode', (colorScheme) => {
   const bands = [{ maxNominalIn: 3, inPerFt: 0.125 }]
   const report = importReportSchema.parse({ ...summary, pipeSlopeReview: { total: 4, groups: [

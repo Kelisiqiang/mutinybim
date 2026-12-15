@@ -369,7 +369,17 @@ export function ImportReport({ report, focus }: { readonly report: ImportReportV
           </ul>
         </ScrollArea>
       )}
-      {report.notes.length > 0 && <p className="text-muted-foreground text-xs">{report.notes.slice(0, 5).join('. ')}{report.notes.length > 5 ? ` (and ${report.notes.length - 5} more)` : ''}.</p>}
+      {report.notes.length > 0 && <p className="text-muted-foreground text-xs">{report.notes.slice(0, 5).join('. ')}.</p>}
+      {report.notes.length > 5 && (
+        <details className="text-xs">
+          <summary className="cursor-pointer font-medium">
+            {report.notes.length - 5} more import {report.notes.length === 6 ? 'note' : 'notes'}
+          </summary>
+          <ScrollArea className="max-h-40 rounded-md border p-2">
+            <p className="text-muted-foreground wrap-anywhere">{report.notes.slice(5).join('. ')}.</p>
+          </ScrollArea>
+        </details>
+      )}
       {report.pipeSlopeReview && (
         <section aria-label="Source pipe slope criteria" className="flex flex-col gap-1">
           <p className="font-medium">Source pipe slope criteria</p>
