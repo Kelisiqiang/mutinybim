@@ -403,7 +403,7 @@ function execUpdateConcrete(model: ModelState, command: PackCommand): ExecuteRes
     ...(d.regions !== undefined ? { regions: d.regions } : {}),
     ...(d.note !== undefined ? { note: d.note } : {}),
   };
-  working[id] = { ...existing, ...concreteStructureRecord(next, levelNameOf(working, next.levelId), existing.version + 1), authoredRev: existing.authoredRev } as BimElement;
+  working[id] = { ...existing, ...concreteStructureRecord(next, existing.partition?.level, existing.version + 1), partition: existing.partition, authoredRev: existing.authoredRev } as BimElement;
   return finish(reader, working, [id], changedFields(existing, "rcSpec", next), () => [], { summary: [`Updated concrete structure ${next.name}.`] });
 }
 
@@ -468,7 +468,7 @@ function execMoveJoint(model: ModelState, command: PackCommand): ExecuteResult {
     ...(d.note !== undefined ? { note: d.note } : {}),
   };
   validateJointElevation(next, host);
-  working[id] = { ...existing, ...constructionJointRecord(next, levelNameOf(working, next.levelId), existing.version + 1), authoredRev: existing.authoredRev } as BimElement;
+  working[id] = { ...existing, ...constructionJointRecord(next, existing.partition?.level, existing.version + 1), partition: existing.partition, authoredRev: existing.authoredRev } as BimElement;
   const kickerMm = nextElev - next.baseSlabTopZMm;
   return finish(reader, working, [id], changedFields(existing, "rcJoint", next), () => [], {
     summary: [`Moved construction joint ${next.label} from ${prev.elevationMm} mm to ${nextElev} mm (${kickerMm} mm kicker).`],
@@ -531,7 +531,7 @@ function execUpdatePenetration(model: ModelState, command: PackCommand): Execute
     ...(d.note !== undefined ? { note: d.note } : {}),
   };
   validatePenetrationFits(next, host);
-  working[id] = { ...existing, ...penetrationRecord(next, levelNameOf(working, next.levelId), existing.version + 1), authoredRev: existing.authoredRev } as BimElement;
+  working[id] = { ...existing, ...penetrationRecord(next, existing.partition?.level, existing.version + 1), partition: existing.partition, authoredRev: existing.authoredRev } as BimElement;
   return finish(reader, working, [id], changedFields(existing, "rcPenetration", next), () => [], { summary: [`Updated penetration ${next.name}.`] });
 }
 

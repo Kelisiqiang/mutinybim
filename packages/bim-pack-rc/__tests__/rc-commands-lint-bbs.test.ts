@@ -634,3 +634,13 @@ describe("Reinforcement edit and geometry invariants", () => {
     expect(runPackLint(extras, PACK_SET).some((f) => f.rule === RC_LINT.lapLength)).toBe(true);
   });
 });
+
+it("edits a joint from the selected host and joint without re-reading its level", () => {
+  const full = buildCleanHeadwallModel();
+  const host = full.elements["hw-1"]!;
+  const joint = full.elements["hw-cj"]!;
+  const slice = { ...full, elements: { [host.id]: host, [joint.id]: joint } };
+  const moved = applyOk(slice, { type: RC_COMMAND.moveConstructionJoint, id: joint.id, deltaZMm: -50 });
+  expect(moved.elements[joint.id]).toMatchObject({ partition: joint.partition, rcJoint: { elevationMm: 500 } });
+  expect(moved.elements[host.id]).toEqual(host);
+});
