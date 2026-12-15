@@ -2,7 +2,9 @@
  * @jest-environment jsdom
  */
 import * as THREE from "three";
+import { DEFAULT_ATMOSPHERE_STATE } from "../src/atmosphere-controller";
 import { GameWalkController } from "../src/game-walk";
+import { SiteContextRenderer } from "../src/site-context";
 import { ModelViewer3D } from "../src/viewer";
 import { WalkMotion } from "../src/walk";
 
@@ -136,6 +138,38 @@ describe("walk mode teleportCamera (#903)", () => {
       expect(viewer.gameWalking()).toBe(true);
     } finally {
       viewer.setGameWalk(false);
+    }
+  });
+
+  it("refreshes walk collisions for site massing changes but reuses the index for imagery", () => {
+    const { viewer, perspective, gameWalk } = viewerRig(makeFloorMesh(20, 20, 0, 0, 0));
+    const site = new SiteContextRenderer();
+    site.massingGroup.add(makeFloorMesh(4, 4, 3, 0.3, -2));
+    Object.assign(viewer, {
+      siteContextRenderer: site,
+      atmosphere: DEFAULT_ATMOSPHERE_STATE,
+      atmosphereListeners: new Set(),
+    });
+    const rebuild = jest.spyOn(gameWalk["spatialIndex"], "rebuild");
+    const land = (eyeY: number) => {
+      viewer.teleportCamera(3000, 2000, 1650);
+      expect(perspective.position.y).toBeCloseTo(eyeY, 3);
+    };
+    viewer.setSiteContextVisibility({ massing: false });
+    viewer.setGameWalk(true);
+    try {
+      land(1.65);
+      viewer.setSiteContextVisibility({ massing: true });
+      land(1.95);
+      viewer.setSiteContextVisibility({ imagery: false });
+      land(1.95);
+      expect(rebuild).toHaveBeenCalledTimes(2);
+      viewer.setAtmosphere({ siteContext: { ...viewer.getAtmosphere().siteContext, massing: false } });
+      land(1.65);
+      expect(rebuild).toHaveBeenCalledTimes(3);
+    } finally {
+      viewer.setGameWalk(false);
+      site.dispose();
     }
   });
 
