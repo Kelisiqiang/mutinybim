@@ -376,18 +376,19 @@ function carriedPath(path: readonly Vec2[], start: Vec2, end: Vec2): { readonly 
   const first = path[0]!;
   const last = path[path.length - 1]!;
   if (first.x === start.x && first.y === start.y && last.x === end.x && last.y === end.y) return { points: path };
-  const was = segmentLength(first, last);
-  if (Math.abs(was - segmentLength(start, end)) > 1) {
-    return { refused: "A railing drawn through several points moves as a whole: give a start and end as far apart as its ends are now, or draw it again" };
-  }
   const turn = Math.atan2(end.y - start.y, end.x - start.x) - Math.atan2(last.y - first.y, last.x - first.x);
   const [c, s] = [Math.cos(turn), Math.sin(turn)];
   const tenth = (v: number): number => Math.round(v * 10) / 10 + 0;
-  const points = path.map((q) => {
+  const carry = (q: Vec2): Vec2 => {
     const [dx, dy] = [q.x - first.x, q.y - first.y];
     return { x: tenth(start.x + dx * c - dy * s), y: tenth(start.y + dx * s + dy * c) };
-  });
-  return { points };
+  };
+  // Compare at the path's stored precision. Even a 1 mm change in span can otherwise report a successful no-op.
+  const target = carry(last);
+  if (target.x !== tenth(end.x) || target.y !== tenth(end.y)) {
+    return { refused: "A railing drawn through several points moves as a whole: give a start and end as far apart as its ends are now, or draw it again" };
+  }
+  return { points: path.map(carry) };
 }
 
 export const RAILING_KIND_ROW: ElementKindItem = {

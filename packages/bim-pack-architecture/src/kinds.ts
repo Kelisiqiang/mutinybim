@@ -765,7 +765,7 @@ function checkedStairRun(s: StairRecord, elements: Elements): StairRecord | { re
   if (s.flight1Risers !== undefined && s.flight1Risers > geom.risers - 2) {
     return { refused: `architecture.flight1_risers (${s.flight1Risers}) must leave at least 2 risers for Flight 2 (total risers: ${geom.risers})` };
   }
-  if ((!s.form || s.form === "straight") && !(s.landingDepthMm && s.landingDepthMm > 0) && geom.runMm > 1 && geom.treadMm < 240) {
+  if ((!s.form || s.form === "straight") && !(s.landingDepthMm && s.landingDepthMm > 0) && geom.runMm > 0 && geom.treadMm < 240) {
     const k = (geom.treads * 280) / geom.runMm;
     return { ...s, end: { x: Math.round(s.start.x + (s.end.x - s.start.x) * k), y: Math.round(s.start.y + (s.end.y - s.start.y) * k) } };
   }

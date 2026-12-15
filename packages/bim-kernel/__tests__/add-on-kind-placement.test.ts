@@ -44,6 +44,29 @@ describe("set_element_placement on an add-on kind", () => {
     expect(stair?.end.x).toBeGreaterThan(2000);
   });
 
+  it.each([{ rollDeg: 10 }, { topOffsetMm: 25 }])("refuses an unsupported line setting %j without moving the stair", (setting) => {
+    const m = withStair();
+    const before = m.head;
+    const placement = { ...line({ x: 100, y: 0 }, { x: 6540, y: 0 }), ...setting };
+    expect(m.refused({ type: "set_element_placement", elementId: "repro-stair", placement })).toMatch(/give only its level and plan points/);
+    expect(m.head).toBe(before);
+  });
+
+  it("rejects a collapsed stair before creation or relocation, including after rounding", () => {
+    const m = withStair();
+    const before = m.head;
+    const start = { x: 200, y: 100 };
+    for (const dx of [0, 0.0004]) {
+      const end = { x: start.x + dx, y: start.y };
+      expect(m.refused({ type: "create_element", elementId: "bad-stair", kind: "architecture.stair", levelId: "L1", placement: { kind: "line", start, end } })).toMatch(/same point/);
+      expect(m.refused({ type: "set_element_placement", elementId: "repro-stair", placement: line(start, end) })).toMatch(/same point/);
+      expect(m.head).toBe(before);
+    }
+    // A short but directional run still uses the original 24 risers and stretches to 23 treads.
+    m.ok({ type: "set_element_placement", elementId: "repro-stair", placement: line(start, { x: 201, y: 100 }) });
+    expect(element(m.head, "repro-stair")).toMatchObject({ start, end: { x: 6640, y: 100 }, risers: 24 });
+  });
+
   it("refuses what the add-on does not take, in words", () => {
     const m = withStair();
     expect(m.refused({ type: "set_element_placement", elementId: "repro-stair", placement: { kind: "area", levelId: "L1", outline: [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }], offsetMm: 0, vertical: "bottom" } })).toBe("A stair is placed as a line, not an area");
@@ -143,6 +166,24 @@ describe("set_element_placement on an add-on kind", () => {
     expect(kindRowFaceProblems("zz.x", { create: { placements: ["line"], make: () => null, relocate: 1 } })).toEqual(["element kind zz.x: create.relocate must be a function"]);
   });
 
+  it("refuses a collinear roof on create and move but accepts a triangle in either winding", () => {
+    const m = twoLevels();
+    const flat = [{ x: 0, y: 0 }, { x: 500, y: 0 }, { x: 1000, y: 0 }];
+    const triangle = [flat[0]!, flat[2]!, { x: 500, y: 500 }];
+    const create = (outline: typeof flat) => ({ type: "create_element", elementId: "roof-1", kind: "architecture.roof", levelId: "L2", placement: { kind: "area", outline } });
+    const move = (outline: typeof flat) => ({ type: "set_element_placement", elementId: "roof-1", placement: { kind: "area", levelId: "L2", outline, offsetMm: 0, vertical: "bottom" } });
+    const empty = m.head;
+    expect(m.refused(create(flat))).toMatch(/no area/);
+    expect(m.head).toBe(empty);
+    m.ok(create(triangle));
+    const before = m.head;
+    expect(m.refused(move(flat))).toMatch(/no area/);
+    expect(m.head).toBe(before);
+    const shifted = triangle.map(({ x, y }) => ({ x: x + 100, y })).reverse();
+    m.ok(move(shifted));
+    expect(asRoof(element(m.head, "roof-1"))?.outline).toEqual(shifted);
+  });
+
   it("refuses a level that isn't one before the add-on draws anything", () => {
     const m = twoLevels();
     const outline = [{ x: 0, y: 0 }, { x: 5000, y: 0 }, { x: 5000, y: 4000 }, { x: 0, y: 4000 }];
@@ -162,6 +203,12 @@ describe("set_element_placement on an add-on kind", () => {
     m.ok({ type: "create_element", elementId: "rail-1", kind: "architecture.railing", levelId: "L1", placement: { kind: "line", start: { x: 0, y: 0 }, end: { x: 3000, y: 0 } }, values: { "architecture.railing_path": path } });
     const pathOf = () => railingPath(asRailing(element(m.head, "rail-1"))!);
 
+    // Moving only the far end by 1 mm changes the span. No rigid move can do that.
+    const before = m.head;
+    for (const x of [2999, 3001]) {
+      expect(m.refused({ type: "set_element_placement", elementId: "rail-1", placement: line({ x: 0, y: 0 }, { x, y: 0 }) })).toMatch(/moves as a whole/);
+      expect(m.head).toBe(before);
+    }
     // A 1 mm nudge is still a move. Keep the saved string and flat points in sync.
     m.ok({ type: "set_element_placement", elementId: "rail-1", placement: line({ x: 1, y: 0 }, { x: 3001, y: 0 }) });
     expect(pathOf()).toEqual([{ x: 1, y: 0 }, { x: 1, y: -1000 }, { x: 3001, y: -1000 }, { x: 3001, y: 0 }]);

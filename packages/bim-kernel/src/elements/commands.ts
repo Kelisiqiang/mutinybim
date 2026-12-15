@@ -35,7 +35,7 @@ import { OPENING_SILL_KEY, hostLineOf, openingSillMm, openingWallFit } from "../
 import { hostedIds } from "../qto/hosted";
 import { asElementId, KNOWN_LOCK_STATES, type BimElement, type ElementId, type ElementTypeElement, type ElementTypeSize, type ModelState, type Opening, type ParamValue, type PartInstance, type Vec2 } from "../types";
 import { coreElementName, ELEMENT_CORE_KINDS, ELEMENT_TYPES_FEATURE, elementCoreWritable, elementName, peerReads, isClassifiedElement, isCoreElement, type ClassifiedElement, type CoreElement, type ElementCoreKind } from "./feature";
-import { CREATE_COMMAND_TYPES, checkSurfaceBindings, createCommandSchemas, executeCreateCommand, isCreateCommand, surfaceBindingSchema, toBinding } from "./create";
+import { CREATE_COMMAND_TYPES, checkedKindPlacement, checkSurfaceBindings, createCommandSchemas, executeCreateCommand, isCreateCommand, surfaceBindingSchema, toBinding } from "./create";
 import { withLockChange } from "./lock";
 import { upgradeToElementCore } from "./upgrade";
 import { ELEMENTS_LINKED_COPY_FEATURE } from "../reference-geometry/linked-copy-feature";
@@ -378,8 +378,8 @@ function relocatedAddOnRecord(reader: TrackedReader, el: BimElement, p: Placemen
   }
   const offAxis =
     heightMm !== undefined ||
-    (p.kind === "line" && (p.startOffsetMm !== 0 || p.endOffsetMm !== 0 || p.topLevelId !== undefined || p.topSurface !== undefined || p.baseSurface !== undefined)) ||
-    (p.kind === "point" && (p.offsetMm !== 0 || p.topLevelId !== undefined)) ||
+    (p.kind === "line" && (p.startOffsetMm !== 0 || p.endOffsetMm !== 0 || (p.rollDeg ?? 0) !== 0 || (p.topOffsetMm ?? 0) !== 0 || p.topLevelId !== undefined || p.topSurface !== undefined || p.baseSurface !== undefined)) ||
+    (p.kind === "point" && (p.offsetMm !== 0 || (p.topOffsetMm ?? 0) !== 0 || p.topLevelId !== undefined)) ||
     (p.kind === "area" && (p.offsetMm !== 0 || p.slope !== undefined));
   if (offAxis) refuse("invalid_value", `A ${what}'s height, offsets and slope are set by the add-on that defines it; give only its level and plan points here`, [el.id]);
   // As `checkPlacement` does for core kinds: an add-on may fall back to the id it was given, so check it is a level first.
@@ -387,7 +387,7 @@ function relocatedAddOnRecord(reader: TrackedReader, el: BimElement, p: Placemen
   const savedLevel: unknown = (el as unknown as { readonly levelId?: unknown }).levelId;
   if (savedLevel !== p.levelId) refuse("invalid_value", `A ${what} moves on its own level (${String(savedLevel)}); to put it on ${p.levelId}, delete it and draw it again there`, [el.id]);
   if (!face.relocate) refuse("invalid_value", `The add-on that defines ${what}s doesn't say how to move one; delete it and draw it again where you want it`, [el.id]);
-  const placement = p.kind === "line" ? { kind: "line" as const, start: roundVec(p.start), end: roundVec(p.end) } : p.kind === "area" ? { kind: "area" as const, outline: p.outline.map(roundVec), holes: (p.holes ?? []).map((h) => h.map(roundVec)) } : { kind: "point" as const, position: roundVec(p.position), rotationDeg: p.rotationDeg };
+  const placement = checkedKindPlacement(p, el.id);
   const moved = face.relocate(el, placement, reader.model.elements);
   if ("refused" in moved) refuse("invalid_value", moved.refused, [el.id]);
   if (moved.kind !== el.kind || (moved as unknown as { readonly levelId?: unknown }).levelId !== savedLevel) {

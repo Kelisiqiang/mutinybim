@@ -217,7 +217,7 @@ A stair (`architecture.stair`) supporting straight runs, 90° L-shape, and 180°
 stair(ctx: ScriptContext, spec: { readonly level: string; readonly from: PlanPoint; readonly to: PlanPoint; readonly width?: Measure; readonly topLevel?: string; readonly arrivalSlabId?: string; readonly risers?: number; readonly flightRisers?: readonly [number, number]; readonly flight1Risers?: number; readonly form?: 'straight' | 'l_shape' | 'u_shape'; readonly turn?: 'left' | 'right'; readonly landingDepth?: Measure; readonly wellGap?: Measure; readonly material?: string; readonly id?: string }): string
 ```
 
-Topics: stair, stairs, circulation, architecture
+Topics: stair, stairs, staircase, circulation, architecture
 
 <details><summary>Example script</summary>
 

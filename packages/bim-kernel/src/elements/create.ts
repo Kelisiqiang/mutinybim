@@ -17,6 +17,7 @@ import { areaHolesProblem } from "../placement/area-holes";
 import { activeClassRegistry } from "../registry";
 import { builtinRegistry } from "../registry/builtin";
 import { kindRowOf } from "../kinds/rows";
+import type { KindCreateInput } from "../registry/kind-row-faces";
 import { currentSchemaVersion } from "../schema-version/registry";
 import { elementsOfKind } from "../store";
 import { MARK_MAX_LENGTH, asElementId, type BimElement, type Beam, type Column, type Component, type ElementId, type ElementTypeElement, type GridLine, type Level, type Opening, type ParamValue, type Partition, type Slab, type Vec2, type Wall } from "../types";
@@ -372,6 +373,21 @@ function gridLabelFor(d: Draft, given: string | undefined, start: Vec2, end: Vec
 
 const sameVec = (a: Vec2, b: Vec2): boolean => a.x === b.x && a.y === b.y;
 
+/** A kind must receive the same usable plan geometry on creation and relocation. Check the coordinates it will store. */
+export function checkedKindPlacement(p: DrawPlacement, id: ElementId): KindCreateInput["placement"] {
+  if (p.kind === "point") return { kind: "point", position: roundVec(p.position), rotationDeg: p.rotationDeg ?? 0 };
+  if (p.kind === "line") {
+    const start = roundVec(p.start);
+    const end = roundVec(p.end);
+    if (sameVec(start, end)) refuse("invalid_value", "The run would start and end at the same point. Give two different points", [id]);
+    return { kind: "line", start, end };
+  }
+  const outline = p.outline.map(roundVec);
+  const holes = (p.holes ?? []).map((h) => h.map(roundVec));
+  if (areaOf({ outline, holes }).planAreaMm2 <= 0) refuse("invalid_value", "The outline has no area. Give corners that enclose an area", [id]);
+  return { kind: "area", outline, holes };
+}
+
 /** One drawn record, built and written. `start`/`end` for line kinds, the placement otherwise. */
 function draw(d: Draft, id: string, level: Level, input: Common, placement: DrawPlacement): BimElement {
   const eid = fresh(d, id);
@@ -395,7 +411,7 @@ function draw(d: Draft, id: string, level: Level, input: Common, placement: Draw
       {
         id: eid,
         levelId: level.id,
-        placement: placement.kind === "line" ? { kind: "line", start: roundVec(placement.start), end: roundVec(placement.end) } : placement.kind === "area" ? { kind: "area", outline: placement.outline.map(roundVec), holes: (placement.holes ?? []).map((h) => h.map(roundVec)) } : { kind: "point", position: roundVec(placement.position), rotationDeg: placement.rotationDeg ?? 0 },
+        placement: checkedKindPlacement(placement, eid),
         ...(type ? { typeId: type.id } : {}),
         ...(input.values ? { values: input.values } : {}),
         ...(input.size ? { size: input.size } : {}),
