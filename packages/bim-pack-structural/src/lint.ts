@@ -1,6 +1,5 @@
 import type { BimElement, ModelState } from "@permitzip/bim-kernel/types";
-import { elementTypeValue } from "@permitzip/bim-pack/runtime";
-import { frameSupportsOf, STRUCT_KEYS } from "./frame";
+import { frameSupportsOf, sectionNameOf } from "./frame";
 import { supportBearings } from "./load-path";
 import { sectionById } from "./sections";
 
@@ -63,11 +62,8 @@ export function footingUnsupportedAll(model: ModelState): StructFinding[] {
 /** A steel beam whose section dimensions are unavailable for clash geometry. */
 export function beamSectionUnresolved(model: ModelState, el: BimElement): StructFinding | null {
   if (el.kind !== "beam" || el.classId !== "struct.beam_steel") return null;
-  const typeValue = elementTypeValue(model.elements, el, STRUCT_KEYS.section);
-  const typeSection = typeof typeValue === "string" ? typeValue.trim() : "";
-  const legacySection = el.sectionName.trim();
-  if ((typeSection && sectionById(typeSection)) || (legacySection && sectionById(legacySection))) return null;
-  const sectionName = typeSection || legacySection;
+  const sectionName = sectionNameOf(model.elements, el);
+  if (sectionName && sectionById(sectionName)) return null;
   const placement = el.placement?.kind === "line" ? el.placement : null;
   const levelId = placement?.levelId ?? "";
   const level = model.elements[levelId];
@@ -82,6 +78,6 @@ export function beamSectionUnresolved(model: ModelState, el: BimElement): Struct
     elementIds: [el.id],
     at: { level: levelName, x_ft: el.start.x / FT, y_ft: el.start.y / FT, z_ft: zMm / FT },
     message: `${label} section "${section}" isn't in the steel catalogue; clash geometry is omitted`.slice(0, 160),
-    fix: { tool: "bim_set_parameters", hint: `set ${label}'s struct.section to a supported steel section` },
+    fix: { tool: "bim_set_element", hint: `set ${label}'s struct.section to a supported steel section` },
   };
 }
