@@ -116,6 +116,56 @@ describe("explicit column head contact (#984)", () => {
     expect(check({ ...rafter, classId: "future.beam" })).toEqual(["joint/unknown"]);
   });
 
+  it.each(["rectangular", "steel"])("does not use a drawing fallback for a %s beam with an unsupported placement", section => {
+    const m = post();
+    m.ok({ type: "update_level", levelId: "L2", elevationMm: 1200 });
+    const start = { x: -500, y: 0 }, end = { x: 500, y: 0 };
+    const line = { kind: "line", start, end };
+    m.ok({ type: "create_element", kind: "beam", elementId: "rafter", levelId: "L2", placement: line,
+      ...(section === "steel" ? { classId: "struct.beam_steel", values: { "struct.section": "W16x26" } }
+        : { size: { widthMm: 120, depthMm: 200 } }) });
+    const place = (placement: object) => m.ok({ type: "set_element_placement", elementId: "rafter",
+      placement: { levelId: "L2", lateral: "center", ...placement } });
+    const flush = { ...line, startOffsetMm: -200, endOffsetMm: -200, vertical: "bottom" };
+    place(flush);
+    m.ok(mark);
+    expect(inspect(m.head)).toEqual([]);
+    // The path goes around the post. Its end-to-end chord would pass through it.
+    const path = { kind: "path", start, offsetMm: 300, segments: [
+      { kind: "line", to: { x: 0, y: 500 } }, { kind: "line", to: end },
+    ] };
+    for (const placement of [path, { ...flush, lateral: "left" }, { ...flush, lateral: "right" }, { ...flush, rollDeg: 90 }]) {
+      place(placement);
+      expect(inspect(m.head)).toMatchObject([{ subject: "joint/unknown" }]);
+      expect(evaluateClashes(m.head, { ...config, scope: "touched" }, ["rafter"])).toEqual(inspect(m.head));
+    }
+    place(flush);
+    expect(inspect(m.head)).toEqual([]);
+  });
+
+  it("does not treat the base of an inclined column as its head", () => {
+    const m = roof(0, 1000, -40, "flat");
+    m.ok(mark);
+    expect(inspect(m.head)).toEqual([]);
+    m.ok({ type: "set_element_placement", elementId: "post", placement: {
+      kind: "line", levelId: "L1", start: { x: 0, y: 0 }, end: { x: 500, y: 0 },
+      startOffsetMm: 0, endOffsetMm: 1000, lateral: "center", vertical: "bottom",
+    } });
+    expect(inspect(m.head)).toMatchObject([{ subject: "joint/unknown" }]);
+  });
+
+  it.each(["slab", "architecture.roof"])("declines a self-crossing %s outline even without holes", kind => {
+    const m = post();
+    m.ok({ type: "update_level", levelId: "L2", elevationMm: 1200 });
+    // These edges turn in the same direction but form a star, not a convex ring.
+    const outline = [{ x: 0, y: -500 }, { x: 300, y: 400 }, { x: -500, y: -100 }, { x: 500, y: -100 }, { x: -300, y: 400 }];
+    m.ok({ type: "create_element", kind, elementId: "rafter", placement: { kind: "area", outline }, size: { thicknessMm: 200 },
+      ...(kind === "slab" ? { levelId: "L2" } : { levelId: "L1",
+        values: { "architecture.base_offset_mm": 1000, "architecture.roof_form": "flat" } }) });
+    m.ok(mark);
+    expect(inspect(m.head)).toMatchObject([{ subject: "joint/unknown" }]);
+  });
+
   it.each([30, 37.3, 61])("treats edges that meet at %s degrees as meeting, within the stored coordinate precision", (deg) => {
     // The post is 120 mm deep and the beam 120 mm wide on the same axis: two head edges lie on the beam's edges.
     const a = (deg * Math.PI) / 180, along = { x: Math.cos(a), y: Math.sin(a) }, side = { x: -along.y, y: along.x };

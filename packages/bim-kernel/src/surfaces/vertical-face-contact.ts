@@ -3,11 +3,12 @@ import { qty, type Quantity } from "@permitzip/bim-units";
 import { clipPolygonToConvex, pointInPolygon, signedPolygonArea } from "../drawing/polygon-clip";
 import { planeOf } from "../drawing/projection";
 import { elementSolid } from "../drawing/solids";
-import { areaHolesProblem } from "../placement/area-holes";
+import { areaRingsProblem } from "../placement/area-holes";
 import { areaConvexPieces, isConvexRing } from "../placement/area-pieces";
 import type { RunPoint } from "../routing/types";
 import type { BimElement, ModelState, Vec2 } from "../types";
 import { elementLevel, surfaceFaceRow } from "./faces";
+import { slabMaterialProblem } from "./floor-junction-clearance";
 
 export interface FaceContactWitness {
   readonly point: Vec2;
@@ -82,6 +83,15 @@ function hides(cover: Patch, face: Patch, side: "r0" | "r1", coverFirst: boolean
 function caps(model: ModelState, el: BimElement, side: "r0" | "r1"): Patch[] | null {
   const level = elementLevel(model.elements, el);
   if (!level) return null;
+  // The drawing prisms centre a straight beam on its chord and a vertical
+  // column on its base. Those approximations cannot prove face contact.
+  if (el.kind === "beam" || el.kind === "column") {
+    const p = el.placement;
+    if (p?.kind === "line") {
+      if (p.lateral !== "center" || (p.rollDeg ?? 0) % 360 !== 0) return null;
+      if (el.kind === "column" && (p.start.x !== p.end.x || p.start.y !== p.end.y)) return null;
+    } else if (p && (el.kind === "beam" || p.kind !== "point")) return null;
+  }
   const solid = elementSolid(model, el, level.elevationMm);
   if (!solid?.pieces.length || solid.mesh || solid.centerline) return null;
   const faces: Patch[] = [];
@@ -112,9 +122,10 @@ function underside(model: ModelState, el: BimElement): Patch[] | null {
     if (!Number.isFinite(el.thickness) || el.thickness <= 0) return null;
     const p = el.placement;
     if (p && (p.kind !== "area" || p.slope || (p.offsetMm ?? 0) !== 0 || (p.vertical ?? "top") !== "top")) return null;
-    if (areaHolesProblem(footprint, p?.holes)) return null;
+    if (slabMaterialProblem(model.elements, el)) return null;
     return pieces(footprint, p?.holes)?.map(outline => ({ outline, elevation })) ?? null;
   }
+  if (areaRingsProblem(footprint)) return null;
   const domain = pieces(footprint);
   if (!domain) return null;
   const facets = row.planarFacets?.(el, model.elements);

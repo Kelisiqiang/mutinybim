@@ -1177,7 +1177,7 @@ export default defineScript({
   },
   {
     name: "building.columnHeadContact",
-    summary: "Save a geometry check across the full head of a column or post under a named beam, roof (including a rafter modeled as a sloping roof) or flat slab. The optional vertical clearance defaults to zero. Read both members, their levels and types, and struct.column_head_contact. Run checks.clashReport with junctions for gap, overlap, incomplete coverage or unavailable geometry. Uses section geometry. Does not size, cut, move or certify the members. See the column-head-contact example.",
+    summary: "Save a geometry check across the full head of a vertical column or post under a named beam, roof (including a rafter modeled as a sloping roof) or flat slab. Use a straight, centered beam without roll. It can slope. The optional vertical clearance defaults to zero. Read both members, their levels and types, and struct.column_head_contact. Run checks.clashReport with junctions for gap, overlap, incomplete coverage or unavailable geometry. Unsupported placements and self-crossing outlines are reported as unverifiable. Does not size, cut, move or certify the members. See the column-head-contact example.",
     signature: "columnHeadContact(ctx: ScriptContext, spec: { readonly columnId: string; readonly targetId: string; readonly clearance?: Measure; readonly id?: string }): string",
     example: KIT_EXAMPLE_SOURCES["column-head-contact"]!,
     topics: ["column head", "post to rafter", "timber joint", "column to beam", "post contact", "sloped beam", "column head clearance", "roof contact", "column to slab", "junctions", "gap", "overlap"],

@@ -121,7 +121,7 @@ export const COLUMN_HEAD_CONTACT_RULE: RuleDef = {
       [...inputs(model, c)].every(([id, kind]) => isLiveElement(model.elements[id]) && model.elements[id]?.kind === kind);
     const result = ready ? measureVerticalFaceContact(model, column, target) : null;
     if (!result) {
-      emit("unknown", "Cannot verify the column head. Check the levels, section and underside geometry, including cuts.");
+      emit("unknown", "Cannot verify the column head. Check the levels, section, placement, underside outline and cuts.");
       return;
     }
     if (result.coverage !== "full") {
