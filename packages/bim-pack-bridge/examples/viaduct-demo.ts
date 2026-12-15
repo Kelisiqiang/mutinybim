@@ -3,7 +3,7 @@
  *
  * Builds a clean 3-span (120 m) curved viaduct baseline (zero lint findings),
  * reads QTO / schedules / Eurocode 2 calcs, then introduces one synthetic defect
- * at a time — verifying each of the six `bridge.*` lint rules catches its exact
+ * at a time — verifying each of the seven `bridge.*` lint rules catches its exact
  * scenario cleanly. Synthetic values only; not for construction or permit use.
  */
 import { PERMITZIP_DESIGN_CRITERIA } from "@permitzip/bim-calc";
@@ -190,6 +190,29 @@ export const BRIDGE_DEMO_SCENARIOS: readonly BridgeDemoScenario[] = [
         baseZMm: 0,
         topZMm: 6000,
         meta: { assetId: "BRG-DEMO-PR-99", uniclassCode: "NOT_UNICLASS", requireAssetData: true },
+      },
+    ],
+  },
+  {
+    what: "Tendon T-DEMO-02 has a 4250 mm estimated radius through three stations",
+    rule: BRIDGE_LINT.tendonCurvature,
+    expectedToken: "T-DEMO-02",
+    change: [
+      {
+        type: BRIDGE_COMMAND.placeTendon,
+        id: "brg-pt-estimate",
+        levelId: DEMO_LEVEL_ID,
+        mark: "T-DEMO-02",
+        paths: [{
+          radiusMm: 50,
+          pointsMm: [
+            { x: 0, y: -3800, z: 9200 },
+            { x: 2000, y: -3800, z: 8700 },
+            { x: 4000, y: -3800, z: 9200 },
+          ],
+        }],
+        nominalDiameterMm: 15.7,
+        minBendRadiusMm: 5000,
       },
     ],
   },
