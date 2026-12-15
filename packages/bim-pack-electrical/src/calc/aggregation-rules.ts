@@ -1,6 +1,6 @@
 import { type ConductorSet } from "@permitzip/bim-kernel";
 import { type AmpacityAnswer, type DemandInput, type DemandLine, type DemandResult, type ElectricalRules, type MinimumConductors } from "../connections/rules";
-import { NEC_EDITIONS, NEC_LIGHTING_OCCUPANCIES, DemandProfileError, ampsFromVa, assertDemandProfile, necDemandProfileId, continuousClassRule, evaluateDemandProfile, necDwellingOptionalProfile, necEdition, q, type DemandProfile, type NecEdition, type NecEditionYear, CONDUCTOR_SIZES, parseConductorSize, sizeLabel, type LightingOccupancy } from "@permitzip/bim-calc";
+import { NEC_EDITIONS, NEC_LIGHTING_OCCUPANCIES, DemandProfileError, ampsFromVa, assertDemandProfile, createDemandProfileRegistry, demandUnitOf, necDemandProfile, necDemandProfileId, continuousClassRule, evaluateDemandProfile, necDwellingOptionalProfile, necEdition, q, type DemandProfile, type DemandProfileRegistry, type StoredDemandProfile, type NecEdition, type NecEditionYear, CONDUCTOR_SIZES, parseConductorSize, sizeLabel, type LightingOccupancy } from "@permitzip/bim-calc";
 import { demandLoad, type DemandInput as CalcDemandInput } from "./demand";
 import { motorFullLoad } from "./motor";
 import { conductorAmpacity, defaultTerminalTemp, egcFromTable, nextStandardRating, protection } from "./nec";
@@ -25,6 +25,51 @@ export function necRuleSets(): readonly ElectricalRules[] {
     ...NEC_EDITIONS.map((year) => profileElectricalRules(year, necDwellingOptionalProfile(necEdition(year)))),
   ];
   return necRuleSetRows;
+}
+
+const builtinProfiles = new Map<string, readonly DemandProfile[]>();
+
+/** The edition's own profiles, the same objects on every call (a profile is checked once per object). */
+function necBuiltinProfiles(nec: NecEdition): readonly DemandProfile[] {
+  let list = builtinProfiles.get(nec.edition);
+  if (!list) {
+    list = [...NEC_LIGHTING_OCCUPANCIES.map((occupancy) => necDemandProfile(nec, occupancy)), necDwellingOptionalProfile(nec)];
+    builtinProfiles.set(nec.edition, list);
+  }
+  return list;
+}
+
+/** Profiles a firm library or a project adds over the edition's own. */
+export interface ElectricalProfileSources {
+  readonly firm?: readonly StoredDemandProfile[];
+  readonly project?: readonly StoredDemandProfile[];
+}
+
+/**
+ * The demand profiles an electrical node can be calculated under: the
+ * edition's own (the standard method per lighting occupancy, the optional
+ * dwelling method), then the firm's, then the project's. A firm or project
+ * profile either stands alone or derives from one below it with a reason on
+ * each line it changes.
+ */
+export function electricalDemandProfiles(edition: NecEdition | NecEditionYear, sources: ElectricalProfileSources = {}): DemandProfileRegistry {
+  const nec = typeof edition === "string" ? necEdition(edition) : edition;
+  const registry = createDemandProfileRegistry();
+  for (const profile of necBuiltinProfiles(nec)) registry.add("builtin", "mutinybim.electrical", profile);
+  for (const stored of sources.firm ?? []) registry.add("firm", "firm", stored);
+  for (const stored of sources.project ?? []) registry.add("project", "project", stored);
+  return registry;
+}
+
+/**
+ * The rules for a profile written or derived for this project: checked,
+ * resolved against the edition's profiles (so `base: "nec-2023"` works), and
+ * refused in words when its loads are not volt-amperes.
+ */
+export function electricalRulesForProfile(edition: NecEdition | NecEditionYear, stored: StoredDemandProfile, options: ProfileRulesOptions & ElectricalProfileSources = {}): ElectricalRules {
+  const nec = typeof edition === "string" ? necEdition(edition) : edition;
+  const registry = electricalDemandProfiles(nec, { ...(options.firm ? { firm: options.firm } : {}), project: [...(options.project ?? []), stored] });
+  return profileElectricalRules(nec, registry.resolve(stored.id), options);
 }
 
 /** The demand methods a caller can ask for by name, beside the standard one. */
@@ -112,6 +157,10 @@ export interface ProfileRulesOptions extends NecRulesOptions {
 export function profileElectricalRules(edition: NecEdition | NecEditionYear, profile: DemandProfile, options: ProfileRulesOptions = {}): ElectricalRules {
   const nec = typeof edition === "string" ? necEdition(edition) : edition;
   assertDemandProfile(profile);
+  const out = demandUnitOf(profile);
+  if (profile.loadUnit.unit !== "VA" || out.unit !== "VA") {
+    throw new DemandProfileError(`${profile.label} works in ${profile.loadUnit.unit}${out.unit === profile.loadUnit.unit ? "" : ` and gives ${out.unit}`}. An electrical panel's loads and its calculated load are in VA: choose a profile whose load unit is VA.`);
+  }
   const base = necElectricalRules(nec, options);
   const continuous = new Set(profile.continuous.classes);
   return {
@@ -140,7 +189,7 @@ function profileDemand(nec: NecEdition, profile: DemandProfile, input: DemandInp
     sizingVa: out.sizing,
     largestMotor: motor && adder && adder.kind === "largest_adder" && adder.factor > 0 ? { label: motor.basis, va: motor.demand / adder.factor, adderVa: motor.demand } : null,
     minimumDeviceA: out.sizing > 0 ? nextStandardRating(nec, sizingA) : null,
-    notes: [...out.notes],
+    notes: [...out.facts.map((f) => `${f.label}: ${f.value} ${f.unit}${f.given ? "" : " (the profile's default)"}.`), ...out.notes],
   };
 }
 

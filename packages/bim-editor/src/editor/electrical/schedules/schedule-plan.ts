@@ -1,5 +1,5 @@
 import { formScheduleKindLabel, formScheduleKinds, generatedBoundScheduleName, isBoundFormKind, documentIndex, type FormScheduleDefinition, type FormScheduleKind, type ModelState, type ScheduleDefinition } from '@permitzip/bim-kernel'
-import { type DistributionSummary } from '@permitzip/bim-pack-electrical'
+import { registeredElectricalRules, type DistributionSummary } from '@permitzip/bim-pack-electrical'
 
 /** What the schedule menus offer: the form kinds, plus the mechanical equipment list with its live electrical columns. */
 export type ScheduleChoice = FormScheduleKind | 'mechanical_equipment'
@@ -35,16 +35,27 @@ export function boundKindFor(equipment: Pick<DistributionSummary, 'kind'>): 'pan
 }
 
 /** Code rules ids a schedule can compute demand under; absent = connected loads only. */
-export const RULE_CHOICES = [
-  { value: 'none', label: 'Connected loads only' },
-  { value: 'nec-2020', label: 'NEC 2020' },
-  { value: 'nec-2023', label: 'NEC 2023' },
-] as const
+export type RuleChoice = string
 
-export type RuleChoice = (typeof RULE_CHOICES)[number]['value']
+export interface RuleChoiceRow {
+  readonly value: RuleChoice
+  readonly label: string
+}
+
+const NO_RULES: RuleChoiceRow = { value: 'none', label: 'Connected loads only' }
+
+/**
+ * What a schedule can compute demand under: connected loads only, then every
+ * demand rule set the add-ons in force register (each NEC edition, its
+ * lighting occupancies, and any profile a pack contributes). Read from the
+ * registry, so the menu never lags what a schedule can store.
+ */
+export function ruleChoices(): readonly RuleChoiceRow[] {
+  return [NO_RULES, ...registeredElectricalRules().map((r) => ({ value: r.id, label: r.label }))]
+}
 
 export function ruleChoiceOf(rules: string | undefined): RuleChoice {
-  return RULE_CHOICES.find((r) => r.value === rules)?.value ?? 'none'
+  return ruleChoices().find((r) => r.value === rules)?.value ?? 'none'
 }
 
 /** The definition with `rules` set, or dropped for connected loads only. */

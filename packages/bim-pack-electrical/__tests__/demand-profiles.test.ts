@@ -127,6 +127,59 @@ describe("profile selection across direct and script callers", () => {
     });
   });
 
+  it("runs a profile given with the read: derived from a registered one, with the reason on the line", () => {
+    const standard = read("electrical.loads", { panel: "H1", nec_edition: "2023" }) as { demand: { demandVa: number; lines: { key: string; demandVa: number; connectedVa: number; cite: string[] }[] }; rules: { id: string } };
+    const derived = { id: "project.h1", label: "H1 lab demand", version: "1", base: "nec-2023", overrides: [{ line: "receptacle", rule: { kind: "factor", factor: 0.5 }, reason: "Metered diversity on the bench circuits", by: "A. Engineer, PE" }] };
+    const out = read("electrical.loads", { panel: "H1", nec_edition: "2023", profile: derived }) as typeof standard;
+    expect(out.rules.id).toBe("project.h1");
+    const before = standard.demand.lines.find((l) => l.key === "receptacle");
+    const after = out.demand.lines.find((l) => l.key === "receptacle");
+    if (before && after) {
+      expect(after.demandVa).toBeCloseTo(after.connectedVa * 0.5, 6);
+      expect(after.cite[0]).toContain("Metered diversity on the bench circuits (A. Engineer, PE)");
+    }
+    // Every other line is the standard method's.
+    for (const line of standard.demand.lines.filter((l) => l.key !== "receptacle")) expect(out.demand.lines.find((l) => l.key === line.key)?.demandVa).toBeCloseTo(line.demandVa, 6);
+    expect(read("electrical.check", { nec_edition: "2023", profile: derived })).toMatchObject({ rules: { id: "project.h1" } });
+    expect(read("electrical.feeder_proposal", { panel: "H1", nec_edition: "2023", profile: derived })).toMatchObject({ rules: { id: "project.h1" } });
+  });
+
+  it("runs a whole profile written for the project, formula rule and fact included", () => {
+    const cite = [{ source: "design_criteria", code: "Project criteria", edition: null, clause: "made-up figure for a test" }];
+    const whole = {
+      schema: 2, id: "project.flat", label: "Project flat demand", version: "1",
+      verification: { status: "firm", note: "A test fixture." },
+      loadUnit: { kind: "power_apparent", unit: "VA" },
+      continuous: { factor: 1, classes: [] },
+      facts: [{ name: "floor_area", label: "Floor area", kind: "area", unit: "m2" }],
+      lines: [{ key: "everything", label: "Everything", classes: ["lighting", "receptacle", "kitchen", "motor", "hvac", "heating", "cooling", "other"], rule: { kind: "formula", expression: "{total} * 0.5 + {fact.floor_area} * 10 VA/m2" }, cite }],
+      unlisted: { rule: "refuse", key: "unlisted", label: "Unlisted", cite },
+    };
+    const out = read("electrical.loads", { panel: "H1", nec_edition: "2023", profile: whole, facts: { floor_area: 100 } }) as { demand: { connectedVa: number; demandVa: number; notes: string[] } };
+    expect(out.demand.demandVa).toBeCloseTo(out.demand.connectedVa * 0.5 + 1_000, 6);
+    expect(out.demand.notes).toContain("Floor area: 100 m2.");
+    // Without the fact the formula can't be worked: said in words, not thrown.
+    expect(read("electrical.loads", { panel: "H1", nec_edition: "2023", profile: whole })).toMatchObject({ refused: expect.stringContaining("needs floor_area, which this node doesn't give") });
+  });
+
+  it("refuses in words: a broken profile, one not in VA, a profile with a method, facts the method doesn't read", () => {
+    const loads = (extra: object) => read("electrical.loads", { panel: "H1", nec_edition: "2023", ...extra });
+    expect(loads({ profile: { id: "x", label: "X", version: "1", base: "nec-1999", overrides: [] } })).toMatchObject({ refused: expect.stringContaining("There is no demand profile nec-1999 (the base of x)") });
+    expect(loads({ profile: { id: "x", schema: 2 } })).toMatchObject({ refused: expect.stringContaining("can't be used") });
+    const cite = [{ code: "T", edition: null, clause: "t" }];
+    const water = { schema: 2, id: "w", label: "Water", version: "1", verification: { status: "firm", note: "" }, loadUnit: { kind: "fixture_units_supply", unit: "WSFU" }, continuous: { factor: 1, classes: [] }, lines: [{ key: "a", label: "A", classes: ["a"], rule: { kind: "full" }, cite }], unlisted: { rule: "refuse", key: "u", label: "U", cite } };
+    expect(loads({ profile: water })).toMatchObject({ refused: expect.stringContaining("An electrical panel's loads and its calculated load are in VA") });
+    expect(loads({ profile: { id: "y", label: "Y", version: "1", base: "nec-2023", overrides: [] }, method: "standard" })).toMatchObject({ refused: expect.stringContaining("not both") });
+    expect(loads({ facts: { floor_area: 100 } })).toMatchObject({ refused: expect.stringContaining("The standard method reads no facts") });
+    expect(read("electrical.loads", { panel: "H1", profile: { id: "y", label: "Y", version: "1", base: "nec-2023", overrides: [] } })).toMatchObject({ refused: expect.stringContaining("needs an NEC edition") });
+  });
+
+  it("passes facts to the optional dwelling method through the read", () => {
+    const out = read("electrical.loads", { ...optional, facts: { floor_area: 100 } }) as { demand: { notes: string[] }; rules: { label: string } };
+    expect(out.rules.label).toContain("UNVERIFIED");
+    expect(out.demand.notes).toContain("Floor area of the dwelling unit: 100 m2.");
+  });
+
   it("evaluates fixed and fact loads even when no devices are modelled", () => {
     const profile = necDwellingOptionalProfile(necEdition("2023"));
     const facts = { floor_area: 100, small_appliance_circuits: 3, laundry_circuits: 0 };
