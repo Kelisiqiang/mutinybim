@@ -195,6 +195,21 @@ export const PAD_FOOTING_PLAN_GRAPHICS: ClassPlanGraphicsRow = {
   },
 };
 
+const PILE_CAP_PLAN_GRAPHICS: ClassPlanGraphicsRow = {
+  ...PAD_FOOTING_PLAN_GRAPHICS,
+  classId: "struct.pile_cap",
+  label: "Pile cap",
+};
+
+const PILE_PLAN_GRAPHICS: ClassPlanGraphicsRow = {
+  classId: "struct.pile",
+  label: "Pile",
+  planGraphics(el) {
+    if (el.kind !== "component" || !(el.size.x > 0)) return null;
+    return [{ form: "arc", center: el.position, radiusMm: el.size.x / 2, startDeg: 0, sweepDeg: 360, pen: "medium" }];
+  },
+};
+
 function deckPlanGraphics(el: BimElement, ctx: { readonly discipline?: string }, kindLabel: string): PlanGraphic[] | null {
   if (el.kind !== "slab" || el.outline.length < 3 || ctx.discipline !== "structure") return null;
   const out: PlanGraphic[] = [{ form: "polyline", points: el.outline, closed: true, pen: "thin" }];
@@ -276,4 +291,6 @@ export const STRUCTURAL_PLAN_GRAPHICS: readonly ClassPlanGraphicsRow[] = [
   PAD_FOOTING_PLAN_GRAPHICS,
   FLOOR_DECK_PLAN_GRAPHICS,
   ROOF_DECK_PLAN_GRAPHICS,
+  PILE_CAP_PLAN_GRAPHICS,
+  PILE_PLAN_GRAPHICS,
 ];

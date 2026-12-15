@@ -10,7 +10,7 @@
  *
  * Fails on main: neither class, the length parameter nor either body existed.
  */
-import { DEFAULT_SETTINGS, classSolidsOf, executeCommand, withUpgradePolicy, type BimElement, type Command, type ModelState, type Revision } from "@permitzip/bim-kernel";
+import { DEFAULT_SETTINGS, classSolidsOf, executeCommand, planGraphicsContext, planGraphicsOf, withUpgradePolicy, type BimElement, type Command, type ModelState, type Revision } from "@permitzip/bim-kernel";
 import { activeClassRegistry, buildClassIndex } from "@permitzip/bim-kernel/registry";
 import { DEFAULT_PILE_LENGTH_MM, STRUCT_CLASSES, STRUCT_PARAMETER_SET, STRUCTURAL_BODIES, STRUCTURAL_CLASSES, STRUCTURAL_FIELD_PROVIDER } from "../src";
 
@@ -75,6 +75,16 @@ describe("piles and pile caps", () => {
     expect(index.classesOf(el("pc-1").id)).toEqual(expect.arrayContaining(["struct.pile_cap", "struct.footing"]));
     expect(index.classesOf(el("p-1").id)).toContain("struct.pile");
     expect(index.classesOf(el("p-2").id)).toContain("struct.pile");
+  });
+
+  it("draws the cap outline and both explicit and category-only shafts on foundation plans", () => {
+    const ctx = planGraphicsContext(model, { levelId: "L1", scale: 48, discipline: "structure", detail: "medium", drawing: "view" });
+    const cap = planGraphicsOf(el("pc-1"), ctx);
+    expect(cap).toContainEqual(expect.objectContaining({ form: "polyline", closed: true, dash: "hidden" }));
+    expect(cap).toContainEqual(expect.objectContaining({ form: "tag_place" }));
+    for (const [id, x, y] of [["p-1", 609.6, -609.6], ["p-2", -609.6, 609.6]] as const) {
+      expect(planGraphicsOf(el(id), ctx)).toMatchObject([{ form: "arc", center: { x, y }, radiusMm: 203.2, sweepDeg: 360 }]);
+    }
   });
 
   it("draws a pile cap as a block from its top down by its thickness", () => {
