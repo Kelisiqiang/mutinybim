@@ -1031,6 +1031,9 @@ export class GeometryReader {
           const points = sub.closed ? [...sub.points, sub.points[0]!] : sub.points;
           const ordered = sameSense ? points : [...points].reverse();
           for (const p of ordered) appendPoint(pts, p);
+          // A lone open segment has no joins. Its endpoints can be closer than the
+          // composite seam tolerance without forming a loop (e.g. a short circular trim).
+          if (segRefs.length === 1 && !sub.closed) return pts.length >= 2 ? { points: pts, closed: false } : null;
         }
         if (pts.length < 2) return null;
         const closed = pts.length >= 4 && Math.hypot(pts[0]!.x - pts[pts.length - 1]!.x, pts[0]!.y - pts[pts.length - 1]!.y, pts[0]!.z - pts[pts.length - 1]!.z) <= CURVE_CLOSE_MM;
