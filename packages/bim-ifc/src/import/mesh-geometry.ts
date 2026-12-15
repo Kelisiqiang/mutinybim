@@ -124,7 +124,7 @@ function readLocalPointList3d(
 
 /**
  * Triangulates a planar 3D polygon ring (indices into flat `positionsMm`) into
- * `outIndices`. Uses O(1) fan for triangles/quads and Newell-plane ear clipping
+ * `outIndices`. Uses a constant-time split for triangles/quads and Newell-plane ear clipping
  * for arbitrary concave N-gons.
  */
 function triangulatePolygonRing(
@@ -140,7 +140,19 @@ function triangulatePolygonRing(
     return true;
   }
   if (n === 4 && !holes.length) {
-    outIndices.push(ring[0]!, ring[1]!, ring[2]!, ring[0]!, ring[2]!, ring[3]!);
+    // A planar quad's diagonal lies outside the polygon if the two triangle
+    // normals oppose. Check AB × AC against AC × AD without allocating a projection.
+    const a = ring[0]!, b = ring[1]!, c = ring[2]!, d = ring[3]!;
+    const p = positionsMm;
+    const x = p[3 * a]!, y = p[3 * a + 1]!, z = p[3 * a + 2]!;
+    const bx = p[3 * b]! - x, by = p[3 * b + 1]! - y, bz = p[3 * b + 2]! - z;
+    const cx = p[3 * c]! - x, cy = p[3 * c + 1]! - y, cz = p[3 * c + 2]! - z;
+    const dx = p[3 * d]! - x, dy = p[3 * d + 1]! - y, dz = p[3 * d + 2]! - z;
+    const alignment = (by * cz - bz * cy) * (cy * dz - cz * dy)
+      + (bz * cx - bx * cz) * (cz * dx - cx * dz)
+      + (bx * cy - by * cx) * (cx * dy - cy * dx);
+    if (alignment < 0) outIndices.push(a, b, d, b, c, d);
+    else outIndices.push(a, b, c, a, c, d);
     return true;
   }
 

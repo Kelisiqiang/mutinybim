@@ -614,6 +614,44 @@ describe("Reinforcement edit and geometry invariants", () => {
     }
   });
 
+  it("rejects ambiguous bar slots, dangling overrides and collapsed closed paths", () => {
+    const model = empty();
+    for (const patch of [
+      { barOverrides: [{ index: 1, deltaMm: pt(100) }] },
+      { barOverrides: [{ index: 0, deltaMm: pt(20) }, { index: 0, deltaMm: pt(40) }] },
+      { extraBars: [{ id: "lap" }, { id: "lap", offsetMm: pt(0, 100) }] },
+      { shapeCode: "99", dims: { pointsMm: [pt(0), pt(1000), pt(0)], closed: true } },
+    ]) {
+      expect(applyFail(model, { ...bar, ...patch })).toBeTruthy();
+      expect(applyFail(applyOk(model, bar), { type: RC_COMMAND.updateRebarSet, id: bar.id, ...patch })).toBeTruthy();
+    }
+    const pair = applyOk(model, { ...bar, count: 2, barOverrides: [{ index: 1, deltaMm: pt(100) }] });
+    const before = canonicalJson(pair);
+    expect(applyFail(pair, { type: RC_COMMAND.extendRebarSet, id: bar.id, count: 1 })).toMatch(/index/i);
+    expect(canonicalJson(pair)).toBe(before);
+  });
+
+  it.each([false, true])("measures normalized straight lap lengths (shaped receiver: %s)", (shapedReceiver) => {
+    const lap = (shape: object) => {
+      const receiver = applyOk(empty(), {
+        ...bar, id: "receiver", barMark: "B2", frame: { ...bar.frame, originMm: pt(0, 30) },
+        ...(shapedReceiver ? shape : {}),
+      });
+      const model = applyOk(receiver, { ...bar, lapWithMark: "B2", ...(shapedReceiver ? {} : shape) });
+      return runPackLint(model, PACK_SET).filter((f) => f.rule === RC_LINT.lapLength);
+    };
+    // A redundant station cannot divide a continuous 1 m straight into two 500 mm laps.
+    expect(lap({ shapeCode: "99", dims: { pointsMm: [pt(0), pt(500), pt(1000)] } })).toEqual([]);
+    // The closing edge runs opposite the straight bar, with a 40 mm trim at both ends.
+    const rectangle = [pt(0), pt(0, 500), pt(1000, 500), pt(1000)];
+    expect(lap({ shapeCode: "99", dims: { pointsMm: rectangle, closed: true } })).toEqual([]);
+    // For B16 the right-angle tangent is 32 + 8 mm back from the corner. The check requires 40 × 16 mm.
+    expect(lap({ shapeCode: "11", dims: { A: 660, B: 400 } })).toEqual([
+      expect.objectContaining({ message: expect.stringContaining("620 mm") }),
+    ]);
+    expect(lap({ shapeCode: "11", dims: { A: 680, B: 400 } })).toEqual([]);
+  });
+
   it.each([["a", "z"], ["z", "a"]])("detects long diagonals independently of id order %s %s", (a, b) => {
     const diagonal = { ...bar, id: a, shapeCode: "99", dims: { pointsMm: [pt(0), pt(5000, 5000, 5000)] } };
     const cross = { ...diagonal, id: b, barMark: "B2", dims: { pointsMm: [pt(2000, 2500, 2500), pt(3000, 2500, 2500)] } };

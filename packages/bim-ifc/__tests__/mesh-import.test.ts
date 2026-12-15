@@ -53,6 +53,43 @@ END-ISO-10303-21;`;
     expect(Array.from(stratum?.geometry.meshes?.[0]?.indices ?? [])).toEqual([0, 1, 2, 0, 2, 3]);
   });
 
+  it("keeps mesh bounds in the bearing's own axes as well as the host frame", () => {
+    const step = `${HEADER}
+#10=IFCCARTESIANPOINTLIST3D(((0.,0.,0.),(2.,0.,0.),(2.,3.,0.),(0.,3.,1.)),$);
+#11=IFCTRIANGULATEDFACESET(#10,$,.F.,((1,2,3),(1,3,4)),$);
+#12=IFCSHAPEREPRESENTATION(#2,'Body','Tessellation',(#11));
+#13=IFCPRODUCTDEFINITIONSHAPE($,$,(#12));
+#14=IFCBEARING('0000000000000000000010',$,'B-1',$,$,#8,#13,$,.POT.);
+#15=IFCDIRECTION((1.,1.,0.));
+#16=IFCCARTESIANPOINT((10.,-1.,4.));
+#17=IFCDIRECTION((0.,0.,1.));
+#18=IFCAXIS2PLACEMENT3D(#16,#17,#15);
+#19=IFCLOCALPLACEMENT(#8,#18);
+#20=IFCBEARING('0000000000000000000011',$,'B-2',$,$,#19,#13,$,.POT.);
+#21=IFCRELCONTAINEDINSPATIALSTRUCTURE('0000000000000000000020',$,$,$,(#14,#20),#7);
+ENDSEC;
+END-ISO-10303-21;`;
+    const src = readIfcSource(step, { sourceId: "rotation", label: "rotation", disciplines: ["structural"] });
+    const bearings = src.products.filter((p) => p.entity === "IfcBearing");
+    expect(bearings).toHaveLength(2);
+    for (const bearing of bearings) {
+      const local = bearing.placement!.bounds!;
+      expect(local.min.x).toBeCloseTo(0, 6);
+      expect(local.min.y).toBeCloseTo(0, 6);
+      expect(local.min.z).toBeCloseTo(0, 6);
+      expect(local.max.x).toBeCloseTo(2000, 6);
+      expect(local.max.y).toBeCloseTo(3000, 6);
+      expect(local.max.z).toBeCloseTo(1000, 6);
+    }
+    // The world box diagonal is parallel to product X. Its endpoints alone would give zero local Y.
+    const world = bearings.find((p) => p.name === "B-2")!.geometry.bounds!;
+    expect(world.min.x).toBeCloseTo(10000 - 3000 / Math.SQRT2, 6);
+    expect(world.max.x).toBeCloseTo(10000 + 2000 / Math.SQRT2, 6);
+    expect(world.min.y).toBeCloseTo(-1000, 6);
+    expect(world.max.y).toBeCloseTo(-1000 + 5000 / Math.SQRT2, 6);
+    expect(world.max.z).toBeCloseTo(5000, 6);
+  });
+
   it("reads IfcPolygonalFaceSet and triangulates quads and concave polygons", () => {
     const step = `${HEADER}
 #10=IFCCARTESIANPOINTLIST3D(((0.,0.,0.),(4.,0.,0.),(4.,4.,0.),(2.,1.,0.),(0.,4.,0.)));

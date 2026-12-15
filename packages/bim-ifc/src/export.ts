@@ -86,7 +86,7 @@ import { activePackSet } from "@permitzip/bim-kernel/packs";
 import { SYSTEM_SLOPE_BANDS } from "./system-slope-evidence";
 import { beamDimensions, elementTypeOf, elementTypeValue } from "@permitzip/bim-kernel/elements";
 import { LEGACY_QUANTITY_KEYS, QUANTITY_BINDINGS, fromSI, isUnitCode, toSI, unitAllowed, type LegacyQuantityKey, type UnitCode } from "@permitzip/bim-units";
-import { GeometryWriter, type Section, type Vec3 } from "./geometry";
+import { GeometryWriter, linearPoint, type Section, type Vec3 } from "./geometry";
 import {
   extractAlignmentSpec,
   extractLinearPlacement,
@@ -1492,11 +1492,7 @@ export function exportIfc(opts: IfcExportOptions): IfcExportResult {
         const storey = levelId ? els[levelId] : undefined;
         const floorMm = storey?.kind === "level" ? storey.elevationMm : 0;
         // Pack solids are in world mm. Project once into the product frame.
-        const down = (q: Vec3): Vec3 => {
-          if (!linear) return { x: q.x, y: q.y, z: q.z - floorMm };
-          const along = (axis: Vec3) => (q.x - linear.origin.x) * axis.x + (q.y - linear.origin.y) * axis.y + (q.z - linear.origin.z) * axis.z;
-          return { x: along(linear.tangent), y: along(linear.lateral), z: along(linear.up) };
-        };
+        const down = (q: Vec3): Vec3 => linear ? linearPoint(linear, q) : { x: q.x, y: q.y, z: q.z - floorMm };
         try {
           const shape = solidFace(el, { elements: els, floorMm, whole: true });
           if (shape?.form === "run") body = geo.sweep(down(shape.a), down(shape.b), bodySectionOf(shape.size));

@@ -1041,7 +1041,7 @@ export function readIfcSource(text: string, opts: IfcReadOptions): ImportSource 
         shape.unread = null;
       }
     }
-    if (shape.extrusions.length === 0 && shape.sweptDisks.length === 0 && shape.points.length === 0 && type) {
+    if (shape.extrusions.length === 0 && shape.sweptDisks.length === 0 && shape.meshes.length === 0 && shape.points.length === 0 && type) {
       // No shape of its own: its type's representation maps, placed at the product.
       for (const m of refs(type.args[6])) {
         const map = file.entities.get(m);
@@ -1050,7 +1050,7 @@ export function readIfcSource(text: string, opts: IfcReadOptions): ImportSource 
     }
     const local = !placed || placement?.type === "IFCLOCALPLACEMENT";
     if (!local) shape.unread ??= "placed on a grid or alignment";
-    const hasShape = shape.extrusions.length > 0 || shape.sweptDisks.length > 0 || shape.points.length > 0 || semanticAlignment !== undefined;
+    const hasShape = shape.extrusions.length > 0 || shape.sweptDisks.length > 0 || shape.meshes.length > 0 || shape.points.length > 0 || semanticAlignment !== undefined;
     if (!hasShape && e.args[6]?.kind !== "ref") {
       shapeless.set(entity, (shapeless.get(entity) ?? 0) + 1);
       if (unreadableObjects && unreadableObjects.length < IMPORT_OBJECT_EVIDENCE_PER_OUTCOME) recordImportObjectEvidence(unreadableObjects, { sourceId, entity, name }, { outcome: "unreadable", reason: noShape });
@@ -1159,11 +1159,11 @@ export function readIfcSource(text: string, opts: IfcReadOptions): ImportSource 
         extrusions: shape.extrusions,
         ...(shape.sweptDisks.length > 0 ? { sweptDisks: shape.sweptDisks } : {}),
         ...(shape.meshes.length > 0 ? { meshes: shape.meshes } : {}),
-        bounds: boundsOf(shape.points, shape.sweptDisks),
+        bounds: boundsOf(shape.meshWorldCorners.length ? shape.points.concat(shape.meshWorldCorners) : shape.points, shape.sweptDisks),
         unread: shape.unread ?? (shape.topCut ? TOP_CUTS : shape.holed ? OUTLINE_WITH_HOLES : null),
       },
       ...(semanticAlignment ? { alignment: semanticAlignment } : {}),
-      placement: local || placement?.type === "IFCLINEARPLACEMENT" ? { origin: frame.o, xAxis: frame.x, zAxis: frame.z, bounds: boundsIn(frame, shape.points, shape.sweptDisks) } : null,
+      placement: local || placement?.type === "IFCLINEARPLACEMENT" ? { origin: frame.o, xAxis: frame.x, zAxis: frame.z, bounds: boundsIn(frame, shape.points, shape.sweptDisks, shape.meshes) } : null,
       ...(lineFace ? { lineFace } : {}),
       ...(entity === "IfcColumn" && typeof topStorey === "string" && topStorey ? { topStoreyId: topStorey } : {}),
       ...(statedClassId ? { statedClassId } : {}),
