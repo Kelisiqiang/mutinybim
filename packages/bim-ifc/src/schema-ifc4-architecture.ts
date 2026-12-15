@@ -121,7 +121,12 @@ export function assertIfc4ArchitectureGraph(model: ModelState, graph: StepGraph,
   if (graph.missingReferences().length) reject("The graph has dangling references.");
   const counts = new Map<string, number>();
   const checkValue = (v: StepValue, name: string) => {
-    if (v !== null && "typed" in v && !DATA_TYPES.has(v.typed)) reject(`${name} uses the unsupported IFC4 value type ${v.typed}.`);
+    // In Unicode mode a surrogate pair is one code point. Only unpaired units match.
+    if (v !== null && "str" in v && /[\uD800-\uDFFF]/u.test(v.str)) reject(`${name} contains an unpaired surrogate. Use valid Unicode text.`);
+    if (v !== null && "typed" in v) {
+      if (!DATA_TYPES.has(v.typed)) reject(`${name} uses the unsupported IFC4 value type ${v.typed}.`);
+      checkValue(v.value, name);
+    }
     if (v !== null && "list" in v) v.list.forEach((part) => checkValue(part, name));
   };
   const requireEnum = (v: StepValue | undefined, choices: ReadonlySet<string>, name: string) => {

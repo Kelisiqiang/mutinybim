@@ -304,6 +304,32 @@ describe("mutiny export ifc and render sheet", () => {
     expect(() => write("A", " ".repeat(256))).toThrow(/project number/i);
   }, 120_000);
 
+  it("refuses an unpaired surrogate in an IFC4 opening mark and round-trips a valid pair", async () => {
+    const file = at("unicode-mark.model.json");
+    const dest = at("unicode-mark.ifc");
+    expect((await mutiny("new", file, "--example", "ifc-interchange-architecture")).code).toBe(0);
+    const model = modelAt(file);
+    const door = model.elements["exchange-door"];
+    if (door?.kind !== "opening") throw new Error("Missing exchange door.");
+    const run = (mark: string) => {
+      writeFileSync(file, JSON.stringify({ ...model, elements: { ...model.elements, [door.id]: { ...door, mark } } }));
+      return mutiny("export", "ifc", file, "--schema", "IFC4", "--out", dest);
+    };
+    const sentinel = Buffer.from([0, 255, 42]);
+    writeFileSync(dest, sentinel);
+    for (const code of [0xd800, 0xdc00]) {
+      const refused = await run("D-" + String.fromCharCode(code));
+      expect(refused.code).toBe(1);
+      expect(refused.err).toMatch(/unpaired surrogate/i);
+      expect(readFileSync(dest)).toEqual(sentinel);
+    }
+    const mark = "D-" + String.fromCodePoint(0x1f6aa);
+    expect((await run(mark)).code).toBe(0);
+    const step = readStep(readFileSync(dest, "utf8"));
+    const exported = [...step.entities.values()].find((el) => el.type === "IFCDOOR");
+    for (const slot of [2, 7]) expect(exported?.args[slot]).toEqual({ kind: "string", value: mark });
+  }, 120_000);
+
   it("refuses IFC4 label loss and openings detached from the authored wall before writing", async () => {
     const file = at("labels.model.json");
     expect((await mutiny("new", file, "--example", "ifc-interchange-architecture")).code).toBe(0);

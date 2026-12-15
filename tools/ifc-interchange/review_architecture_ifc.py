@@ -7,6 +7,7 @@ metres here. Neither Mutiny's IFC parser nor its placement or geometry code is u
 from argparse import ArgumentParser
 from hashlib import sha256
 from pathlib import Path
+from tempfile import TemporaryDirectory
 import json
 
 import ifcopenshell
@@ -129,14 +130,26 @@ def main():
     parser.add_argument("--compare", type=Path, help="Also verify the other schema from the same native example and compare product identities.")
     parser.add_argument("--negative-controls", action="store_true")
     args = parser.parse_args()
-    model = ifcopenshell.open(str(args.file))
+    # Keep the exact bytes the reader saw for the digest and every negative control.
+    with TemporaryDirectory() as directory:
+        primary = Path(directory) / "primary.ifc"
+        primary.write_bytes(args.file.read_bytes())
+        paired = None
+        if args.compare:
+            paired = Path(directory) / "paired.ifc"
+            paired.write_bytes(args.compare.read_bytes())
+        check_files(parser, args, primary, paired)
+
+
+def check_files(parser, args, primary, paired):
+    model = ifcopenshell.open(str(primary))
     try:
         witness = verify(model, args.schema)
-        if args.compare:
+        if paired is not None:
             other_schema = "IFC4X3_ADD2" if args.schema == "IFC4" else "IFC4"
-            other = verify(ifcopenshell.open(str(args.compare)), other_schema)
+            other = verify(ifcopenshell.open(str(paired)), other_schema)
             require(witness["products"] == other["products"], "pair disagrees on the verified product identities, positions or bounds")
-            witness["paired"] = {"schema": other_schema, "sha256": sha256(args.compare.read_bytes()).hexdigest(), "matching_products": len(other["products"])}
+            witness["paired"] = {"schema": other_schema, "sha256": sha256(paired.read_bytes()).hexdigest(), "matching_products": len(other["products"])}
         if args.negative_controls:
             def no_fill(m):
                 m.remove(m.by_type("IfcRelFillsElement")[0])
@@ -162,7 +175,7 @@ def main():
                 ("missing_body", no_body, "missing body"),
                 ("wrong_unit", wrong_unit, "project length unit"),
             ]:
-                faulty = ifcopenshell.open(str(args.file))
+                faulty = ifcopenshell.open(str(primary))
                 mutate(faulty)
                 try:
                     verify(faulty, args.schema)
@@ -174,7 +187,7 @@ def main():
             witness["negative_controls"] = controls
     except (Unverified, KeyError, ValueError, RuntimeError) as error:
         parser.exit(1, f"Not verified: {error}\n")
-    print(json.dumps({**witness, "reader": f"IfcOpenShell {ifcopenshell.version}", "sha256": sha256(args.file.read_bytes()).hexdigest()}, indent=2, sort_keys=True))
+    print(json.dumps({**witness, "reader": f"IfcOpenShell {ifcopenshell.version}", "sha256": sha256(primary.read_bytes()).hexdigest()}, indent=2, sort_keys=True))
 
 
 if __name__ == "__main__":
