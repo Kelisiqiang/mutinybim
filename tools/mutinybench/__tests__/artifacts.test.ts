@@ -5,7 +5,7 @@ import path from "node:path";
 import { crc32 } from "node:zlib";
 import { PDFDocument } from "pdf-lib";
 import { artifactExpectations, checkArtifacts, collectArtifacts } from "../artifacts";
-import { checkRun } from "../check-run";
+import { checkReport, checkRun } from "../check-run";
 import { diffFingerprints, fingerprintModel } from "../fingerprint";
 import { parseRequestSet } from "../plan";
 
@@ -131,6 +131,13 @@ test("requires both the selected artifact and the complete unchanged model when 
       }));
       return checkRun(dir, dir, { requests: [request], requestsLabel: null });
     };
+    const gate = (result: ReturnType<typeof run>) => {
+      if (!result) throw new Error("Missing test run");
+      return checkReport([result], { name: "reference", builtin: true }, new Map([[request.id, request]])).gateProblems;
+    };
+    expect(gate(run(before, captured))).toEqual([]);
+    expect(gate(run(before, undefined))).toEqual([expect.stringContaining("artifacts[0]")]);
+    expect(gate(run(null, captured))).toEqual([expect.stringContaining("model.unchanged")]);
     expect(run(before, captured)?.verdict).toBe("pass");
     expect(run(changed, captured)?.verdict).toBe("fail");
     expect(run(savedAgain, captured)?.verdict).toBe("fail");

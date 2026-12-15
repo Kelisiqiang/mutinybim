@@ -99,6 +99,13 @@ function requiredOf(start: Record<string, unknown> | undefined, fromTrace: Recor
   return requiredCheckIds(fromTrace ?? request);
 }
 
+/** Keep the run verdict and built-in reference gate aligned on missing file evidence. */
+function unreadOutputEvidence(items: readonly CheckItem[]): CheckItem[] {
+  const hasFiles = items.some((item) => item.on === "output_artifact");
+  return items.filter((item) => item.status === "unchecked" && (item.on === "output_artifact" ||
+    item.id === "model.unchanged" || (hasFiles && item.group === "nothing_else_changed")));
+}
+
 /** Checks one run folder. Pure apart from reading the run's files. */
 export function checkRun(runDir: string, requestDir: string, options: CheckRunOptions): CheckedRun | null {
   const summaryFile = path.join(requestDir, "summary.json");
@@ -133,9 +140,7 @@ export function checkRun(runDir: string, requestDir: string, options: CheckRunOp
     recheck = { from: options.requestsLabel ?? "request set", verdict: verdictOf(rechecked), counts: counts(rechecked), items: rechecked };
   }
   const ordinaryVerdict = verdictOf(items);
-  const requiredUnread = artifactItems.some((item) => item.status === "unchecked") ||
-    modelItems.some((item) => item.status === "unchecked" && (item.id === "model.unchanged" ||
-      (artifactItems.length > 0 && item.group === "nothing_else_changed")));
+  const requiredUnread = unreadOutputEvidence(items).length > 0;
   return {
     schema: CHECKS_SCHEMA,
     run_id: summary.run_id,
@@ -187,7 +192,14 @@ export function checkReport(results: readonly CheckedRun[], agent: { readonly na
   lines.push(...passKLines(passKOf(results, requests, planned)));
   lines.push(`${results.length} runs: ${by("pass")} pass, ${by("fail")} fail, ${by("unchecked")} with nothing checkable. ${items.length} checks: ${items.filter((i) => i.status === "pass").length} pass, ${items.filter((i) => i.status === "fail").length} fail, ${items.filter((i) => i.status === "unchecked").length} unchecked. Diagnostic only: no score.`);
   let gateProblems: string[] = [];
-  if (agent.builtin && agent.name.startsWith("reference")) gateProblems = referenceGateProblems(results);
+  if (agent.builtin && agent.name.startsWith("reference")) {
+    gateProblems = referenceGateProblems(results);
+    for (const run of results) {
+      for (const item of unreadOutputEvidence(run.items)) {
+        gateProblems.push(`${run.request_id}/${run.rep} ${item.id}: ${item.reason}`);
+      }
+    }
+  }
   else if (agent.builtin && agent.name === "noop") gateProblems = noopGateProblems(results, requests);
   const control = agent.builtin ? controlKindOf(agent.name) : null;
   if (control) {
