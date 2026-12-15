@@ -1,7 +1,7 @@
 import type { RunPoint } from "@permitzip/bim-kernel";
 import { qty, to } from "@permitzip/bim-units";
 import { sampleSweptDiskCenterline, sweptDiskBends, type BimElement, type RuleContext, type RuleDef, type SweptDiskPath } from "@permitzip/bim-pack/runtime";
-import { concretePointCover } from "./concrete";
+import { concretePointCover, regionSignedDepthMm, type ConcreteStructureSpec } from "./concrete";
 import {
   constructionJointsForHost,
   decodeConcreteStructure,
@@ -184,6 +184,18 @@ function clashIndexOf(elements: Elements): ClashIndex {
   return built;
 }
 
+/** Signed depth in one rectangular or sloped prism is the minimum of its face
+ * distances. Along each sampled chord that minimum cannot dip below both ends.
+ * Only skip proven-clear paths. Keep the original sample order for findings,
+ * unions (including gaps), openings and points near the boundary. */
+function hostSamples(path: SweptDiskPath, host: ConcreteStructureSpec, hasOpenings: boolean, clearanceMm: number) {
+  const points = sampleSweptDiskCenterline(path, 2);
+  const region = host.regions[0];
+  if (!hasOpenings && host.regions.length === 1 && region && points.length >= 2
+      && points.every((p) => regionSignedDepthMm(region, p) > clearanceMm + 1e-3)) return [];
+  return samplePointsAlongPath(points, 120);
+}
+
 export const RC_MIN_COVER_RULE: RuleDef = {
   id: RC_LINT.minCover,
   version: 1,
@@ -203,7 +215,7 @@ export const RC_MIN_COVER_RULE: RuleDef = {
     let worstCover = Infinity;
     let worstPt: RunPoint | null = null;
     for (const path of rebarPathsOf(dec)) {
-      const sampled = samplePointsAlongPath(sampleSweptDiskCenterline(path, 2), 120);
+      const sampled = hostSamples(path, host, pens.length > 0, reqCover + path.radiusMm);
       for (const pt of sampled) {
         const res = concretePointCover(host, pens, pt);
         // Only evaluate cover when inside concrete (outside / penetration clash have dedicated error rules).
@@ -245,7 +257,7 @@ export const RC_BAR_OUTSIDE_CONCRETE_RULE: RuleDef = {
     if (!host) return;
     const pens = penetrationsForHost(ctx.model.elements, host.id);
     for (const path of rebarPathsOf(dec)) {
-      const sampled = samplePointsAlongPath(sampleSweptDiskCenterline(path, 2), 120);
+      const sampled = hostSamples(path, host, pens.length > 0, 0);
       for (const pt of sampled) {
         const res = concretePointCover(host, pens, pt);
         if (!res.inside && !res.clashingPenetrationId) {
