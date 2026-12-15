@@ -31,6 +31,24 @@ export interface Block {
   readonly tilt1?: Tilt;
 }
 
+interface LinearFrame {
+  readonly origin: Vec3;
+  readonly tangent: Vec3;
+  readonly lateral: Vec3;
+  readonly up: Vec3;
+}
+
+function linearVector(frame: LinearFrame, v: Vec3): Vec3 {
+  const along = (axis: Vec3) => v.x * axis.x + v.y * axis.y + v.z * axis.z;
+  return { x: along(frame.tangent), y: along(frame.lateral), z: along(frame.up) };
+}
+
+/** Project a world point into a product's orthonormal linear placement. */
+export function linearPoint(frame: LinearFrame, p: Vec3): Vec3 {
+  const o = frame.origin;
+  return linearVector(frame, { x: p.x - o.x, y: p.y - o.y, z: p.z - o.z });
+}
+
 const EPS = 1e-9;
 
 function unit(v: Vec3): Vec3 | null {
@@ -369,13 +387,13 @@ export class GeometryWriter {
    * is that shape: the body is then a Tessellation instead, each block a closed triangulated face set of its bottom
    * and top faces and upright sides, the same corners the 3D view draws.
    */
-  blocks(blocks: readonly Block[], linear?: { origin: Vec3; tangent: Vec3; lateral: Vec3; up: Vec3 }): StepRef | null {
+  blocks(blocks: readonly Block[], linear?: LinearFrame): StepRef | null {
     const slopesDiffer = (b: Block) => {
       const r0 = b.tilt0?.rise ?? { x: 0, y: 0 };
       const r1 = b.tilt1?.rise ?? { x: 0, y: 0 };
       return Math.abs(r0.x - r1.x) > EPS || Math.abs(r0.y - r1.y) > EPS;
     };
-    if (blocks.some(slopesDiffer)) return this.blockMeshes(blocks);
+    if (blocks.some(slopesDiffer)) return this.blockMeshes(blocks, linear);
     const solids: StepRef[] = [];
     for (const b of blocks) {
       const ring = this.ring(b.outline);
@@ -409,7 +427,11 @@ export class GeometryWriter {
       });
       const profile = this.g.add("IFCARBITRARYCLOSEDPROFILEDEF", [en("AREA"), $, this.closedPolyline(inFace)]);
       // Straight up, said in the face's frame.
-      solids.push(this.extrude(profile, this.axis({ x: first.x, y: first.y, z: base }, z, x), depth, { x: x.z, y: y.z, z: z.z }));
+      const corner = { x: first.x, y: first.y, z: base };
+      const placement = linear
+        ? this.axis(linearPoint(linear, corner), linearVector(linear, z), linearVector(linear, x))
+        : this.axis(corner, z, x);
+      solids.push(this.extrude(profile, placement, depth, { x: x.z, y: y.z, z: z.z }));
     }
     return solids.length > 0 ? this.shape(...solids) : null;
   }
@@ -419,7 +441,7 @@ export class GeometryWriter {
    * `z0` through `tilt0`), the top face (`z1` through `tilt1`) and one upright quad per side. A block with fewer than
    * three corners, or whose top is not above its bottom at every corner, is left out. Null when none is left.
    */
-  private blockMeshes(blocks: readonly Block[]): StepRef | null {
+  private blockMeshes(blocks: readonly Block[], linear?: LinearFrame): StepRef | null {
     const sets: StepRef[] = [];
     for (const b of blocks) {
       const found = this.ring(b.outline);
@@ -434,8 +456,15 @@ export class GeometryWriter {
       if (cap.length === 0) continue;
       // Corners 0..n-1 the bottom face, n..2n-1 the top face.
       const positions: number[] = [];
-      for (const [i, p] of ring.entries()) positions.push(p.x, p.y, bottom[i] ?? 0);
-      for (const [i, p] of ring.entries()) positions.push(p.x, p.y, top[i] ?? 0);
+      for (const heights of [bottom, top]) {
+        for (const [i, p] of ring.entries()) {
+          const z = heights[i] ?? 0;
+          if (linear) {
+            const local = linearPoint(linear, { x: p.x, y: p.y, z });
+            positions.push(local.x, local.y, local.z);
+          } else positions.push(p.x, p.y, z);
+        }
+      }
       const indices: number[] = [];
       for (let t = 0; t + 2 < cap.length; t += 3) {
         const [a, c, d] = [cap[t] ?? 0, cap[t + 1] ?? 0, cap[t + 2] ?? 0];
