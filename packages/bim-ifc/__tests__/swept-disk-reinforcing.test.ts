@@ -400,6 +400,46 @@ it("keeps short trims and significant endpoint gaps open", () => {
   expect(long.pointsMm.at(-1)!.y).toBeCloseTo(-0.087266, 6);
 });
 
+function compositeDisk(closed: boolean, ...arcs: [start: number, end: number, sameSense: boolean][]) {
+  const file = readStep([
+    "ISO-10303-21;",
+    "HEADER;FILE_DESCRIPTION((''),'2;1');FILE_NAME('composite.ifc','',(''),(''),'','','');FILE_SCHEMA(('IFC4X3_ADD2'));ENDSEC;",
+    "DATA;",
+    "#1=IFCCARTESIANPOINT((0.,0.,0.));",
+    "#2=IFCAXIS2PLACEMENT3D(#1,$,$);",
+    "#3=IFCCIRCLE(#2,1000.);",
+    ...arcs.flatMap(([start, end, sameSense], i) => [
+      `#${10 + i}=IFCTRIMMEDCURVE(#3,(IFCPARAMETERVALUE(${start.toFixed(4)})),(IFCPARAMETERVALUE(${end.toFixed(4)})),.T.,.PARAMETER.);`,
+      `#${20 + i}=IFCCOMPOSITECURVESEGMENT(.${!closed && i === arcs.length - 1 ? "DISCONTINUOUS" : "CONTINUOUS"}.,.${sameSense ? "T" : "F"}.,#${10 + i});`,
+    ]),
+    `#4=IFCCOMPOSITECURVE((${arcs.map((_, i) => `#${20 + i}`).join(",")}),.F.);`,
+    "#5=IFCSWEPTDISKSOLID(#4,8.,$,$,$);",
+    "#6=IFCSHAPEREPRESENTATION($,'Body','AdvancedSweptSolid',(#5));",
+    "#7=IFCPRODUCTDEFINITIONSHAPE($,$,(#6));",
+    "ENDSEC;END-ISO-10303-21;",
+  ].join("\n"));
+  return new GeometryReader(file, 1, () => Math.PI / 180).readShape({ kind: "ref", id: 7 }, IDENTITY).sweptDisks[0]!;
+}
+
+it.each([true, false])("keeps a short composite trim open in either direction (SameSense %s)", (sameSense) => {
+  const direct = projectDisk(359.9995, 0, Math.PI / 180);
+  const wrapped = compositeDisk(false, [359.9995, 0, sameSense]);
+  expect(wrapped.closed).toBeFalsy();
+  expect(wrapped.pointsMm).toEqual(sameSense ? direct.pointsMm : [...direct.pointsMm].reverse());
+});
+
+it("keeps one seam on a reversed full circle and two joined semicircles", () => {
+  const reversed = compositeDisk(true, [0, 360, false]);
+  const halves = compositeDisk(true, [0, 180, true], [180, 360, true]);
+  for (const ring of [reversed, halves]) {
+    expect(ring.closed).toBe(true);
+    expect(ring.pointsMm).toHaveLength(24);
+    expect(ring.pointsMm[0]!.x).toBeCloseTo(1000, 6);
+  }
+  expect(reversed.pointsMm[6]!.y).toBeCloseTo(-1000, 6);
+  expect(halves.pointsMm[6]!.y).toBeCloseTo(1000, 6);
+});
+
 function circularDisk(endDegrees: number, composite: boolean, angleScale: number | null = Math.PI / 180) {
   const file = readStep([
     "ISO-10303-21;",
