@@ -161,6 +161,21 @@ it("reads the off-area slab for host preview clashes while sending no records to
   } finally { await env.close(); }
 });
 
+it("checks the off-area slab in a read-only host report and warns only for the filtered report (#870)", async () => {
+  const env = await open();
+  try {
+    const clashes = { scope: "all", types: ["junctions"], detail: "full" };
+    const scoped = await env.call("bim_run_script", { clashes });
+    expect(scoped).toMatchObject({
+      status: "reported", nothing_changed: true,
+      clashes: { ...expected, warning: expect.stringContaining("limited to a level or zone") },
+    });
+    const whole = await env.call("bim_run_script", { level: undefined, clashes });
+    expect(whole.clashes).toMatchObject(expected);
+    expect(whole.clashes).not.toHaveProperty("warning");
+  } finally { await env.close(); }
+});
+
 it("checks host preview coverage independently of empty script reads (#870)", async () => {
   const env = await open("level");
   try {
