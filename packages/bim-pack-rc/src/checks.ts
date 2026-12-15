@@ -1,4 +1,4 @@
-import type { RunPoint } from "@permitzip/bim-kernel";
+import { fineLengthText, unitSystemOf, type RunPoint } from "@permitzip/bim-kernel";
 import { qty, to } from "@permitzip/bim-units";
 import { sampleSweptDiskCenterline, sweptDiskBends, type BimElement, type RuleContext, type RuleDef, type SweptDiskPath } from "@permitzip/bim-pack/runtime";
 import { concretePointCover, regionSignedDepthMm, type ConcreteStructureSpec } from "./concrete";
@@ -11,7 +11,7 @@ import {
   rebarSetsInModel,
 } from "./elements";
 import { RC_KIND, RC_LINT, RC_PACK_ID } from "./ids";
-import { displayLapMm, meetsLapLength, requiredLapMm } from "./lap";
+import { lapText, meetsLapLength, requiredLapMm } from "./lap";
 import { expandRebarSetBars, minMandrelRadiusMm } from "./shapes";
 
 /**
@@ -236,7 +236,7 @@ export const RC_MIN_COVER_RULE: RuleDef = {
         "error",
         [el.id, host.id],
         worstPt,
-        `Bar mark ${dec.spec.barMark} has ${worstCover.toFixed(1)} mm clear concrete cover, below the required ${reqCover} mm.`,
+        `Bar mark ${dec.spec.barMark} has ${fineLengthText(worstCover, unitSystemOf(ctx.model))} clear concrete cover, below the required ${fineLengthText(reqCover, unitSystemOf(ctx.model))}.`,
       );
     }
   },
@@ -269,7 +269,7 @@ export const RC_BAR_OUTSIDE_CONCRETE_RULE: RuleDef = {
             "error",
             [el.id, host.id],
             pt,
-            `Bar mark ${dec.spec.barMark} extends ${Math.abs(res.coverToSurfaceMm).toFixed(1)} mm outside concrete host "${host.name}".`,
+            `Bar mark ${dec.spec.barMark} extends ${fineLengthText(Math.abs(res.coverToSurfaceMm), unitSystemOf(ctx.model))} outside concrete host "${host.name}".`,
           );
           return;
         }
@@ -302,7 +302,7 @@ export const RC_PENETRATION_CLASH_RULE: RuleDef = {
         const clearToPen = res.penetrationClearanceMm - path.radiusMm;
         if (res.clashingPenetrationId || clearToPen < reqCover - 1.0) {
           const penId = res.clashingPenetrationId ?? pens[0]!.id;
-          const verb = clearToPen < 0 ? `intersects penetration "${penId}"` : `clears penetration "${penId}" by only ${clearToPen.toFixed(1)} mm (< ${reqCover} mm cover)`;
+          const verb = clearToPen < 0 ? `intersects penetration "${penId}"` : `clears penetration "${penId}" by only ${fineLengthText(clearToPen, unitSystemOf(ctx.model))} (< ${fineLengthText(reqCover, unitSystemOf(ctx.model))} cover)`;
           emitAt(
             ctx,
             el,
@@ -377,7 +377,7 @@ export const RC_BAR_CLASH_CONGESTION_RULE: RuleDef = {
             "warning",
             [seg.setId, other.setId],
             midMm,
-            `Bar marks ${seg.barMark} and ${other.barMark} overlap physically (centerline distance ${distMm.toFixed(1)} mm < ${minCenterDist.toFixed(1)} mm).`,
+            `Bar marks ${seg.barMark} and ${other.barMark} overlap physically (centerline distance ${fineLengthText(distMm, unitSystemOf(ctx.model))} < ${fineLengthText(minCenterDist, unitSystemOf(ctx.model))}).`,
           );
         }
       }
@@ -416,7 +416,7 @@ export const RC_MIN_BEND_RADIUS_RULE: RuleDef = {
           "error",
           [el.id],
           bend.tIn,
-          `Bar mark ${dec.spec.barMark} (B${diameter}) internal bend radius ${inside.toFixed(1)} mm is below the minimum mandrel radius ${minR} mm (BS 8666 / EN 1992-1-1 Table 8.1N).`,
+          `Bar mark ${dec.spec.barMark} (B${diameter}) internal bend radius ${fineLengthText(inside, unitSystemOf(ctx.model))} is below the minimum mandrel radius ${fineLengthText(minR, unitSystemOf(ctx.model))} (BS 8666 / EN 1992-1-1 Table 8.1N).`,
         );
         return;
       }
@@ -456,6 +456,7 @@ export const RC_LAP_LENGTH_RULE: RuleDef = {
     if (!dec) return;
     const paths = rebarPathsOf(dec);
     if (paths.length === 0) return;
+    const units = unitSystemOf(ctx.model);
     const reqLapMm = requiredLapMm(dec.spec.diameterMm);
 
     // 1. Check starter-bar lap projection above any hosted construction joint (C.J.) the bar crosses.
@@ -490,7 +491,7 @@ export const RC_LAP_LENGTH_RULE: RuleDef = {
             "error",
             [el.id, j.id],
             worstAt,
-            `Starter bar ${dec.spec.barMark} projects only ${displayLapMm(minProjectionAboveJoint)} mm above ${j.label} (${j.elevationMm} mm), below the required ${displayLapMm(reqLapMm)} mm (40d) lap length.`,
+            `Starter bar ${dec.spec.barMark} projects only ${lapText(minProjectionAboveJoint, units)} above ${j.label} (${fineLengthText(j.elevationMm, units)}), below the required ${lapText(reqLapMm, units)} (40d) lap length.`,
           );
         }
       }
@@ -543,7 +544,7 @@ export const RC_LAP_LENGTH_RULE: RuleDef = {
           "error",
           [el.id, targetSets[0]!.id],
           dec.spec.frame.originMm,
-          `Bar mark ${dec.spec.barMark} laps with ${dec.spec.lapWithMark} by only ${displayLapMm(bestOverlapMm)} mm, below required ${displayLapMm(reqLapMm)} mm (40d).`,
+          `Bar mark ${dec.spec.barMark} laps with ${dec.spec.lapWithMark} by only ${lapText(bestOverlapMm, units)}, below required ${lapText(reqLapMm, units)} (40d).`,
         );
       }
     }
