@@ -194,6 +194,42 @@ describe("@permitzip/bim-pack-bridge standalone pack", () => {
     });
   });
 
+  it("checks the actual tendon fillet after short-leg trimming, independently of the control-point circle", () => {
+    withPackSet(packSet, () => {
+      const findingsFor = (legX: number, legY: number, filleted = true) => {
+        const model = exec(makeBaseModel(), {
+          type: BRIDGE_COMMAND.placeTendon,
+          id: "pt-bend",
+          levelId: "lv-deck",
+          mark: "T-BEND",
+          paths: [{
+            radiusMm: 50,
+            ...(filleted ? { filletRadiusMm: 6000 } : {}),
+            pointsMm: [
+              { x: 0, y: 0, z: 9000 },
+              { x: legX, y: 0, z: 9000 },
+              { x: legX, y: legY, z: 9000 },
+            ],
+          }],
+          nominalDiameterMm: 15.7,
+          minBendRadiusMm: 5000,
+        });
+        return runPackLint(model, packSet);
+      };
+
+      // At 90 degrees the radius equals the trim. Only 98% of the short end leg is available.
+      // The three control points alone would suggest a radius above 6000 mm.
+      expect(findingsFor(1000, 12_000)).toEqual([
+        expect.objectContaining({ rule: BRIDGE_LINT.tendonMinRadius, severity: "error", message: expect.stringContaining("980 mm") }),
+      ]);
+      // Both trims allow 5880 mm here, even though the control-point circle has radius 4243 mm.
+      expect(findingsFor(6000, 6000)).toEqual([]);
+      expect(findingsFor(6000, 6000, false)).toEqual([
+        expect.objectContaining({ rule: BRIDGE_LINT.tendonCurvature, severity: "warning", message: expect.stringContaining("4243 mm") }),
+      ]);
+    });
+  });
+
   it("catches ISO 19650 Uniclass/IDS violations, shallow rock sockets, pile eccentricity, fixed bearing presets, and tight tendon bends", () => {
     withPackSet(packSet, () => {
       let model = makeBaseModel();

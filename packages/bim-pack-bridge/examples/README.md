@@ -1,6 +1,6 @@
 # Curved 3-span viaduct demo
 
-One synthetic 120 m curved viaduct built clean (zero findings), followed by one check scenario at a time for each of the six `bridge.*` lint rules.
+One synthetic 120 m curved viaduct built clean (zero findings), followed by one check scenario at a time for each of the seven `bridge.*` lint rules.
 
 ## The baseline viaduct
 
@@ -21,6 +21,7 @@ Built clean, the viaduct raises zero lint findings.
 | 4 | Approach deck soffit headroom `4500 mm` < `5500 mm` required clearance | `bridge.deck_clearance` (error) |
 | 5 | Composite approach span soffit deviates `-350 mm` from design precamber (`±25 mm`) | `bridge.precamber_soffit` (warning) |
 | 6 | Pier requires ISO 19650 asset data with a malformed Uniclass 2015 code | `bridge.uniclass_asset_data` (error) |
+| 7 | Tendon `T-DEMO-02` has an estimated radius of `4250 mm` through three stations, below the `5000 mm` minimum | `bridge.tendon_curvature` (warning) |
 
 ## Run it
 

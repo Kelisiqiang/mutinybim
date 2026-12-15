@@ -65,6 +65,7 @@ export const BRIDGE_LINT = {
   uniclassAssetData: "bridge.uniclass_asset_data",
   pileRockSocket: "bridge.pile_rock_socket",
   tendonMinRadius: "bridge.tendon_min_radius",
+  tendonCurvature: "bridge.tendon_curvature",
   bearingSeatingLevel: "bridge.bearing_seating_level",
   deckClearance: "bridge.deck_clearance",
   precamberSoffit: "bridge.precamber_soffit",

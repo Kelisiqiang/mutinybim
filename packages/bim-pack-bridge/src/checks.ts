@@ -1,5 +1,5 @@
 import { qty, to } from "@permitzip/bim-units";
-import type { BimElement, RuleContext, RuleDef } from "@permitzip/bim-pack/runtime";
+import { sweptDiskBends, type BimElement, type RuleContext, type RuleDef } from "@permitzip/bim-pack/runtime";
 import {
   decodeBridgeBearing,
   decodeBridgeDeckSegment,
@@ -7,16 +7,19 @@ import {
   decodeBridgeSubstructure,
   decodeBridgeTendon,
   type BridgeAssetMetadata,
+  type BridgeTendonSpec,
 } from "./elements";
 import { BRIDGE_KIND, BRIDGE_LINT, BRIDGE_PACK_ID } from "./ids";
 
 /**
- * Five deterministic, incremental bridge engineering & ISO 19650 Asset Data lint rules:
+ * Seven deterministic, incremental bridge engineering & ISO 19650 Asset Data lint rules:
  * 1. `bridge.uniclass_asset_data` — ISO 19650 Asset Data Dictionary (Uniclass 2015 + Asset ID)
  * 2. `bridge.pile_rock_socket` — pile founding toe depth into rockhead & horizontal eccentricity limit
  * 3. `bridge.tendon_min_radius` — post-tensioning duct/tendon minimum bend radius check
  * 4. `bridge.bearing_seating_level` — bearing temperature preset vs. movement range check
  * 5. `bridge.deck_clearance` — deck soffit vertical clearance headroom check
+ * 6. `bridge.precamber_soffit` — soffit tolerance check
+ * 7. `bridge.tendon_curvature` — estimated curvature of an unfilleted tendon
  */
 
 const ft = (mm: number): number => to(qty("length", mm, "mm"), "ft");
@@ -143,11 +146,15 @@ const pileRockSocketRule: RuleDef = {
   },
 };
 
+function minimumTendonRadiusMm(t: BridgeTendonSpec): number {
+  return t.minBendRadiusMm ?? Math.max(1500, (t.ductDiameterMm ?? t.nominalDiameterMm * 3) * 40);
+}
+
 const tendonMinRadiusRule: RuleDef = {
   id: BRIDGE_LINT.tendonMinRadius,
   version: 1,
   pack: BRIDGE_PACK_ID,
-  severity: "warning",
+  severity: "error",
   title: "Prestressing tendon minimum bend radius",
   scope: "element",
   kinds: [BRIDGE_KIND.tendon],
@@ -155,11 +162,15 @@ const tendonMinRadiusRule: RuleDef = {
     const rec = decodeBridgeTendon(el);
     if (!rec) return;
     const t = rec.bridgeTendon;
-    const minReq = t.minBendRadiusMm ?? Math.max(1500, (t.ductDiameterMm ?? t.nominalDiameterMm * 3) * 40);
+    const minReq = minimumTendonRadiusMm(t);
     for (const path of t.paths) {
-      const pts = path.pointsMm;
-      if (path.filletRadiusMm !== undefined && path.filletRadiusMm < minReq - 1e-6) {
-        const p = pts[1] ?? pts[0]!;
+      if (path.filletRadiusMm === undefined) continue;
+      // A short leg can limit the actual bend even when the requested radius is large.
+      const { verts, filletAt } = sweptDiskBends(path);
+      for (let i = 0; i < verts.length; i++) {
+        const bend = filletAt(i);
+        if (!bend || bend.effRadius >= minReq - 1e-6) continue;
+        const p = verts[i]!;
         emitPoint(
           ctx,
           el,
@@ -168,9 +179,32 @@ const tendonMinRadiusRule: RuleDef = {
           p.x,
           p.y,
           p.z,
-          `Tendon ${t.mark} fillet radius ${Math.round(path.filletRadiusMm)} mm is below minimum bend radius ${Math.round(minReq)} mm.`,
+          `Tendon ${t.mark} fillet radius ${Math.round(bend.effRadius)} mm is below minimum bend radius ${Math.round(minReq)} mm.`,
         );
+        break;
       }
+    }
+  },
+};
+
+// Accepting a curvature estimate must never hide an error on an actual fillet.
+const tendonCurvatureRule: RuleDef = {
+  id: BRIDGE_LINT.tendonCurvature,
+  version: 1,
+  pack: BRIDGE_PACK_ID,
+  severity: "warning",
+  title: "Estimated prestressing tendon curvature",
+  scope: "element",
+  kinds: [BRIDGE_KIND.tendon],
+  run(ctx, el) {
+    const rec = decodeBridgeTendon(el);
+    if (!rec) return;
+    const t = rec.bridgeTendon;
+    const minReq = minimumTendonRadiusMm(t);
+    for (const path of t.paths) {
+      if (path.filletRadiusMm !== undefined) continue;
+      const pts = path.pointsMm;
+      // Only estimate curvature from three stations for paths without explicit fillets.
       for (let i = 1; i < pts.length - 1; i++) {
         const a = pts[i - 1]!;
         const b = pts[i]!;
@@ -191,7 +225,7 @@ const tendonMinRadiusRule: RuleDef = {
             emitPoint(
               ctx,
               el,
-              BRIDGE_LINT.tendonMinRadius,
+              BRIDGE_LINT.tendonCurvature,
               "warning",
               b.x,
               b.y,
@@ -310,6 +344,7 @@ export const BRIDGE_LINT_RULES: readonly RuleDef[] = [
   uniclassAssetDataRule,
   pileRockSocketRule,
   tendonMinRadiusRule,
+  tendonCurvatureRule,
   bearingSeatingRule,
   deckClearanceRule,
   precamberSoffitRule,
