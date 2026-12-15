@@ -5,6 +5,7 @@ import type { Citation } from "@permitzip/bim-calc";
 import { computeConcreteVolumeSummary } from "./concrete";
 import { constructionJointsForHost, decodeConcreteStructure, penetrationsForHost, rebarSetsInModel } from "./elements";
 import { RC_CALC, RC_READ } from "./ids";
+import { DEFAULT_LAP_MULTIPLIER, displayLapMm, meetsLapLength, requiredLapMm } from "./lap";
 import { computeBarMassKg, expandRebarSetBars, roundBs8666CutLengthMm, type RebarShapeCode } from "./shapes";
 
 /**
@@ -222,7 +223,7 @@ export const RC_STEEL_CONCRETE_RATIO_CALC = defineCalc({
 const lapInputSchema = z
   .object({
     diameterMm: z.number().finite().min(6).max(50),
-    multiplierD: z.number().finite().min(20).max(80).default(40),
+    multiplierD: z.number().finite().min(20).max(80).default(DEFAULT_LAP_MULTIPLIER),
     providedLapMm: z.number().finite().min(0),
   })
   .strict();
@@ -238,9 +239,9 @@ export const RC_LAP_LENGTH_CALC = defineCalc({
   input: lapInputSchema,
   example: { diameterMm: 16, multiplierD: 40, providedLapMm: 700 },
   run(input) {
-    const requiredMm = Math.max(input.diameterMm * input.multiplierD, 300);
+    const requiredMm = requiredLapMm(input.diameterMm, input.multiplierD);
     const marginMm = input.providedLapMm - requiredMm;
-    const pass = marginMm >= -1e-6;
+    const pass = meetsLapLength(input.providedLapMm, requiredMm);
     return {
       values: [
         { key: "required_lap", label: "Required lap length", value: requiredMm, unit: "mm", cite: [EN1992_LAP_CITATION] },
@@ -250,7 +251,7 @@ export const RC_LAP_LENGTH_CALC = defineCalc({
       steps: [
         {
           label: "Minimum tension lap length (EN 1992-1-1 §8.7.3)",
-          detail: `l0 = max(${input.multiplierD} × ${input.diameterMm} mm, 300 mm) = ${requiredMm} mm; provided ${input.providedLapMm} mm (${pass ? `PASS +${marginMm.toFixed(0)} mm` : `FAIL ${marginMm.toFixed(0)} mm`})`,
+          detail: `l0 = max(${input.multiplierD} × ${input.diameterMm} mm, 300 mm) = ${requiredMm} mm; provided ${input.providedLapMm} mm (${pass ? `PASS ${marginMm >= 0 ? "+" : ""}${displayLapMm(marginMm)} mm` : `FAIL ${displayLapMm(marginMm)} mm`})`,
           cite: [EN1992_LAP_CITATION],
         },
       ],
@@ -260,7 +261,7 @@ export const RC_LAP_LENGTH_CALC = defineCalc({
           : [
               {
                 severity: "error" as const,
-                message: `Provided lap ${input.providedLapMm} mm is ${Math.abs(marginMm).toFixed(0)} mm shorter than required ${requiredMm} mm.`,
+                message: `Provided lap ${input.providedLapMm} mm is ${displayLapMm(Math.abs(marginMm))} mm shorter than required ${requiredMm} mm.`,
                 cite: [EN1992_LAP_CITATION],
               },
             ]),

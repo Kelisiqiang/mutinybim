@@ -332,9 +332,9 @@ it("keeps the apex of a shallow sampled curve in the STEP directrix", () => {
   });
 });
 
-it.each([true, false])("reads circular trims through zero in project angle units (degrees %s)", (degrees) => {
-  const units = degrees ? "#15" : "#1";
-  const angle = degrees ? 5 : (5 * Math.PI) / 180;
+function projectDisk(start: number, end: number, radiansPerUnit: number | null, forward = true, radius = 1000) {
+  const units = radiansPerUnit === null ? "#1" : "#15";
+  const real = (v: number) => Number.isInteger(v) ? `${v}.` : String(v);
   const text = `ISO-10303-21;
 HEADER;
 FILE_DESCRIPTION((''),'2;1');
@@ -352,10 +352,10 @@ DATA;
 #8=IFCLOCALPLACEMENT($,#5);
 #9=IFCBUILDINGSTOREY('0000000000000000000004',$,'Level',$,$,#8,$,$,.ELEMENT.,0.);
 #13=IFCDIMENSIONALEXPONENTS(0,0,0,0,0,0,0);
-#14=IFCMEASUREWITHUNIT(IFCPLANEANGLEMEASURE(0.017453292519943295),#1);
+#14=IFCMEASUREWITHUNIT(IFCPLANEANGLEMEASURE(${radiansPerUnit ?? Math.PI / 180}),#1);
 #15=IFCCONVERSIONBASEDUNIT(#13,.PLANEANGLEUNIT.,'DEGREE',#14);
-#20=IFCCIRCLE(#5,1000.);
-#21=IFCTRIMMEDCURVE(#20,(IFCPARAMETERVALUE(${degrees ? "355." : 355 * Math.PI / 180})),(IFCPARAMETERVALUE(${degrees ? "5." : angle})),.T.,.PARAMETER.);
+#20=IFCCIRCLE(#5,${real(radius)});
+#21=IFCTRIMMEDCURVE(#20,(IFCPARAMETERVALUE(${real(start)})),(IFCPARAMETERVALUE(${real(end)})),.${forward ? "T" : "F"}.,.PARAMETER.);
 #22=IFCSWEPTDISKSOLID(#21,8.,$,$,$);
 #23=IFCSHAPEREPRESENTATION(#6,'Body','AdvancedSweptSolid',(#22));
 #24=IFCPRODUCTDEFINITIONSHAPE($,$,(#23));
@@ -364,10 +364,40 @@ DATA;
 ENDSEC;
 END-ISO-10303-21;`;
   const source = readIfcSource(text, { sourceId: "angle", label: "Angle", disciplines: ["structure"] });
-  const points = source.products.find((p) => p.entity === "IfcReinforcingBar")!.geometry.sweptDisks![0]!.pointsMm;
+  return source.products.find((p) => p.entity === "IfcReinforcingBar")!.geometry.sweptDisks![0]!;
+}
+
+it.each([true, false])("reads circular trims through zero in project angle units (degrees %s)", (degrees) => {
+  const unit = degrees ? 1 : Math.PI / 180;
+  const points = projectDisk(355 * unit, 5 * unit, degrees ? Math.PI / 180 : null).pointsMm;
   expect(points[0]!.y).toBeCloseTo(-87.15574, 3);
   expect(points[points.length - 1]!.y).toBeCloseTo(87.15574, 3);
   expect(points.every((p) => p.x > 996)).toBe(true);
+});
+
+it.each([0.01745329252, 0.01745329])("closes a full turn with a rounded degree conversion of %s", (factor) => {
+  for (const forward of [true, false]) {
+    const ring = projectDisk(0, 360, factor, forward);
+    expect(ring.closed).toBe(true);
+    expect(ring.pointsMm).toHaveLength(24);
+    expect(ring.pointsMm[6]!.y).toBeCloseTo(forward ? 1000 : -1000, 6);
+    expect(ring.pointsMm[12]!.x).toBeCloseTo(-1000, 6);
+  }
+});
+
+it("keeps short trims and significant endpoint gaps open", () => {
+  const short = projectDisk(0, 0.0005, Math.PI / 180);
+  expect(short.closed).toBeFalsy();
+  expect(short.pointsMm.at(-1)!.y).toBeCloseTo(0.008727, 6);
+  // The same short arc across zero has a raw angle difference near minus one turn.
+  const crossing = projectDisk(359.9995, 0, Math.PI / 180);
+  expect(crossing.closed).toBeFalsy();
+  expect(crossing.pointsMm).toHaveLength(4);
+  expect(crossing.pointsMm[0]!.y).toBeCloseTo(-0.008727, 6);
+  // Within the angular tolerance but a gap of 0.087 mm on a 10 m radius.
+  const long = projectDisk(0, 359.9995, Math.PI / 180, true, 10000);
+  expect(long.closed).toBeFalsy();
+  expect(long.pointsMm.at(-1)!.y).toBeCloseTo(-0.087266, 6);
 });
 
 function circularDisk(endDegrees: number, composite: boolean, angleScale: number | null = Math.PI / 180) {
