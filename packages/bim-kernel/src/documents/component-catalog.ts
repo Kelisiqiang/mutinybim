@@ -58,9 +58,15 @@ const hash = (value: object) => payloadDigest(canonicalBytes(value));
 
 function inUnit(value: number, unit: UnitCode, kind: Kind, target: UnitCode): number {
   if (!unitAllowed(kind, unit)) throw new Error(`The unit ${unit} does not match the catalog quantity ${kind}.`);
-  const converted = Math.round(convert(value, unit, target) * 1e9) / 1e9;
+  const converted = convert(value, unit, target);
   if (!Number.isFinite(converted) || Math.abs(converted) > 1e12) throw new Error("A catalog quantity is outside the supported numeric range.");
-  return converted;
+  // Nine decimal places can exceed double precision after a unit conversion.
+  // Remove a rounding artifact only if the shorter form converts back exactly.
+  if (unit !== target && Math.abs(converted) >= 1e6) {
+    const shorter = Number(converted.toPrecision(15));
+    if (convert(shorter, target, unit) === value) return shorter;
+  }
+  return Math.round(converted * 1e9) / 1e9;
 }
 
 function normalizedConditions(input: z.infer<typeof conditions>) {
