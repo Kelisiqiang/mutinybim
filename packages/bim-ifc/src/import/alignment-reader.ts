@@ -11,7 +11,7 @@ import {
   type VerticalCurveKind,
 } from "@permitzip/bim-kernel";
 import type { ReadEntity, StepFile, StepToken } from "../read";
-import { apply, compose, IDENTITY, rotate, type Frame } from "./geometry";
+import { apply, compose, IDENTITY, rotate, type Frame } from "./frame";
 
 /**
  * IFC 4.3 alignment curve & `IfcLinearPlacement` / `IfcAxis2PlacementLinear`

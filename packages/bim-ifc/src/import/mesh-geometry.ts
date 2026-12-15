@@ -1,6 +1,6 @@
 import type { ImportMesh, ImportPoint } from "@permitzip/bim-kernel";
 import type { ReadEntity, StepFile, StepToken } from "../read";
-import type { Frame } from "./geometry";
+import type { Frame } from "./frame";
 
 /**
  * Exact triangle-mesh import for IFC 4 / IFC 4.3 tessellated and faceted BRep

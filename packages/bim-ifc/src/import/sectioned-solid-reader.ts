@@ -1,7 +1,7 @@
 import { tessellateSectionedSolid, type ImportMesh, type ImportPoint, type SectionedStation, type Vec2 } from "@permitzip/bim-kernel";
 import type { ReadEntity, StepFile, StepToken } from "../read";
 import { evaluateCurveAtDistance, getEvaluatedCurve, resolveAxis2PlacementLinear, type AlignmentCurveCache } from "./alignment-reader";
-import { apply, compose, rotate, type Frame } from "./geometry";
+import { apply, compose, rotate, type Frame } from "./frame";
 
 /**
  * IFC 4.3 alignment-swept & sectioned solid importer:
