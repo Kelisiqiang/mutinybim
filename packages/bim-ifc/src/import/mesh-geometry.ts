@@ -53,7 +53,32 @@ function buildCachedLocalMesh(
 ): CachedLocalMesh | null {
   if (positionsMm.length < 9 || indices.length < 3) return null;
   if (!positionsMm.every(Number.isFinite)) return null;
-  return { positionsMm, indices, ...(closed !== undefined ? { closed } : {}) };
+
+  // A point list can serve several face sets. Keep only this mesh's vertices
+  // after resolving PnIndex, so bounds and viewer origins agree with its faces.
+  // Remap once per cached template, preserving vertex order and triangle winding.
+  const remap = new Uint32Array(positionsMm.length / 3);
+  let used = 0;
+  for (const index of indices) {
+    if (index >= remap.length) return null;
+    if (!remap[index]) {
+      remap[index] = 1;
+      used++;
+    }
+  }
+  if (used < 3) return null;
+  const vertices = used === remap.length ? positionsMm : new Float64Array(used * 3);
+  if (vertices !== positionsMm) {
+    let next = 0;
+    for (let i = 0; i < remap.length; i++) {
+      if (!remap[i]) continue;
+      remap[i] = next;
+      for (let axis = 0; axis < 3; axis++) vertices[3 * next + axis] = positionsMm[3 * i + axis]!;
+      next++;
+    }
+    for (let i = 0; i < indices.length; i++) indices[i] = remap[indices[i]!]!;
+  }
+  return { positionsMm: vertices, indices, ...(closed !== undefined ? { closed } : {}) };
 }
 
 function instantiateCachedMesh(
