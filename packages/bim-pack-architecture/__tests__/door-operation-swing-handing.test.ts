@@ -49,7 +49,7 @@ function run(commands: readonly Command[]): ModelState {
   return cur;
 }
 
-function makeDoorModel(values: Record<string, string | number | boolean> = {}, side: 1 | -1 = 1, widthMm = 1800): ModelState {
+function makeDoorModel(values: Record<string, string | number | boolean> = {}, side: 1 | -1 = 1, widthMm = 1800, heightMm = 2100): ModelState {
   return withPackSet(PackSet.create([ARCHITECTURE_PACK]), () =>
     withUpgradePolicy(
       () => true,
@@ -57,7 +57,7 @@ function makeDoorModel(values: Record<string, string | number | boolean> = {}, s
         run([
           { type: "create_level", levelId: "L1", name: "Level 1", elevationMm: 0 },
           { type: "create_element", elementId: "w", kind: "wall", levelId: "L1", size: { thicknessMm: 200, heightMm: 3000 }, placement: { kind: "line", start: { x: 0, y: 0 }, end: { x: 6000, y: 0 } } },
-          { type: "create_hosted", elementId: "d", kind: "opening", openingType: "door", mark: "D1", hostId: "w", s: 3000, side, size: { widthMm, heightMm: 2100 }, values },
+          { type: "create_hosted", elementId: "d", kind: "opening", openingType: "door", mark: "D1", hostId: "w", s: 3000, side, size: { widthMm, heightMm }, values },
         ]),
     ),
   );
@@ -113,6 +113,23 @@ describe("arch.door operation, swing, and handing", () => {
     expect(boxes).toContainEqual([2790, 2820, 120, 1990, 45, undefined]);
     expect(boxes).toContainEqual([3180, 3210, 120, 1990, 45, undefined]);
     expect(parts).toHaveLength(bodyOf(control).length - 1 + 6 + 5);
+  });
+
+  it("allows exactly 20 mm of clear glass on the undivided axis", () => {
+    // The frame and leaf consume 220 mm across and 230 mm vertically.
+    for (const [layout, width, height, dx, dy] of [
+      [{ horizontal: [0.5] }, 240, 2100, 1, 0],
+      [{ vertical: [0.5] }, 1000, 250, 0, 1],
+    ] as const) {
+      expect(() => encodeGlazingDividers(layout, width - dx, height - dy)).toThrow(/Enlarge/);
+      for (const delta of [0, 1]) {
+        const w = width + delta * dx, h = height + delta * dy;
+        const stored = encodeGlazingDividers(layout, w, h);
+        expect(readGlazingDividers(stored, w, h)).toEqual(layout);
+        const door = makeDoorModel({ "architecture.glazed_leaf": true, [GLAZING_DIVIDERS_KEY]: stored }, 1, w, h);
+        expect(bodyOf(door).filter(p => p.look === "glazing")).toHaveLength(2);
+      }
+    }
   });
 
   it("rejects invalid centres and uses one pane if stored dividers no longer fit", () => {

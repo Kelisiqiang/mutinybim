@@ -42,7 +42,7 @@ function checked(layout: GlazingDividers, widthMm: number, heightMm: number): Gl
   const horizontal = positions("horizontal", layout.horizontal, height);
   const vertical = positions("vertical", layout.vertical, width);
   if ((horizontal.length || vertical.length)
-    && (!Number.isFinite(width) || !Number.isFinite(height) || Math.min(width, height) <= MIN_PANE_MM)) {
+    && (!Number.isFinite(width) || !Number.isFinite(height) || Math.min(width, height) < MIN_PANE_MM)) {
     throw new Error("Enlarge the door to fit a divided glass pane inside its frame.");
   }
   return { ...(horizontal.length ? { horizontal } : {}), ...(vertical.length ? { vertical } : {}) };
