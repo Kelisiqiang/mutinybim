@@ -11,6 +11,7 @@ import {
   rebarSetsInModel,
 } from "./elements";
 import { RC_KIND, RC_LINT, RC_PACK_ID } from "./ids";
+import { displayLapMm, meetsLapLength, requiredLapMm } from "./lap";
 import { expandRebarSetBars, minMandrelRadiusMm } from "./shapes";
 
 /**
@@ -455,7 +456,7 @@ export const RC_LAP_LENGTH_RULE: RuleDef = {
     if (!dec) return;
     const paths = rebarPathsOf(dec);
     if (paths.length === 0) return;
-    const reqLapMm = Math.max(40 * dec.spec.diameterMm, 300);
+    const reqLapMm = requiredLapMm(dec.spec.diameterMm);
 
     // 1. Check starter-bar lap projection above any hosted construction joint (C.J.) the bar crosses.
     if (dec.spec.hostId) {
@@ -481,7 +482,7 @@ export const RC_LAP_LENGTH_RULE: RuleDef = {
             }
           }
         }
-        if (crossesJoint && minProjectionAboveJoint < reqLapMm - 1.0) {
+        if (crossesJoint && !meetsLapLength(minProjectionAboveJoint, reqLapMm)) {
           emitAt(
             ctx,
             el,
@@ -489,7 +490,7 @@ export const RC_LAP_LENGTH_RULE: RuleDef = {
             "error",
             [el.id, j.id],
             worstAt,
-            `Starter bar ${dec.spec.barMark} projects only ${Math.round(minProjectionAboveJoint)} mm above ${j.label} (${j.elevationMm} mm), below the required ${Math.round(reqLapMm)} mm (40d) lap length.`,
+            `Starter bar ${dec.spec.barMark} projects only ${displayLapMm(minProjectionAboveJoint)} mm above ${j.label} (${j.elevationMm} mm), below the required ${displayLapMm(reqLapMm)} mm (40d) lap length.`,
           );
         }
       }
@@ -534,7 +535,7 @@ export const RC_LAP_LENGTH_RULE: RuleDef = {
         ? expandRebarSetBars(dec.spec).filter((b) => b.slotId.startsWith("extra:") && extraIds.has(b.slotId.slice(6))).map((b) => b.path)
         : paths;
       const bestOverlapMm = participants.reduce((least, path) => Math.min(least, bestFor(path)), Infinity);
-      if (bestOverlapMm < reqLapMm - 1.0) {
+      if (!meetsLapLength(bestOverlapMm, reqLapMm)) {
         emitAt(
           ctx,
           el,
@@ -542,7 +543,7 @@ export const RC_LAP_LENGTH_RULE: RuleDef = {
           "error",
           [el.id, targetSets[0]!.id],
           dec.spec.frame.originMm,
-          `Bar mark ${dec.spec.barMark} laps with ${dec.spec.lapWithMark} by only ${Math.round(bestOverlapMm)} mm, below required ${Math.round(reqLapMm)} mm (40d).`,
+          `Bar mark ${dec.spec.barMark} laps with ${dec.spec.lapWithMark} by only ${displayLapMm(bestOverlapMm)} mm, below required ${displayLapMm(reqLapMm)} mm (40d).`,
         );
       }
     }
