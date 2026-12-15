@@ -2434,9 +2434,6 @@ export class ModelViewer3D {
     if (s.visualAsset && s.visualAnchor) {
       const asset = s.visualAsset;
       const anchor = s.visualAnchor;
-      const fallbacks = this.visualFallbackMeshes.get(s.elementId) ?? [];
-      fallbacks.push(mesh);
-      this.visualFallbackMeshes.set(s.elementId, fallbacks);
       void this.loadVisualAssetModule().then((mod) => {
         if (this.disposed || mesh.parent !== this.nativeRoot) return;
         if (!this.visualAssetManager) {
@@ -2453,18 +2450,16 @@ export class ModelViewer3D {
           { position: anchor.position, yawRad: anchor.yaw },
           () => {
             if (this.disposed || mesh.parent !== this.nativeRoot) return;
+            // Only a mounted asset can replace the native solids. Remember every sibling
+            // even in wireframe so switching back to shaded hides the whole fallback.
+            const fallbacks = this.nativeEntriesByElement.get(s.elementId)?.map(({ object }) => object) ?? [mesh];
+            this.visualFallbackMeshes.set(s.elementId, fallbacks);
             const showAsset = this.visualStyle !== "wireframe" && this.visualStyle !== "hidden_line";
             this.visualAssetRoot.visible = showAsset;
             if (showAsset) {
-              const allEntries = this.nativeEntriesByElement.get(s.elementId);
-              if (allEntries) {
-                const tracked = this.visualFallbackMeshes.get(s.elementId) ?? [];
-                for (const ne of allEntries) {
-                  if (this.cropCaps && ne.object.visible) this.assetCapsDirty = true;
-                  this.setWalkColliderVisible(ne.object, false);
-                  if (!tracked.includes(ne.object)) tracked.push(ne.object);
-                }
-                this.visualFallbackMeshes.set(s.elementId, tracked);
+              for (const object of fallbacks) {
+                if (this.cropCaps && object.visible) this.assetCapsDirty = true;
+                this.setWalkColliderVisible(object, false);
               }
               this.patchSceneMaterialsForCsm();
             }

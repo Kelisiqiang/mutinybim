@@ -217,6 +217,78 @@ describe("walk mode teleportCamera (#903)", () => {
     }
   });
 
+  it("keeps pending and failed fallbacks walkable and ignores a late mount after replacement", async () => {
+    const { viewer, perspective, gameWalk } = viewerRig(makeFloorMesh(20, 20, 0, 0, 0));
+    const site = new SiteContextRenderer();
+    const deliveries: Array<() => void> = [];
+    const mount = (_root: unknown, _id: string, _asset: unknown, _pose: unknown, loaded: () => void) => {
+      deliveries.push(loaded);
+    };
+    Object.assign(viewer, {
+      siteContextRenderer: site,
+      nativeEntries: [], nativeEntriesByElement: new Map(),
+      visualFallbackMeshes: new Map(), visualAssetRoot: new THREE.Group(),
+      visualAssetModulePromise: Promise.resolve({}), visualAssetManager: { mount },
+      visualStyle: "shaded", materials: new Map(), toneMaterials: new Map(),
+      palette: { edge: new THREE.LineBasicMaterial() },
+    });
+    const id = asElementId("platform");
+    const material = new THREE.MeshBasicMaterial();
+    const draw = (uri: string) => {
+      viewer["drawSolid"]({
+        elementId: id, version: 1, shape: "box", group: "structure",
+        center: [3, 0.2, -2], size: [4, 0.2, 4], yaw: 0,
+        visualAsset: { format: "glb", uri }, visualAnchor: { position: [3, 0.2, -2], yaw: 0 },
+      }, material, false);
+      // Only the first solid carries the asset. Its sibling must follow the same visibility.
+      viewer["drawSolid"]({
+        elementId: id, version: 1, shape: "box", group: "structure",
+        center: [7, 0.2, -2], size: [3, 0.2, 4], yaw: 0,
+      }, material, false);
+    };
+    const land = (eyeY: number) => {
+      for (const x of [3000, 7000]) {
+        viewer.teleportCamera(x, 2000, 1650);
+        expect(perspective.position.y).toBeCloseTo(eyeY, 3);
+      }
+    };
+    draw("/old.glb");
+    const rebuild = jest.spyOn(gameWalk["spatialIndex"], "rebuild");
+    viewer.setGameWalk(true);
+    try {
+      await Promise.resolve();
+      land(1.95);
+      // Replace the authored solids under the same ID while the old mount is pending.
+      for (const { object } of viewer["nativeEntries"]) viewer["nativeRoot"].remove(object);
+      viewer["nativeEntries"] = [];
+      viewer["nativeEntriesByElement"].clear();
+      viewer["visualFallbackMeshes"].clear();
+      gameWalk.invalidateColliders();
+      draw("/new.glb");
+      await Promise.resolve();
+      expect(deliveries).toHaveLength(2);
+      deliveries[0]!();
+      land(1.95);
+      // A failed mount never calls loaded. Style changes alone cannot retire a fallback.
+      viewer.setVisualStyle("wireframe");
+      viewer.setVisualStyle("shaded");
+      land(1.95);
+      expect(rebuild).toHaveBeenCalledTimes(2);
+      viewer.setVisualStyle("wireframe");
+      deliveries[1]!();
+      land(1.95);
+      viewer.setVisualStyle("shaded");
+      land(1.65);
+      expect(rebuild).toHaveBeenCalledTimes(3);
+      viewer.setVisualStyle("hidden_line");
+      land(1.95);
+    } finally {
+      viewer.setGameWalk(false);
+      site.dispose();
+      material.dispose();
+    }
+  });
+
   it("keeps pointer lock and reuses clean colliders across teleports until a real exit", () => {
     const { viewer, gameWalk } = viewerRig(makeFloorMesh(20, 20, 0, 0, 0));
     const rebuild = jest.spyOn(gameWalk["spatialIndex"], "rebuild");
