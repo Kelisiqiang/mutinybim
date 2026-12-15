@@ -130,7 +130,7 @@ function normalizeLinkedKind(raw: string): LinkedKind {
 }
 
 function normalizeLinkedDiscipline(raw: LinkedSurfaceSource["discipline"]): LinkedModelIndex["discipline"] {
-  return raw && LINKED_DISCIPLINE_SET.has(raw) ? raw : "other";
+  return raw && LINKED_DISCIPLINE_SET.has(raw) ? (raw as LinkedModelIndex["discipline"]) : "other";
 }
 
 /**

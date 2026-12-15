@@ -58,7 +58,7 @@ export interface LinkedSurfaceSource {
    */
   readonly revision?: string;
   /** Optional linked-model discipline carried from the host's linked index. */
-  readonly discipline?: "architecture" | "structure" | "mep" | "other";
+  readonly discipline?: string;
   /** Optional storey elevations carried from the host's linked index. */
   readonly storeys?: readonly { readonly name: string; readonly elevationMm: number }[];
 }
