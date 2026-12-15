@@ -1131,7 +1131,7 @@ export default defineScript({
     summary: "Review selected saved native levels, slabs and spaces. Unions same-level rectangular floor pieces after their own openings, reports room cover and overlaps, and distinguishes stacked area from shared plan projection. Requires readable native level datums.",
     signature: "levelAreaCoverage(ctx: ScriptContext, input: SavedLevelCoverageSpec): SavedLevelCoverage",
     example: KIT_EXAMPLE_SOURCES["level-area-coverage"] ?? "",
-    topics: ["level area", "setback", "mezzanine", "basement", "slab openings"],
+    topics: ["level area", "setback", "mezzanine", "basement", "slab openings", "plan projection", "overlapping slabs"],
   },
   {
     name: "building.floorRoomCoverage",

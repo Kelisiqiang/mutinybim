@@ -159,7 +159,7 @@ Review selected saved native levels, slabs and spaces. Unions same-level rectang
 levelAreaCoverage(ctx: ScriptContext, input: SavedLevelCoverageSpec): SavedLevelCoverage
 ```
 
-Topics: level area, setback, mezzanine, basement, slab openings
+Topics: level area, setback, mezzanine, basement, slab openings, plan projection, overlapping slabs
 
 <details><summary>Example script</summary>
 

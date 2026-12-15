@@ -1,7 +1,7 @@
 /** @jest-environment node */
 import { resolve } from "node:path";
 import { asRevision, DEFAULT_SETTINGS, executeCommand, withUpgradePolicy, type Command, type ModelState } from "@permitzip/bim-kernel";
-import { KIT_EXAMPLE_SOURCES } from "@permitzip/bim-script";
+import { KIT_EXAMPLE_SOURCES, searchReference } from "@permitzip/bim-script";
 import { runScriptThroughCoreTools } from "../src/examples";
 
 const repoRoot = resolve(__dirname, "../../..");
@@ -68,3 +68,7 @@ test("unread, ambiguous or stale native level evidence does not produce a zero o
   const unsupported = { ...saved, elements: { ...saved.elements, [slab.id]: { ...slab, placement: { ...slab.placement, offsetMm: 10 } } } };
   expect((await run(unsupported)).preview?.report).toMatchObject([{ value: { state: "not_checked", ids: [slab.id] } }]);
 }, 120_000);
+
+test.each(["plan projection", "overlapping slabs"])("finds the saved level read for %s", (query) => {
+  expect(searchReference(query, 3).map((hit) => hit.name)).toContain("building.levelAreaCoverage");
+});
