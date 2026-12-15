@@ -5,6 +5,7 @@ import type { Primitive } from "../drawing/sheet";
 import type { Vec2 } from "../types";
 import type { ScheduleColumnDef, ScheduleDefinitionV2 } from "./definition";
 import { openScheduleWithFallback, ScheduleDefinitionError, scheduleProfile, type ScheduleEngineContext, type ScheduleModel } from "./engine/session";
+import { openStaticSchedule } from "./engine/static-rows";
 import { SCHEDULE_VARIES_TEXT, type CellValue, type ColumnValues, type RowGroup, type RowSet, type RowSetColumn } from "./engine/types";
 import { drawFormTable, formTable, type FormTable } from "./forms/layout";
 import { builtinFormTemplate, formScheduleRow } from "./forms/evaluate";
@@ -159,11 +160,16 @@ function textOf(column: RowSetColumn, def: ScheduleColumnDef | undefined, profil
 }
 
 function paperColumns(rows: RowSet, def: ScheduleDefinitionV2, profile: DisplayProfile): PaperColumn[] {
+  const staticWidths =
+    def.source.kind === "static"
+      ? new Map(def.source.columns.map((sc) => [sc.key, sc.widthMm] as const))
+      : null;
   const out: PaperColumn[] = [];
   for (const column of rows.columns) {
     const d = def.columns.find((c) => c.id === column.id);
     const columnKey = d && "path" in d && d.path ? d.path : column.id;
-    const base = { columnId: column.id, columnKey, hideWhenEmpty: d?.hideWhenEmpty === true, ...(d?.widthMm === undefined ? {} : { widthMm: d.widthMm }) };
+    const widthMm = d?.widthMm ?? staticWidths?.get(columnKey);
+    const base = { columnId: column.id, columnKey, hideWhenEmpty: d?.hideWhenEmpty === true, ...(widthMm === undefined ? {} : { widthMm }) };
     if (column.kind === "expand") {
       const paper = d?.kind === "expand" ? d.paper : "nested";
       if (paper === "hidden") continue;
@@ -311,6 +317,7 @@ function problemTable(def: ScheduleDefinitionV2, messages: readonly string[]): S
  * schedule: its bare column names keep their v1 reading.
  */
 function buildPaperRows(model: ScheduleModel, def: ScheduleDefinitionV2, ctx: ScheduleEngineContext): RowSet {
+  if (def.source.kind === "static") return openStaticSchedule(def, ctx).rows();
   return openScheduleWithFallback(model, def, ctx).rows();
 }
 
@@ -379,4 +386,68 @@ export function scheduleV2Size(paper: ScheduleV2Paper): Vec2 {
 export function drawScheduleV2(prims: Primitive[], paper: ScheduleV2Paper, topLeft: Vec2): void {
   if (paper.kind === "form") drawFormTable(prims, paper.table, topLeft);
   else drawScheduleTable(prims, paper.table, topLeft);
+}
+
+/** Paper-space hit/overlay box for one data cell in a laid-out list schedule (paper mm). */
+export interface SchedulePaperCellBox {
+  readonly rowIndex: number;
+  readonly colIndex: number;
+  readonly columnId: string;
+  readonly xMm: number;
+  readonly yMm: number;
+  readonly widthMm: number;
+  readonly heightMm: number;
+}
+
+/**
+ * Paper-space bounding boxes (mm) for every data cell in a laid-out list
+ * schedule, sharing the exact same row/column geometry as `drawScheduleTable`
+ * so sheet-level inline editors align 1:1 with SVG and PDF rendering.
+ */
+export function schedulePaperCellBoxes(
+  layout: ScheduleV2Paper | ScheduleTable,
+  topLeft: Vec2 = { x: 0, y: 0 },
+): readonly SchedulePaperCellBox[] {
+  let table: ScheduleTable;
+  let columnIds: readonly (string | null)[] | undefined;
+  if ("kind" in layout) {
+    if (layout.kind !== "list") return [];
+    table = layout.table;
+    columnIds = layout.columnIds;
+  } else {
+    table = layout;
+    columnIds = layout.evaluated.columnKeys;
+  }
+  const x0 = topLeft.x;
+  const y0 = topLeft.y;
+  const bodyTop = y0 + table.titleHeight + table.headingHeight;
+  const styles = table.evaluated.rowStyles;
+  const boxes: SchedulePaperCellBox[] = [];
+  let ry = bodyTop;
+  let itemRowIndex = 0;
+
+  for (let r = 0; r < table.evaluated.rows.length; r++) {
+    const y = ry;
+    const rh = table.rowHeights[r] ?? table.rowHeight;
+    ry += rh;
+    const style = styles?.[r];
+    if (style !== undefined && style !== "item") continue;
+    let x = x0;
+    for (let j = 0; j < table.columnWidths.length; j++) {
+      const w = table.columnWidths[j] ?? 12;
+      const columnId = columnIds?.[j] ?? table.evaluated.columnKeys?.[j] ?? String(j);
+      boxes.push({
+        rowIndex: itemRowIndex,
+        colIndex: j,
+        columnId,
+        xMm: x,
+        yMm: y,
+        widthMm: w,
+        heightMm: rh,
+      });
+      x += w;
+    }
+    itemRowIndex++;
+  }
+  return boxes;
 }

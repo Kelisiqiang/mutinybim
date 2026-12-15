@@ -1,6 +1,6 @@
 import { asStair, checkStairArrival, STAIR_ARRIVAL_RULE, type StairArrivalResult } from "@permitzip/bim-pack-architecture";
 import { arrivalReadIssue, previousArrivalReaders } from "./stair-reads";
-import { findingOnLevel, LintEngine, activeLintRules, readLintConfig, rulesFor, type Finding, type Ruleset, type Severity } from "@permitzip/bim-lint";
+import { findingOnLevel, LintEngine, activeLintRules, linkedIndexesFromSources, readLintConfig, rulesFor, type Finding, type LinkedRef, type Ruleset, type Severity } from "@permitzip/bim-lint";
 import {
   DEFAULT_SETTINGS,
   buildHistoryGraph,
@@ -20,6 +20,7 @@ import {
   type HistoryGraph,
   type HistoryGraphEdge,
   type HistoryGraphNode,
+  type LinkedSurfaceSource,
   type MergeResolution,
   type ModelSettings,
   type ModelState,
@@ -38,8 +39,9 @@ import { orphanRuns, type OrphanRunsOptions, type OrphanRunsReport } from "./kit
  * `checks`: the coordination check (clashes, clearances, documents) on the
  * model as the script has it so far, the same engine and rules the
  * Coordination panel and bim_lint_check run. Read only: a script decides
- * what to move and sends it with `ctx.edit`. Linked models are the host's,
- * so their clashes are not here.
+ * what to move and sends it with `ctx.edit`. When linked reference models
+ * are attached to the run, clashes and clearances against linked obstacles
+ * are checked by default (`includeLinked: false` disables them).
  */
 
 export const CLASH_TYPES = ["hard", "self", "soft", "clearance", "dedicated_space", "ceiling", "placement", "connectors", "junctions"] as const;
@@ -81,6 +83,8 @@ export interface ClashCheckSpec {
   readonly level?: string;
   /** Only findings near these elements. */
   readonly ids?: readonly string[];
+  /** Include clashes and clearances against linked IFC/reference models attached to the run (default true when linked models are present). */
+  readonly includeLinked?: boolean;
   /** Distance threshold for hard clashes and junction findings (default 1/2"). */
   readonly tolerance?: Measure;
   /** Minimum clearance between MEP services (default 1"). */
@@ -106,6 +110,7 @@ export interface RawClashReportOptions {
   readonly detail?: ClashDetailLevel;
   readonly level?: string;
   readonly ids?: readonly string[];
+  readonly includeLinked?: boolean;
   readonly toleranceIn?: number;
   readonly softClearanceIn?: number;
   readonly structureClearanceIn?: number;
@@ -117,6 +122,7 @@ export interface CompactClashFinding {
   readonly rule: string;
   readonly severity: Severity;
   readonly elements: readonly string[];
+  readonly linked?: readonly LinkedRef[];
   readonly level: string;
   readonly message: string;
   /** What the rule reviewed when that is not a model element (a library code, a saved table, a pricing baseline); part of the finding's id. */
@@ -128,6 +134,8 @@ export interface ClashReport {
   readonly detail: ClashDetailLevel;
   readonly total: number;
   readonly shown: number;
+  readonly include_linked?: boolean;
+  readonly linked_models?: number;
   readonly by_severity: { readonly error: number; readonly warning: number; readonly info: number };
   readonly by_rule: Readonly<Record<string, number>>;
   readonly findings?: readonly (CompactClashFinding | Finding)[];
@@ -162,7 +170,13 @@ export function junctionInputRules() {
 }
 
 /** Runs `@permitzip/bim-lint` on `model` with configurable clash types, severity, scope, tolerances and cap. */
-export function evaluateClashes(model: ModelState, options: RawClashReportOptions = {}, touchedIds: readonly string[] = [], input?: ModelSlice | ModelState): readonly Finding[] {
+export function evaluateClashes(
+  model: ModelState,
+  options: RawClashReportOptions = {},
+  touchedIds: readonly string[] = [],
+  input?: ModelSlice | ModelState,
+  linkedSources?: readonly LinkedSurfaceSource[],
+): readonly Finding[] {
   const scope: ClashScope = options.scope ?? "all";
   const ids =
     options.ids && options.ids.length > 0
@@ -172,16 +186,20 @@ export function evaluateClashes(model: ModelState, options: RawClashReportOption
         : undefined;
   if (scope === "touched" && (!ids || ids.length === 0)) return [];
 
+  const slice = input && "format" in input ? input : undefined;
+  const resolvedLinked = linkedSources ?? slice?.linkedSources ?? [];
+  const effectiveIncludeLinked = options.includeLinked !== false && resolvedLinked.length > 0;
+  const linkedIndexes = effectiveIncludeLinked ? linkedIndexesFromSources(resolvedLinked) : [];
+
   const config = readLintConfig({
     ruleset: options.ruleset ?? "coordination",
-    include_linked: false,
+    include_linked: effectiveIncludeLinked,
     ...(options.toleranceIn !== undefined ? { tolerance_in: options.toleranceIn } : {}),
     ...(options.softClearanceIn !== undefined ? { soft_clearance_in: options.softClearanceIn } : {}),
     ...(options.structureClearanceIn !== undefined ? { structure_clearance_in: options.structureClearanceIn } : {}),
     ...(options.skipRules ? { disabled_rules: [...options.skipRules] } : {}),
   });
   const rules = allowedRules(options.types);
-  const slice = input && "format" in input ? input : undefined;
   const idSet = ids?.length ? new Set(ids) : null;
   const touched = scope === "touched" ? idSet : null;
   const affected = new Map<string, Set<string>>();
@@ -213,7 +231,11 @@ export function evaluateClashes(model: ModelState, options: RawClashReportOption
     }
   }
   const engine = new LintEngine();
-  engine.build(model);
+  if (effectiveIncludeLinked && linkedIndexes.length > 0) {
+    engine.build(model, linkedIndexes);
+  } else {
+    engine.build(model);
+  }
   const raw = engine.check({
     config,
     ...(slice ? { readIssue: (el: BimElement) => arrivalReadIssue(slice, model, el) } : {}),
@@ -248,15 +270,33 @@ export function evaluateClashes(model: ModelState, options: RawClashReportOption
 
 /** A finding as the compact report lists it. */
 export function compactClashFinding(f: Finding): CompactClashFinding {
-  return { rule: f.rule, severity: f.severity, elements: f.elementIds, level: f.at.level, message: f.message, ...(f.subject ? { subject: f.subject } : {}) };
+  return {
+    rule: f.rule,
+    severity: f.severity,
+    elements: f.elementIds,
+    ...(f.linked && f.linked.length > 0 ? { linked: f.linked } : {}),
+    level: f.at.level,
+    message: f.message,
+    ...(f.subject ? { subject: f.subject } : {}),
+  };
 }
 
 /** Formats clash findings into a summary, compact, or full report for scripts and `bim_run_script`. */
-export function evaluateClashReport(model: ModelState, options: RawClashReportOptions = {}, touchedIds: readonly string[] = [], input?: ModelSlice | ModelState): ClashReport {
+export function evaluateClashReport(
+  model: ModelState,
+  options: RawClashReportOptions = {},
+  touchedIds: readonly string[] = [],
+  input?: ModelSlice | ModelState,
+  linkedSources?: readonly LinkedSurfaceSource[],
+): ClashReport {
   const scope: ClashScope = options.scope ?? "all";
   const detail: ClashDetailLevel = options.detail ?? "compact";
   const maxFindings = Math.max(1, Math.min(100, Math.round(options.maxFindings ?? 20)));
-  const all = evaluateClashes(model, options, touchedIds, input);
+  const slice = input && "format" in input ? input : undefined;
+  const resolvedLinked = linkedSources ?? slice?.linkedSources ?? [];
+  const effectiveIncludeLinked = options.includeLinked !== false && resolvedLinked.length > 0;
+  const linkedModels = effectiveIncludeLinked ? resolvedLinked.length : 0;
+  const all = evaluateClashes(model, options, touchedIds, input, linkedSources);
   const bySeverity = { error: 0, warning: 0, info: 0 };
   const byRule: Record<string, number> = {};
   for (const f of all) {
@@ -264,11 +304,30 @@ export function evaluateClashReport(model: ModelState, options: RawClashReportOp
     byRule[f.rule] = (byRule[f.rule] ?? 0) + 1;
   }
   if (detail === "summary") {
-    return { scope, detail, total: all.length, shown: 0, by_severity: bySeverity, by_rule: byRule };
+    return {
+      scope,
+      detail,
+      total: all.length,
+      shown: 0,
+      include_linked: effectiveIncludeLinked,
+      linked_models: linkedModels,
+      by_severity: bySeverity,
+      by_rule: byRule,
+    };
   }
   const sliced = all.slice(0, maxFindings);
   const findings = detail === "full" ? sliced : sliced.map(compactClashFinding);
-  return { scope, detail, total: all.length, shown: findings.length, by_severity: bySeverity, by_rule: byRule, findings };
+  return {
+    scope,
+    detail,
+    total: all.length,
+    shown: findings.length,
+    include_linked: effectiveIncludeLinked,
+    linked_models: linkedModels,
+    by_severity: bySeverity,
+    by_rule: byRule,
+    findings,
+  };
 }
 
 function toRawOptions(spec: ClashCheckSpec & { readonly detail?: ClashDetailLevel }): RawClashReportOptions {
@@ -280,6 +339,7 @@ function toRawOptions(spec: ClashCheckSpec & { readonly detail?: ClashDetailLeve
     ...(spec.detail ? { detail: spec.detail } : {}),
     ...(spec.level ? { level: spec.level } : {}),
     ...(spec.ids ? { ids: spec.ids } : {}),
+    ...(spec.includeLinked !== undefined ? { includeLinked: spec.includeLinked } : {}),
     ...(spec.tolerance ? { toleranceIn: inches(spec.tolerance, "Tolerance") } : {}),
     ...(spec.softClearance ? { softClearanceIn: inches(spec.softClearance, "Soft clearance") } : {}),
     ...(spec.structureClearance ? { structureClearanceIn: inches(spec.structureClearance, "Structure clearance") } : {}),
