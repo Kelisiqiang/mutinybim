@@ -2,10 +2,9 @@ import { measure, measureIn, type Measure } from "@permitzip/bim-units";
 import { payloadDigest, utf8Bytes } from "../authorship/canonical";
 import { canonicalJson } from "../canonical";
 import type { Command } from "../commands";
-import { resolveLevelRef } from "../levels";
 import { polygonAreaAndCentroid } from "../placement/geometric-math";
 import { SITE_ID } from "../site";
-import type { BimElement, Vec2 } from "../types";
+import type { BimElement, Level, Vec2 } from "../types";
 
 export interface DesignOptionBrief {
   readonly title: string;
@@ -88,12 +87,22 @@ function shape(level: string | undefined, outline: readonly Vec2[]): Shape | nul
   return Number.isFinite(areaMm2) && areaMm2 > 0 ? { level, outline: normalized, area: measure("area", areaMm2, "mm2") } : null;
 }
 
-function shapeOf(el: BimElement, id: string, envelope = false): Shape | null {
+function shapeOf(el: BimElement, id: string, levels: readonly Level[] | undefined, envelope = false): Shape | null {
   if (el.id !== id) return null;
-  if (envelope) return el.kind === "slab" ? shape(el.placement?.levelId ?? el.partition?.level, el.outline) : null;
-  if (el.kind === "room") return shape(el.placement?.levelId ?? el.partition?.level, el.outline);
+  const onLevel = (outline: readonly Vec2[], levelId: string | undefined, partitionName?: string): Shape | null => {
+    if (!levels) return shape(levelId ?? partitionName, outline);
+    // A native ID outside the selected levels cannot be resolved by a display name.
+    // Only legacy records without a placement use the partition's level name.
+    const matches = levels.filter((level) => levelId !== undefined ? level.id === levelId : level.name === partitionName);
+    const level = matches.length === 1 ? matches[0] : undefined;
+    if (!level) return null;
+    const footprint = shape(level.id, outline);
+    return footprint && { ...footprint, levelElevation: measure("length", level.elevationMm, "mm") };
+  };
+  if (envelope) return el.kind === "slab" ? onLevel(el.outline, el.placement?.levelId, el.partition?.level) : null;
+  if (el.kind === "room") return onLevel(el.outline, el.placement?.levelId, el.partition?.level);
   // Derived/bounded spaces can depend on records outside the selected evidence.
-  if (el.kind === "space" && el.bounds.kind === "outline") return shape(el.levelId, el.bounds.outline);
+  if (el.kind === "space" && el.bounds.kind === "outline") return onLevel(el.bounds.outline, el.levelId);
   return null;
 }
 
@@ -120,12 +129,8 @@ export function measureDesignOption(brief: DesignOptionBrief, elements: Snapshot
     const level = own(elements, id);
     return level?.kind === "level" && level.id === id && Number.isFinite(level.elevationMm) ? [level] : [];
   });
-  const withLevel = (value: Shape | null) => {
-    if (!value || !levelIds.length) return value;
-    if (levels.length !== levelIds.length) return null;
-    const found = resolveLevelRef(levels, value.level);
-    return found.ok ? { ...value, level: found.level.id, levelElevation: measure("length", found.level.elevationMm, "mm") } : null;
-  };
+  // Omitted pins keep the plan-only review. A partially read set proves no elevation.
+  const pinned = !levelIds.length ? undefined : levels.length === levelIds.length ? levels : [];
   const crs = site?.kind === "site" ? site.crs : undefined;
   const frame = site?.kind === "site" && site.id === SITE_ID ? canonicalJson({
     basePoint: site.basePoint, shared: site.basePointShared,
@@ -134,12 +139,12 @@ export function measureDesignOption(brief: DesignOptionBrief, elements: Snapshot
     trueNorth: site.trueNorthDeg, workingAngle: site.workingAngleDeg, surveyPoint: site.surveyPoint,
   }) : site === null ? "local_model_frame" : null;
   return { status: "measured", title: brief.title, briefDigest: designOptionBriefDigest(brief), sources: [...brief.sources], scope: "selected_native_plan_outlines",
-    basis: { envelope: slab ? withLevel(shapeOf(slab, brief.envelopeId, true)) : null, frame },
+    basis: { envelope: slab ? shapeOf(slab, brief.envelopeId, pinned, true) : null, frame },
     program: brief.program.map((entry): DesignRow => {
       const row = { id: entry.id, label: entry.label, minimumArea: entry.minimumArea, priority: entry.priority };
       const el = own(elements, entry.id);
       if (el == null) return { ...row, shape: null, status: el === null ? "absent" : "unread" };
-      const footprint = withLevel(shapeOf(el, entry.id));
+      const footprint = shapeOf(el, entry.id, pinned);
       if (!footprint) return { ...row, shape: null, status: "unsupported" };
       return { ...row, shape: footprint, status: footprint.area.value >= entry.minimumArea.value ? "met" : "below_target" };
     }) };
