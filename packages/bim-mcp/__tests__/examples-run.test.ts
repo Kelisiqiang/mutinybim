@@ -369,6 +369,9 @@ export default defineScript({ kind: "layout", reads: { levels: true }, parameter
     expect(components.filter((c) => field<string>(c, "classId") === "struct.pile_cap")).toHaveLength(1);
     expect(components.filter((c) => field<string>(c, "category") === "pile")).toHaveLength(4);
     expect(ofKind(m, "column")).toHaveLength(1);
+    const seat = { kind: "point", offsetMm: -8 * 25.4 };
+    expect(ofKind(m, "column")[0]).toMatchObject({ placement: seat });
+    expect(components.find((c) => field<string>(c, "classId") === "struct.pile_cap")).toMatchObject({ placement: seat });
     expect(label).toBe("Put a column on a pile cap over four piles");
     const file = readStep(exportIfc({ model: m, project: { id: "piles-and-pile-caps", name: "Piles" }, timeStamp: "2026-01-01T00:00:00Z" }).text);
     expect(danglingReferences(file)).toEqual([]);

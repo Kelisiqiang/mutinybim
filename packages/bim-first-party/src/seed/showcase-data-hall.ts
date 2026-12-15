@@ -189,6 +189,7 @@ export function showcaseDataHall(): readonly Command[] {
       const isCornerOrEdge = gx.key === "D1" || gx.key === "D6" || gy.key === "DA" || gy.key === "DD";
       // Column D3-DC stands on a pile cap over four 16" piles, 40'-0" long (idea bank #78); the rest on pad footings.
       const onPiles = gx.key === "D3" && gy.key === "DC";
+      const footingTopMm = -Math.round(1.5 * FT);
       shellStageIds.push(colId, ftgId);
       structCmds.push(
         {
@@ -201,7 +202,7 @@ export function showcaseDataHall(): readonly Command[] {
           label: "W10x33",
           placement: { kind: "point", position: pt(gx.x, gy.y) },
           size: { widthMm: 254, depthMm: 254 },
-          baseOffsetMm: 0,
+          baseOffsetMm: onPiles ? footingTopMm : 0,
           topLevelId: "L2",
           topOffsetMm: -Math.round(4 * IN),
           values: { mark: `CD-${gx.key}${gy.key}` },
@@ -217,7 +218,7 @@ export function showcaseDataHall(): readonly Command[] {
           label: onPiles ? "6'-0\" x 6'-0\" Pile Cap" : isCornerOrEdge ? "5'-0\" x 5'-0\" x 1'-6\" Footing" : "6'-0\" x 6'-0\" x 1'-6\" Footing",
           placement: { kind: "point", position: pt(gx.x, gy.y) },
           size: { widthMm: Math.round((isCornerOrEdge ? 5 : 6) * FT), depthMm: Math.round((isCornerOrEdge ? 5 : 6) * FT), heightMm: Math.round(1.5 * FT) },
-          baseOffsetMm: -Math.round(1.5 * FT),
+          baseOffsetMm: footingTopMm,
           values: { mark: `FD-${gx.key}${gy.key}` },
         },
       );

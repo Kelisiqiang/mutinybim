@@ -13,8 +13,9 @@
 import { installFirstPartyAddOns } from "@permitzip/bim-first-party";
 import { createShowcaseDemoModel } from "@permitzip/bim-first-party/seed";
 import type { ModelState } from "@permitzip/bim-kernel";
-import { danglingReferences, type ReadEntity, type StepFile } from "../src";
+import { importIfc, danglingReferences, type ReadEntity, type StepFile } from "../src";
 import { twoLevels } from "../../bim-kernel/__tests__/a13a-fixtures";
+import { hostModel } from "./i9-fixtures";
 import { exported, num, ofType, ref, refs, text } from "./a13a-ifc-support";
 
 const FT = 304.8;
@@ -108,6 +109,9 @@ describe("exportIfc: piles and pile caps", () => {
   it("stands Showcase column D3-DC on a pile cap over four piles, written as IfcFooting PILE_CAP and IfcPile", () => {
     const showcase = createShowcaseDemoModel("piles-and-pile-caps-showcase");
     const cap = showcase.elements["ftg-dh-D3-DC"];
+    const seat = { kind: "point", levelId: "L1", offsetMm: -Math.round(18 * IN) };
+    expect(cap).toMatchObject({ placement: seat });
+    expect(showcase.elements["col-dh-D3-DC"]).toMatchObject({ placement: seat });
     expect(cap).toMatchObject({ kind: "component", category: "footing", classId: "struct.pile_cap" });
     const piles = Object.values(showcase.elements).filter((e) => e.kind === "component" && e.category === "pile");
     expect(piles.map((p) => p.id).sort()).toEqual([1, 2, 3, 4].map((i) => `pile-dh-D3-DC-${i}`));
@@ -117,4 +121,24 @@ describe("exportIfc: piles and pile caps", () => {
     expect(text(productNamed(file, "IFCFOOTING", "FD-D3DC"), 8)).toBe("PILE_CAP");
     expect(ofType(file, "IFCPILE")).toHaveLength(4);
   });
+});
+
+it("reimports the pile cap, shaft dimensions, placement and identity", () => {
+  installFirstPartyAddOns();
+  const result = importIfc(exported(foundation()).text, {
+    model: hostModel(), referenceId: "ref", sourceKey: "foundation", sourceId: "rt", label: "Round trip", disciplines: ["structure"],
+  });
+  const components = result.records.filter((e) => e.kind === "component");
+  expect(components).toHaveLength(3);
+  const byMark = (mark: string) => components.find((c) => c.values?.mark === mark);
+  expect(byMark("PC1")).toMatchObject({ classId: "struct.pile_cap", values: { "struct.footing_thickness_mm": Math.round(36 * IN) } });
+  for (const mark of ["P1", "P2"]) {
+    expect(byMark(mark)).toMatchObject({
+      category: "pile",
+      size: { x: Math.round(16 * IN), y: Math.round(16 * IN) },
+      placement: { kind: "point", offsetMm: -Math.round(38 * IN) },
+    });
+  }
+  expect(byMark("P1")?.values?.["struct.pile_length_mm"]).toBe(40 * FT);
+  expect(byMark("P2")?.values?.["struct.pile_length_mm"]).toBeUndefined();
 });
