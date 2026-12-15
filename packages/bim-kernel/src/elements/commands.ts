@@ -376,6 +376,13 @@ function relocatedAddOnRecord(reader: TrackedReader, el: BimElement, p: Placemen
   if (p.kind === "path" || !face.placements.includes(p.kind)) {
     refuse("invalid_value", `A ${what} is placed as ${face.placements.map((k) => (k === "area" ? "an area" : `a ${k}`)).join(" or ")}, not ${p.kind === "area" ? "an area" : `a ${p.kind}`}`, [el.id]);
   }
+  // The add-on receives only plan geometry for lines and areas. Never discard a requested alignment or span direction.
+  if (p.kind === "line" && (p.lateral !== "center" || p.vertical !== "bottom")) {
+    refuse("invalid_value", `To move this ${what}, use lateral "center" and vertical "bottom"`, [el.id]);
+  }
+  if (p.kind === "area" && (p.vertical !== "bottom" || p.spanDirectionDeg !== undefined)) {
+    refuse("invalid_value", `To move this ${what}, use vertical "bottom" and omit the span direction`, [el.id]);
+  }
   const offAxis =
     heightMm !== undefined ||
     (p.kind === "line" && (p.startOffsetMm !== 0 || p.endOffsetMm !== 0 || (p.rollDeg ?? 0) !== 0 || (p.topOffsetMm ?? 0) !== 0 || p.topLevelId !== undefined || p.topSurface !== undefined || p.baseSurface !== undefined)) ||
