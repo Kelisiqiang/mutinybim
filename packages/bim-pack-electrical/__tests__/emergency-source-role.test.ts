@@ -95,10 +95,16 @@ describe("emergency source and role, read separately", () => {
     expect(ex.emergencyScale).toBeGreaterThan(0);
   });
 
-  it("does not turn a normal fixture on a PV inverter into emergency lighting", () => {
-    const model = build("exit_sign", { source: "Solar PV inverter", normal: true });
+  it.each(["Solar PV inverter", "Lighting inverter", "Emergency inverter", "Emergency lighting inverter"])("does not turn a normal fixture on a %s into emergency lighting", (source) => {
+    const model = build("exit_sign", { source, normal: true });
     expect(evaluateEgressPhotometrics(model).emergencyFixtureCount).toBe(0);
     expect(photoOf(model, "em-1").emergencyMode).toBe("none");
+  });
+
+  it("credits an emergency inverter when the branch independently marks the load as emergency lighting", () => {
+    const model = build("exit_sign", { source: "Emergency inverter", normal: true, description: "Life safety" });
+    expect(evaluateEgressPhotometrics(model).emergencyFixtureCount).toBe(1);
+    expect(photoOf(model, "em-1").emergencyMode).toBe("inverter");
   });
 
   it("keeps the battery derate on a PV supply even if the mark is INV-1", () => {

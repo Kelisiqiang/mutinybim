@@ -2643,41 +2643,45 @@ export const equipment = {
         ctx.edit({ type: "set_element_values", elementIds: [partId], values: split.pack });
       }
     };
+    // Check all supplies before staging any controller or load edits. The slice
+    // may contain a branch link without its source, even if the load is present.
+    const loads = spec.loads.map((l) => {
+      const id = idOf(l);
+      const packState = spec.emergencyMode === undefined ? null : onWorkingIfAny(ctx, (m) => {
+        const part = m.elements[id];
+        if (part?.kind !== "part") return null;
+        const hasPackKeys =
+          Object.prototype.hasOwnProperty.call(part.values, "electrical.emergency_mode") ||
+          Object.prototype.hasOwnProperty.call(part.values, "electrical.egress_fixture");
+        if (!hasPackKeys) return null;
+        if (spec.emergencyMode === "none") return { mode: "none" };
+        const pt = m.elements[part.typeId];
+        const mode = emergencyModeOnEnable(m.elements, part, pt?.kind === "part_type" ? pt.definition : null, (missingId) => {
+          throw new ScriptReadError(`equipment.controlZone needs the power supply for "${id}". Add "${missingId}" to reads.ids and run the script again.`);
+        });
+        return { mode };
+      });
+      return { id, packState };
+    });
     for (const c of spec.controllers) {
       const id = idOf(c);
       applyControlValues(id, { switch_leg: leg, ...(spec.protocol ? { control_type: spec.protocol } : {}) });
     }
-    for (const l of spec.loads) {
-      const id = idOf(l);
+    for (const { id, packState } of loads) {
       applyControlValues(id, {
         switch_leg: leg,
         ...(spec.protocol ? { control_type: spec.protocol } : {}),
         ...(spec.emergencyMode !== undefined ? { emergency: spec.emergencyMode !== "none", emergency_mode: spec.emergencyMode } : {}),
       });
-      if (spec.emergencyMode !== undefined) {
-        const packState = onWorkingIfAny(ctx, (m) => {
-          const part = m.elements[id];
-          if (part?.kind !== "part") return null;
-          const hasPackKeys =
-            Object.prototype.hasOwnProperty.call(part.values, "electrical.emergency_mode") ||
-            Object.prototype.hasOwnProperty.call(part.values, "electrical.egress_fixture");
-          if (!hasPackKeys) return null;
-          const pt = m.elements[part.typeId];
-          // The same rule as the editor's Controls dialog and Inspector: keep a stated source,
-          // leave a lighting inverter's branch to the calc, otherwise a battery pack.
-          return { onEnable: emergencyModeOnEnable(m.elements, part, pt?.kind === "part_type" ? pt.definition : null) };
+      if (packState) {
+        ctx.edit({
+          type: "set_element_values",
+          elementIds: [id],
+          values: {
+            "electrical.emergency_mode": packState.mode,
+            "electrical.egress_fixture": spec.emergencyMode !== "none",
+          },
         });
-        if (packState) {
-          const photMode = spec.emergencyMode === "none" ? "none" : packState.onEnable;
-          ctx.edit({
-            type: "set_element_values",
-            elementIds: [id],
-            values: {
-              "electrical.emergency_mode": photMode,
-              "electrical.egress_fixture": spec.emergencyMode !== "none",
-            },
-          });
-        }
       }
     }
   },

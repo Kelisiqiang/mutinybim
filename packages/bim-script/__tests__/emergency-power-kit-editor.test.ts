@@ -57,10 +57,10 @@ function editorWrites(model: ModelState): ParamValue | null | undefined {
 }
 
 /** What the kit writes, and the model after applying it. */
-async function kitWrites(model: ModelState): Promise<{ mode: ParamValue | null | undefined; after: ModelState }> {
+async function kitWrites(model: ModelState, ids?: string[]): Promise<{ mode: ParamValue | null | undefined; after: ModelState }> {
   const script = defineScript({
     kind: "layout",
-    reads: { kinds: ["part", "part_type", "service_link"] },
+    reads: ids ? { ids } : { kinds: ["part", "part_type", "service_link"] },
     parameters: {},
     run(ctx) {
       equipment.controlZone(ctx, { leg: "a", controllers: [], loads: ["lt-1"], emergencyMode: "switched" });
@@ -102,6 +102,14 @@ describe("emergency power source on enable: kit and editor agree", () => {
     const model = build({ family: "Lighting inverter", mark: "LI-1" });
     const kit = await kitWrites(model);
     expect({ kit: kit.mode, editor: editorWrites(model) }).toEqual({ kit: null, editor: null });
+    expect(modeOf(kit.after)).toBe("inverter");
+  });
+
+  it("asks for the omitted source before falling back to battery on a fixture-only slice", async () => {
+    const model = build({ family: "Lighting inverter", mark: "LI-1" });
+    await expect(kitWrites(model, ["lt-1"])).rejects.toThrow(/src-1.*reads\.ids/);
+    const kit = await kitWrites(model, ["lt-1", "src-1"]);
+    expect(kit.mode).toBeNull();
     expect(modeOf(kit.after)).toBe("inverter");
   });
 

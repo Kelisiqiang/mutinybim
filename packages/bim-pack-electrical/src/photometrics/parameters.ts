@@ -276,22 +276,31 @@ export function indexPhotometricCatalog(model: ModelState): ReadonlyMap<string, 
   return map;
 }
 
+const LIGHTING_INVERTER_TYPE = /\b(?:emergency[- ]+lighting|lighting|emergency)[- ]+inverter\b/gi;
+
 /**
  * Only a direct electrical branch from a lighting inverter can identify the
  * source of an already emergency-backed fixture. A mark such as INV-1 or a
  * circuit note alone is ambiguous. Use electrical.emergency_mode for those.
  * Walk the part's connector index so one Inspector edit needs no model scan.
  */
-export function hasLightingInverterSupply(elements: ModelState["elements"], part: PartInstance): boolean {
+export function hasLightingInverterSupply(
+  elements: ModelState["elements"],
+  part: PartInstance,
+  onMissing?: (id: string) => never,
+): boolean {
   for (const id of Object.values(part.served ?? {})) {
     const link = elements[id];
+    if (!link) onMissing?.(id);
     if (link?.kind !== "service_link" || linkAdapterId(link) !== "electrical" || link.role !== "branch") continue;
     const source = elements[link.source.elementId];
+    if (!source) onMissing?.(link.source.elementId);
     if (source?.kind !== "part") continue;
     const pt = elements[source.typeId];
+    if (!pt) onMissing?.(source.typeId);
     if (pt?.kind !== "part_type" || pt.definition.category !== "electrical_equipment") continue;
     const label = `${pt.definition.familyName} ${pt.definition.typeName}`;
-    if (/\b(?:lighting|emergency)[- ]+inverter\b/i.test(label)) return true;
+    if (label.search(LIGHTING_INVERTER_TYPE) !== -1) return true;
   }
   return false;
 }
@@ -302,12 +311,18 @@ export function hasLightingInverterSupply(elements: ModelState["elements"], part
  * kept. On a lighting inverter's branch the mode is cleared (null) so the calc
  * reads the inverter from the circuit, and unplugging it removes the credit.
  * Otherwise the fixture gets its own battery pack. The editor and the script
- * kit both call this, so they write the same value.
+ * kit both call this, so they write the same value. A caller with a partial
+ * model can reject missing evidence before writing a default.
  */
-export function emergencyModeOnEnable(elements: ModelState["elements"] | undefined, part: PartInstance, type: PartTypeDefinition | null | undefined): string | null {
+export function emergencyModeOnEnable(
+  elements: ModelState["elements"] | undefined,
+  part: PartInstance,
+  type: PartTypeDefinition | null | undefined,
+  onMissing?: (id: string) => never,
+): string | null {
   const v = part.values[PHOTOMETRIC_PARAM_KEYS.emergencyMode] ?? type?.typeValues[PHOTOMETRIC_PARAM_KEYS.emergencyMode];
   if (v === "generator_circuit" || v === "inverter" || v === "battery_pack") return v;
-  return elements && hasLightingInverterSupply(elements, part) ? null : "battery_pack";
+  return elements && hasLightingInverterSupply(elements, part, onMissing) ? null : "battery_pack";
 }
 
 /** Find element IDs of parts connected to an emergency or life-safety electrical circuit/panel. */
@@ -318,8 +333,12 @@ export function findEmergencyCircuitParts(model: ModelState): ReadonlySet<string
   for (const part of elementsOfKind(model.elements, "part")) {
     const pt = model.elements[part.typeId];
     if (pt?.kind !== "part_type" || pt.definition.category !== "electrical_equipment") continue;
-    const label = `${part.mark} ${pt.definition.familyName} ${pt.definition.typeName}`;
-    if (emergencyRegex.test(label)) emergencyPanels.add(part.id);
+    // The source type alone cannot designate a load as emergency lighting.
+    // Keep independent panel and circuit indications, including an EM mark.
+    const typeLabel = `${pt.definition.familyName} ${pt.definition.typeName}`;
+    if (emergencyRegex.test(part.mark ?? "") || emergencyRegex.test(typeLabel.replace(LIGHTING_INVERTER_TYPE, " "))) {
+      emergencyPanels.add(part.id);
+    }
   }
 
   const emergencyParts = new Set<string>();
