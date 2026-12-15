@@ -965,25 +965,40 @@ export class GeometryReader {
     return segments && !hasArcs(segments) ? "an outline whose segments don't join up" : "a curved outline";
   }
 
+  /** A scheduled path must not substitute zero for a missing ordinate. Only planar lists omit Z. */
+  private diskStation(coords: StepToken | undefined, dimensions: 2 | 3): ImportPoint | null {
+    if (!numberList(coords, dimensions)) return null;
+    const x = coords.items[0]!.value * this.scale;
+    const y = coords.items[1]!.value * this.scale;
+    const z = dimensions === 3 ? coords.items[2]!.value * this.scale : 0;
+    return Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(z) ? { x, y, z } : null;
+  }
+
   /** Each IfcPolyline segment spans one parameter unit, irrespective of its length. */
   private polyline3d(curve: ReadEntity, frame: Frame, start: number | null = 0, end?: number | null) {
     const items = curve.args[0]?.kind === "list" ? curve.args[0].items : [];
     const last = items.length - 1;
     const stop = end === undefined ? last : end;
     if (start === null || stop === null || !(0 <= start && start < stop && stop <= last)) return null;
-    const station = (u: number): ImportPoint | null => {
+    // Validate the whole basis, including stations outside the selected interval.
+    const dimensions = numberList(this.entity(items[0])?.args[0], 2) ? 2 : 3;
+    const stations: ImportPoint[] = [];
+    for (const ref of items) {
+      const point = this.entity(ref);
+      if (point?.type !== "IFCCARTESIANPOINT" || point.args.length !== 1) return null;
+      const p = this.diskStation(point.args[0], dimensions);
+      if (!p) return null;
+      stations.push(p);
+    }
+    const station = (u: number): ImportPoint => {
       const i = Math.floor(u);
-      const a = this.point(items[i]);
-      if (!a || u === i) return a;
-      const b = this.point(items[i + 1]);
-      return b ? add(mul(a, 1 - (u - i)), mul(b, u - i)) : null;
+      const a = stations[i]!;
+      return u === i ? a : add(mul(a, 1 - (u - i)), mul(stations[i + 1]!, u - i));
     };
     const pts: ImportPoint[] = [];
     // Interpolate before removing duplicates so the parameters keep their original indices.
     for (let u: number = start; ; u = Math.min(stop, Math.floor(u) + 1)) {
-      const p = station(u);
-      if (!p) return null;
-      const q = apply(frame, p);
+      const q = apply(frame, station(u));
       const prev = pts.at(-1);
       if (!prev || Math.hypot(q.x - prev.x, q.y - prev.y, q.z - prev.z) > 1e-3) pts.push(q);
       if (u === stop) break;
@@ -997,7 +1012,7 @@ export class GeometryReader {
   /**
    * Read a 3D curve (used as a swept-disk directrix) in world millimetres under `frame`:
    * supports `IFCPOLYLINE`, `IFCINDEXEDPOLYCURVE` (both `IFCLINEINDEX` and 3-point `IFCARCINDEX`),
-   * `IFCCOMPOSITECURVE`, and `IFCTRIMMEDCURVE` on `IFCCIRCLE` / `IFCLINE`.
+   * `IFCCOMPOSITECURVE`, and `IFCTRIMMEDCURVE` on a circle, line or numerically trimmed polyline.
    */
   private readCurve3d(t: StepToken | undefined, frame: Frame, depth: number): { readonly points: ImportPoint[]; readonly closed: boolean } | null {
     const curve = this.entity(t);
@@ -1012,13 +1027,13 @@ export class GeometryReader {
       case "IFCINDEXEDPOLYCURVE": {
         const list = this.entity(curve.args[0]);
         const coords = list?.args[0]?.kind === "list" ? list.args[0].items : [];
+        const dimensions = list?.type === "IFCCARTESIANPOINTLIST2D" ? 2 : list?.type === "IFCCARTESIANPOINTLIST3D" ? 3 : null;
+        if (!dimensions) return null;
         const stored: ImportPoint[] = [];
         for (const c of coords) {
-          if (c.kind !== "list") continue;
-          const x = (this.num(c.items[0]) ?? 0) * this.scale;
-          const y = (this.num(c.items[1]) ?? 0) * this.scale;
-          const z = (this.num(c.items[2]) ?? 0) * this.scale;
-          stored.push(apply(frame, { x, y, z }));
+          const p = this.diskStation(c, dimensions);
+          if (!p) return null;
+          stored.push(apply(frame, p));
         }
         if (stored.length < 2) return null;
         const segments = curve.args[1]?.kind === "list" ? curve.args[1].items : null;
