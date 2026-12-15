@@ -103,6 +103,8 @@ export function hostFrame(placement: { readonly dx: number; readonly dy: number;
 
 export interface ShapeReading {
   readonly extrusions: ImportExtrusion[];
+  /** A partial set would understate the quantity of bars or tendons. */
+  incompleteDisks?: boolean;
   /** Held apart from points so each coordinate frame can bound the analytic bends. */
   readonly sweptDisks: ImportSweptDisk[];
   readonly points: ImportPoint[];
@@ -314,6 +316,7 @@ export class GeometryReader {
     const r = this.entity(rep);
     const items = r?.args[3]?.kind === "list" ? r.args[3].items : [];
     for (const item of items) this.item(item, frame, out, 0, opts);
+    if (out.incompleteDisks) out.sweptDisks.length = 0;
   }
 
   /** Representations to read: the Body ones (else Box, else every one). */
@@ -367,8 +370,18 @@ export class GeometryReader {
         const innerRadiusMm = rawInner !== null && rawInner > 0 ? rawInner * this.scale * frameScale : undefined;
         const rawFillet = e.type === "IFCSWEPTDISKSOLIDPOLYGONAL" ? this.num(e.args[5]) : null;
         const filletRadiusMm = rawFillet !== null && rawFillet > 0 ? rawFillet * this.scale * frameScale : undefined;
-        const curve = this.readCurve3d(e.args[0], frame, 0);
+        const start = e.args[3];
+        const end = e.args[4];
+        const ranged = (start && start.kind !== "null") || (end && end.kind !== "null");
+        const directrix = ranged ? this.entity(e.args[0]) : null;
+        // Parameters refer to the original curve, never the sampled station numbers.
+        const curve = !ranged ? this.readCurve3d(e.args[0], frame, 0)
+          : directrix?.type === "IFCPOLYLINE" ? this.polyline3d(directrix, frame,
+            start && start.kind !== "null" ? this.num(start) : 0,
+            end && end.kind !== "null" ? this.num(end) : undefined)
+          : null;
         if (!curve || curve.points.length < 2 || !(radiusMm > 0)) {
+          out.incompleteDisks = true;
           out.unread ??= "a swept disk whose directrix or radius couldn't be read";
           return;
         }
@@ -395,6 +408,7 @@ export class GeometryReader {
         out.points.push(...first.points);
         if (first.holed) out.holed = true;
         if (first.topCut || top) out.topCut = true;
+        if (first.incompleteDisks) out.incompleteDisks = true;
         if (first.unread) out.unread ??= first.unread;
         if (cuts && !top) out.unread ??= "cut by another shape";
         return;
@@ -951,6 +965,35 @@ export class GeometryReader {
     return segments && !hasArcs(segments) ? "an outline whose segments don't join up" : "a curved outline";
   }
 
+  /** Each IfcPolyline segment spans one parameter unit, irrespective of its length. */
+  private polyline3d(curve: ReadEntity, frame: Frame, start: number | null = 0, end?: number | null) {
+    const items = curve.args[0]?.kind === "list" ? curve.args[0].items : [];
+    const last = items.length - 1;
+    const stop = end === undefined ? last : end;
+    if (start === null || stop === null || !(0 <= start && start < stop && stop <= last)) return null;
+    const station = (u: number): ImportPoint | null => {
+      const i = Math.floor(u);
+      const a = this.point(items[i]);
+      if (!a || u === i) return a;
+      const b = this.point(items[i + 1]);
+      return b ? add(mul(a, 1 - (u - i)), mul(b, u - i)) : null;
+    };
+    const pts: ImportPoint[] = [];
+    // Interpolate before removing duplicates so the parameters keep their original indices.
+    for (let u: number = start; ; u = Math.min(stop, Math.floor(u) + 1)) {
+      const p = station(u);
+      if (!p) return null;
+      const q = apply(frame, p);
+      const prev = pts.at(-1);
+      if (!prev || Math.hypot(q.x - prev.x, q.y - prev.y, q.z - prev.z) > 1e-3) pts.push(q);
+      if (u === stop) break;
+    }
+    if (pts.length < 2) return null;
+    const closed = start === 0 && stop === last && pts.length >= 4
+      && Math.hypot(pts[0]!.x - pts.at(-1)!.x, pts[0]!.y - pts.at(-1)!.y, pts[0]!.z - pts.at(-1)!.z) <= CURVE_CLOSE_MM;
+    return { points: closed ? pts.slice(0, -1) : pts, closed };
+  }
+
   /**
    * Read a 3D curve (used as a swept-disk directrix) in world millimetres under `frame`:
    * supports `IFCPOLYLINE`, `IFCINDEXEDPOLYCURVE` (both `IFCLINEINDEX` and 3-point `IFCARCINDEX`),
@@ -964,17 +1007,8 @@ export class GeometryReader {
       if (!prev || Math.hypot(p.x - prev.x, p.y - prev.y, p.z - prev.z) > 1e-3) into.push(p);
     };
     switch (curve.type) {
-      case "IFCPOLYLINE": {
-        const items = curve.args[0]?.kind === "list" ? curve.args[0].items : [];
-        const pts: ImportPoint[] = [];
-        for (const item of items) {
-          const p = this.point(item);
-          if (p) appendPoint(pts, apply(frame, p));
-        }
-        if (pts.length < 2) return null;
-        const closed = pts.length >= 4 && Math.hypot(pts[0]!.x - pts[pts.length - 1]!.x, pts[0]!.y - pts[pts.length - 1]!.y, pts[0]!.z - pts[pts.length - 1]!.z) <= CURVE_CLOSE_MM;
-        return { points: closed ? pts.slice(0, -1) : pts, closed };
-      }
+      case "IFCPOLYLINE":
+        return this.polyline3d(curve, frame);
       case "IFCINDEXEDPOLYCURVE": {
         const list = this.entity(curve.args[0]);
         const coords = list?.args[0]?.kind === "list" ? list.args[0].items : [];
@@ -1107,9 +1141,13 @@ export class GeometryReader {
           }
           return { points: pts, closed };
         }
-        if (basis.type === "IFCPOLYLINE" || basis.type === "IFCINDEXEDPOLYCURVE") {
-          return this.readCurve3d(curve.args[0], frame, depth + 1);
+        if (basis.type === "IFCPOLYLINE" && !trim1.point && !trim2.point && trim1.param !== undefined && trim2.param !== undefined) {
+          if (sense) return this.polyline3d(basis, frame, trim1.param, trim2.param);
+          const trimmed = this.polyline3d(basis, frame, trim2.param, trim1.param);
+          if (trimmed) trimmed.points.reverse();
+          return trimmed;
         }
+        // Unsupported trims must not import the entire underlying curve.
         return null;
       }
       default:

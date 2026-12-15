@@ -12,6 +12,7 @@ import * as WebIFC from "web-ifc";
 import {
   CLASS_POINT,
   ELEMENT_KIND_POINT,
+  sweptDiskPathLengthMm,
   tessellateSweptDisk,
   type BimElement,
   type ModelState,
@@ -502,4 +503,54 @@ it.each([true, false])("retains the end of a shorter single segment (SameSense %
   const points = sameSense ? direct.pointsMm : [...direct.pointsMm].reverse();
   expect(wrapped.closed).toBeFalsy();
   expect(wrapped.pointsMm.at(-1)).toEqual(points.at(-1));
+});
+
+function rangedBar(range: string, directrix = "#4", items = "#5") {
+  const text = [
+    "ISO-10303-21;",
+    "HEADER;FILE_DESCRIPTION((''),'2;1');FILE_NAME('range.ifc','',(''),(''),'','','');FILE_SCHEMA(('IFC4X3_ADD2'));ENDSEC;",
+    "DATA;",
+    "#1=IFCCARTESIANPOINT((0.,0.,0.));",
+    "#2=IFCCARTESIANPOINT((2.,0.,0.));",
+    "#3=IFCCARTESIANPOINT((2.,1.,0.));",
+    "#4=IFCPOLYLINE((#1,#2,#3));",
+    `#5=IFCSWEPTDISKSOLID(${directrix},0.008,$,${range});`,
+    `#6=IFCSHAPEREPRESENTATION($,'Body','AdvancedSweptSolid',(${items}));`,
+    "#7=IFCPRODUCTDEFINITIONSHAPE($,$,(#6));",
+    "#8=IFCTRIMMEDCURVE(#4,(IFCPARAMETERVALUE(0.25)),(IFCPARAMETERVALUE(1.5)),.T.,.PARAMETER.);",
+    "#9=IFCSWEPTDISKSOLID(#4,0.008,$,$,$);",
+    "#10=IFCCARTESIANPOINTLIST3D(((0.,0.,0.),(2.,0.,0.),(2.,1.,0.)));",
+    "#11=IFCINDEXEDPOLYCURVE(#10,$,.F.);",
+    "#12=IFCTRIMMEDCURVE(#4,(IFCPARAMETERVALUE(1.5)),(IFCPARAMETERVALUE(0.25)),.F.,.PARAMETER.);",
+    "ENDSEC;END-ISO-10303-21;",
+  ].join("\n");
+  return new GeometryReader(readStep(text), 1000).readShape({ kind: "ref", id: 7 }, IDENTITY);
+}
+
+it.each([["0.25,1.5", "#4"], ["$,$", "#8"]])("trims unequal polyline segments before measuring the bar (%s on %s)", (range, ref) => {
+  const shape = rangedBar(range, ref);
+  expect(shape.unread).toBeNull();
+  const bar = shape.sweptDisks[0]!;
+  expect(bar.pointsMm).toEqual([{ x: 500, y: 0, z: 0 }, { x: 2000, y: 0, z: 0 }, { x: 2000, y: 500, z: 0 }]);
+  expect(sweptDiskPathLengthMm(bar)).toBeCloseTo(2000, 6);
+});
+
+it("honours the direction of a reversed parametric trim", () => {
+  const forward = rangedBar("$,$", "#8").sweptDisks[0]!;
+  const reverse = rangedBar("$,$", "#12").sweptDisks[0]!;
+  expect(reverse.pointsMm).toEqual([...forward.pointsMm].reverse());
+});
+
+it("handles integer boundaries, default endpoints and complete polylines", () => {
+  for (const [range, mm] of [["$,$", 3000], ["0.,2.", 3000], ["$,1.", 2000], ["1.,$", 1000], ["0.25,0.75", 1000]] as const) {
+    expect(sweptDiskPathLengthMm(rangedBar(range).sweptDisks[0]!)).toBeCloseTo(mm, 6);
+  }
+});
+
+it.each([["1.,1.", "#4"], ["1.,0.", "#4"], ["0.,3.", "#4"], ["0.,1.", "#11"]])("does not count a partial set when a range is unreadable (%s on %s)", (range, ref) => {
+  for (const items of ["#5,#9", "#9,#5"]) {
+    const shape = rangedBar(range, ref, items);
+    expect(shape.unread).toMatch(/directrix/);
+    expect(shape.sweptDisks).toHaveLength(0);
+  }
 });
