@@ -31,6 +31,8 @@ import { LocalScriptRunner } from "@permitzip/bim-script-runner/local";
 import { principalForAgentKey, readClientMessage, type HubConnection } from "@permitzip/bim-sync";
 import { createEditorDemo, type EditorDemo } from "../../../packages/bim-editor/demo/server";
 import { hostedEditorInputs } from "./editor-inputs";
+import { BODY_LIMIT } from "./body-limit";
+import { parseHostedApprovalDetail, parseHostedApprovalList, parseHostedApprovalSubmission, type HostedApprovalProvider, type HostedApprovalSubmission } from "./hosted-approvals";
 import { ApprovalBook, approvalTitle } from "./assistant-approvals";
 import { approveAuthorize, checkAuthorize, errorRedirect, type AssistantAuthOptions } from "./assistant-auth";
 import { createAssistantTools, type AttachModel, type ModelEndpoint } from "./assistant-tools";
@@ -44,7 +46,11 @@ import { createThermalWorkerFetch } from "./thermal-fetch";
 import { esc, formatWhen, setWaitingApprovals, type Flash } from "./ui";
 import { DEFAULT_STARTER, type ModelStore, isStarterKind, previewOfStarter, summarize } from "./models";
 import { createLocalWebStorage, type WebModelHub, type WebModels, type WebStorage, type WebStorageFactory } from "./web-storage";
-import { parseModelReviews, parseReviewContext, parseReviewSelection, ReviewAccessDenied, ReviewContextChanged, type ModelReview, type ModelReviewProvider } from "./model-reviews";
+import { watchReview } from "./review-watch";
+import { parseReviewPublicationRequest, parseReviewPublicationResponse } from "./model-reviews";
+import { parseReviewAlternativeRequest, parseReviewAlternativeResponse, parseReviewProposal } from "./model-reviews";
+import { comparisonContextAvailable } from "./review-comparison";
+import { parseReviewList, parseReviewListRequest, parseModelReviews, parseReviewDetail, parseReviewDetailRequest, parseReviewContext, parseReviewSelection, ReviewAccessDenied, ReviewContextChanged, type ModelReview, type ModelReviewProvider, type ReviewContext } from "./model-reviews";
 import { createSiteContextHandler } from "./site-context-handler";
 import type { StoredObject } from "@permitzip/bim-object-store";
 import type { ObjectStoreError } from "@permitzip/bim-object-store/errors";
@@ -55,7 +61,7 @@ import { createLinkedHosts, LINK_STATE_PREFIX, linkedReturnFor, readLinkKeys, ty
 import { readReviewFeedback, requestedPlanReview, returnedPlanReview } from "./approval-feedback";
 import { approvalPlanMode } from "./approval-plan-view";
 import { approvalPlanEvidence } from "./approval-plan";
-import { approvalPage, approvalsPage, assistantConsentPage, confirmEmailPage, connectPage, copyAccessPage, filesPage, forgotPage, forkPage, invitationPage, landingPage, linkedOfferPage, loginPage, messagePage, modelsPage, notePublicationPage, privacyPage, quotePage, resetPage, settingsPage, sharePage, signupPage, supabaseResetPage, termsPage, type LinkedModelsView, type LinkedSwitch } from "./pages";
+import { hostedApprovalUnavailablePage, hostedApprovalPage, approvalPage, approvalsPage, assistantConsentPage, confirmEmailPage, connectPage, copyAccessPage, filesPage, forgotPage, forkPage, invitationPage, landingPage, linkedOfferPage, loginPage, messagePage, modelsPage, notePublicationPage, privacyPage, quotePage, resetPage, settingsPage, sharePage, signupPage, supabaseResetPage, termsPage, type LinkedModelsView, type LinkedSwitch } from "./pages";
 import { confirmMail, EMAIL_SHAPE, invitationMail, resetMail, smtpMailer, type Mailer } from "./mailer";
 import { INVITATION_DAYS, normalizeInviteEmail, type InvitationRole } from "./model-invitations";
 import { bindOAuthState, CONFIRM_LINK_HOURS, digest, hashPassword, issueEmailConfirmation, issuePasswordReset, pkcePair, randomToken, verifyPassword } from "./secrets";
@@ -71,7 +77,6 @@ const SESSION_DAYS = 30;
 const SESSION_TOUCH_MS = 5 * 60_000;
 const PRE_AUTH_WS_BYTES = 64 * 1024;
 const PRE_AUTH_WS_TIMEOUT_MS = 15_000;
-const BODY_LIMIT = 64 * 1024;
 /** After a linked sign-in, a password can be set without the old one for this long (the recovery path). */
 const RECOVERY_WINDOW_MS = 10 * 60_000;
 
@@ -126,7 +131,8 @@ function clientIp(req: IncomingMessage, trustProxy: boolean): string {
   return req.socket.remoteAddress ?? "?";
 }
 
-export type { ModelReview, ModelReviewProvider, ModelReviewTarget } from "./model-reviews";
+export type { HostedApprovalProvider, HostedApprovalTarget, HostedApprovalCard, HostedApprovalDetail, HostedApprovalSubmission } from "./hosted-approvals";
+export type { ModelReview, ModelReviewProvider, ModelReviewTarget, ReviewDetail, ReviewProposal, ReviewAlternativeRequest, ReviewAlternativeResponse } from "./model-reviews";
 
 /** Identity read from the app's existing native session, never from a request body. */
 export interface VerifiedWebSession { readonly id: string; readonly userId: string }
@@ -140,6 +146,8 @@ export interface AppOptions<Models extends WebModels = ModelStore> {
   readonly storage?: WebStorageFactory<Models>;
   /** Optional reader for the signed-in person's published reviews of this exact model head. */
   readonly reviews?: ModelReviewProvider;
+  /** Optional human checkpoints in the existing Approvals pages; absent in personal deployments. */
+  readonly approvalProvider?: HostedApprovalProvider;
   /** Used by tests to answer the sign-in provider's addresses. */
   readonly fetchImpl?: Fetch;
   /** Skip the editor bundle (tests that only need accounts and sync). */
@@ -1728,8 +1736,39 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
       return redirect(res, await approveAuthorize(checked.request, user, assistantAuth));
     }
 
-    if (user && pathname === "/approvals" && method === "GET") return html(res, 200, approvalsPage(config, user, await approvals.of(user.id)));
-    const approvalRoute = pathname.match(/^\/approvals\/([0-9a-f-]{36})$/);
+    const checkpointSession = async () => {
+      if (!user || req.headers.authorization) throw new Error("Native sign-in required");
+      const token = sessionToken(req);
+      const loginHash = token ? digest(token) : null;
+      const login = loginHash ? await db.session(loginHash) : null;
+      if (!login || login.user.id !== user.id || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(login.id)) throw new Error("Native sign-in required");
+      return {
+        target: { userId: user.id, sessionId: login.id },
+        recheck: async () => {
+          const current = loginHash ? await db.session(loginHash) : null;
+          if (current?.user.id !== user.id || current.id !== login.id) throw new Error("Sign-in changed");
+        },
+      };
+    };
+    if (user && pathname === "/approvals" && method === "GET") {
+      const pending = await approvals.of(user.id);
+      if (!options.approvalProvider) return html(res, 200, approvalsPage(config, user, pending));
+      try {
+        const login = await checkpointSession();
+        let hosted: ReturnType<typeof parseHostedApprovalList>;
+        try {
+          hosted = parseHostedApprovalList(await options.approvalProvider.list(login.target));
+        } catch {
+          await login.recheck();
+          return html(res, 503, approvalsPage(config, user, pending, [], true), { "cache-control": "no-store" });
+        }
+        await login.recheck();
+        return html(res, 200, approvalsPage(config, user, pending, hosted.filter(item => !pending.some(existing => existing.id === item.id))), { "cache-control": "no-store" });
+      } catch {
+        return html(res, 503, messagePage(config, user, "Approvals unavailable", "Your project checkpoints could not be read. Reload this page to try again.", { href: "/approvals", label: "Reload approvals" }), { "cache-control": "no-store" });
+      }
+    }
+    const approvalRoute = pathname.match(/^\/approvals\/([0-9a-fA-F-]{36})$/);
     if (user && approvalRoute?.[1]) {
       const id = approvalRoute[1];
       const hidden = "That approval request isn't yours, or you no longer have access to review it. Nothing changed.";
@@ -1739,7 +1778,38 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
       const notFound = () => wantsJson ? json(res, 404, { error: hidden }) : html(res, 404, messagePage(config, user, "Not found", hidden, { href: "/approvals", label: "Approvals" }), headers);
       if (method === "GET" || method === "POST") {
         const pending = await approvals.get(user.id, id);
-        if (!pending) return notFound();
+        if (!pending) {
+          if (!options.approvalProvider) return notFound();
+          // The host receives only the persisted native identity. It must authorize the exact
+          // action inside its transaction; neither this form nor a prior GET confers authority.
+          let login: Awaited<ReturnType<typeof checkpointSession>> | undefined;
+          let submission: HostedApprovalSubmission | undefined;
+          try {
+            login = await checkpointSession();
+            if (method === "POST" && (req.headers.origin !== config.origin || !sameOrigin(req) || req.headers["content-type"]?.split(";")[0] !== "application/x-www-form-urlencoded")) {
+              return html(res, 403, messagePage(config, user, "Request unavailable", "Open this request in the app before submitting it.", { href: "/approvals", label: "Approvals" }), headers);
+            }
+            if (method === "POST") {
+              const parsed = parseHostedApprovalSubmission(await readForm(req));
+              await login.recheck();
+              submission = parsed;
+            }
+            const detail = submission
+              ? await options.approvalProvider.act(login.target, id, submission)
+              : await options.approvalProvider.read(login.target, id);
+            if (!detail) return html(res, 404, messagePage(config, user, "Request unavailable", "This request is unavailable in your current sign-in.", { href: "/approvals", label: "Approvals" }), headers);
+            const checked = parseHostedApprovalDetail(detail, id);
+            await login.recheck();
+            return html(res, 200, hostedApprovalPage(config, user, checked), headers);
+          } catch {
+            // A transport failure after a decision does not prove that decision rolled back.
+            // Only the original live sign-in may receive the exact retry controls.
+            if (login && submission) {
+              try { await login.recheck(); } catch { submission = undefined; }
+            }
+            return html(res, 409, hostedApprovalUnavailablePage(config, user, id, submission), headers);
+          }
+        }
         const form = method === "POST" ? await readForm(req) : null;
         let stale = false;
         const review = pending.kind === "retry" ? approvalPlanEvidence(pending.landing) : undefined;
@@ -1811,10 +1881,24 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
     // What is waiting for this person's answer (the editor's notice and the header count read it every few seconds).
     if (user && method === "GET" && pathname === "/api/hosted/approvals/waiting") return json(res, 200, { waiting: await approvals.waiting(user.id) });
 
-    const reviewRoute = pathname.match(/^\/api\/hosted\/models\/([a-z0-9-]+)\/reviews$/);
+    const reviewRoute = pathname.match(/^\/api\/hosted\/models\/([a-z0-9-]+)\/reviews(\/detail|\/watch|\/list|\/alternative|\/publication)?$/);
     if (user && reviewRoute?.[1]) {
       if (!reviews) return json(res, 404, { error: "Reviews are not enabled." });
-      if (method !== "GET" && !(method === "POST" && reviews.context)) return json(res, 405, { error: "Method not allowed." });
+      if (reviews.listWatch && (!reviews.context || !reviews.detail || !reviews.watch ||
+          !reviews.listWatch.read || !reviews.listWatch.watch)) {
+        return json(res, 503, { error: "Live access checks are unavailable." });
+      }
+      const subroute = reviewRoute[2];
+      const publishing = subroute === "/publication";
+      if (publishing && (!reviews.publication || !reviews.context)) return json(res, 404, { error: "Publication is not enabled." });
+      const responding = subroute === "/alternative";
+      if (responding && (!reviews.alternative || !reviews.watch)) return json(res, 404, { error: "Responses are not enabled." });
+      const listing = subroute === "/list";
+      if (listing && !reviews.listWatch) return json(res, 404, { error: "Live access checks are not enabled." });
+      const watching = reviewRoute[2] === "/watch";
+      if (watching && !reviews.watch) return json(res, 404, { error: "Live access checks are not enabled." });
+      if (subroute && !publishing && (!reviews.context || !reviews.detail)) return json(res, 404, { error: "Shared markups are not enabled." });
+      if (subroute ? method !== "POST" : method !== "GET" && !(method === "POST" && reviews.context)) return json(res, 405, { error: "Method not allowed." });
       // The page ID only detects an account switch. The session owns the identity.
       if (!sameOrigin(req) || req.headers["x-review-user"] !== user.id) {
         return json(res, 403, { error: "Reload the editor before reading reviews." });
@@ -1830,40 +1914,185 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
       if (!login || login.user.id !== user.id || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(login.id)) {
         return json(res, 401, { error: "Sign in again to read reviews." });
       }
-      let selection;
+      let selection, requested, responseRequest, publicationRequest;
       if (method === "POST") {
         if (!req.headers.origin || req.headers["content-type"]?.split(";")[0] !== "application/json") {
-          return json(res, 400, { error: "Choose a firm from this editor." });
+          return json(res, 400, { error: "Use the review controls in this editor." });
         }
         const body = await readBody(req);
-        try { selection = parseReviewSelection(JSON.parse(body)); }
-        catch { return json(res, 400, { error: "Choose a firm again." }); }
+        try {
+          const input: unknown = JSON.parse(body);
+          if (listing || (watching && input && typeof input === "object" && "listKey" in input)) {
+            if (!reviews.listWatch) return json(res, 404, { error: "Live access checks are not enabled." });
+            requested = parseReviewListRequest(input);
+          } else if (publishing) {
+            publicationRequest = parseReviewPublicationRequest(input);
+          } else if (responding) {
+            responseRequest = parseReviewAlternativeRequest(input);
+            requested = responseRequest;
+          } else if (subroute) requested = parseReviewDetailRequest(input);
+          else selection = parseReviewSelection(input);
+        }
+        catch { return json(res, 400, { error: "Refresh and try again." }); }
       }
       const revision = await reviewRevision(user, modelId, branch);
       const target = { userId: user.id, sessionId: login.id, modelId, branch, revision };
-      let context;
+      let context, detail, listKey;
+      let responseFirm: string | undefined;
+      const selectedName = (value: ReviewContext) => value.choices.find(choice => choice.key === value.selected)?.name;
       let denied = false;
       let items: readonly ModelReview[] = [];
+      // A provider call may outlast the sign-in, a share, or the revision it described.
+      const recheck = async () => {
+        const current = loginHash ? await db.session(loginHash) : null;
+        if (current?.user.id !== user.id || current.id !== login.id) throw new Refusal(401, "You are signed out. Log in again.");
+        if (await reviewRevision(current.user, modelId, branch) !== revision || items.some(item => item.revision !== revision)) {
+          throw new Refusal(409, "The reviews do not match this revision.");
+        }
+      };
+      // A deferred write can outlive a share. Let the provider check again
+      // inside its transaction, while the write can still be rolled back.
+      const current = async () => {
+        try {
+          await recheck();
+          return true;
+        } catch {
+          return false;
+        }
+      };
+      // The publishing firm may have no recipient access. Do not read its
+      // incoming reviews or infer permission to publish from that list.
+      if (publishing) {
+        if (!publicationRequest || !reviews.publication || !reviews.context) return json(res, 404, { error: "Publication is not enabled." });
+        try {
+          const active = parseReviewContext(await reviews.context(target));
+          // The displayed name may change without a selection change. It
+          // can invalidate a stale screen, never authorize a different firm.
+          const firm = selectedName(active);
+          if (!firm || req.headers["x-review-firm"] !== encodeURIComponent(firm) || active.version !== publicationRequest.version ||
+              (publicationRequest.method !== "list" && publicationRequest.revision !== revision)) throw new ReviewContextChanged();
+          await recheck();
+          const reply = await reviews.publication(target, publicationRequest, current);
+          const result = parseReviewPublicationResponse(reply, publicationRequest);
+          if ("choices" in result && result.choices.some(choice => choice.revision !== revision)) throw new ReviewContextChanged();
+          if ("choice" in result && result.detail.comparison) {
+            const shownId = branch ? `${modelId}~${branch}` : modelId;
+            const shown = await models.headFor(modelId, shownId);
+            if (!shown || shown.modelId !== shownId || shown.revision !== revision ||
+                !comparisonContextAvailable(result.detail.comparison, shown)) throw new ReviewContextChanged();
+          }
+          const latest = parseReviewContext(await reviews.context(target));
+          if (latest.version !== active.version || latest.selected !== active.selected ||
+              selectedName(latest) !== firm) throw new ReviewContextChanged();
+          await recheck();
+          return json(res, 200, result);
+        } catch (error) {
+          if (error instanceof Refusal) throw error;
+          if (error instanceof ReviewContextChanged) return json(res, 409, { error: "Refresh and check the recorded review." });
+          if (error instanceof ReviewAccessDenied) return json(res, 403, { error: "Check your access and reopen the model." });
+          return json(res, 503, { error: "Reopen the model to check the review." });
+        }
+      }
       try {
         if (reviews.context) {
           context = parseReviewContext(await reviews.context(target, selection));
           if (selection && context.selected !== selection.key) throw new ReviewContextChanged();
         }
         // Pin the read to the displayed choice even if another tab changes firms.
-        if (!context || context.selected) items = parseModelReviews(await reviews(target, context?.version));
+        if (requested && (!context?.selected || context.version !== requested.version || revision !== requested.revision)) {
+          throw new ReviewContextChanged();
+        }
+        if (reviews.listWatch && context?.selected && (!requested || "listKey" in requested)) {
+          const list = parseReviewList(await reviews.listWatch.read(target, context.version));
+          listKey = list.listKey;
+          items = list.reviews;
+          if (requested && requested.listKey !== listKey) throw new ReviewContextChanged();
+        } else if (!context || context.selected) {
+          items = parseModelReviews(await reviews(target, context?.version), !!(context && reviews.detail));
+        }
+        const detailKey = requested && "detailKey" in requested ? requested.detailKey : undefined;
+        const card = detailKey && items.find(item => item.detailKey === detailKey && item.revision === revision);
+        if (detailKey && !card) throw new ReviewContextChanged();
+        if (requested && watching && reviews.watch) {
+          const key = "listKey" in requested ? requested.listKey : requested.detailKey;
+          const watch = "listKey" in requested ? reviews.listWatch?.watch.bind(reviews.listWatch) : reviews.watch.bind(reviews);
+          if (!watch) throw new ReviewContextChanged();
+          const version = requested.version;
+          const controller = new AbortController();
+          if (res.destroyed) return;
+          res.once("close", () => controller.abort());
+          return watchReview(controller, signal => watch(target, version, key, signal), async () => {
+            const current = loginHash ? await db.session(loginHash) : null;
+            if (current?.user.id !== user.id || current.id !== login.id ||
+                await reviewRevision(current.user, modelId, branch) !== revision) throw new ReviewContextChanged();
+            if (controller.signal.aborted) return;
+            if (!res.headersSent) res.writeHead(200, {
+              "content-type": "application/octet-stream", "cache-control": "private, no-store, no-transform",
+              "x-content-type-options": "nosniff", "x-accel-buffering": "no",
+            });
+            if (!res.write(Uint8Array.of(1))) throw new Error("Review connection stalled");
+          }, () => {
+            if (res.headersSent) res.end();
+            else json(res, 403, { error: "Check your access and reopen the model." });
+          });
+        }
+        if (requested && "detailKey" in requested) {
+          if (!card || !reviews.detail || !reviews.context) throw new ReviewContextChanged();
+          detail = parseReviewDetail(await reviews.detail(target, requested.version, requested.detailKey), requested);
+          if (detail.comparison) {
+            // Read only this already-authorized copy. Never hydrate a private
+            // catalog merely to render a provider's selected after geometry.
+            const shownId = branch ? `${modelId}~${branch}` : modelId;
+            const shown = await models.headFor(modelId, shownId);
+            if (!shown || shown.modelId !== shownId || shown.revision !== revision || !comparisonContextAvailable(detail.comparison, shown)) {
+              throw new ReviewContextChanged();
+            }
+          }
+          items = [card];
+          // A label can disqualify a stale choice, never authorize one.
+          if (reviews.alternative && reviews.watch && context && selectedName(context) === card.firm) responseFirm = card.firm;
+        }
+        if (requested && reviews.context) {
+          const latest = parseReviewContext(await reviews.context(target));
+          if (latest.version !== requested.version || latest.selected !== context?.selected) throw new ReviewContextChanged();
+          if (responseFirm !== selectedName(latest)) responseFirm = undefined;
+        }
       } catch (error) {
         if (error instanceof ReviewContextChanged) return json(res, 409, { error: "Refresh and check the current firm." });
         if (!(error instanceof ReviewAccessDenied)) return json(res, 503, { error: "Reviews are unavailable right now." });
         denied = true;
       }
-      // A provider call may outlast the sign-in, a share, or the revision it described.
-      const current = loginHash ? await db.session(loginHash) : null;
-      if (current?.user.id !== user.id || current.id !== login.id) return json(res, 401, { error: "You are signed out. Log in again." });
-      if (await reviewRevision(current.user, modelId, branch) !== revision || items.some(item => item.revision !== revision)) {
-        return json(res, 409, { error: "The reviews do not match this revision." });
+      await recheck();
+      const publication = reviews.publication && context?.selected && (!subroute || listing) ? { publication: true } : {};
+      if (denied) return json(res, 403, { context, ...publication, error: "Check your access and reopen the model." });
+      if (responding) {
+        if (!responseFirm || !responseRequest || !detail || !reviews.alternative || !reviews.context || !reviews.watch) {
+          return json(res, 409, { error: "Reopen the sheet before responding." });
+        }
+        if (responseRequest.method !== "read") {
+          try { parseReviewProposal(responseRequest.proposal, detail.sheet); }
+          catch { return json(res, 400, { error: "Check the marks against this sheet." }); }
+        }
+        try {
+          const result = parseReviewAlternativeResponse(await reviews.alternative(target, responseRequest, current), responseRequest, detail.sheet);
+          const latest = parseReviewContext(await reviews.context(target));
+          if (latest.version !== responseRequest.version || latest.selected !== context?.selected ||
+              selectedName(latest) !== responseFirm) throw new ReviewContextChanged();
+          await recheck();
+          return json(res, 200, result);
+        } catch (error) {
+          if (error instanceof Refusal) throw error;
+          if (error instanceof ReviewContextChanged) return json(res, 409, { error: "Refresh and check the current response." });
+          if (error instanceof ReviewAccessDenied) return json(res, 403, { error: "Check your access and reopen the model." });
+          return json(res, 503, { error: "Reopen the sheet to check the current response." });
+        }
       }
-      if (denied) return json(res, 403, { context, error: "Check your access and reopen the model." });
-      return json(res, 200, { context, reviews: items });
+      // Start a list subscription with the opaque snapshot only. The browser
+      // reopens that exact list after the provider's first positive pulse.
+      if (listKey) return json(res, 200, { context, ...publication, watch: true, listKey, revision, reviews: listing ? items : [] });
+      return json(res, 200, { context, ...publication, reviews: items, detail,
+        ...(responseFirm && { alternatives: true }),
+        ...(reviews.watch && reviews.detail && reviews.context && { watch: true }) });
     }
     const summaryRoute = pathname.match(/^\/api\/hosted\/models\/([a-z0-9-]+)\/summary$/);
     if (user && method === "GET" && summaryRoute?.[1]) {
