@@ -614,3 +614,116 @@ it("keeps implicit lines, connected runs, and a closed arc with its return line"
   expect(ring.sweptDisks[0]!.closed).toBe(true);
   expect(ring.sweptDisks[0]!.pointsMm).toHaveLength(25);
 });
+
+it.each([
+  ["(IFCLINEINDEX((1,1,2,3)))", "2.,0.,0."],
+  ["(IFCARCINDEX((1,2,2)))", "2.,0.,0."],
+  ["(IFCARCINDEX((1,2,3)))", "2.,1.,0."],
+  ["$", "2.,1.,0."],
+])("does not collapse coincident indexed stations into a shorter path (%s)", (segments, middle) => {
+  for (const items of ["#5,#9", "#9,#5"]) {
+    const shape = rangedBar("$,$", "#11", items, middle, "#1,#2,#3", segments);
+    expect(shape.unread).toMatch(/directrix/);
+    expect(shape.sweptDisks).toHaveLength(0);
+  }
+});
+
+it("treats an arc through distinct collinear points as a polyline", () => {
+  const shape = rangedBar("$,$", "#11", "#5", "1.,0.5,0.", "#1,#2,#3", "(IFCARCINDEX((1,2,3)))");
+  expect(shape.unread).toBeNull();
+  expect(sweptDiskPathLengthMm(shape.sweptDisks[0]!)).toBeCloseTo(Math.hypot(2000, 1000), 6);
+});
+
+/** A second swept disk alongside a complete 2 m control. All coordinates in millimetres. */
+function diskPair(path: string, items = "#6,#7") {
+  const file = readStep([
+    "ISO-10303-21;",
+    "HEADER;FILE_DESCRIPTION((''),'2;1');FILE_NAME('pair.ifc','',(''),(''),'','','');FILE_SCHEMA(('IFC4X3_ADD2'));ENDSEC;",
+    "DATA;",
+    "#1=IFCCARTESIANPOINT((0.,0.,0.));",
+    "#2=IFCCARTESIANPOINT((2000.,0.,0.));",
+    "#3=IFCCARTESIANPOINT((2000.,1000.,0.));",
+    "#4=IFCPOLYLINE((#1,#2));",
+    path,
+    "#6=IFCSWEPTDISKSOLID(#20,8.,$,$,$);",
+    "#7=IFCSWEPTDISKSOLID(#4,8.,$,$,$);",
+    `#8=IFCSHAPEREPRESENTATION($,'Body','AdvancedSweptSolid',(${items}));`,
+    "#9=IFCPRODUCTDEFINITIONSHAPE($,$,(#8));",
+    "ENDSEC;END-ISO-10303-21;",
+  ].join("\n"));
+  return new GeometryReader(file, 1).readShape({ kind: "ref", id: 9 }, IDENTITY);
+}
+
+const joinedSegments = [
+  "#10=IFCPOLYLINE((#2,#3));",
+  "#11=IFCCOMPOSITECURVESEGMENT(.CONTINUOUS.,.T.,#4);",
+  "#12=IFCCOMPOSITECURVESEGMENT(.DISCONTINUOUS.,.T.,#10);",
+  "#20=IFCCOMPOSITECURVE((#11,#12),.F.);",
+].join("\n");
+
+const numericLine = [
+  "#10=IFCDIRECTION((1.,0.,0.));",
+  "#11=IFCVECTOR(#10,1000.);",
+  "#12=IFCLINE(#1,#11);",
+  "#20=IFCTRIMMEDCURVE(#12,(IFCPARAMETERVALUE(0.)),(IFCPARAMETERVALUE(2.)),.T.,.PARAMETER.);",
+].join("\n");
+const pointLine = numericLine.replace("(IFCPARAMETERVALUE(0.)),(IFCPARAMETERVALUE(2.)),.T.,.PARAMETER.", "(#1),(#2),.T.,.CARTESIAN.");
+
+const pointCircle = [
+  "#10=IFCAXIS2PLACEMENT3D(#1,$,$);",
+  "#11=IFCCIRCLE(#10,2000.);",
+  "#12=IFCCARTESIANPOINT((0.,2000.,0.));",
+  "#20=IFCTRIMMEDCURVE(#11,(#2),(#12),.T.,.CARTESIAN.);",
+].join("\n");
+
+it.each([
+  ["disconnected segments", joinedSegments.replace("#2,#3", "#3,#1")],
+  ["interior discontinuity", joinedSegments.replace(".CONTINUOUS.", ".DISCONTINUOUS.")],
+  ["unknown segment sense", joinedSegments.replace(".T.,#10", ".U.,#10")],
+  ["missing vector", numericLine.replace("#1,#11", "#1,#404")],
+  ["missing direction", numericLine.replace("#10,1000.", "#404,1000.")],
+  ["zero direction", numericLine.replace("1.,0.,0.", "0.,0.,0.")],
+  ["missing direction ratio", numericLine.replace("1.,0.,0.", "$,0.,0.")],
+  ["missing magnitude", numericLine.replace("1000.", "$")],
+  ["negative magnitude", numericLine.replace("1000.", "-1000.")],
+  ["wrong direction dimension", numericLine.replace("1.,0.,0.", "1.,0.")],
+  ["same line parameters", numericLine.replace("IFCPARAMETERVALUE(2.)", "IFCPARAMETERVALUE(0.)")],
+  ["same line points", pointLine.replace("(#2)", "(#1)")],
+  ["contradictory trims", numericLine.replace("(IFCPARAMETERVALUE(0.)", "(#2,IFCPARAMETERVALUE(0.)")],
+  ["unresolved trim point", numericLine.replace("(IFCPARAMETERVALUE(0.)", "(#404,IFCPARAMETERVALUE(0.)")],
+  ["repeated parameter", numericLine.replace("(IFCPARAMETERVALUE(0.)", "(IFCPARAMETERVALUE(1.),IFCPARAMETERVALUE(0.)")],
+  ["unknown trim sense", numericLine.replace(".T.", ".U.")],
+  ["missing trim sense", numericLine.replace(".T.", "$")],
+  ["point off the line", pointLine.replace("(#2)", "(#3)")],
+  ["null coordinate", pointLine.replace("(#2)", "(#13)") + "\n#13=IFCCARTESIANPOINT((2000.,$,0.));"],
+  ["missing coordinates", pointLine.replace("(#2)", "(#13)") + "\n#13=IFCCARTESIANPOINT((2000.));"],
+  ["circle without placement", pointCircle.replace("#10,2000.", "#404,2000.")],
+  ["trim at circle centre", pointCircle.replace("(#12)", "(#1)")],
+  ["wrong radius", pointCircle.replace("0.,2000.,0.", "0.,1000.,0.")],
+  ["off-plane trim", pointCircle.replace("0.,2000.,0.", "0.,2000.,1000.")],
+])("withholds both disks when the basis is incomplete (%s)", (_, path) => {
+  for (const items of ["#6,#7", "#7,#6"]) {
+    const shape = diskPair(path, items);
+    expect(shape.unread).toMatch(/directrix/);
+    expect(shape.sweptDisks).toHaveLength(0);
+  }
+});
+
+it("retains joined segments and valid numeric and point trims", () => {
+  for (const path of [joinedSegments, joinedSegments.replace("#2,#3", "#3,#2").replace(".T.,#10", ".F.,#10")]) {
+    expect(diskPair(path).sweptDisks.map((p) => sweptDiskPathLengthMm(p))).toEqual([3000, 2000]);
+  }
+  for (const path of [numericLine, pointLine]) {
+    expect(diskPair(path).sweptDisks.map((p) => sweptDiskPathLengthMm(p))).toEqual([2000, 2000]);
+  }
+});
+
+it("honours the original trim order and a consistent pair of trim representations", () => {
+  const backward = numericLine.replace("(IFCPARAMETERVALUE(0.)),(IFCPARAMETERVALUE(2.)),.T.", "(IFCPARAMETERVALUE(2.)),(IFCPARAMETERVALUE(0.)),.F.");
+  expect(diskPair(backward).sweptDisks[0]!.pointsMm.map((p) => p.x)).toEqual([2000, 0]);
+  const dual = numericLine.replace("(IFCPARAMETERVALUE(0.)", "(#1,IFCPARAMETERVALUE(0.)");
+  expect(sweptDiskPathLengthMm(diskPair(dual).sweptDisks[0]!)).toBeCloseTo(2000, 6);
+  const arc = diskPair(pointCircle).sweptDisks[0]!;
+  expect(arc.pointsMm[0]!.x).toBeCloseTo(2000, 6);
+  expect(arc.pointsMm.at(-1)!.y).toBeCloseTo(2000, 6);
+});
