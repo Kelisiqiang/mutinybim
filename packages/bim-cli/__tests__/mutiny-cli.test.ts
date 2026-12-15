@@ -314,7 +314,7 @@ describe("mutiny mcp: the tool server on a model file", () => {
 });
 
 test.each([
-  ["native:member", "/native", "mutiny auth login --native --member for this server", "mutiny auth logout --native for this server"],
+  ["native:member", "/native", "mutiny auth login --native --member", "mutiny auth logout --native"],
   ["cli:read", "", "mutiny auth login", "mutiny auth logout"],
 ])("login recovery stays on the selected account (%s)", async (scope, suffix, login, logout) => {
   const { credential } = await import("../src/login");
@@ -324,9 +324,13 @@ test.each([
   const keychain = jest.fn(async (_account: string, _operation: string): Promise<string | null> => saved);
   keychain.mockResolvedValueOnce(null);
   const run = (action: string) => credential(origin, action, scope, jest.fn(), keychain);
-  expect(await run("status")).toMatchObject({ message: expect.stringContaining(login + " first") });
-  expect(await run("login")).toMatchObject({ message: expect.stringContaining(logout + " to replace") });
-  expect(keychain.mock.calls).toEqual([[origin + suffix, "get"], [origin + suffix, "get"]]);
+  const recovery = `Run ${logout}, then ${login}.`;
+  for (const [action, hint] of [["status", login + " first"], ["login", logout + " to replace"], ["status", recovery]] as const) {
+    const result = await run(action);
+    expect(result).toMatchObject({ message: expect.stringContaining(hint) });
+    expect(result).toMatchObject({ message: expect.stringContaining("--server") });
+  }
+  expect(keychain.mock.calls).toEqual(Array(3).fill([origin + suffix, "get"]));
 });
 
 test.each(["{broken", '{"unexpected":"field"}'])("an unreadable login can still be removed locally (%s)", async value => {

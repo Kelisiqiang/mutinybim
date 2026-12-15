@@ -165,13 +165,16 @@ export async function credential(origin: string, action: string, scope: string, 
   }
   const native = scope === "native:member";
   const account = native ? origin + "/native" : origin;
+  const logout = native ? "mutiny auth logout --native" : "mutiny auth logout";
+  const loginCommand = native ? "mutiny auth login --native --member" : "mutiny auth login";
+  const serverHint = origin === serverOrigin(process.env.MUTINYBIM_SERVER ?? hosted) ? "" : " Keep the same --server value.";
   const value = await keychain(account, "get");
   if (value === undefined) return failure("keychain", "Unlock your OS keychain and try again.");
   let saved: Credentials | null = null;
   if (value !== null) {
     try { saved = savedLogin.parse(JSON.parse(value)); }
     catch {
-      if (action !== "logout") return failure("login", `Cannot read the saved login. Run mutiny auth logout${native ? " --native" : ""} for this server, then sign in again.`);
+      if (action !== "logout") return failure("login", `Cannot read the saved login. Run ${logout}, then ${loginCommand}.${serverHint}`);
     }
   }
   const revoke = (login: Credentials) => native
@@ -185,12 +188,10 @@ export async function credential(origin: string, action: string, scope: string, 
     }
     return "";
   }
-  const logout = native ? "mutiny auth logout --native for this server" : "mutiny auth logout";
-  const loginCommand = native ? "mutiny auth login --native --member for this server" : "mutiny auth login";
-  if (action === "login" && saved) return failure("login", `Sign out first with ${logout} to replace your login.`);
-  if (!saved && action !== "login") return failure("login", `Run ${loginCommand} first.`);
+  if (action === "login" && saved) return failure("login", `Sign out first with ${logout} to replace your login.${serverHint}`);
+  if (!saved && action !== "login") return failure("login", `Run ${loginCommand} first.${serverHint}`);
   if (saved && saved.expires > Date.now() + 60000) return saved.access;
-  if (saved && (!saved.client || !saved.refresh)) return failure("login", "Session expired. Sign out and log in again.");
+  if (saved && (!saved.client || !saved.refresh)) return failure("login", `Session expired. Run ${logout}, then ${loginCommand}.${serverHint}`);
   const next = saved?.client && saved.refresh
     ? await exchange(origin, saved.scope, { grant_type: "refresh_token", client_id: saved.client, refresh_token: saved.refresh })
     : await authorize(origin, scope, show);
