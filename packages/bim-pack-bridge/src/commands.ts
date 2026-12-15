@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { asElementId, canonicalJson, draftElements, finish, guard, refuse, TrackedReader, type BimElement, type ExecuteResult, type ModelState, type PackCommand } from "@permitzip/bim-kernel";
+import { asElementId, canonicalJson, draftElements, finish, guard, lengthText, refuse, TrackedReader, unitSystemOf, type BimElement, type ExecuteResult, type ModelState, type PackCommand } from "@permitzip/bim-kernel";
 import { alignment3dLengthMm, sweepSectionAlongAlignment, tessellateSectionedSolid, type Alignment3dSpec, type PackCommandDef } from "@permitzip/bim-pack/runtime";
 import {
   computePileVolumeM3,
@@ -589,7 +589,7 @@ function execPlacePile(model: ModelState, command: PackCommand): ExecuteResult {
   };
   working[id] = rec as unknown as BimElement;
   return finish(reader, working, [id], [], () => [], {
-    summary: [`Placed ${d.pileType} pile ${d.mark} (Ø${d.diameterMm} mm, ${vol} m³).`],
+    summary: [`Placed ${d.pileType} pile ${d.mark} (Ø${lengthText(d.diameterMm, unitSystemOf(model))}, ${vol} m³).`],
   });
 }
 

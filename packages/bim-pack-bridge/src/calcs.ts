@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { Citation } from "@permitzip/bim-calc";
-import type { BimElement } from "@permitzip/bim-kernel";
+import { fineLengthText, unitSystemOf, type BimElement } from "@permitzip/bim-kernel";
 import { defineCalc, type PackReadDef, type PackRefusal } from "@permitzip/bim-pack/runtime";
 import {
   computePileVolumeM3,
@@ -208,12 +208,12 @@ export const BRIDGE_CALCS = [
       })
       .strict(),
     example: { lengthM: 45, strandDiameterMm: 15.7, strandCount: 19 },
-    run(input) {
+    run(input, ctx) {
       const areaMm2 = Math.PI * (input.strandDiameterMm / 2) ** 2 * input.strandCount;
       const massKg = Math.round(input.lengthM * 1000 * areaMm2 * 7.85e-6 * 100) / 100;
       return {
         values: [{ key: "tendon_mass_kg", label: "Prestressing steel mass", value: massKg, unit: "kg", cite: [EN1992_BRIDGE_CITE] }],
-        steps: [{ label: "Tendon steel mass", detail: `${input.strandCount} × Ø${input.strandDiameterMm} mm × ${input.lengthM} m = ${massKg} kg`, cite: [EN1992_BRIDGE_CITE] }],
+        steps: [{ label: "Tendon steel mass", detail: `${input.strandCount} × Ø${fineLengthText(input.strandDiameterMm, unitSystemOf(ctx.model))} × ${input.lengthM} m = ${massKg} kg`, cite: [EN1992_BRIDGE_CITE] }],
         issues: [],
         detail: { massKg },
       };

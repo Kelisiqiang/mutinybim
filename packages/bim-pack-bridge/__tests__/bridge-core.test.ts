@@ -196,7 +196,7 @@ describe("@permitzip/bim-pack-bridge standalone pack", () => {
 
   it("checks the actual tendon fillet after short-leg trimming, independently of the control-point circle", () => {
     withPackSet(packSet, () => {
-      const findingsFor = (legX: number, legY: number, filleted = true) => {
+      const findingsFor = (legX: number, legY: number, filleted = true, unitSystem: "metric" | "imperial" = "metric") => {
         const model = exec(makeBaseModel(), {
           type: BRIDGE_COMMAND.placeTendon,
           id: "pt-bend",
@@ -214,7 +214,7 @@ describe("@permitzip/bim-pack-bridge standalone pack", () => {
           nominalDiameterMm: 15.7,
           minBendRadiusMm: 5000,
         });
-        return runPackLint(model, packSet);
+        return runPackLint({ ...model, settings: { ...model.settings, unitSystem } }, packSet);
       };
 
       // At 90 degrees the radius equals the trim. Only 98% of the short end leg is available.
@@ -222,10 +222,13 @@ describe("@permitzip/bim-pack-bridge standalone pack", () => {
       expect(findingsFor(1000, 12_000)).toEqual([
         expect.objectContaining({ rule: BRIDGE_LINT.tendonMinRadius, severity: "error", message: expect.stringContaining("980 mm") }),
       ]);
+      expect(findingsFor(1000, 12_000, true, "imperial")).toEqual([
+        expect.objectContaining({ rule: BRIDGE_LINT.tendonMinRadius, severity: "error", message: expect.stringContaining(`3'-2 9/16"`) }),
+      ]);
       // Both trims allow 5880 mm here, even though the control-point circle has radius 4243 mm.
       expect(findingsFor(6000, 6000)).toEqual([]);
       expect(findingsFor(6000, 6000, false)).toEqual([
-        expect.objectContaining({ rule: BRIDGE_LINT.tendonCurvature, severity: "warning", message: expect.stringContaining("4243 mm") }),
+        expect.objectContaining({ rule: BRIDGE_LINT.tendonCurvature, severity: "warning", message: expect.stringContaining("4 243 mm") }),
       ]);
     });
   });

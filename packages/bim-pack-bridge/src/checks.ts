@@ -1,3 +1,4 @@
+import { lengthText, unitSystemOf } from "@permitzip/bim-kernel";
 import { qty, to } from "@permitzip/bim-units";
 import { sweptDiskBends, type BimElement, type RuleContext, type RuleDef } from "@permitzip/bim-pack/runtime";
 import {
@@ -109,6 +110,7 @@ const pileRockSocketRule: RuleDef = {
   scope: "element",
   kinds: [BRIDGE_KIND.pile],
   run(ctx, el) {
+    const units = unitSystemOf(ctx.model);
     const rec = decodeBridgePile(el);
     if (!rec) return;
     const p = rec.bridgePile;
@@ -124,7 +126,7 @@ const pileRockSocketRule: RuleDef = {
           p.xMm,
           p.yMm,
           toe,
-          `Pile ${p.mark} rock socket ${Math.round(providedSocket)} mm is less than required ${Math.round(p.requiredRockSocketMm)} mm (toe ${Math.round(toe)} mm vs rockhead ${Math.round(p.rockheadElevationMm)} mm).`,
+          `Pile ${p.mark} rock socket ${lengthText(providedSocket, units)} is less than required ${lengthText(p.requiredRockSocketMm, units, { round: "up" })} (toe ${lengthText(toe, units)} vs rockhead ${lengthText(p.rockheadElevationMm, units)}).`,
         );
       }
     }
@@ -139,7 +141,7 @@ const pileRockSocketRule: RuleDef = {
           p.xMm,
           p.yMm,
           p.cutOffElevationMm,
-          `Pile ${p.mark} as-built horizontal eccentricity ${Math.round(p.asBuiltEccentricityMm)} mm exceeds tolerance ±${Math.round(limit)} mm.`,
+          `Pile ${p.mark} as-built horizontal eccentricity ${lengthText(p.asBuiltEccentricityMm, units)} exceeds tolerance ±${lengthText(limit, units, { round: "down" })}.`,
         );
       }
     }
@@ -159,6 +161,7 @@ const tendonMinRadiusRule: RuleDef = {
   scope: "element",
   kinds: [BRIDGE_KIND.tendon],
   run(ctx, el) {
+    const units = unitSystemOf(ctx.model);
     const rec = decodeBridgeTendon(el);
     if (!rec) return;
     const t = rec.bridgeTendon;
@@ -179,7 +182,7 @@ const tendonMinRadiusRule: RuleDef = {
           p.x,
           p.y,
           p.z,
-          `Tendon ${t.mark} fillet radius ${Math.round(bend.effRadius)} mm is below minimum bend radius ${Math.round(minReq)} mm.`,
+          `Tendon ${t.mark} fillet radius ${lengthText(bend.effRadius, units)} is below minimum bend radius ${lengthText(minReq, units, { round: "up" })}.`,
         );
         break;
       }
@@ -197,6 +200,7 @@ const tendonCurvatureRule: RuleDef = {
   scope: "element",
   kinds: [BRIDGE_KIND.tendon],
   run(ctx, el) {
+    const units = unitSystemOf(ctx.model);
     const rec = decodeBridgeTendon(el);
     if (!rec) return;
     const t = rec.bridgeTendon;
@@ -230,7 +234,7 @@ const tendonCurvatureRule: RuleDef = {
               b.x,
               b.y,
               b.z,
-              `Tendon ${t.mark} local curvature radius ${Math.round(R)} mm is tighter than minimum ${Math.round(minReq)} mm.`,
+              `Tendon ${t.mark} local curvature radius ${lengthText(R, units)} is tighter than minimum ${lengthText(minReq, units, { round: "up" })}.`,
             );
             break;
           }
@@ -249,6 +253,7 @@ const bearingSeatingRule: RuleDef = {
   scope: "element",
   kinds: [BRIDGE_KIND.bearing],
   run(ctx, el) {
+    const units = unitSystemOf(ctx.model);
     const rec = decodeBridgeBearing(el);
     if (!rec) return;
     const b = rec.bridgeBearing;
@@ -261,7 +266,7 @@ const bearingSeatingRule: RuleDef = {
         b.xMm,
         b.yMm,
         b.seatingElevationMm,
-        `Fixed bearing ${b.mark} cannot have a non-zero temperature preset offset (${b.presetOffsetMm} mm).`,
+        `Fixed bearing ${b.mark} cannot have a non-zero temperature preset offset (${lengthText(b.presetOffsetMm, units)}).`,
       );
     }
     if (b.maxMovementMm !== undefined && b.presetOffsetMm !== undefined && Math.abs(b.presetOffsetMm) > b.maxMovementMm) {
@@ -273,7 +278,7 @@ const bearingSeatingRule: RuleDef = {
         b.xMm,
         b.yMm,
         b.seatingElevationMm,
-        `Bearing ${b.mark} preset offset ${b.presetOffsetMm} mm exceeds maximum movement capacity ±${b.maxMovementMm} mm.`,
+        `Bearing ${b.mark} preset offset ${lengthText(b.presetOffsetMm, units)} exceeds maximum movement capacity ±${lengthText(b.maxMovementMm, units, { round: "down" })}.`,
       );
     }
   },
@@ -288,6 +293,7 @@ const deckClearanceRule: RuleDef = {
   scope: "element",
   kinds: [BRIDGE_KIND.deckSegment],
   run(ctx, el) {
+    const units = unitSystemOf(ctx.model);
     const rec = decodeBridgeDeckSegment(el);
     if (!rec) return;
     const d = rec.bridgeDeck;
@@ -303,7 +309,7 @@ const deckClearanceRule: RuleDef = {
         b ? (b.minX + b.maxX) / 2 : 0,
         b ? (b.minY + b.maxY) / 2 : 0,
         d.soffitElevationMm,
-        `Deck "${d.name}" soffit headroom ${Math.round(provided)} mm is below required clearance ${Math.round(d.minClearanceMm)} mm.`,
+        `Deck "${d.name}" soffit headroom ${lengthText(provided, units)} is below required clearance ${lengthText(d.minClearanceMm, units, { round: "up" })}.`,
       );
     }
   },
@@ -318,6 +324,7 @@ const precamberSoffitRule: RuleDef = {
   scope: "element",
   kinds: [BRIDGE_KIND.deckSegment],
   run(ctx, el) {
+    const units = unitSystemOf(ctx.model);
     const rec = decodeBridgeDeckSegment(el);
     if (!rec) return;
     const d = rec.bridgeDeck;
@@ -334,7 +341,7 @@ const precamberSoffitRule: RuleDef = {
         b ? (b.minX + b.maxX) / 2 : 0,
         b ? (b.minY + b.maxY) / 2 : 0,
         d.soffitElevationMm,
-        `Deck "${d.name}" soffit elevation ${Math.round(d.soffitElevationMm)} mm deviates by ${Math.round(delta)} mm from design precamber ${Math.round(d.designSoffitElevationMm)} mm (limit ±${Math.round(limit)} mm).`,
+        `Deck "${d.name}" soffit elevation ${lengthText(d.soffitElevationMm, units)} deviates by ${lengthText(delta, units)} from design precamber ${lengthText(d.designSoffitElevationMm, units)} (limit ±${lengthText(limit, units, { round: "down" })}).`,
       );
     }
   },
