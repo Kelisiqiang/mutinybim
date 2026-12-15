@@ -232,7 +232,7 @@ function outputProblems(env: any): string[] {
         seen.add(x.elementId);
         const fragments = fragmentsByOpening.get(x.elementId) ?? [];
         fragments.push({ id: x.id, hostSurfaceId: x.hostSurfaceId, verticesMm: x.verticesMm,
-          surfaceId: su?.id, surfaceVerticesMm: su?.verticesMm });
+          surfaceId: su?.id, surfaceCategory: su?.category, surfaceVerticesMm: su?.verticesMm });
         fragmentsByOpening.set(x.elementId, fragments);
       }
     }

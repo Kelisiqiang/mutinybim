@@ -207,6 +207,14 @@ with TemporaryDirectory() as tmp:
         next(s for s in e["boundaries"]["spaces"] if s["spaceId"] == "s9ac-space-L1-108")["surfaces"].reverse()
     case("rotated and reordered valid split", 0, output=out(rotate_split))
 
+    def overlapping_hosts(e, _b):
+        (_, left), (wall, _) = split(e)
+        seam = max(v[1] for v in left["verticesMm"])
+        wall["verticesMm"] = [[x, y - 10 if y == seam else y, z] for x, y, z in wall["verticesMm"]]
+    case("adjoining fragments on overlapping hosts", 1, has="supporting faces do not meet", output=out(overlapping_hosts))
+    case("adjoining fragments with a roof as the second host", 1, has="supporting face is not a wall",
+         output=out(lambda e, b: split(e)[1][0].update(category="roof")))
+
     def overlap_split(e, _b):
         (_, left), (wall, right) = split(e)
         seam = max(v[1] for v in left["verticesMm"])

@@ -6,6 +6,7 @@ export interface OpeningFragment {
   readonly hostSurfaceId: unknown;
   readonly verticesMm: unknown;
   readonly surfaceId: unknown;
+  readonly surfaceCategory: unknown;
   readonly surfaceVerticesMm: unknown;
 }
 
@@ -54,11 +55,14 @@ export function splitOpeningProblem(fragments: readonly OpeningFragment[]): stri
 
   const ids = new Set<string>();
   const hosts = new Set<string>();
-  const spans: Rectangle[] = [];
+  const spans: (Rectangle & { wall: Rectangle })[] = [];
   for (const f of fragments) {
     if (typeof f.id !== "string" || f.id.length === 0 || ids.has(f.id)) return "fragment IDs are missing or repeated";
     if (typeof f.surfaceId !== "string" || f.surfaceId.length === 0 || f.hostSurfaceId !== f.surfaceId || hosts.has(f.surfaceId)) {
       return "fragments do not name distinct supporting faces";
+    }
+    if (f.surfaceCategory !== "interior_wall" && f.surfaceCategory !== "exterior_wall") {
+      return "a supporting face is not a wall";
     }
     ids.add(f.id);
     hosts.add(f.surfaceId);
@@ -68,7 +72,7 @@ export function splitOpeningProblem(fragments: readonly OpeningFragment[]): stri
     if (aperture.s0 < wall.s0 - EPS_MM || aperture.s1 > wall.s1 + EPS_MM || aperture.z0 < wall.z0 - EPS_MM || aperture.z1 > wall.z1 + EPS_MM) {
       return "a fragment is outside its supporting face";
     }
-    spans.push(aperture);
+    spans.push({ ...aperture, wall });
   }
   spans.sort((a, b) => a.s0 - b.s0);
   const firstSpan = spans[0]!;
@@ -77,6 +81,10 @@ export function splitOpeningProblem(fragments: readonly OpeningFragment[]): stri
     if (!near(firstSpan.z0, right.z0) || !near(firstSpan.z1, right.z1)) return "fragments do not share a sill and head";
     if (right.s0 < left.s1 - EPS_MM) return "fragments overlap";
     if (right.s0 > left.s1 + EPS_MM) return "fragments have a gap between them";
+    // A clip at a wall join must end on the boundary of each supporting face.
+    if (!near(left.wall.s1, left.s1) || !near(right.wall.s0, right.s0) || !near(left.wall.s1, right.wall.s0)) {
+      return "supporting faces do not meet at the fragment seam";
+    }
   }
   return null;
 }
