@@ -310,9 +310,10 @@ describe("Wave 9 #837 — SER/SEU cable routing & NEC conduit bend-radius lint",
     expect(bends[0]?.params?.["r_over_w"]).toBeCloseTo(5.5, 3);
 
     // Plain-language bend radius refusal cites NEC 2023 Ch. 9 Table 2 / §338.24 (centerline R_cl = 5.5×D).
-    expect(conduitBendRadiusIssue(emt2, { r_over_w: 4 })).toMatch(/304\.8 mm \(12"\).*NEC 2023 Ch\. 9 Table 2/);
-    expect(conduitBendRadiusIssue(ser1, { r_over_w: 3 })).toMatch(/139\.7 mm \(5\.5"\).*NEC 2023 §338\.24/);
-    expect(conduitBendRadiusIssue(ser1, { r_over_w: 5 })).toMatch(/139\.7 mm \(5\.5"\).*NEC 2023 §338\.24/);
+    expect(conduitBendRadiusIssue(emt2, { r_over_w: 4 })).toMatch(/(?:1'-0"|12").*NEC 2023 Ch\. 9 Table 2/);
+    expect(conduitBendRadiusIssue(ser1, { r_over_w: 3 })).toMatch(/(?:5 1\/2"|5\.5").*NEC 2023 §338\.24/);
+    expect(conduitBendRadiusIssue(ser1, { r_over_w: 5 })).toMatch(/5 1\/2"|5\.5"/);
+    expect(conduitBendRadiusIssue(ser1, { r_over_w: 5 })).toMatch(/NEC 2023 §338\.24/);
 
     // Dedicated SE cable bend family carries no raceway-only 360° pull-box runTurnLimit.
     const cableRow = CONDUIT_FITTINGS.find((r) => r.family.id === "conduit.cable_bend");
@@ -341,7 +342,7 @@ describe("Wave 9 #837 — SER/SEU cable routing & NEC conduit bend-radius lint",
     expect(emtSwap.ok).toBe(false);
     if (!emtSwap.ok) {
       expect(emtSwap.error.code).toBe("profile_incompatible");
-      expect(emtSwap.error.message).toMatch(/304\.8 mm \(12"\).*NEC 2023 Ch\. 9 Table 2/);
+      expect(emtSwap.error.message).toMatch(/(?:1'-0"|12").*NEC 2023 Ch\. 9 Table 2/);
     }
 
     // swap_fitting with { r_over_w: 5 } (4.5×D inner-edge < 5×D) on 1" SER is also refused citing NEC 2023 §338.24.
@@ -351,7 +352,7 @@ describe("Wave 9 #837 — SER/SEU cable routing & NEC conduit bend-radius lint",
     expect(serSwap.ok).toBe(false);
     if (!serSwap.ok) {
       expect(serSwap.error.code).toBe("profile_incompatible");
-      expect(serSwap.error.message).toMatch(/139\.7 mm \(5\.5"\).*NEC 2023 §338\.24/);
+      expect(serSwap.error.message).toMatch(/(?:5 1\/2"|5\.5").*NEC 2023 §338\.24/);
     }
 
     // (b) Routing a 1" SER cable with 450° (>360°) total turns is NOT refused by the raceway-only 360° pull-box rule,
@@ -505,12 +506,12 @@ describe("Wave 9 #837 — SER/SEU cable routing & NEC conduit bend-radius lint",
     expect(bendErrors.every((f) => f.severity === "error")).toBe(true);
 
     const emtFinding = bendErrors.find((f) => f.elementIds.includes(emtElbow.id));
-    expect(emtFinding?.message).toMatch(/304\.8 mm \(12"\)/);
+    expect(emtFinding?.message).toMatch(/1'-0"|12"/);
     expect(emtFinding?.message).toMatch(/NEC 2023 Ch\. 9 Table 2/);
     expect(emtFinding?.fix?.tool).toBe("bim_run_script");
 
     const serFinding = bendErrors.find((f) => f.elementIds.includes(serElbow.id));
-    expect(serFinding?.message).toMatch(/139\.7 mm \(5\.5"\)/);
+    expect(serFinding?.message).toMatch(/5 1\/2"|5\.5"/);
     expect(serFinding?.message).toMatch(/NEC 2023 §338\.24/);
     expect(serFinding?.fix?.tool).toBe("bim_run_script");
 

@@ -1,4 +1,4 @@
-import type { FittingFamily, FittingFamilyRow, RunSize } from "@permitzip/bim-kernel";
+import { lengthText, type FittingFamily, type FittingFamilyRow, type RunSize, type UnitSystem } from "@permitzip/bim-kernel";
 import {
   CONDUIT_BEND_METHODS,
   CONDUIT_MAX_BENDS_DEG,
@@ -26,7 +26,6 @@ import {
 const BEND_ID = "conduit.bend";
 const CABLE_BEND_ID = "conduit.cable_bend";
 const CAP_ID = "conduit.cap";
-const MM_PER_IN = 25.4;
 
 const BEND: FittingFamily = {
   id: BEND_ID,
@@ -82,11 +81,6 @@ function methodOf(given: Readonly<Record<string, number | string | boolean>> | u
   return given?.["method"] === "one_shot" ? "one_shot" : "other";
 }
 
-function formatInches(mm: number): string {
-  const inches = Math.round((mm / MM_PER_IN) * 100) / 100;
-  return `${inches}"`;
-}
-
 /**
  * Plain-language refusal when a conduit or SE cable bend violates its NEC
  * minimum centerline bend radius (NEC 2023 Ch. 9 Table 2 for raceways; NEC
@@ -96,13 +90,14 @@ function formatInches(mm: number): string {
 export function conduitBendRadiusIssue(
   size: RunSize,
   params?: Readonly<Record<string, number | string | boolean>>,
+  unitSystem: UnitSystem = "imperial",
 ): string | null {
   if (size.shape !== "conduit") return null;
   const method = methodOf(params);
   const minRadiusMm = racewayMinBendRadiusMm(size, method);
   const cite = racewayBendCodeCitation(size.conduitType);
   const tradeIn = conduitTradeInches(size.tradeSizeMm);
-  const label = `${tradeIn !== null ? `${tradeIn}"` : `${Math.round(size.tradeSizeMm * 10) / 10} mm`} ${size.conduitType.toUpperCase()}`;
+  const label = `${tradeIn !== null ? `${tradeIn}"` : lengthText(size.tradeSizeMm, unitSystem)} ${size.conduitType.toUpperCase()}`;
   if (minRadiusMm === null) {
     return `${label} has no listed minimum bend radius (${cite}); pick a listed trade size`;
   }
@@ -111,7 +106,7 @@ export function conduitBendRadiusIssue(
   if (!Number.isFinite(rOverW) || rOverW <= 0) return null;
   const actualMm = rOverW * size.tradeSizeMm;
   if (actualMm >= minRadiusMm - 0.5) return null;
-  return `${label} bend radius ${actualMm.toFixed(1)} mm (${formatInches(actualMm)}) is below minimum ${minRadiusMm.toFixed(1)} mm (${formatInches(minRadiusMm)}) per ${cite}`;
+  return `${label} bend radius ${lengthText(actualMm, unitSystem)} is below minimum ${lengthText(minRadiusMm, unitSystem)} per ${cite}`;
 }
 
 export const CONDUIT_FITTINGS: readonly FittingFamilyRow[] = [

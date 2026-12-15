@@ -1,8 +1,6 @@
-import { resolveFitting, type BimElement, type RunFitting, type RunSegment } from "@permitzip/bim-kernel";
+import { lengthText, resolveFitting, unitSystemOf, type BimElement, type RunFitting, type RunSegment } from "@permitzip/bim-kernel";
 import { clip, feet, type RuleContext, type RuleDef } from "@permitzip/bim-lint";
 import { conduitSizeIssue, conduitTradeInches, racewayBendCodeCitation, racewayMinBendRadiusMm, type ConduitBendMethod } from "../conduit/products";
-
-const MM_PER_IN = 25.4;
 
 function runPointAt(ctx: RuleContext, el: RunFitting | RunSegment) {
   const pt =
@@ -17,11 +15,6 @@ function numericParam(params: Readonly<Record<string, number | string>> | undefi
   if (typeof raw === "number" && Number.isFinite(raw)) return raw;
   if (typeof raw === "string" && raw.trim() !== "" && Number.isFinite(Number(raw))) return Number(raw);
   return null;
-}
-
-function formatInches(mm: number): string {
-  const inches = Math.round((mm / MM_PER_IN) * 100) / 100;
-  return `${inches}"`;
 }
 
 /**
@@ -58,11 +51,12 @@ export const conduitRules: readonly RuleDef[] = [
       const actualRadiusMm = explicitMm ?? (rOverW !== null && rOverW > 0 ? rOverW * size.tradeSizeMm : null);
       if (actualRadiusMm === null || actualRadiusMm >= minRadiusMm - 0.5) return;
 
+      const units = unitSystemOf(ctx.model);
       const cite = racewayBendCodeCitation(size.conduitType);
       const tradeIn = conduitTradeInches(size.tradeSizeMm);
-      const label = `${tradeIn !== null ? `${tradeIn}"` : `${Math.round(size.tradeSizeMm * 10) / 10} mm`} ${size.conduitType.toUpperCase()}`;
+      const label = `${tradeIn !== null ? `${tradeIn}"` : lengthText(size.tradeSizeMm, units)} ${size.conduitType.toUpperCase()}`;
       const minRatio = Math.ceil((minRadiusMm / size.tradeSizeMm) * 100) / 100;
-      const msg = `${label} bend radius ${actualRadiusMm.toFixed(1)} mm (${formatInches(actualRadiusMm)}) is below minimum ${minRadiusMm.toFixed(1)} mm (${formatInches(minRadiusMm)}) per ${cite}`;
+      const msg = `${label} bend radius ${lengthText(actualRadiusMm, units)} is below minimum ${lengthText(minRadiusMm, units)} per ${cite}`;
 
       ctx.emit({
         rule: "conduit-bend-radius",
@@ -72,7 +66,7 @@ export const conduitRules: readonly RuleDef[] = [
         message: clip(msg),
         fix: {
           tool: "bim_run_script",
-          hint: clip(`swap_fitting with r_over_w >= ${minRatio} (${minRadiusMm.toFixed(1)} mm / ${formatInches(minRadiusMm)} per ${cite})`, 120),
+          hint: clip(`swap_fitting with r_over_w >= ${minRatio} (${lengthText(minRadiusMm, units)} per ${cite})`, 120),
         },
       });
     },
