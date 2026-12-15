@@ -2443,7 +2443,7 @@ export default defineScript({
     summary: "Generates an explicitly dimensioned candidate on an asset-neutral grid. Returns registered control evidence, model-space extents, closed rectangular member geometry, section intersections and omissions. Does not edit the model or infer construction details.",
     signature: "previewAssetBasis(basis: AssetDesignBasis): GeneratedAssetBasis",
     example: KIT_EXAMPLE_SOURCES["asset-generation"] ?? "",
-    topics: ["parametric generation", "asset basis", "grid", "survey control", "slope", "section", "geometry"],
+    topics: ["parametric generation", "asset basis", "candidate dimensions", "grid", "survey control", "slope", "section", "geometry"],
   },
   {
     name: "building.compareAssetBases",

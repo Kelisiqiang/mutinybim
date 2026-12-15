@@ -815,12 +815,11 @@ export const building = {
       }
     }
     const levelId = levelOf(ctx, spec.level);
-    const gridIds = proof.grids.map((row) => {
-      ctx.edit({ type: "create_element", elementId: row.id, levelId, kind: "grid",
-        placement: { kind: "line", start: { x: row.a.x, y: row.a.y }, end: { x: row.b.x, y: row.b.y } }, label: row.label } as CreateElement);
-      return row.id;
-    });
-    return { gridIds, ...placeAssetMembers(ctx, proof, levelId), proof };
+    const grids = proof.grids.map((row): CreateElement => ({
+      type: "create_element", elementId: row.id, levelId, kind: "grid",
+      placement: { kind: "line", start: { x: row.a.x, y: row.a.y }, end: { x: row.b.x, y: row.b.y } }, label: row.label,
+    }));
+    return { gridIds: grids.map((grid) => grid.elementId), ...placeAssetMembers(ctx, proof, levelId, grids), proof };
   },
   /** Sets the model's display unit system (`"imperial"` or `"metric"`). No-op when the model already uses `unitSystem`; otherwise emits `set_model_unit_system`. */
   setUnitSystem(ctx: ScriptContext, unitSystem: "imperial" | "metric"): void {

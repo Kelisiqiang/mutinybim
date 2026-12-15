@@ -1489,7 +1489,7 @@ Generates an explicitly dimensioned candidate on an asset-neutral grid. Returns 
 previewAssetBasis(basis: AssetDesignBasis): GeneratedAssetBasis
 ```
 
-Topics: parametric generation, asset basis, grid, survey control, slope, section, geometry
+Topics: parametric generation, asset basis, candidate dimensions, grid, survey control, slope, section, geometry
 
 <details><summary>Example script</summary>
 
