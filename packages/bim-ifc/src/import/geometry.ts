@@ -1,4 +1,4 @@
-import { OUTLINE_WITH_HOLES, sampleSweptDiskCenterline, type ImportExtrusion, type ImportPoint, type ImportSweptDisk } from "@permitzip/bim-kernel";
+import { OUTLINE_WITH_HOLES, sweptDiskBoundsMm, type ImportExtrusion, type ImportPoint, type ImportSweptDisk } from "@permitzip/bim-kernel";
 import type { ReadEntity, StepFile, StepToken } from "../read";
 import { notchedPrismFromFaces, type NotchedPrismFace } from "./notched-prism";
 import { cappedPrism, clipTopCut, withTopCut } from "./top-cuts";
@@ -100,6 +100,7 @@ export function hostFrame(placement: { readonly dx: number; readonly dy: number;
 
 export interface ShapeReading {
   readonly extrusions: ImportExtrusion[];
+  /** Held apart from points so each coordinate frame can bound the analytic bends. */
   readonly sweptDisks: ImportSweptDisk[];
   readonly points: ImportPoint[];
   unread: string | null;
@@ -375,11 +376,6 @@ export class GeometryReader {
           ...(curve.closed ? { closed: true } : {}),
         };
         out.sweptDisks.push(disk);
-        const sampled = sampleSweptDiskCenterline(disk, 3);
-        for (const p of sampled) {
-          out.points.push({ x: p.x - radiusMm, y: p.y - radiusMm, z: p.z - radiusMm });
-          out.points.push({ x: p.x + radiusMm, y: p.y + radiusMm, z: p.z + radiusMm });
-        }
         return;
       }
       case "IFCBOOLEANCLIPPINGRESULT":
@@ -477,7 +473,7 @@ export class GeometryReader {
    */
   private removesNothing(e: ReadEntity, frame: Frame, first: ShapeReading): boolean {
     if (e.args[0]?.kind !== "enum" || e.args[0].value !== "DIFFERENCE") return false;
-    if (first.unread || first.extrusions.length === 0 || first.extrusions.some((x) => x.circle)) return false;
+    if (first.unread || first.sweptDisks.length > 0 || first.extrusions.length === 0 || first.extrusions.some((x) => x.circle)) return false;
     const cut = this.entity(e.args[2]);
     if (!cut || !["IFCHALFSPACESOLID", "IFCPOLYGONALBOUNDEDHALFSPACE", "IFCBOXEDHALFSPACE"].includes(cut.type)) return false;
     const plane = this.entity(cut.args[0]);
@@ -1170,10 +1166,11 @@ function indexedPath(segments: readonly StepToken[], count: number): number[] | 
   return new Set(path).size === path.length ? path : null;
 }
 
-export function boundsOf(points: readonly ImportPoint[]): { min: ImportPoint; max: ImportPoint } | null {
-  if (points.length === 0) return null;
-  const min = { x: Infinity, y: Infinity, z: Infinity };
-  const max = { x: -Infinity, y: -Infinity, z: -Infinity };
+export function boundsOf(points: readonly ImportPoint[], disks?: readonly ImportSweptDisk[]): { min: ImportPoint; max: ImportPoint } | null {
+  const box = disks?.length ? sweptDiskBoundsMm(disks) : null;
+  if (points.length === 0) return box;
+  const min = box ? { ...box.min } : { x: Infinity, y: Infinity, z: Infinity };
+  const max = box ? { ...box.max } : { x: -Infinity, y: -Infinity, z: -Infinity };
   for (const p of points) {
     min.x = Math.min(min.x, p.x);
     min.y = Math.min(min.y, p.y);
@@ -1190,11 +1187,20 @@ export function boundsOf(points: readonly ImportPoint[]): { min: ImportPoint; ma
  * its own axes (`apply` undone; a frame's axes are unit vectors at right
  * angles). One pass and no second list of points, since a mesh has many.
  */
-export function boundsIn(frame: Frame, points: readonly ImportPoint[]): { min: ImportPoint; max: ImportPoint } | null {
-  if (points.length === 0) return null;
+export function boundsIn(frame: Frame, points: readonly ImportPoint[], disks?: readonly ImportSweptDisk[]): { min: ImportPoint; max: ImportPoint } | null {
   const { o, x: ax, y: ay, z: az } = frame;
-  const min = { x: Infinity, y: Infinity, z: Infinity };
-  const max = { x: -Infinity, y: -Infinity, z: -Infinity };
+  // Rotating opposite corners of a world box can collapse an entire local axis.
+  // Rotate each path into the product frame before finding its extrema instead.
+  const box = disks?.length ? sweptDiskBoundsMm(disks.map((disk) => ({
+    ...disk,
+    pointsMm: disk.pointsMm.map((p) => {
+      const d = add(p, mul(o, -1));
+      return { x: dot(ax, d), y: dot(ay, d), z: dot(az, d) };
+    }),
+  }))) : null;
+  if (points.length === 0) return box;
+  const min = box ? { ...box.min } : { x: Infinity, y: Infinity, z: Infinity };
+  const max = box ? { ...box.max } : { x: -Infinity, y: -Infinity, z: -Infinity };
   for (const p of points) {
     const dx = p.x - o.x;
     const dy = p.y - o.y;
