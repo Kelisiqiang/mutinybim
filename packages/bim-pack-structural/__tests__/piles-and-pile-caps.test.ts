@@ -12,7 +12,7 @@
  */
 import { DEFAULT_SETTINGS, classSolidsOf, executeCommand, withUpgradePolicy, type BimElement, type Command, type ModelState, type Revision } from "@permitzip/bim-kernel";
 import { activeClassRegistry, buildClassIndex } from "@permitzip/bim-kernel/registry";
-import { DEFAULT_PILE_LENGTH_MM, STRUCT_CLASSES, STRUCT_PARAMETER_SET, STRUCTURAL_BODIES, STRUCTURAL_CLASSES } from "../src";
+import { DEFAULT_PILE_LENGTH_MM, STRUCT_CLASSES, STRUCT_PARAMETER_SET, STRUCTURAL_BODIES, STRUCTURAL_CLASSES, STRUCTURAL_FIELD_PROVIDER } from "../src";
 
 const FT = 304.8;
 const IN = 25.4;
@@ -99,4 +99,15 @@ describe("piles and pile caps", () => {
     const pile = prismOf("p-2");
     expect(pile.z1 - pile.z0).toBeCloseTo(20 * FT, 6);
   });
+});
+
+it("reports the rendered diameter and length in pile properties, including the default", () => {
+  for (const id of ["p-1", "p-2"]) {
+    const body = prismOf(id);
+    for (const [path, mm] of [["diameter", body.width], ["pile_length", body.z1 - body.z0]] as const) {
+      const field = STRUCTURAL_FIELD_PROVIDER.fields?.find((f) => f.path === path && f.classes.includes("struct.pile"));
+      expect(field).toMatchObject({ group: "Dimensions", kind: "length", unit: "mm" });
+      expect(field?.read?.(el(id), { elements: model.elements })).toBeCloseTo(mm, 5);
+    }
+  }
 });

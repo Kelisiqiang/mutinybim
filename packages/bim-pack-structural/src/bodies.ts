@@ -168,6 +168,12 @@ export const PILE_CAP_BODY: ClassSolidsRow = { ...PAD_FOOTING_BODY, classId: "st
 export const DEFAULT_PILE_LENGTH_MM = 20 * 304.8;
 const PILE_SIDES = 16;
 
+/** The shaft body and its reported length must use the same type fallback. */
+export function pileLengthMm(elements: Elements, el: BimElement): number {
+  const raw = elementTypeValue(elements, el, "struct.pile_length_mm");
+  return typeof raw === "number" && Number.isFinite(raw) && raw > 0 ? raw : DEFAULT_PILE_LENGTH_MM;
+}
+
 /**
  * Piles (`struct.pile`): a round shaft of the element's width as its diameter, from its top (the level plus its
  * offset) down by `struct.pile_length_mm`.
@@ -181,8 +187,7 @@ export const PILE_BODY: ClassSolidsRow = {
     if (!(r > 0)) return null;
     const offMm = el.placement?.kind === "point" ? el.placement.offsetMm : 0;
     const topZ = ctx.floorMm + offMm;
-    const raw = elementTypeValue(ctx.elements, el, "struct.pile_length_mm");
-    const lengthMm = typeof raw === "number" && Number.isFinite(raw) && raw > 0 ? raw : DEFAULT_PILE_LENGTH_MM;
+    const lengthMm = pileLengthMm(ctx.elements, el);
     const c = el.position;
     const outline: Vec2[] = [];
     for (let i = 0; i < PILE_SIDES; i++) {
