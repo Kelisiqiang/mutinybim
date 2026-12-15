@@ -20,16 +20,18 @@ const post = async (attached: Attached, command: Command) => {
 };
 
 test.each([
-  { modelId: "office-fitout", lockedArea: 4, plannedWidth: 3500, optionalLabel: "Studio" },
-  { modelId: "service-depot", lockedArea: 6, plannedWidth: 4000, optionalLabel: "Receiving bay" },
-])("compares genuine saved native options and detects a moved locked outline on $modelId", async ({ modelId, lockedArea, plannedWidth, optionalLabel }) => {
+  { modelId: "office-fitout", upperId: "L2", lockedArea: 4, plannedWidth: 3500, optionalLabel: "Studio" },
+  { modelId: "service-depot", upperId: "l-02", lockedArea: 6, plannedWidth: 4000, optionalLabel: "Receiving bay" },
+])("compares genuine saved native options and detects a moved locked outline on $modelId", async ({ modelId, upperId, lockedArea, plannedWidth, optionalLabel }) => {
   const initial: ModelState = { modelId, revision: asRevision(0), elements: {}, connections: [], settings: DEFAULT_SETTINGS };
   const host = await InMemoryBranchHost.start(initial);
   const author = attach(host.main.hub, avery, "main-author", { modelId });
   const clients = [author.client];
   try {
     await settle();
-    await post(author, { type: "create_level", levelId: "L1", name: "Level 1", elevationMm: 0 });
+    // The upper ID matches the lower name exactly or after human name normalization.
+    await post(author, { type: "create_level", levelId: "L1", name: "L2", elevationMm: 0 });
+    await post(author, { type: "create_level", levelId: upperId, name: "Upper", elevationMm: 3000 });
     await post(author, { type: "create_element", elementId: "shell", kind: "slab", levelId: "L1",
       placement: { kind: "area", outline: rect(10000, 8000) }, size: { thicknessMm: 200 } });
     await post(author, { type: "create_space", spaces: [
@@ -52,7 +54,9 @@ test.each([
     const aVersion = await save(a.editor.client, "First proposal");
     await post(a.editor, { type: "update_level", levelId: "L1", elevationMm: 150 });
     const raisedVersion = await save(a.editor.client, "Raised version");
-    await post(b.editor, { type: "edit_space", spaceId: "held", outline: rect(lockedArea * 500, 2000, 150) });
+    await post(b.editor, { type: "edit_space", spaceId: "held", levelId: upperId });
+    const upstairs = await save(b.editor.client, "Same outline upstairs");
+    await post(b.editor, { type: "edit_space", spaceId: "held", levelId: "L1", outline: rect(lockedArea * 500, 2000, 150) });
     const bVersion = await save(b.editor.client, "Second proposal");
     // The branch head no longer matches A's saved version.
     await post(a.editor, { type: "edit_space", spaceId: "held", outline: rect(lockedArea * 500, 2000, 250) });
@@ -83,6 +87,36 @@ test.each([
     pair.frames[0]!.outlines[0]!.points.forEach((point, i) => {
       expect(pair.frames[1]!.outlines[0]!.points[i]!.x - point.x).toBeCloseTo(275, 9);
       expect(pair.frames[1]!.outlines[0]!.points[i]!.y).toEqual(point.y);
+    });
+    const moved = { ...spec, options: [spec.options[0]!, { ...spec.options[1]!, saved: pin(upstairs) }] };
+    const missingLevel = await readSavedDesignOptions(author.client, readers, moved);
+    expect(missingLevel).toMatchObject({ options: [
+      { comparison: { status: "compared" } },
+      { state: "reviewed", saved: pin(upstairs), comparison: { status: "unreviewed",
+        program: [{ id: "held", retained: "unreviewed", status: "unsupported", area: null }, { id: "flex" }] } },
+    ] });
+    const pinnedMove = { ...moved, brief: { ...moved.brief, levelIds: ["L1", upperId] } };
+    const bothLevels = await readSavedDesignOptions(author.client, readers, pinnedMove);
+    expect(bothLevels).toMatchObject({ options: [
+      { comparison: { status: "compared", envelope: "retained" } },
+      { state: "reviewed", comparison: { status: "blocked", envelope: "retained",
+        program: [{ id: "held", retained: "changed", status: "met" }, { id: "flex" }] },
+        outlineEvidence: { program: [
+          { id: "held", shape: { level: upperId, levelElevation: { kind: "length", value: 3 } } },
+          { id: "flex", shape: { level: "L1", levelElevation: { kind: "length", value: 0 } } },
+        ] } },
+    ] });
+    // Refuse to seal incomplete evidence. A fully pinned, blocked alternative may still be reviewed.
+    const run = { round: "Level change", recipe: { id: "layout", version: "1", constraintPolicy: "retained" } };
+    expect(await prepareSavedDesignOptionBatch(author.client, readers, moved, run))
+      .toMatchObject({ state: "not_reviewed", reason: expect.stringMatching(/selected outlines/) });
+    const batch = await prepareSavedDesignOptionBatch(author.client, readers, pinnedMove, run);
+    if (batch.state !== "prepared") throw new Error(batch.reason);
+    expect(await reopenSavedDesignOptionBatch(author.client, readers, batch.serialized)).toMatchObject({
+      state: "reopened", review: { options: [
+        { comparison: { status: "compared" } },
+        { saved: pin(upstairs), comparison: { status: "blocked" } },
+      ] },
     });
     const raised = await readSavedDesignOptions(author.client, readers, { ...spec,
       options: [{ ...spec.options[0]!, saved: pin(raisedVersion) }, spec.options[1]!],
