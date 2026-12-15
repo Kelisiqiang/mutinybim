@@ -325,7 +325,9 @@ describe("mutiny export ifc and render sheet", () => {
     }
     const mark = "D-" + String.fromCodePoint(0x1f6aa);
     expect((await run(mark)).code).toBe(0);
-    const step = readStep(readFileSync(dest, "utf8"));
+    const text = readFileSync(dest, "utf8");
+    expect(text).toContain("\\X4\\0001F6AA\\X0\\");
+    const step = readStep(text);
     const exported = [...step.entities.values()].find((el) => el.type === "IFCDOOR");
     for (const slot of [2, 7]) expect(exported?.args[slot]).toEqual({ kind: "string", value: mark });
   }, 120_000);

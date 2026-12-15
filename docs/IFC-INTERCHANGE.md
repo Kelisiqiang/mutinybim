@@ -6,6 +6,8 @@ The IFC4 profile accepts simple straight, centred, constant-height walls on name
 
 The bounded export refuses project names, project numbers, combined building names, storey names, wall types and opening marks that exceed the writer’s 255-character limit. The building name includes the space between a project number and name. Hosted openings must fit within their wall and their saved centres must agree with the offsets along that wall. A refusal leaves an existing output file untouched.
 
+The bounded IFC4 profile rejects unpaired UTF-16 surrogates in STEP attributes. Both exporters write supplementary characters as STEP `X4` escapes so independent readers can recover the original text.
+
 ## Try it on synthetic data
 
 From a checkout with the usual Node dependencies installed:
@@ -16,7 +18,7 @@ node packages/bim-cli/bin/mutiny.mjs export ifc ./exchange-proof/ifc-interchange
 node packages/bim-cli/bin/mutiny.mjs export ifc ./exchange-proof/ifc-interchange-architecture.model.json --out ./exchange-proof/witness-ifc43.ifc --schema IFC4X3_ADD2 --time 2026-12-04T00:00:00Z
 ```
 
-With optional IfcOpenShell 0.9.0 available in a separate Python environment, run the independent example checker. It does not import the Mutiny IFC reader or use its writer receipt as an oracle.
+To run the optional independent example checker, install IfcOpenShell 0.9.0 and pytest in a separate Python environment. The IfcOpenShell EXPRESS rule runner imports pytest. It does not import the Mutiny IFC reader or use its writer receipt as an oracle.
 
 ```sh
 python tools/ifc-interchange/review_architecture_ifc.py ./exchange-proof/witness-ifc4.ifc --schema IFC4 --negative-controls --compare ./exchange-proof/witness-ifc43.ifc
