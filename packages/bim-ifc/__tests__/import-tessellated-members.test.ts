@@ -86,6 +86,9 @@ describe("a member or slab written as a closed triangulated or polygonal face se
   it.each([
     { form: "triangles", closed: ".F.", converts: false },
     { form: "polygons", closed: ".F.", converts: false },
+    { form: "triangles", closed: ".f.", converts: false },
+    { form: "polygons", closed: ".INVALID.", converts: false },
+    { form: "polygons", closed: ".t.", converts: true },
     { form: "four indices per triangle", closed: ".T.", converts: false },
     { form: "missing void loops", closed: ".T.", converts: false },
     { form: "polygons", closed: "$", converts: true },

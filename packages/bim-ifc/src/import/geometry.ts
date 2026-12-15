@@ -711,7 +711,7 @@ export class GeometryReader {
     // Closed is optional. A missing flag still needs the topology check in fitFaces.
     // An explicitly open surface cannot become a solid just because its edges coincide.
     const closed = e.args[triangles ? 2 : 1];
-    if (closed?.kind === "enum" && closed.value === "F") return "an open face set";
+    if (closed?.kind !== "null" && !(closed?.kind === "enum" && closed.value.toUpperCase() === "T")) return "an open or invalid face set";
     const faceRefs = triangles ? (e.args[3]?.kind === "list" ? e.args[3].items : []) : e.args[2]?.kind === "list" ? e.args[2].items : [];
     if (faceRefs.length === 0) return "no faces";
     if (faceRefs.length > MESH_MAX_PIECES) return "too many faces";
