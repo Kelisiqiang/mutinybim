@@ -22,6 +22,8 @@ import { z } from "zod";
 import {
   buildKinematicGaugePolygon,
   findAlignmentSpec,
+  DROPPER_RADIUS_MM,
+  oleWireLengthM,
   RAIL_MASS_KG_PER_M,
   type RailClearanceEnvelopeRecord,
   type RailOleStructureRecord,
@@ -448,7 +450,7 @@ function execCreateOleWireSpan(model: ModelState, command: PackCommand): Execute
       catenaryPts.push(catFrame.origin);
       if (k > 0 && k < subSteps) {
         dropperPaths.push({
-          radiusMm: 3,
+          radiusMm: DROPPER_RADIUS_MM,
           pointsMm: [cwFrame.origin, catFrame.origin],
         });
       }
@@ -460,7 +462,7 @@ function execCreateOleWireSpan(model: ModelState, command: PackCommand): Execute
     { radiusMm: d.catenaryWireDiameterMm / 2, pointsMm: catenaryPts },
     ...dropperPaths,
   ];
-  const wireLengthM = Math.round(((spanMm * 2) / 1000) * 100) / 100;
+  const wireLengthM = oleWireLengthM(paths.slice(0, 2));
 
   const id = asElementId(d.id);
   const rec: RailOleWireRecord = {

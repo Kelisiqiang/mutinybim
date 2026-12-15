@@ -7,6 +7,7 @@ import {
 } from "@permitzip/bim-kernel";
 import {
   sweepSectionAlongAlignment,
+  sweptDiskPathLengthMm,
   type Alignment3dSpec,
   type BimElement,
   type ClassSolidsRow,
@@ -133,6 +134,24 @@ export interface RailOleStructureRecord {
   readonly classId: typeof RAIL_CLASS.oleStructure;
   readonly values: Readonly<Record<string, number | string | boolean>>;
   readonly railOle: RailOleStructureSpec;
+}
+
+export const DROPPER_RADIUS_MM = 3;
+
+/** The wire schedule covers the contact and messenger runs. Droppers are separate fittings. */
+export function oleWireLengthM(paths: readonly SweptDiskPath[]): number {
+  const lengthMm = paths.reduce((sum, path) => sum + sweptDiskPathLengthMm(path), 0);
+  return Math.round(lengthMm / 10) / 100;
+}
+
+// IFC representation items are unordered. Only separate droppers for the pack's
+// two-wire profile (wire diameters >= 8 mm and straight 6 mm droppers).
+function importedWireRuns(paths: readonly SweptDiskPath[]): readonly SweptDiskPath[] {
+  if (paths.length <= 2) return paths;
+  const runs = paths.filter((p) => p.radiusMm >= 4);
+  if (runs.length !== 2 || !paths.every((p) => p.radiusMm >= 4 ||
+    (Math.abs(p.radiusMm - DROPPER_RADIUS_MM) < 1e-6 && p.pointsMm.length === 2))) return paths;
+  return runs;
 }
 
 export interface RailOleWireSpec {
@@ -674,7 +693,13 @@ function makeOleWireImportRule(classId: string, label: string, fallbackForEntiti
       if (!box && !mesh && paths.length === 0) return { ok: false, reason: "it has no readable OLE wire geometry or bounds" };
       const level = ctx.level(product);
       if (!level) return { ok: false, reason: "it isn't on a storey this model has a level for" };
-      const lenM = box ? Math.round((Math.max(box.w, box.d) / 1000) * 100) / 100 : 0;
+      const runs = importedWireRuns(paths);
+      // Without alignment stations, estimate the span in plan. Sag adds wire, not station length.
+      const spanMm = runs.length ? runs.reduce((max, path) => {
+        const plan = path.pointsMm.map(({ x, y }) => ({ x, y, z: 0 }));
+        return Math.max(max, sweptDiskPathLengthMm({ ...path, pointsMm: plan }));
+      }, 0) : box ? Math.max(box.w, box.d) : 0;
+      const lenM = runs.length ? oleWireLengthM(runs) : Math.round(spanMm / 10) / 100;
       const rec: RailOleWireRecord = {
         id: asElementId(ctx.idFor(product.sourceId)),
         kind: RAIL_KIND.oleWire,
@@ -688,7 +713,7 @@ function makeOleWireImportRule(classId: string, label: string, fallbackForEntiti
         railWire: {
           name: product.name ?? product.entity,
           startDistanceMm: 0,
-          endDistanceMm: lenM * 1000,
+          endDistanceMm: spanMm,
           contactHeightMm: 5080,
           systemHeightMm: 1400,
           staggerMm: 0,
