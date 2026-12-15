@@ -1010,6 +1010,7 @@ export class GeometryReader {
       case "IFCCOMPOSITECURVE": {
         const segRefs = curve.args[0]?.kind === "list" ? curve.args[0].items : [];
         const pts: ImportPoint[] = [];
+        let openEnd = false;
         for (const ref of segRefs) {
           const seg = this.entity(ref);
           // Omitting an unreadable segment would shorten the path or invent a straight chord.
@@ -1019,13 +1020,18 @@ export class GeometryReader {
           if (!sub || sub.points.length < 2) return null;
           const points = sub.closed ? [...sub.points, sub.points[0]!] : sub.points;
           const ordered = sameSense ? points : [...points].reverse();
-          for (const p of ordered) appendPoint(pts, p);
+          // Only the first station can duplicate the preceding segment's end.
+          // Filtering inside a short arc can discard its actual endpoint.
+          appendPoint(pts, ordered[0]!);
+          for (let i = 1; i < ordered.length; i++) pts.push(ordered[i]!);
+          // IfcCompositeCurve.ClosedCurve uses the last segment's transition.
+          openEnd = seg.args[0]?.kind === "enum" && seg.args[0].value === "DISCONTINUOUS";
           // A lone open segment has no joins. Its endpoints can be closer than the
           // composite seam tolerance without forming a loop (e.g. a short circular trim).
           if (segRefs.length === 1 && !sub.closed) return pts.length >= 2 ? { points: pts, closed: false } : null;
         }
         if (pts.length < 2) return null;
-        const closed = pts.length >= 4 && Math.hypot(pts[0]!.x - pts[pts.length - 1]!.x, pts[0]!.y - pts[pts.length - 1]!.y, pts[0]!.z - pts[pts.length - 1]!.z) <= CURVE_CLOSE_MM;
+        const closed = !openEnd && pts.length >= 4 && Math.hypot(pts[0]!.x - pts[pts.length - 1]!.x, pts[0]!.y - pts[pts.length - 1]!.y, pts[0]!.z - pts[pts.length - 1]!.z) <= CURVE_CLOSE_MM;
         return { points: closed ? pts.slice(0, -1) : pts, closed };
       }
       case "IFCTRIMMEDCURVE": {

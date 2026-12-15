@@ -485,3 +485,21 @@ it("refuses the whole composite disk when its circular segment has unreadable an
   expect(unreadable.sweptDisks).toHaveLength(0);
   expect(unreadable.unread).toMatch(/directrix/);
 });
+
+it.each([true, false])("preserves both endpoints when the same short arc is split in two (SameSense %s)", (sameSense) => {
+  const direct = projectDisk(359.9995, 0, Math.PI / 180);
+  const wrapped = sameSense
+    ? compositeDisk(false, [359.9995, 359.9997, true], [359.9997, 0, true])
+    : compositeDisk(false, [359.9997, 0, false], [359.9995, 359.9997, false]);
+  const points = sameSense ? direct.pointsMm : [...direct.pointsMm].reverse();
+  expect({ closed: !!wrapped.closed, first: wrapped.pointsMm[0], last: wrapped.pointsMm.at(-1) })
+    .toEqual({ closed: false, first: points[0], last: points.at(-1) });
+});
+
+it.each([true, false])("retains the end of a shorter single segment (SameSense %s)", (sameSense) => {
+  const direct = projectDisk(359.9999, 0, Math.PI / 180);
+  const wrapped = compositeDisk(false, [359.9999, 0, sameSense]);
+  const points = sameSense ? direct.pointsMm : [...direct.pointsMm].reverse();
+  expect(wrapped.closed).toBeFalsy();
+  expect(wrapped.pointsMm.at(-1)).toEqual(points.at(-1));
+});
