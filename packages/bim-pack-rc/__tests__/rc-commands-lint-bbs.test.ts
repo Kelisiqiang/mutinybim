@@ -591,6 +591,35 @@ describe("Reinforcement edit and geometry invariants", () => {
     return twoLevels("rc-p4-model").head as ModelState;
   }
 
+  it("matches full cover sampling on a sloped prism and still detects gaps and interior excursions", () => {
+    const slab = {
+      id: "slab", name: "Slab", role: "apron_slab", minXMm: -100, maxXMm: 1100,
+      minYMm: -500, maxYMm: 500, baseZMm: -500, topZMm: 500,
+      topSlope: { axis: "x", startZMm: 500, endZMm: 400 },
+    };
+    const check = (pointsMm: ReturnType<typeof pt>[], regions = [slab]) => {
+      const host = applyOk(empty(), {
+        type: RC_COMMAND.createConcreteStructure, id: "host", levelId: "L1", name: "Host",
+        concreteGrade: "C40/50", nominalCoverMm: 55, regions,
+      });
+      const model = applyOk(host, { ...bar, hostId: "host", shapeCode: "99", dims: { pointsMm } });
+      return runPackLint(model, PACK_SET).filter((f) => f.rule === RC_LINT.minCover || f.rule === RC_LINT.barOutsideConcrete);
+    };
+    // A remote second prism forces the general union sampler without changing local geometry.
+    const remote = { ...slab, id: "remote", minXMm: 3000, maxXMm: 4200 };
+    const straight = [pt(0), pt(500), pt(1000)];
+    const crossed = [pt(0), pt(900, 200), pt(0, 200), pt(900)];
+    const shallow = [pt(0), pt(500, 470), pt(1000)];
+    const outside = [pt(0), pt(500, 700), pt(1000)];
+    for (const path of [straight, crossed, shallow, outside]) expect(check(path)).toEqual(check(path, [slab, remote]));
+    expect(check(straight)).toEqual([]);
+    expect(check(crossed)).toEqual([]);
+    expect(check(shallow).some((f) => f.rule === RC_LINT.minCover)).toBe(true);
+    expect(check(outside).some((f) => f.rule === RC_LINT.barOutsideConcrete)).toBe(true);
+    const gap = [{ ...slab, maxXMm: 300 }, { ...slab, id: "right", minXMm: 700 }];
+    expect(check([pt(0), pt(1000)], gap).some((f) => f.rule === RC_LINT.barOutsideConcrete)).toBe(true);
+  });
+
   it("refuses a stale diameter overwrite and permits an independent note", () => {
     const model = applyOk(empty(), bar);
     const edit = (head: ModelState, actor: string, patch: object, log: Changeset[] = []) =>
