@@ -369,6 +369,24 @@ describe("Rail geometry, quantities and placement", () => {
     });
   });
 
+  it("moves only the selected signaling asset, preserving offsets and identity", () => {
+    withPackSet(packs, () => {
+      const place = { type: RAIL_COMMAND.placeSignalingAsset, id: "s", levelId: "lv-rail", alignmentId: "align", mark: "BG",
+        category: "etcs_balise", distanceAlongMm: 1000, offsetLateralMm: 80, offsetVerticalMm: 25, meta: { assetId: "asset" } };
+      const model = exec(line(), place);
+      const move = { type: RAIL_COMMAND.moveSignalingAsset, id: "s", distanceAlongMm: 4567 };
+      expect(() => exec(model, place)).toThrow(/already in use/);
+      expect(() => exec(model, { ...move, id: "align" })).toThrow(/signaling asset/);
+      expect(() => exec(model, { ...move, distanceAlongMm: 100001 })).toThrow(/alignment length/);
+      const moved = exec(model, move);
+      expect(moved.elements.s).toMatchObject({ version: 2, railSignal: {
+        xMm: 4567, yMm: 80, zMm: 25, mark: "BG", meta: { assetId: "asset" }, linearPlacement: { distanceAlongMm: 4567 },
+      } });
+      expect(moved.elements.align).toEqual(model.elements.align);
+      expect(model.elements.s).toMatchObject({ railSignal: { xMm: 1000 } });
+    });
+  });
+
   it("flags a lineside cabinet inside the envelope and excludes track-mounted sensors", () => {
     withPackSet(packs, () => {
       const base = exec(line(), { ...span, type: RAIL_COMMAND.createClearanceEnvelope, id: "env", name: "Envelope" });

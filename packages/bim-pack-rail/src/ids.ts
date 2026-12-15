@@ -39,6 +39,7 @@ export const RAIL_COMMAND = {
   placeOleStructure: "rail.place_ole_structure",
   createOleWireSpan: "rail.create_ole_wire_span",
   placeSignalingAsset: "rail.place_signaling_asset",
+  moveSignalingAsset: "rail.move_signaling_asset",
   createClearanceEnvelope: "rail.create_clearance_envelope",
 } as const;
 

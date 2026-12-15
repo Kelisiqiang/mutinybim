@@ -14,6 +14,7 @@ import {
   type Vec3Mm,
 } from "@permitzip/bim-kernel";
 import {
+  alignment3dLengthMm,
   sweepSectionAlongAlignment,
   type PackCommandDef,
   type SweptDiskPath,
@@ -21,6 +22,7 @@ import {
 import { z } from "zod";
 import {
   buildKinematicGaugePolygon,
+  decodeRailSignalingAsset,
   findAlignmentSpec,
   DROPPER_RADIUS_MM,
   oleWireLengthM,
@@ -151,6 +153,9 @@ const placeSignalingAssetSchema = z
     meta: metaSchema,
   })
   .strict();
+
+const moveSignalingAssetSchema = placeSignalingAssetSchema.pick({ id: true, distanceAlongMm: true })
+  .extend({ type: z.literal(RAIL_COMMAND.moveSignalingAsset) });
 
 const createClearanceEnvelopeSchema = z
   .object({
@@ -571,6 +576,36 @@ function execPlaceSignalingAsset(model: ModelState, command: PackCommand): Execu
   });
 }
 
+function execMoveSignalingAsset(model: ModelState, command: PackCommand): ExecuteResult {
+  const parsed = moveSignalingAssetSchema.safeParse(command);
+  if (!parsed.success) refuse("invalid_value", "Supply the asset id and a nonnegative distance along the alignment.");
+  const { id: raw, distanceAlongMm } = parsed.data;
+  const id = asElementId(raw);
+  const reader = new TrackedReader(model);
+  const working = draftElements(model.elements);
+  const existing = decodeRailSignalingAsset(working[id]);
+  const placement = existing?.railSignal.linearPlacement;
+  if (!existing || !placement || existing.railSignal.mesh) {
+    refuse("invalid_value", "Only an alignment-based signaling asset can move along the track.", [id]);
+  }
+  const alignment = requireAlignment(working, placement.alignmentId);
+  if (distanceAlongMm > alignment3dLengthMm(alignment)) refuse("invalid_value", "The distance exceeds the alignment length.", [id]);
+  const { origin } = evaluateAlignmentFrame(alignment, distanceAlongMm, {
+    lateralOffsetMm: placement.offsetLateralMm, verticalOffsetMm: placement.offsetVerticalMm,
+  });
+  const next: RailSignalingAssetRecord = {
+    ...existing, version: existing.version + 1,
+    railSignal: {
+      ...existing.railSignal, linearPlacement: { ...placement, distanceAlongMm },
+      xMm: origin.x, yMm: origin.y, zMm: origin.z,
+    },
+  };
+  working[id] = next as unknown as BimElement;
+  return finish(reader, working, [id], [{ elementId: id, field: "railSignal.distanceAlongMm", value: distanceAlongMm }], () => [], {
+    summary: ["Moved " + existing.railSignal.mark + " to " + distanceAlongMm + " mm along its alignment."],
+  });
+}
+
 function execCreateClearanceEnvelope(model: ModelState, command: PackCommand): ExecuteResult {
   const parsed = createClearanceEnvelopeSchema.safeParse(command);
   if (!parsed.success) refuse("invalid_value", `Invalid ${RAIL_COMMAND.createClearanceEnvelope}: ${parsed.error.issues[0]?.message ?? "invalid fields"}`);
@@ -634,5 +669,6 @@ export const RAIL_COMMANDS: readonly PackCommandDef[] = [
   { type: RAIL_COMMAND.placeOleStructure, schema: placeOleStructureSchema, execute: (m, c) => guard(() => execPlaceOleStructure(m, c)) },
   { type: RAIL_COMMAND.createOleWireSpan, schema: createOleWireSpanSchema, execute: (m, c) => guard(() => execCreateOleWireSpan(m, c)) },
   { type: RAIL_COMMAND.placeSignalingAsset, schema: placeSignalingAssetSchema, execute: (m, c) => guard(() => execPlaceSignalingAsset(m, c)) },
+  { type: RAIL_COMMAND.moveSignalingAsset, schema: moveSignalingAssetSchema, execute: (m, c) => guard(() => execMoveSignalingAsset(m, c)) },
   { type: RAIL_COMMAND.createClearanceEnvelope, schema: createClearanceEnvelopeSchema, execute: (m, c) => guard(() => execCreateClearanceEnvelope(m, c)) },
 ];

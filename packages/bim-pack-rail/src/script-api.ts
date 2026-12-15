@@ -110,6 +110,10 @@ export const railKit = {
     return { type: RAIL_COMMAND.placeSignalingAsset, ...input } as unknown as Command;
   },
 
+  moveSignalingAsset(input: { readonly id: string; readonly distanceAlongMm: number }): Command {
+    return { type: RAIL_COMMAND.moveSignalingAsset, ...input } as unknown as Command;
+  },
+
   createClearanceEnvelope(input: {
     readonly id: string;
     readonly levelId: string;
