@@ -83,7 +83,7 @@ function base(ctx: ImportRuleContext, p: ImportProduct, level: Level, suffix?: s
   };
 }
 
-/** A member's IFC tag and material key belong to its own editable values. */
+/** A member or component's IFC tag and material key belong to its own editable values. */
 function memberBase(ctx: ImportRuleContext, p: ImportProduct, level: Level) {
   const record = base(ctx, p, level);
   const mark = p.tag?.trim().slice(0, MARK_MAX_LENGTH);
@@ -1618,7 +1618,7 @@ const component: ImportRuleDef = {
     const turn = (prism && rectangularTurn(p, prism.outline)) ?? uprightTurn(p);
     const z = footing ? b.max.z : turn ? p.placement?.origin.z : undefined;
     const record: Component = {
-      ...(footing ? memberBase(ctx, p, level) : base(ctx, p, level)),
+      ...memberBase(ctx, p, level),
       kind: "component",
       category,
       typeName: typeNameOf(p, nameOf(p)),
