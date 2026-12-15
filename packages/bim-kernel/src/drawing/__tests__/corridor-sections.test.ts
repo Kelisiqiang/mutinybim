@@ -76,9 +76,17 @@ describe("corridor cross-section strips, developed elevation, profile bands, and
 
     const bands = buildAlignmentProfileBands(alignment, [0, 30_000, 60_000]);
     expect(bands.map((b) => b.label)).toEqual(["Horiz Radius", "Vert Grade", "Applied Cant"]);
-    expect(bands[0]!.values[1]!.text).toBe("R=400m");
+    expect(bands[0]!.values[1]!.text).toBe("R=400 m");
     expect(bands[1]!.values[1]!.text).toBe("2.00%");
-    expect(bands[2]!.values[1]!.text).toBe("75mm");
+    expect(bands[2]!.values[1]!.text).toBe("75 mm");
+  });
+
+  it("formats the radius and cant together without converting station data or grade", () => {
+    const metric = buildAlignmentProfileBands(alignment, [30_000], "metric");
+    const imperial = buildAlignmentProfileBands(alignment, [30_000], "imperial");
+    expect(metric.map((row) => row.values[0]!.text)).toEqual(["R=400 m", "2.00%", "75 mm"]);
+    expect(imperial.map((row) => row.values[0]!.text)).toEqual([`R=1,312'-4 1/16"`, "2.00%", `0'-2 15/16"`]);
+    expect(imperial.map((row) => row.values[0]!.stationMm)).toEqual([10_030_000, 10_030_000, 10_030_000]);
   });
 
   it("crops elements cleanly by chainage window", () => {

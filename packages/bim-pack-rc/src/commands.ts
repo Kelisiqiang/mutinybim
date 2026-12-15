@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { asElementId, canonicalJson, draftElements, finish, guard, refuse, TrackedReader, type BimElement, type ExecuteResult, type ModelState, type PackCommand } from "@permitzip/bim-kernel";
+import { fineLengthText, unitSystemOf, type UnitSystem, asElementId, canonicalJson, draftElements, finish, guard, refuse, TrackedReader, type BimElement, type ExecuteResult, type ModelState, type PackCommand } from "@permitzip/bim-kernel";
 import { sweptDiskBends, type PackCommandDef } from "@permitzip/bim-pack/runtime";
 import { CONCRETE_REGION_ROLES, PENETRATION_SHAPES, type ConcreteStructureSpec, type RcConstructionJointSpec, type RcPenetrationSpec } from "./concrete";
 import {
@@ -295,7 +295,7 @@ function levelNameOf(working: Readonly<Record<string, BimElement>>, levelId: str
   return lvl.name;
 }
 
-function validatePenetrationFits(pen: RcPenetrationSpec, host: ConcreteStructureSpec): void {
+function validatePenetrationFits(pen: RcPenetrationSpec, host: ConcreteStructureSpec, units: UnitSystem): void {
   const reg = host.regions.find((r) => r.id === pen.regionId);
   if (!reg) {
     refuse("invalid_value", `Penetration "${pen.id}" references region "${pen.regionId}", which does not exist on concrete structure "${host.id}".`, [asElementId(host.id)]);
@@ -312,13 +312,13 @@ function validatePenetrationFits(pen: RcPenetrationSpec, host: ConcreteStructure
   if (pen.centerUMm - hw <= u0 + 10 || pen.centerUMm + hw >= u1 - 10 || pen.centerZMm - hh <= z0 + 10 || pen.centerZMm + hh >= z1 - 10) {
     refuse(
       "invalid_value",
-      `Penetration "${pen.id}" (${pen.shape === "circle" ? `Ø${Math.round(hw * 2)} mm` : `${Math.round(hw * 2)}×${Math.round(hh * 2)} mm`}) exceeds concrete region "${reg.id}" bounds.`,
+      `Penetration "${pen.id}" (${pen.shape === "circle" ? `Ø${fineLengthText(hw * 2, units)}` : `${fineLengthText(hw * 2, units)} × ${fineLengthText(hh * 2, units)}`}) exceeds concrete region "${reg.id}" bounds.`,
       [asElementId(host.id)],
     );
   }
 }
 
-function validateJointElevation(joint: RcConstructionJointSpec, host: ConcreteStructureSpec): void {
+function validateJointElevation(joint: RcConstructionJointSpec, host: ConcreteStructureSpec, units: UnitSystem): void {
   let minZ = Infinity;
   let maxZ = -Infinity;
   for (const r of host.regions) {
@@ -329,14 +329,14 @@ function validateJointElevation(joint: RcConstructionJointSpec, host: ConcreteSt
   if (joint.elevationMm < joint.baseSlabTopZMm) {
     refuse(
       "invalid_value",
-      `Construction joint "${joint.id}" elevation (${joint.elevationMm} mm) cannot be below base slab top (${joint.baseSlabTopZMm} mm).`,
+      `Construction joint "${joint.id}" elevation (${fineLengthText(joint.elevationMm, units)}) cannot be below base slab top (${fineLengthText(joint.baseSlabTopZMm, units)}).`,
       [asElementId(joint.id)],
     );
   }
   if (joint.elevationMm <= minZ || joint.elevationMm >= maxZ) {
     refuse(
       "invalid_value",
-      `Construction joint "${joint.id}" elevation (${joint.elevationMm} mm) must lie strictly within host "${host.id}" vertical span (${minZ}..${maxZ} mm).`,
+      `Construction joint "${joint.id}" elevation (${fineLengthText(joint.elevationMm, units)}) must lie strictly within host "${host.id}" vertical span (${fineLengthText(minZ, units)} to ${fineLengthText(maxZ, units)}).`,
       [asElementId(host.id)],
     );
   }
@@ -434,10 +434,11 @@ function execPlaceJoint(model: ModelState, command: PackCommand): ExecuteResult 
     ...(d.regionIds ? { regionIds: d.regionIds } : {}),
     ...(d.note ? { note: d.note } : {}),
   };
-  validateJointElevation(joint, host);
+  const units = unitSystemOf(model);
+  validateJointElevation(joint, host, units);
   working[id] = constructionJointRecord(joint, levelNameOf(working, d.levelId), 1);
   return finish(reader, working, [id], [], () => [], {
-    summary: [`Placed construction joint ${joint.label} at ${joint.elevationMm} mm (${joint.elevationMm - joint.baseSlabTopZMm} mm kicker).`],
+    summary: [`Placed construction joint ${joint.label} at ${fineLengthText(joint.elevationMm, units)} (${fineLengthText(joint.elevationMm - joint.baseSlabTopZMm, units)} kicker).`],
   });
 }
 
@@ -467,11 +468,12 @@ function execMoveJoint(model: ModelState, command: PackCommand): ExecuteResult {
     elevationMm: nextElev,
     ...(d.note !== undefined ? { note: d.note } : {}),
   };
-  validateJointElevation(next, host);
+  const units = unitSystemOf(model);
+  validateJointElevation(next, host, units);
   working[id] = { ...existing, ...constructionJointRecord(next, existing.partition?.level, existing.version + 1), partition: existing.partition, authoredRev: existing.authoredRev } as BimElement;
   const kickerMm = nextElev - next.baseSlabTopZMm;
   return finish(reader, working, [id], changedFields(existing, "rcJoint", next), () => [], {
-    summary: [`Moved construction joint ${next.label} from ${prev.elevationMm} mm to ${nextElev} mm (${kickerMm} mm kicker).`],
+    summary: [`Moved construction joint ${next.label} from ${fineLengthText(prev.elevationMm, units)} to ${fineLengthText(nextElev, units)} (${fineLengthText(kickerMm, units)} kicker).`],
   });
 }
 
@@ -502,7 +504,7 @@ function execPlacePenetration(model: ModelState, command: PackCommand): ExecuteR
     ...(hostReg ? { bounds2d: { minXMm: hostReg.minXMm, maxXMm: hostReg.maxXMm, minYMm: hostReg.minYMm, maxYMm: hostReg.maxYMm } } : {}),
     ...(d.note ? { note: d.note } : {}),
   };
-  validatePenetrationFits(pen, host);
+  validatePenetrationFits(pen, host, unitSystemOf(model));
   working[id] = penetrationRecord(pen, levelNameOf(working, d.levelId), 1);
   return finish(reader, working, [id], [], () => [], { summary: [`Placed penetration ${pen.name} in ${host.name} (${pen.regionId}).`] });
 }
@@ -530,7 +532,7 @@ function execUpdatePenetration(model: ModelState, command: PackCommand): Execute
     ...(d.heightMm !== undefined ? { heightMm: d.heightMm } : {}),
     ...(d.note !== undefined ? { note: d.note } : {}),
   };
-  validatePenetrationFits(next, host);
+  validatePenetrationFits(next, host, unitSystemOf(model));
   working[id] = { ...existing, ...penetrationRecord(next, existing.partition?.level, existing.version + 1), partition: existing.partition, authoredRev: existing.authoredRev } as BimElement;
   return finish(reader, working, [id], changedFields(existing, "rcPenetration", next), () => [], { summary: [`Updated penetration ${next.name}.`] });
 }

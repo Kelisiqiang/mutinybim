@@ -1,4 +1,4 @@
-import { asElementId, type ElementId, type KindSolidShape, type RunPoint, type Vec2 } from "@permitzip/bim-kernel";
+import { lengthText, asElementId, type ElementId, type KindSolidShape, type RunPoint, type Vec2 } from "@permitzip/bim-kernel";
 import {
   sampleSweptDiskCenterline,
   sweptDiskPathLengthMm,
@@ -433,7 +433,7 @@ function constructionJointSectionGraphics(el: BimElement, ctx: SectionGraphicsCo
       graphic: {
         form: "text",
         at: { x: maxU + 40, y: j.elevationMm },
-        text: `${j.label} (${kickerMm}mm kicker)`,
+        text: `${j.label} (${lengthText(kickerMm, "metric")} kicker)`,
         heightMm: 2.2,
         rotationDeg: 0,
         anchor: "start",
@@ -721,7 +721,7 @@ export const RC_ELEMENT_KINDS: readonly ElementKindItem[] = [
     read: (record) => (decodeConstructionJoint(record as unknown as BimElement) ? { ok: true } : { ok: false, reason: "Invalid rc.construction_joint record" }),
     tagText: (el) => {
       const j = decodeConstructionJoint(el);
-      return j ? `${j.label} (${Math.round(j.elevationMm - j.baseSlabTopZMm)}mm kicker)` : null;
+      return j ? `${j.label} (${lengthText(j.elevationMm - j.baseSlabTopZMm, "metric")} kicker)` : null;
     },
     sectionGraphics: (el, ctx) => constructionJointSectionGraphics(el, ctx),
   },
