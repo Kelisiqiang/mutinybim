@@ -11,7 +11,7 @@ import {
   rebarSetsInModel,
 } from "./elements";
 import { RC_KIND, RC_LINT, RC_PACK_ID } from "./ids";
-import { minMandrelRadiusMm } from "./shapes";
+import { expandRebarSetBars, minMandrelRadiusMm } from "./shapes";
 
 /**
  * Six deterministic, incremental RC detailing lint rules (`LINT_RULE_POINT`):
@@ -126,6 +126,7 @@ interface BarSeg {
 interface ClashIndex {
   readonly cellMm: number;
   readonly buckets: Map<string, BarSeg[]>;
+  readonly overflow: BarSeg[];
   readonly segmentsBySet: Map<string, BarSeg[]>;
 }
 
@@ -137,6 +138,7 @@ function clashIndexOf(elements: Elements): ClashIndex {
   if (hit) return hit;
   const cellMm = 200;
   const buckets = new Map<string, BarSeg[]>();
+  const overflow: BarSeg[] = [];
   const segmentsBySet = new Map<string, BarSeg[]>();
   for (const rec of rebarSetsInModel(elements)) {
     const paths = rebarPathsOf(rec);
@@ -156,7 +158,10 @@ function clashIndexOf(elements: Elements): ClashIndex {
         const z0 = Math.floor((Math.min(a.z, b.z) - r) / cellMm);
         const z1 = Math.floor((Math.max(a.z, b.z) + r) / cellMm);
         // Guard against absurdly huge bounding boxes filling too many buckets.
-        if ((x1 - x0 + 1) * (y1 - y0 + 1) * (z1 - z0 + 1) > 4000) continue;
+        if ((x1 - x0 + 1) * (y1 - y0 + 1) * (z1 - z0 + 1) > 4000) {
+          overflow.push(seg);
+          continue;
+        }
         for (let cx = x0; cx <= x1; cx++) {
           for (let cy = y0; cy <= y1; cy++) {
             for (let cz = z0; cz <= z1; cz++) {
@@ -174,7 +179,7 @@ function clashIndexOf(elements: Elements): ClashIndex {
     }
     segmentsBySet.set(rec.id, setSegs);
   }
-  const built: ClashIndex = { cellMm, buckets, segmentsBySet };
+  const built: ClashIndex = { cellMm, buckets, segmentsBySet, overflow };
   clashCache.set(elements, built);
   return built;
 }
@@ -326,32 +331,41 @@ export const RC_BAR_CLASH_CONGESTION_RULE: RuleDef = {
       const y1 = Math.floor((Math.max(seg.a.y, seg.b.y) + r) / cellMm);
       const z0 = Math.floor((Math.min(seg.a.z, seg.b.z) - r) / cellMm);
       const z1 = Math.floor((Math.max(seg.a.z, seg.b.z) + r) / cellMm);
-      for (let cx = x0; cx <= x1; cx++) {
-        for (let cy = y0; cy <= y1; cy++) {
-          for (let cz = z0; cz <= z1; cz++) {
-            const bucket = index.buckets.get(`${cx},${cy},${cz}`);
-            if (!bucket) continue;
-            for (const other of bucket) {
-              if (other.setId === seg.setId) continue;
-              // Emit once per unordered pair of sets (lexicographically smaller id owns emission).
-              if (seg.setId > other.setId) continue;
-              if (reportedPairs.has(other.setId)) continue;
-              const { distMm, midMm } = segmentDistance3dMm(seg.a, seg.b, other.a, other.b);
-              const minCenterDist = seg.radiusMm + other.radiusMm;
-              if (distMm < minCenterDist - 0.5) {
-                reportedPairs.add(other.setId);
-                emitAt(
-                  ctx,
-                  el,
-                  RC_LINT.barClashCongestion,
-                  "warning",
-                  [seg.setId, other.setId],
-                  midMm,
-                  `Bar marks ${seg.barMark} and ${other.barMark} overlap physically (centerline distance ${distMm.toFixed(1)} mm < ${minCenterDist.toFixed(1)} mm).`,
-                );
-              }
+      // Scan the index once for a long diagonal. Short queries must also
+      // visit unbucketed segments, regardless of which id owns the pair.
+      const large = (x1 - x0 + 1) * (y1 - y0 + 1) * (z1 - z0 + 1) > 4000;
+      const candidates = new Set<BarSeg>(index.overflow);
+      if (large) {
+        for (const list of index.segmentsBySet.values()) for (const other of list) candidates.add(other);
+      } else {
+        for (let cx = x0; cx <= x1; cx++) {
+          for (let cy = y0; cy <= y1; cy++) {
+            for (let cz = z0; cz <= z1; cz++) {
+              const bucket = index.buckets.get(`${cx},${cy},${cz}`);
+              if (!bucket) continue;
+              for (const other of bucket) candidates.add(other);
             }
           }
+        }
+      }
+      for (const other of candidates) {
+        if (other.setId === seg.setId) continue;
+        // Emit once per unordered pair of sets (lexicographically smaller id owns emission).
+        if (seg.setId > other.setId) continue;
+        if (reportedPairs.has(other.setId)) continue;
+        const { distMm, midMm } = segmentDistance3dMm(seg.a, seg.b, other.a, other.b);
+        const minCenterDist = seg.radiusMm + other.radiusMm;
+        if (distMm < minCenterDist - 0.5) {
+          reportedPairs.add(other.setId);
+          emitAt(
+            ctx,
+            el,
+            RC_LINT.barClashCongestion,
+            "warning",
+            [seg.setId, other.setId],
+            midMm,
+            `Bar marks ${seg.barMark} and ${other.barMark} overlap physically (centerline distance ${distMm.toFixed(1)} mm < ${minCenterDist.toFixed(1)} mm).`,
+          );
         }
       }
     }
@@ -468,39 +482,44 @@ export const RC_LAP_LENGTH_RULE: RuleDef = {
         );
         return;
       }
-      // Compute maximum 1D overlap along any near-parallel segment pair within 150 mm transverse proximity.
-      let bestOverlapMm = 0;
-      const myPts = paths.flatMap((p) => {
-        const segs: Array<[RunPoint, RunPoint]> = [];
-        for (let i = 0; i + 1 < p.pointsMm.length; i++) segs.push([p.pointsMm[i]!, p.pointsMm[i + 1]!]);
-        return segs;
-      });
-      for (const target of targetSets) {
-        const tPaths = rebarPathsOf(target);
-        for (const tp of tPaths) {
-          for (let j = 0; j + 1 < tp.pointsMm.length; j++) {
-            const b0 = tp.pointsMm[j]!;
-            const b1 = tp.pointsMm[j + 1]!;
-            const bLen = Math.hypot(b1.x - b0.x, b1.y - b0.y, b1.z - b0.z);
-            if (bLen < 1) continue;
-            const bu = { x: (b1.x - b0.x) / bLen, y: (b1.y - b0.y) / bLen, z: (b1.z - b0.z) / bLen };
-            for (const [a0, a1] of myPts) {
-              const aLen = Math.hypot(a1.x - a0.x, a1.y - a0.y, a1.z - a0.z);
-              if (aLen < 1) continue;
-              const au = { x: (a1.x - a0.x) / aLen, y: (a1.y - a0.y) / aLen, z: (a1.z - a0.z) / aLen };
-              // Require roughly parallel bars (|dot| > 0.9).
-              if (Math.abs(au.x * bu.x + au.y * bu.y + au.z * bu.z) < 0.9) continue;
-              const { distMm } = segmentDistance3dMm(a0, a1, b0, b1);
-              if (distMm > 150) continue;
-              // Project a0, a1 onto line of b (parameter 0..bLen).
-              const p0 = (a0.x - b0.x) * bu.x + (a0.y - b0.y) * bu.y + (a0.z - b0.z) * bu.z;
-              const p1 = (a1.x - b0.x) * bu.x + (a1.y - b0.y) * bu.y + (a1.z - b0.z) * bu.z;
-              const overlap = Math.max(0, Math.min(Math.max(p0, p1), bLen) - Math.max(Math.min(p0, p1), 0));
-              if (overlap > bestOverlapMm) bestOverlapMm = overlap;
+      // A set-level lap declaration applies to every bar, including extras.
+      const bestFor = (p: typeof paths[number]) => {
+        let bestOverlapMm = 0;
+        const myPts: Array<[RunPoint, RunPoint]> = [];
+        for (let i = 0; i + 1 < p.pointsMm.length; i++) myPts.push([p.pointsMm[i]!, p.pointsMm[i + 1]!]);
+        for (const target of targetSets) {
+          const tPaths = rebarPathsOf(target);
+          for (const tp of tPaths) {
+            for (let j = 0; j + 1 < tp.pointsMm.length; j++) {
+              const b0 = tp.pointsMm[j]!;
+              const b1 = tp.pointsMm[j + 1]!;
+              const bLen = Math.hypot(b1.x - b0.x, b1.y - b0.y, b1.z - b0.z);
+              if (bLen < 1) continue;
+              const bu = { x: (b1.x - b0.x) / bLen, y: (b1.y - b0.y) / bLen, z: (b1.z - b0.z) / bLen };
+              for (const [a0, a1] of myPts) {
+                const aLen = Math.hypot(a1.x - a0.x, a1.y - a0.y, a1.z - a0.z);
+                if (aLen < 1) continue;
+                const au = { x: (a1.x - a0.x) / aLen, y: (a1.y - a0.y) / aLen, z: (a1.z - a0.z) / aLen };
+                // Require roughly parallel bars (|dot| > 0.9).
+                if (Math.abs(au.x * bu.x + au.y * bu.y + au.z * bu.z) < 0.9) continue;
+                const { distMm } = segmentDistance3dMm(a0, a1, b0, b1);
+                if (distMm > 150) continue;
+                // Project a0, a1 onto line of b (parameter 0..bLen).
+                const p0 = (a0.x - b0.x) * bu.x + (a0.y - b0.y) * bu.y + (a0.z - b0.z) * bu.z;
+                const p1 = (a1.x - b0.x) * bu.x + (a1.y - b0.y) * bu.y + (a1.z - b0.z) * bu.z;
+                const overlap = Math.max(0, Math.min(Math.max(p0, p1), bLen) - Math.max(Math.min(p0, p1), 0));
+                if (overlap > bestOverlapMm) bestOverlapMm = overlap;
+              }
             }
           }
         }
-      }
+        return bestOverlapMm;
+      };
+      const extraIds = new Set(dec.spec.lapExtraIds);
+      const participants = extraIds.size
+        ? expandRebarSetBars(dec.spec).filter((b) => b.slotId.startsWith("extra:") && extraIds.has(b.slotId.slice(6))).map((b) => b.path)
+        : paths;
+      const bestOverlapMm = participants.reduce((least, path) => Math.min(least, bestFor(path)), Infinity);
       if (bestOverlapMm < reqLapMm - 1.0) {
         emitAt(
           ctx,

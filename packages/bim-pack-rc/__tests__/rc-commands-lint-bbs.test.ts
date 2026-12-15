@@ -13,7 +13,7 @@
  * 7. Calcs & BBS schedule takeoff verification
  */
 import { PackSet, runPackCalc, runPackConformance, runPackLint } from "@permitzip/bim-pack";
-import { canonicalJson, executeCommand, withUpgradePolicy, type Command, type ModelState } from "@permitzip/bim-kernel";
+import { canonicalJson, commandSchema, executeCommand, planCommit, type Changeset, withUpgradePolicy, type Command, type ModelState } from "@permitzip/bim-kernel";
 import { bindModelPacks, unbindModelPacks, withModelPacks } from "@permitzip/bim-kernel/packs";
 import { twoLevels } from "../../bim-kernel/__tests__/a13a-fixtures";
 import {
@@ -576,5 +576,61 @@ describe("Phase 4: RC commands, 6 lint rules, greenline edits, fuzzing & BBS", (
     const elapsedMs = performance.now() - t0;
     expect(findings).toEqual([]);
     expect(elapsedMs).toBeLessThan(1500);
+  });
+});
+
+describe("Reinforcement edit and geometry invariants", () => {
+  const pt = (x: number, y = 0, z = 0) => ({ x, y, z });
+  const bar = {
+    type: RC_COMMAND.placeRebarSet, id: "bars", levelId: "L1", barMark: "B1", shapeCode: "00",
+    diameterMm: 16, layer: "T2", coverMm: 55, dims: { A: 1000 }, count: 1, spacingMm: 1000,
+    frame: { originMm: pt(0), uAxis: pt(1), vAxis: pt(0, 0, 1), distributionAxis: pt(0, 1) },
+  };
+  function empty() {
+    bindModelPacks("rc-p4-model", PACK_SET);
+    return twoLevels("rc-p4-model").head as ModelState;
+  }
+
+  it("refuses a stale diameter overwrite and permits an independent note", () => {
+    const model = applyOk(empty(), bar);
+    const edit = (head: ModelState, actor: string, patch: object, log: Changeset[] = []) =>
+      withModelPacks(head.modelId, () => withUpgradePolicy(() => true, () => planCommit(head, log, {
+        baseRevision: model.revision, actor: { id: actor, name: actor, kind: "agent" }, idempotencyKey: "rc-edit-" + actor,
+        command: commandSchema.parse({ type: RC_COMMAND.updateRebarSet, id: bar.id, ...patch }),
+      })));
+    const first = edit(model, "alice", { diameterMm: 20 });
+    if (!first.ok) throw new Error(first.error.message);
+    expect(edit(first.model, "bob", { diameterMm: 25 }, [first.changeset])).toMatchObject({ ok: false, error: { code: "conflict" } });
+    expect(edit(first.model, "bob", { note: "verified" }, [first.changeset])).toMatchObject({
+      ok: true, model: { elements: { bars: { rcRebar: { diameterMm: 20, note: "verified" } } } },
+    });
+  });
+
+  it("rejects missing levels and degenerate legs including overrides", () => {
+    const model = empty();
+    expect(applyFail(model, { ...bar, levelId: "absent" })).toMatch(/level/i);
+    for (const patch of [{ dims: {} }, { shapeCode: "11" }, { barOverrides: [{ index: 0, dimsOverride: { A: 0 } }] }]) {
+      expect(applyFail(model, { ...bar, ...patch })).toBeTruthy();
+    }
+  });
+
+  it.each([["a", "z"], ["z", "a"]])("detects long diagonals independently of id order %s %s", (a, b) => {
+    const diagonal = { ...bar, id: a, shapeCode: "99", dims: { pointsMm: [pt(0), pt(5000, 5000, 5000)] } };
+    const cross = { ...diagonal, id: b, barMark: "B2", dims: { pointsMm: [pt(2000, 2500, 2500), pt(3000, 2500, 2500)] } };
+    const model = applyOk(applyOk(empty(), diagonal), cross);
+    expect(runPackLint(model, PACK_SET).filter((f) => f.rule === RC_LINT.barClashCongestion)).toHaveLength(1);
+  });
+
+  it("requires a lap for each declared bar", () => {
+    const base = applyOk(empty(), { ...bar, id: "receiver", barMark: "B2", frame: { ...bar.frame, originMm: pt(0, 30) } });
+    const check = (count: number) => runPackLint(applyOk(base, { ...bar, count, lapWithMark: "B2" }), PACK_SET)
+      .filter((f) => f.rule === RC_LINT.lapLength);
+    expect(check(1)).toHaveLength(0);
+    expect(check(2)).toHaveLength(1);
+    const extras = applyOk(applyOk(base, bar), {
+      type: RC_COMMAND.addRebarBars, id: "bars", lapWithMark: "B2",
+      bars: [{ id: "close", absoluteOriginMm: pt(0) }, { id: "far", absoluteOriginMm: pt(0, 1000) }],
+    });
+    expect(runPackLint(extras, PACK_SET).some((f) => f.rule === RC_LINT.lapLength)).toBe(true);
   });
 });

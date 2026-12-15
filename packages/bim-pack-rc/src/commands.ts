@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { asElementId, draftElements, finish, guard, refuse, TrackedReader, type BimElement, type ExecuteResult, type ModelState, type PackCommand } from "@permitzip/bim-kernel";
+import { asElementId, canonicalJson, draftElements, finish, guard, refuse, TrackedReader, type BimElement, type ExecuteResult, type ModelState, type PackCommand } from "@permitzip/bim-kernel";
 import type { PackCommandDef } from "@permitzip/bim-pack/runtime";
 import { CONCRETE_REGION_ROLES, PENETRATION_SHAPES, type ConcreteStructureSpec, type RcConstructionJointSpec, type RcPenetrationSpec } from "./concrete";
 import {
@@ -15,7 +15,7 @@ import {
   type RebarSetRecord,
 } from "./elements";
 import { RC_COMMAND } from "./ids";
-import { REBAR_LAYERS, REBAR_SHAPE_CODES, REBAR_SURFACES, type RebarSetSpec } from "./shapes";
+import { expandRebarSetBars, REBAR_LAYERS, REBAR_SHAPE_CODES, REBAR_SURFACES, type RebarSetSpec } from "./shapes";
 
 /**
  * MutinyBIM pack commands (`COMMAND_POINT`) for authoring and editing cast-in-place
@@ -291,7 +291,8 @@ export const invertRebarLayoutSchema = z
 
 function levelNameOf(working: Readonly<Record<string, BimElement>>, levelId: string): string {
   const lvl = working[levelId];
-  return lvl?.kind === "level" ? lvl.name : levelId;
+  if (lvl?.kind !== "level") refuse("invalid_value", "The level must exist.", [asElementId(levelId)]);
+  return lvl.name;
 }
 
 function validatePenetrationFits(pen: RcPenetrationSpec, host: ConcreteStructureSpec): void {
@@ -368,6 +369,16 @@ function execCreateConcrete(model: ModelState, command: PackCommand): ExecuteRes
   return finish(reader, working, [id], [], () => [], { summary: [`Created concrete structure ${d.name} (${d.regions.length} regions).`] });
 }
 
+// A stale diameter change must conflict with another diameter change while
+// a note on the same set can still be applied to the latest revision.
+function changedFields(existing: BimElement, field: string, next: object) {
+  const previous = Reflect.get(existing, field) as Record<string, unknown>;
+  return Object.keys(next).flatMap((key) => {
+    const value = canonicalJson(Reflect.get(next, key) ?? null);
+    return canonicalJson(previous[key] ?? null) === value ? [] : [{ elementId: existing.id, field: field + "." + key, value }];
+  });
+}
+
 function execUpdateConcrete(model: ModelState, command: PackCommand): ExecuteResult {
   const parsed = updateConcreteStructureSchema.safeParse(command);
   if (!parsed.success) refuse("invalid_value", `Invalid ${RC_COMMAND.updateConcreteStructure}: ${parsed.error.issues[0]?.message ?? "invalid fields"}`);
@@ -392,8 +403,8 @@ function execUpdateConcrete(model: ModelState, command: PackCommand): ExecuteRes
     ...(d.regions !== undefined ? { regions: d.regions } : {}),
     ...(d.note !== undefined ? { note: d.note } : {}),
   };
-  working[id] = concreteStructureRecord(next, levelNameOf(working, next.levelId), existing.version + 1);
-  return finish(reader, working, [id], [], () => [], { summary: [`Updated concrete structure ${next.name}.`] });
+  working[id] = { ...existing, ...concreteStructureRecord(next, levelNameOf(working, next.levelId), existing.version + 1), authoredRev: existing.authoredRev } as BimElement;
+  return finish(reader, working, [id], changedFields(existing, "rcSpec", next), () => [], { summary: [`Updated concrete structure ${next.name}.`] });
 }
 
 function execPlaceJoint(model: ModelState, command: PackCommand): ExecuteResult {
@@ -457,9 +468,9 @@ function execMoveJoint(model: ModelState, command: PackCommand): ExecuteResult {
     ...(d.note !== undefined ? { note: d.note } : {}),
   };
   validateJointElevation(next, host);
-  working[id] = constructionJointRecord(next, levelNameOf(working, next.levelId), existing.version + 1);
+  working[id] = { ...existing, ...constructionJointRecord(next, levelNameOf(working, next.levelId), existing.version + 1), authoredRev: existing.authoredRev } as BimElement;
   const kickerMm = nextElev - next.baseSlabTopZMm;
-  return finish(reader, working, [id], [], () => [], {
+  return finish(reader, working, [id], changedFields(existing, "rcJoint", next), () => [], {
     summary: [`Moved construction joint ${next.label} from ${prev.elevationMm} mm to ${nextElev} mm (${kickerMm} mm kicker).`],
   });
 }
@@ -520,8 +531,21 @@ function execUpdatePenetration(model: ModelState, command: PackCommand): Execute
     ...(d.note !== undefined ? { note: d.note } : {}),
   };
   validatePenetrationFits(next, host);
-  working[id] = penetrationRecord(next, levelNameOf(working, next.levelId), existing.version + 1);
-  return finish(reader, working, [id], [], () => [], { summary: [`Updated penetration ${next.name}.`] });
+  working[id] = { ...existing, ...penetrationRecord(next, levelNameOf(working, next.levelId), existing.version + 1), authoredRev: existing.authoredRev } as BimElement;
+  return finish(reader, working, [id], changedFields(existing, "rcPenetration", next), () => [], { summary: [`Updated penetration ${next.name}.`] });
+}
+
+function validateBars(spec: RebarSetSpec): void {
+  const bars = expandRebarSetBars(spec);
+  const omitted = new Set((spec.barOverrides ?? []).filter((o) => o.omitted).map((o) => o.index));
+  if (spec.lapExtraIds?.some((id) => !spec.extraBars?.some((b) => b.id === id))) {
+    refuse("invalid_value", "An explicit lap refers to a missing extra bar.", [asElementId(spec.id)]);
+  }
+  const expected = spec.count - omitted.size + (spec.extraBars?.length ?? 0);
+  if (!bars.length || bars.length !== expected || bars.some(({ cutLengthMm, path }) =>
+    !Number.isFinite(cutLengthMm) || cutLengthMm <= 0 ||
+    path.pointsMm.some((p, i, points) => i > 0 && Math.hypot(p.x - points[i-1]!.x, p.y - points[i-1]!.y, p.z - points[i-1]!.z) < 1e-6)
+  )) refuse("invalid_value", "Each bar needs a usable path with positive leg lengths.", [asElementId(spec.id)]);
 }
 
 function execPlaceRebarSet(model: ModelState, command: PackCommand): ExecuteResult {
@@ -561,6 +585,7 @@ function execPlaceRebarSet(model: ModelState, command: PackCommand): ExecuteResu
     ...(d.lapWithMark ? { lapWithMark: d.lapWithMark } : {}),
     ...(d.note ? { note: d.note } : {}),
   };
+  validateBars(spec);
   working[id] = rebarSetRecord(spec, levelNameOf(working, d.levelId), 1);
   return finish(reader, working, [id], [], () => [], {
     summary: [`Placed ${d.count} B${d.diameterMm} ${d.barMark} (${d.shapeCode}, ${d.layer}).`],
@@ -576,6 +601,7 @@ function editedRebarSet(existing: BimElement, next: RebarSetSpec, metadataOnly =
   if (prev.importedPaths?.length && !metadataOnly) {
     refuse("invalid_value", "Imported bar paths cannot be reshaped as a parametric set. Edit the source geometry or place a new set.", [existing.id]);
   }
+  if (!prev.importedPaths?.length) validateBars(next);
   const rebuilt = rebarSetRecord(next, prev.partition?.level, existing.version + 1, prev.importedPaths) as unknown as RebarSetRecord;
   // Keep the original partition, provenance, authored revisions and custom values.
   return { ...prev, version: rebuilt.version, rcRebar: next, values: { ...prev.values, ...rebuilt.values } } as unknown as BimElement;
@@ -611,11 +637,11 @@ function execUpdateRebarSet(model: ModelState, command: PackCommand): ExecuteRes
     ...(d.inverted !== undefined ? { inverted: d.inverted } : {}),
     ...(d.barOverrides !== undefined ? { barOverrides: d.barOverrides } : {}),
     ...(d.extraBars !== undefined ? { extraBars: d.extraBars } : {}),
-    ...(d.lapWithMark !== undefined ? { lapWithMark: d.lapWithMark } : {}),
+    ...(d.lapWithMark !== undefined ? { lapWithMark: d.lapWithMark, lapExtraIds: [] } : {}),
     ...(d.note !== undefined ? { note: d.note } : {}),
   };
   working[id] = editedRebarSet(existing, next, Object.keys(d).every((key) => REBAR_METADATA_KEYS.has(key)));
-  return finish(reader, working, [id], [], () => [], { summary: [`Updated rebar set ${next.barMark}.`] });
+  return finish(reader, working, [id], changedFields(existing, "rcRebar", next), () => [], { summary: [`Updated rebar set ${next.barMark}.`] });
 }
 
 function execExtendRebarSet(model: ModelState, command: PackCommand): ExecuteResult {
@@ -638,7 +664,7 @@ function execExtendRebarSet(model: ModelState, command: PackCommand): ExecuteRes
     ...(d.note !== undefined ? { note: d.note } : {}),
   };
   working[id] = editedRebarSet(existing, next);
-  return finish(reader, working, [id], [], () => [], {
+  return finish(reader, working, [id], changedFields(existing, "rcRebar", next), () => [], {
     summary: [`Extended rebar set ${next.barMark} from ${dec.spec.count} to ${next.count} bars.`],
   });
 }
@@ -677,7 +703,7 @@ function execMoveRebarBars(model: ModelState, command: PackCommand): ExecuteResu
     ...(d.note !== undefined ? { note: d.note } : {}),
   };
   working[id] = editedRebarSet(existing, next);
-  return finish(reader, working, [id], [], () => [], {
+  return finish(reader, working, [id], changedFields(existing, "rcRebar", next), () => [], {
     summary: [`Moved ${d.moves.length} bar(s) in rebar set ${next.barMark}.`],
   });
 }
@@ -692,6 +718,9 @@ function execAddRebarBars(model: ModelState, command: PackCommand): ExecuteResul
   const existing = working[id];
   const dec = decodeRebarSet(existing);
   if (!existing || !dec) refuse("invalid_value", `Rebar set "${d.id}" was not found.`, [id]);
+  if (d.lapWithMark && dec.spec.lapWithMark && d.lapWithMark !== dec.spec.lapWithMark) {
+    refuse("invalid_value", "Adding bars cannot replace an existing lap target.", [id]);
+  }
   const existingExtras = dec.spec.extraBars ?? [];
   const seenIds = new Set(existingExtras.map((e) => e.id));
   for (const b of d.bars) {
@@ -703,11 +732,13 @@ function execAddRebarBars(model: ModelState, command: PackCommand): ExecuteResul
   const next: RebarSetSpec = {
     ...dec.spec,
     extraBars: [...existingExtras, ...d.bars],
-    ...(d.lapWithMark !== undefined ? { lapWithMark: d.lapWithMark } : {}),
+    ...(d.lapWithMark && (!dec.spec.lapWithMark || dec.spec.lapExtraIds?.length) ? {
+      lapWithMark: d.lapWithMark, lapExtraIds: [...(dec.spec.lapExtraIds ?? []), ...d.bars.map((b) => b.id)],
+    } : {}),
     ...(d.note !== undefined ? { note: d.note } : {}),
   };
   working[id] = editedRebarSet(existing, next);
-  return finish(reader, working, [id], [], () => [], {
+  return finish(reader, working, [id], changedFields(existing, "rcRebar", next), () => [], {
     summary: [`Added ${d.bars.length} bar(s) to rebar set ${next.barMark}.`],
   });
 }
@@ -742,7 +773,7 @@ function execInvertRebarLayout(model: ModelState, command: PackCommand): Execute
     ...(d.note !== undefined ? { note: d.note } : {}),
   };
   working[id] = editedRebarSet(existing, next);
-  return finish(reader, working, [id], [], () => [], {
+  return finish(reader, working, [id], changedFields(existing, "rcRebar", next), () => [], {
     summary: [`${nextInverted ? "Inverted" : "Restored"} layout of rebar set ${next.barMark}.`],
   });
 }

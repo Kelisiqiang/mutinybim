@@ -145,6 +145,8 @@ export interface RebarSetSpec {
   readonly extraBars?: readonly ExtraRebarBar[];
   /** Optional target bar mark this set must lap with (checked by `rc.lap_length`). */
   readonly lapWithMark?: string;
+  /** Only the named additions participate when a lap was declared on addRebarBars. */
+  readonly lapExtraIds?: readonly string[];
   /** Optional note or NCR/greenline reference. */
   readonly note?: string;
 }
