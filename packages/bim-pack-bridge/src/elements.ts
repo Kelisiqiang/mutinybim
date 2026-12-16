@@ -1,4 +1,4 @@
-import { asElementId, type ElementId, type KindSolidShape, type Vec2 } from "@permitzip/bim-kernel";
+import { asElementId, polygonAreaAndCentroid, type ElementId, type KindSolidShape, type Vec2 } from "@permitzip/bim-kernel";
 import {
   alignment3dLengthMm,
   closedTriangleMeshVolumeM3,
@@ -780,6 +780,27 @@ function importedVolumeM3(mesh: BridgeStoredMesh | undefined): number | undefine
   return mesh && closedTriangleMeshVolumeM3(mesh.positionsMm, mesh.indices);
 }
 
+/**
+ * The authored bridge.volume_m3 is concrete, in cubic metres. A composite
+ * girder's whole solid includes steel too. Only carry the subtotal when the
+ * source geometry supports it. Never use a bounding box as volume evidence.
+ */
+function bridgeConcreteVolumeM3(product: ImportProduct, mesh: BridgeStoredMesh | undefined): number | undefined {
+  const { extrusions, unread } = product.geometry;
+  if (product.openings || (unread && unread !== MESH_GEOMETRY)) return undefined;
+  const calculated = importedVolumeM3(mesh);
+  const authored = product.properties.MutinyBIM_Parameters?.[BRIDGE_PARAM.volumeM3];
+  if (typeof authored !== "number" || !Number.isFinite(authored) || authored <= 0) return calculated;
+  if (mesh) return calculated !== undefined && authored <= calculated ? authored : calculated;
+
+  // Straight, prismatic abutments are exported as extrusions, not meshes.
+  const prism = extrusions[0];
+  if (extrusions.length !== 1 || !prism || prism.outerBound || prism.circle || prism.topCuts?.length || prism.holes?.length) return undefined;
+  if (prism.base.length < 3 || prism.base.some((pt) => pt.z !== prism.base[0]!.z)) return undefined;
+  const gross = polygonAreaAndCentroid(prism.base).areaMm2 * Math.abs(prism.along.z) / 1e9;
+  return Number.isFinite(gross) && authored <= gross ? authored : undefined;
+}
+
 function makeMeshDeckImportRule(
   classId: string,
   label: string,
@@ -801,7 +822,7 @@ function makeMeshDeckImportRule(
       if (!box && !mesh) return { ok: false, reason: "it has no readable geometry or bounds" };
       const level = ctx.level(product);
       if (!level) return { ok: false, reason: "it isn't on a storey this model has a level for" };
-      const volumeM3 = importedVolumeM3(mesh);
+      const volumeM3 = bridgeConcreteVolumeM3(product, mesh);
       const rec: BridgeDeckSegmentRecord = {
         id: asElementId(ctx.idFor(product.sourceId)),
         kind: BRIDGE_KIND.deckSegment,
@@ -1094,7 +1115,7 @@ export const BRIDGE_IFC_IMPORT_RULES: readonly ImportRuleDef[] = [
       if (!box && !mesh) return { ok: false, reason: "it has no readable geometry or bounds" };
       const level = ctx.level(product);
       if (!level) return { ok: false, reason: "it isn't on a storey this model has a level for" };
-      const volumeM3 = importedVolumeM3(mesh);
+      const volumeM3 = bridgeConcreteVolumeM3(product, mesh);
       const rec: BridgeSubstructureRecord = {
         id: asElementId(ctx.idFor(product.sourceId)),
         kind: BRIDGE_KIND.substructure,

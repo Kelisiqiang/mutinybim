@@ -427,6 +427,14 @@ END-ISO-10303-21;`;
         };
         expect(volume(mixed)).toBeUndefined();
         expect(volume(raised(mixed))).toBeUndefined();
+        const withSubtotal = (text: string) => text.replace("ENDSEC;\nEND-ISO-10303-21;", `
+#41=IFCPROPERTYSINGLEVALUE('bridge.volume_m3',$,IFCREAL(5.),$);
+#42=IFCPROPERTYSET('0000000000000000000042',$,'MutinyBIM_Parameters',$,(#41));
+#43=IFCRELDEFINESBYPROPERTIES('0000000000000000000043',$,$,$,(#30,#31),#42);
+ENDSEC;
+END-ISO-10303-21;`);
+        expect(volume(withSubtotal(mixed))).toBeUndefined();
+        expect(volume(withSubtotal(closed))).toBe(5);
         expect(volume(closed)).toBeCloseTo(30, 6);
         expect(volume(raised(closed))).toBeCloseTo(30, 6);
         expect(volume(closed.replace("(1,3,2)", "(1,2,3)"))).toBeUndefined();
