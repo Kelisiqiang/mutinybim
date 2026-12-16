@@ -1,7 +1,7 @@
 import { asElementId, type ElementId, type KindSolidShape, type Vec2 } from "@permitzip/bim-kernel";
 import {
   alignment3dLengthMm,
-  computeTriangleMeshVolumeM3,
+  closedTriangleMeshVolumeM3,
   MESH_GEOMETRY,
   sampleAlignment3d,
   sweepSectionAlongAlignment,
@@ -775,6 +775,11 @@ function belongsToBridge(product: ImportProduct, source: { readonly storeys: Spa
   return ids.has(product.storeyId);
 }
 
+/** Keep open surfaces visible without inferring a concrete quantity. */
+function importedVolumeM3(mesh: BridgeStoredMesh | undefined): number | undefined {
+  return mesh && closedTriangleMeshVolumeM3(mesh.positionsMm, mesh.indices);
+}
+
 function makeMeshDeckImportRule(
   classId: string,
   label: string,
@@ -796,7 +801,7 @@ function makeMeshDeckImportRule(
       if (!box && !mesh) return { ok: false, reason: "it has no readable geometry or bounds" };
       const level = ctx.level(product);
       if (!level) return { ok: false, reason: "it isn't on a storey this model has a level for" };
-      const volumeM3 = mesh ? computeTriangleMeshVolumeM3(mesh.positionsMm, mesh.indices) : undefined;
+      const volumeM3 = importedVolumeM3(mesh);
       const rec: BridgeDeckSegmentRecord = {
         id: asElementId(ctx.idFor(product.sourceId)),
         kind: BRIDGE_KIND.deckSegment,
@@ -1089,7 +1094,7 @@ export const BRIDGE_IFC_IMPORT_RULES: readonly ImportRuleDef[] = [
       if (!box && !mesh) return { ok: false, reason: "it has no readable geometry or bounds" };
       const level = ctx.level(product);
       if (!level) return { ok: false, reason: "it isn't on a storey this model has a level for" };
-      const volumeM3 = mesh ? computeTriangleMeshVolumeM3(mesh.positionsMm, mesh.indices) : undefined;
+      const volumeM3 = importedVolumeM3(mesh);
       const rec: BridgeSubstructureRecord = {
         id: asElementId(ctx.idFor(product.sourceId)),
         kind: BRIDGE_KIND.substructure,

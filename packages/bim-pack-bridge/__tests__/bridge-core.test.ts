@@ -413,6 +413,23 @@ END-ISO-10303-21;`;
         expect(result.report.stayLinked).toBe(1);
         expect(result.records).toEqual(expect.arrayContaining([expect.objectContaining({ classId: expected, kind: expected })]));
         expect(result.report.classes.filter((row) => row.converted)).toMatchObject([{ classId: expected, converted: 1 }]);
+        // The fixture only has three sides, despite Closed=.T. The open
+        // surface can be shown, but moving it must never invent concrete.
+        const closed = mixed.replace(
+          "((1,2,3),(1,3,4),(5,6,7),(5,7,8),(1,2,6),(1,6,5))",
+          "((1,3,2),(1,4,3),(5,6,7),(5,7,8),(1,2,6),(1,6,5),(2,3,7),(2,7,6),(3,4,8),(3,8,7),(4,1,5),(4,5,8))",
+        );
+        const raised = (text: string) => text.replace("#24=IFCLOCALPLACEMENT($,#4);", "#24=IFCLOCALPLACEMENT($,#26);\n#25=IFCCARTESIANPOINT((0.,0.,30.));\n#26=IFCAXIS2PLACEMENT3D(#25,$,$);");
+        const volume = (text: string) => {
+          const record = plan(text).records.map((r) => decodeBridgeDeckSegment(r) ?? decodeBridgeSubstructure(r)).find((r) => r?.classId === expected);
+          if (!record) throw new Error("Bridge mesh was lost");
+          return record.values[BRIDGE_PARAM.volumeM3];
+        };
+        expect(volume(mixed)).toBeUndefined();
+        expect(volume(raised(mixed))).toBeUndefined();
+        expect(volume(closed)).toBeCloseTo(30, 6);
+        expect(volume(raised(closed))).toBeCloseTo(30, 6);
+        expect(volume(closed.replace("(1,3,2)", "(1,2,3)"))).toBeUndefined();
       }
       expect(plan(makeIfc("IFCRAILWAY('0000000000000000000012',$,'Track',$,$,#24,$,$,.ELEMENT.,.NOTDEFINED.)")).report.converted).toBe(0);
     });
