@@ -215,6 +215,37 @@ describe("importIfc: the box is the last resort", () => {
     expect(plan.report.classes.find((c) => c.classId === "gen.generic_model")).toBeUndefined();
   });
 
+  it.each(["FLOORING", "INSULATION"])("keeps distinct occurrence kinds on one file type, starting with %s", (first) => {
+    const t = IfcText.start();
+    t.storey("Level 1", 0);
+    const shape = t.body([t.extrude(t.rect(1200, 600), 20)]);
+    const kinds = [first, first === "FLOORING" ? "INSULATION" : "FLOORING", first];
+    const items = kinds.map((kind, i) => t.product("Level 1", "IFCCOVERING", "Layer", [i * 1500, 0, 0], shape, `.${kind}.`, { tag: kind }));
+    t.type("IFCCOVERINGTYPE", "Shared", items);
+    const { records } = importIfc(t.text(), opts);
+    const types = ofKind(records, "part_type");
+    expect(types).toHaveLength(2);
+    expect(ofKind(records, "part")).toHaveLength(3);
+    for (const part of ofKind(records, "part")) {
+      expect(types.find((type) => type.id === part.typeId)?.definition.source).toMatchObject({ entity: "IfcCovering", predefinedType: part.mark });
+    }
+  });
+
+  it.each([true, false])("checks the parent type for a body before boxing a layer (mapped=%s)", (mapped) => {
+    const t = IfcText.start();
+    t.storey("Level 1", 0);
+    const wall = t.product("Level 1", "IFCWALL", "Wall", [0, 0, 0], null, ".STANDARD.");
+    const rep = t.add("IFCSHAPEREPRESENTATION", `$,'Body','SweptSolid',(#${t.extrude(t.rect(4000, 300), 3000)})`);
+    const map = t.add("IFCREPRESENTATIONMAP", `#${t.axis3([0, 0, 0])},#${rep}`);
+    const type = t.add("IFCWALLTYPE", `${t.guid()},$,'Wall type',$,$,$,${mapped ? `(#${map})` : "$"},$,$,.STANDARD.`);
+    t.add("IFCRELDEFINESBYTYPE", `${t.guid()},$,$,$,(#${wall}),#${type}`);
+    const brick = t.product("Level 1", "IFCBUILDINGELEMENTPART", "Brick", [0, -100, 0], t.body([t.extrude(t.rect(4000, 100), 3000)]), ".NOTDEFINED.");
+    t.add("IFCRELAGGREGATES", `${t.guid()},$,$,$,#${wall},(#${brick})`);
+    const { records } = importIfc(t.text(), opts);
+    expect(ofKind(records, "wall")).toHaveLength(mapped ? 1 : 0);
+    expect(ofKind(records, "part")).toHaveLength(mapped ? 0 : 1);
+  });
+
   it("a part its whole already draws isn't drawn again as a box", () => {
     const t = IfcText.start();
     t.storey("Level 1", 0);
@@ -267,6 +298,25 @@ function faceSet(t: IfcText, triangles: boolean, closed: string, duplicate = fal
 describe("importIfc: a box only stands in for what fills at least half of it", () => {
   const UNFAIR = "it fills less than half of the box around it, so a box would misstate it";
   const UNSURE = "how much of the box around it is solid couldn't be read, so a box might misstate it";
+
+  it.each([
+    // Sharp corners give 5,100 mm². Rounding the outside removes 193 mm².
+    ["15.,$,$", 1],
+    ["15.,$,15.", 0],
+    // A 14 mm wall gives 4,816 mm². Rounding the void adds 343 mm².
+    ["14.,$,$", 0],
+    ["14.,20.,$", 1],
+  ] as const)("counts both fillets of a hollow rectangle (%s)", (section, count) => {
+    const plan = shaped((t) => [t.extrude(t.add("IFCRECTANGLEHOLLOWPROFILEDEF", `.AREA.,$,$,100.,100.,${section}`), 3000)]);
+    expect(ofKind(plan.records, "part")).toHaveLength(count);
+    if (!count) expect(plan.report.classes.find((c) => c.classId === "gen.generic_model")?.linked).toEqual([{ reason: UNFAIR, count: 1 }]);
+  });
+
+  it("leaves a hollow rectangle with an impossible wall thickness linked", () => {
+    const plan = shaped((t) => [t.extrude(t.add("IFCRECTANGLEHOLLOWPROFILEDEF", ".AREA.,$,$,100.,100.,60.,$,$"), 3000)]);
+    expect(ofKind(plan.records, "part")).toEqual([]);
+    expect(plan.report.classes.find((c) => c.classId === "gen.generic_model")?.linked).toEqual([{ reason: UNSURE, count: 1 }]);
+  });
 
   it("does not use gross volume when a separate opening cuts a plate", () => {
     const t = IfcText.start();

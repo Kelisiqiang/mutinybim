@@ -194,11 +194,13 @@ export class GeometryReader {
   /** Whether a product's shape has a Body with something in it (not only an axis, a footprint or a box). */
   hasBody(t: StepToken | undefined): boolean {
     const reps = this.entity(t)?.args[2];
-    return reps?.kind === "list" && reps.items.some((ref) => {
-      const rep = this.entity(ref);
-      const [label, items] = [rep?.args[1], rep?.args[3]];
-      return label?.kind === "string" && label.value.toLowerCase() === "body" && items?.kind === "list" && items.items.length > 0;
-    });
+    return reps?.kind === "list" && reps.items.some((ref) => this.isBody(ref));
+  }
+
+  isBody(ref: StepToken | undefined): boolean {
+    const rep = this.entity(ref);
+    const [label, items] = [rep?.args[1], rep?.args[3]];
+    return label?.kind === "string" && label.value.toLowerCase() === "body" && items?.kind === "list" && items.items.length > 0;
   }
 
   /** Direct items of a single Body representation, in the order readShape visits them. */

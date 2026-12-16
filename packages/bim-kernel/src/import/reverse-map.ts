@@ -119,7 +119,8 @@ export function reverseClassMap(registry: Registry, rules: readonly ImportRuleDe
   // The classes that take the unclassed, best first: a pack or library class over a built-in one, then the deeper.
   const unclassedHomes = registry
     .listClasses({ includeAbstract: false })
-    .filter((cls) => hintOf(registry, cls)?.takesUnclassed === true)
+    // A specialized child can inherit its IFC entity without volunteering to take every unclassified product.
+    .filter((cls) => cls.ifc?.takesUnclassed === true)
     .map((cls) => ({ cls, rank: [cls.source === "builtin" ? 0 : 1, registry.ancestors(cls.id).length] as const }))
     .sort((a, b) => b.rank[0] - a.rank[0] || b.rank[1] - a.rank[1] || (a.cls.id < b.cls.id ? -1 : a.cls.id > b.cls.id ? 1 : 0))
     .map(({ cls }) => cls);

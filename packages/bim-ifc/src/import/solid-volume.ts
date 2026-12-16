@@ -136,9 +136,16 @@ export class SolidMeter {
       case "IFCRECTANGLEPROFILEDEF":
         area = size(3) * size(4);
         break;
-      case "IFCRECTANGLEHOLLOWPROFILEDEF":
-        area = size(3) * size(4) - (size(3) - 2 * size(5)) * (size(4) - 2 * size(5));
+      case "IFCRECTANGLEHOLLOWPROFILEDEF": {
+        const width = size(3), height = size(4), wall = size(5);
+        const inner = profile.args[6]?.kind === "null" ? 0 : size(6);
+        const outer = profile.args[7]?.kind === "null" ? 0 : size(7);
+        const half = Math.min(width, height) / 2;
+        if (!(wall > 0 && wall < half && inner >= 0 && inner <= half - wall && outer >= 0 && outer <= half)) return null;
+        // Each rounded corner replaces a square by a quarter circle. The inner corners reduce the void.
+        area = width * height - (width - 2 * wall) * (height - 2 * wall) - (4 - Math.PI) * (outer ** 2 - inner ** 2);
         break;
+      }
       case "IFCCIRCLEPROFILEDEF":
         area = Math.PI * size(3) ** 2;
         break;
