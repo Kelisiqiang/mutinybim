@@ -111,6 +111,14 @@ describe("drain capacity lookup (table handed in by the code pack)", () => {
     expect(gravityDrainCapacity(table, 5, 0.25).maxDfu).toBeNull();
   });
 
+  it("a slope read back from a stored pipe a hair under 1/8 in/ft is the 1/8 column (#1113); a really flatter one is not", () => {
+    expect(gravityDrainCapacity(table, 3, 0.124998)).toEqual({ maxDfu: 36, tableSlope: 0.125 });
+    expect(gravityDrainCapacity(table, 6, 0.124998)).toEqual({ maxDfu: 700, tableSlope: 0.125 });
+    expect(gravityDrainCapacity(table, 4, 0.249998)).toEqual({ maxDfu: 216, tableSlope: 0.25 });
+    expect(gravityDrainCapacity(table, 3, 0.12)).toEqual({ maxDfu: null, tableSlope: 0.0625 });
+    expect(smallestGravityDrain(table, 36, 0.124998, 3)).toEqual({ nominalIn: 3, maxDfu: 36 });
+  });
+
   it("the smallest size for 394 DFU at 1/8 in/ft is 6 in.", () => {
     expect(smallestGravityDrain(table, 394, 0.125, 3)).toEqual({ nominalIn: 6, maxDfu: 700 });
   });

@@ -51,6 +51,34 @@ export function slopeInPerFt(seg: Pick<RunSegment, "start" | "end">): number {
   return (Math.abs(seg.end.z - seg.start.z) / plan) * 12;
 }
 
+/**
+ * How far under a slope a pipe's drawn fall may read and still be that slope
+ * (in/ft). Run points are stored to the thousandth of a millimetre, so a pipe
+ * laid at exactly 1/8 in/ft reads back a hair off (0.124998 on an 11 ft run,
+ * further on a short one). One figure for every reader, so a route check, a
+ * sizing table and a capacity check never disagree about the same pipe.
+ */
+export const SLOPE_TOLERANCE_IN_PER_FT = 0.001;
+
+/** True when a drawn slope meets a required one, within the stored-point tolerance. */
+export function slopeMeets(slopeInPerFt: number, needInPerFt: number): boolean {
+  // Written as the route check always compared it (drawn + tolerance against the need), so no pipe on that edge changes sides.
+  return slopeInPerFt + SLOPE_TOLERANCE_IN_PER_FT >= needInPerFt;
+}
+
+/**
+ * The column of a by-slope table a drawn slope reads: the steepest listed
+ * slope it meets (`slopeMeets`), or -1 when it is flatter than every column.
+ * `columns` ascend (1/16, 1/8, 1/4, 1/2 in/ft).
+ */
+export function slopeColumn(columns: readonly number[], slopeInPerFt: number): number {
+  let at = -1;
+  columns.forEach((c, i) => {
+    if (slopeMeets(slopeInPerFt, c)) at = i;
+  });
+  return at;
+}
+
 /** A level-ish (not vertical) run, pitched no more than the pitch limit. */
 export function isPitchedOrLevel(seg: Pick<RunSegment, "start" | "end">): boolean {
   const plan = Math.hypot(seg.end.x - seg.start.x, seg.end.y - seg.start.y);

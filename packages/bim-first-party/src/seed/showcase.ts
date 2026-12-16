@@ -124,6 +124,7 @@ import {
   OUTFALL_AUDIT_TEMPLATE_ID,
   PLUMBING_FIXTURE_SCHEDULE,
   PUMP_SCHEDULE,
+  SANITARY_SIZING_TEMPLATE_ID,
   WATER_HEATER_SCHEDULE,
   WATER_PRESSURE_LOSS_TEMPLATE_ID,
 } from "@permitzip/bim-pack-plumbing";
@@ -2181,7 +2182,7 @@ function buildShowcase(modelId: string): ModelState {
         { x: Math.round(2.2 * FT), y: Math.round(Y_SAN), elevationMm: H1 - 350 },
         { x: Math.round(16.0 * FT), y: Math.round(Y_SAN), elevationMm: H1 - 350 },
       ],
-      capEnd: true,
+      // Left open: the typical unit's sanitary load point (lp-typical-unit-201-san, UNIT-1BR) ties in on this end.
     },
   ]);
 
@@ -2771,6 +2772,9 @@ function buildShowcase(modelId: string): ModelState {
       { id: "cut_sheet", kind: "parameter" as const, path: "cut_sheet", heading: "CUT SHEET", hideWhenEmpty: true },
     ],
   };
+
+  // The Level 2 sanitary header's open east end (x = 16 ft), where the typical unit's sanitary load point ties in.
+  const sanL2HeaderEastEnd = findSeg(m, "san-stack", (s) => s.start.z > H1 - 600 && Math.abs(s.end.x - Math.round(16.0 * FT)) < 2 && Math.abs(s.end.x - s.start.x) > 100);
 
   m = runCmds(m, [
     // ---- First-Class View Templates (Kernel Bedrock — live-bound across discipline plans) ----
@@ -3621,7 +3625,8 @@ function buildShowcase(modelId: string): ModelState {
         description: "Reusable multifamily unit load profile (1 WC, 1 LAV, 1 SHW, 1 KS + unit electrical demand)",
         items: [
           { count: 1, label: "Water closet", service: "cold_water", values: { wsfu_cold: 2.2, wsfu_total: 2.2 } },
-          { count: 1, label: "Water closet waste", service: "sanitary", values: { dfu: 3 } },
+          // The unit's water closet: its 3 in. waste connection travels with the template, so no drain below a typical unit is sized under 3 in. (#1114).
+          { count: 1, label: "Water closet waste", service: "sanitary", values: { dfu: 3, sizes: { w: '3"' } } },
           { count: 1, label: "Lavatory", service: "cold_water", values: { wsfu_cold: 0.7, wsfu_total: 1.0 } },
           { count: 1, label: "Lavatory hot", service: "hot_water", values: { wsfu_hot: 0.7 } },
           { count: 1, label: "Lavatory waste", service: "sanitary", values: { dfu: 1 } },
@@ -3653,7 +3658,8 @@ function buildShowcase(modelId: string): ModelState {
         },
         {
           id: "lp-typical-unit-201-san",
-          anchor: { kind: "none" },
+          // On the open east end of the Level 2 sanitary header, so the stack and building drain below carry and are sized for it.
+          anchor: { kind: "run_end", hostId: sanL2HeaderEastEnd, port: "end" },
           templateKey: "UNIT-1BR",
           service: "sanitary",
           mark: "UNIT-201-SAN",
@@ -4410,6 +4416,21 @@ function buildShowcase(modelId: string): ModelState {
         subjectId: "mh-1",
         title: "GRAVITY OUTFALL & BACKWATER AUDIT",
         calc: { template: OUTFALL_AUDIT_TEMPLATE_ID },
+      },
+    },
+    // Live sanitary sizing (plumbing.size_system) beside the DWV plans: drains laid at the nominal 1/4 in per ft read their
+    // own column of Table 710.1(1), and the typical 1BR unit on the Level 2 header holds the stack at 3 in. (#1113, #1114).
+    {
+      type: "add_field_block",
+      itemId: "calc-sanitary-sizing",
+      sheetId: "sheet-p102",
+      at: { x: 276, y: 362 },
+      textSize: 1.85,
+      block: {
+        template: "Sanitary Drain Sizing (IPC 710.1)",
+        subjectId: "sys-san",
+        title: "SANITARY DRAIN SIZING",
+        calc: { template: SANITARY_SIZING_TEMPLATE_ID },
       },
     },
 

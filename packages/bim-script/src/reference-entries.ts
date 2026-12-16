@@ -1375,7 +1375,7 @@ export default defineScript({
   },
   {
     name: "ctx.calc",
-    summary: "Runs one calculation on the model as the script has it so far, and returns its values (each with key, value, unit and citations) or the reason it can't. Use the answer to decide edits: a pipe size, a slope, a breaker. Name the code edition (necEdition, plumbingEdition, fuelGasEdition). Name model-reading calculations in `reads.calc` so the host includes what they need. The run stops if the slice is incomplete.",
+    summary: "Runs one calculation on the model as the script has it so far, and returns its values (each with key, value, unit and citations) or the reason it can't. Use the answer to decide edits: a pipe size, a slope, a breaker. Name the code edition (necEdition, plumbingEdition, fuelGasEdition; nec_edition, plumbing_edition and fuel_gas_edition, the names a refusal gives, work too). Name model-reading calculations in `reads.calc` so the host includes what they need. The run stops if the slice is incomplete.",
     signature: "calc(request: { calc: string; inputs: unknown; necEdition?: \"2020\" | \"2023\"; plumbingEdition?: string; fuelGasEdition?: string; editions?: Record<string, string>; jurisdiction?: string; state?: string }): { ok: true; run: CalcRun } | { ok: false; reason: string }",
     example: route(DRAIN),
     topics: ["calculation", "size a drain", "pipe size", "duct size", "voltage drop", "service size", "pressure", "calc"],
@@ -2489,10 +2489,10 @@ export default defineScript({
   },
   {
     name: "building.loadTemplate",
-    summary: "Defines or updates a reusable unit/assembly `load_template` (`items` of connection types/quantities and/or a detailed `sourceGroupId`); every linked `load_point` resolves its quantities live.",
+    summary: "Defines or updates a reusable unit/assembly `load_template` (`items` of connection types/quantities and/or a detailed `sourceGroupId`); every linked `load_point` resolves its quantities live. Quantities add; connection sizes don't: the template keeps the largest written size of each kind among its items (`perInstance.sizes`). For a unit with a water closet, either name it (`{ connectionType: \"WC-FT\" }`, or a label that says water closet) or write its waste connection (`values: { dfu: 5, sizes: { w: '3\"' } }`): `plumbing.sizeSystem` then holds every drain below its load points at 3 in.",
     signature: "loadTemplate(ctx: ScriptContext, spec: LoadTemplateSpec): LoadTemplateSummary",
     example: layout(`    const tpl = building.loadTemplate(ctx, { key: "UNIT-1BR", name: "1-Bedroom Typical Unit", items: [{ connectionType: "WC-FT", count: 1 }, { connectionType: "LAV", count: 1 }, { service: "power", label: "Unit demand", values: { va: 12000 } }] });\n    ctx.report("Template", tpl);`),
-    topics: ["typical unit", "load template", "multifamily", "wsfu", "dfu", "load point"],
+    topics: ["typical unit", "load template", "multifamily", "wsfu", "dfu", "load point", "bath group", "bathroom group", "minimum drain size", "waste connection size", "includes a water closet"],
   },
   {
     name: "building.loadTemplates",
@@ -3142,10 +3142,10 @@ export default defineScript({
   },
   {
     name: "plumbing.sizeSystem",
-    summary: "Runs `plumbing.gas_system` (for fuel gas) or `plumbing.size_system` (for water, sanitary, vent, storm, DHWR), optionally applies `set_pipe_sizes` (`apply: true`, `allowSmaller`), and returns structured before/after pipe size changes and findings.",
+    summary: "Runs `plumbing.gas_system` (for fuel gas) or `plumbing.size_system` (for water, sanitary, vent, storm, DHWR), optionally applies `set_pipe_sizes` (`apply: true`, `allowSmaller`), and returns structured before/after pipe size changes and findings. Name the code with `plumbingEdition` / `fuelGasEdition` (`plumbing_edition` / `fuel_gas_edition`, the names a refusal gives, work too) or `state`. Sanitary: a drain laid at a nominal slope (1/8, 1/4 in per ft) is read at that slope's column of Table 710.1(1); no drain is proposed smaller than 3 in. below a water closet, whether a drawn fixture or a typical load point whose `building.loadTemplate` has one, nor smaller than the waste connection a typical load point writes (`sizes.w`); a pipe nothing drains through is left as drawn. See the `typical-bath-group-stack` example.",
     signature: "sizeSystem(ctx: ScriptContext, spec: PlumbingSizeSystemSpec): PlumbingSizeSystemResult",
     example: route(`    const range = equipment.place(ctx, { level: "L1", type: "builtin:plumbing-gas-range@1", at: { x: units.ft(15), y: units.ft(4) }, mark: "GR-1" });\n    const main = routes.along(ctx, { level: "L1", domain: "pipe", size: routes.pipe(units.in(1), "black_steel"), system: { id: "gas-1", kind: "natural_gas", name: "Fuel Gas" }, height: units.ft(9), points: [{ x: units.ft(0), y: units.ft(0) }, { x: units.ft(30), y: units.ft(0) }] });\n    routes.connectInto(ctx, { from: [{ elementId: range.id, port: "g" }], into: main.segment(1) });\n    plumbing.setSystemDesign(ctx, "gas-1", { fuel: "natural_gas", inletPressureInWc: 7, allowableDropInWc: 0.5, gasSizing: "longest_length" });\n    const sized = plumbing.sizeSystem(ctx, { system: "gas-1", apply: true, fuelGasEdition: "2021" });\n    if (!sized.ok) throw new Error(sized.reason ?? "Gas sizing failed.");\n    ctx.report("Gas sizing", { applied: sized.applied, changes: sized.changes.length });`, '{ levels: true, calc: ["plumbing.gas_system"] }'),
-    topics: ["plumbing", "size pipes", "pipe sizing", "gas sizing", "water sizing", "drain sizing", "set_pipe_sizes", "ifgc", "ipc"],
+    topics: ["plumbing", "size pipes", "pipe sizing", "gas sizing", "water sizing", "drain sizing", "sanitary sizing", "soil stack", "water closet minimum", "typical load point", "plumbing_edition", "set_pipe_sizes", "ifgc", "ipc"],
   },
   {
     name: "plumbing.placeAccessory",

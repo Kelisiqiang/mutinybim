@@ -1,5 +1,5 @@
 import type { LoadPointElement, BimElement, ElementId } from "@permitzip/bim-kernel";
-import { loadIndexOf, requirementsEngineOf, sourceFiguresOf } from "@permitzip/bim-kernel";
+import { loadIndexOf, requirementsEngineOf, slopeColumn, sourceFiguresOf } from "@permitzip/bim-kernel";
 import { coversDemand, type BalanceTolerance, type DemandCoverage } from "./balance";
 import { drainageLoadsByFloor, drainageParts, drainageProtectionOf, sewagePumpOf } from "./read";
 import type { BackwaterVerdict, FloorAgainstSewer, GravityVerdict, SewerConnection } from "./types";
@@ -106,10 +106,7 @@ export interface GravityCapacity {
 /** What a drain of this size carries at this slope, from the table (no interpolation: the column at or below the slope). */
 export function gravityDrainCapacity(table: GravityCapacityTable, nominalIn: number, slopeInPerFt: number): GravityCapacity {
   const row = table.rows.find((r) => Math.abs(r.nominalIn - nominalIn) < 1e-6);
-  let col = -1;
-  table.slopes.forEach((s, i) => {
-    if (s <= slopeInPerFt + 1e-9) col = i;
-  });
+  const col = slopeColumn(table.slopes, slopeInPerFt);
   if (!row || col < 0) return { maxDfu: null, tableSlope: col < 0 ? null : (table.slopes[col] ?? null) };
   return { maxDfu: row.maxDfu[col] ?? null, tableSlope: table.slopes[col] ?? null };
 }

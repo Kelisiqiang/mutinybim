@@ -1,4 +1,4 @@
-import { PIPE_DESIGN_DEFAULTS, PIPE_MATERIALS, PIPE_SPEC_IDS, pipeSpec } from "@permitzip/bim-kernel";
+import { PIPE_DESIGN_DEFAULTS, PIPE_MATERIALS, PIPE_SPEC_IDS, pipeSpec, slopeColumn, slopeMeets } from "@permitzip/bim-kernel";
 import { flowTestSupplyPsi, hazenWilliamsPsiPer100Ft, hunterStyleGpm, interpolateTable } from "../../routing/pipe/hydraulics";
 import { z } from "zod";
 import { GAS_IN_WC_PER_PSI, nominalLabel, parseGasCapacityTable, lookupGasSize, pressureInWc, type GasCapacityTable, type GasTableSize, type Pressure, methodCite, findGasTable, gasTableCite, GAS_PROPERTIES, highPressureCfh, highPressureDiameter, ifgcCite, isIfgcEdition, lowPressureCfh, lowPressureDiameter, usesHighPressure, type IfgcEdition, ipcCite, isIpcEdition, type IpcEdition, defineCalc, round, ipcTables } from "@permitzip/bim-calc";
@@ -391,7 +391,8 @@ export const sizeDrainCalc = defineCalc({
       for (const row of TABLE_710_1_1) {
         if (input.serves_water_closet && row.nominalIn < BUILDING_DRAIN_MIN_WITH_WC_IN) continue;
         const slope = Math.max(input.slope_in_per_ft ?? 0, minSlope(row.nominalIn));
-        const idx = [...TABLE_710_1_1_SLOPES].map((s, i) => [s, i] as const).filter(([s]) => s <= slope + 1e-9).pop()?.[1];
+        const col = slopeColumn(TABLE_710_1_1_SLOPES, slope);
+        const idx = col < 0 ? undefined : col;
         const max = idx === undefined ? null : row.maxDfu[idx];
         if (max !== null && max !== undefined && max >= dfu) {
           size = row.nominalIn;
@@ -400,7 +401,7 @@ export const sizeDrainCalc = defineCalc({
           break;
         }
       }
-      if (input.slope_in_per_ft !== undefined && size !== null && input.slope_in_per_ft < minSlope(size) - 1e-9) issues.push({ severity: "error", message: `${input.slope_in_per_ft} in/ft is below Table 704.1's ${minSlope(size)} in/ft for ${nominalLabel(size)} in.`, cite: [ipcCite(ed, "drain_slope")] });
+      if (input.slope_in_per_ft !== undefined && size !== null && !slopeMeets(input.slope_in_per_ft, minSlope(size))) issues.push({ severity: "error", message: `${input.slope_in_per_ft} in/ft is below Table 704.1's ${minSlope(size)} in/ft for ${nominalLabel(size)} in.`, cite: [ipcCite(ed, "drain_slope")] });
     } else if (input.role === "horizontal_branch") {
       cite = [ipcCite(ed, "branch_stack")];
       const row = TABLE_710_1_2.find((r) => r.branch >= dfu);

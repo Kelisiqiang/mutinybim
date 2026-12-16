@@ -1,4 +1,4 @@
-import { elementsOfKind, isVerticalLeg, loadPointQuantities, loadPointTotals, mergePipeDesign, nominalInOf, runNeighbours, slopeInPerFt, specOfSize, type ElementId, type MepSystem, type ModelState, type RunSegment, runEndOf } from "@permitzip/bim-kernel";
+import { elementsOfKind, isVerticalLeg, loadPointQuantities, loadPointTotals, mergePipeDesign, nominalInOf, runNeighbours, slopeColumn, slopeInPerFt, slopeMeets, specOfSize, type ElementId, type MepSystem, type ModelState, type RunSegment, runEndOf } from "@permitzip/bim-kernel";
 import { pipeLoadWalk, pipeNodeId, type PipeLoadWalk, type PipeWarning } from "../../routing/pipe/hydraulics";
 import { nominalLabel, methodCite, ipcCite, type IpcEdition, round, ipcTables } from "@permitzip/bim-calc";
 import type { CalcStep, Citation } from "@permitzip/bim-calc";
@@ -539,7 +539,7 @@ export function sizeStormSystem(model: ModelState, system: MepSystem, ipc: IpcEd
       }
       const slope = slopeInPerFt(seg);
       if (slope <= 0) findings.push({ code: "level_drain", severity: "error", elementId: seg.id, message: `The ${label} is level; a storm drain needs fall (1/8 in/ft least, 1106.3). Sized at 1/8 in/ft for now.` });
-      else if (slope < STORM_MIN_SLOPE_IN_PER_FT - 1e-9 && !flatNoted) {
+      else if (!slopeMeets(slope, STORM_MIN_SLOPE_IN_PER_FT) && !flatNoted) {
         flatNoted = true;
         findings.push({ code: "storm_slope", severity: "warning", elementId: seg.id, message: `The ${label} falls ${round(slope, 3)} in/ft, under 1106.3's 1/8 in/ft least; sized at 1/8 in/ft. Steepen it or get it approved.` });
       }
@@ -547,7 +547,8 @@ export function sizeStormSystem(model: ModelState, system: MepSystem, ipc: IpcEd
         findings.push({ code: "no_size_fits", severity: "error", elementId: seg.id, message: `${rate} in/h is beyond Table 1106.3's 6 in/h (the ${label})` });
         continue;
       }
-      const s = TABLE_1106_3_SLOPES.map((v, i) => [v, i] as const).filter(([v]) => v <= Math.max(slope, STORM_MIN_SLOPE_IN_PER_FT) + 1e-9).pop() ?? ([TABLE_1106_3_SLOPES[0], 0] as const);
+      const stormCol = Math.max(0, slopeColumn(TABLE_1106_3_SLOPES, Math.max(slope, STORM_MIN_SLOPE_IN_PER_FT)));
+      const s = [TABLE_1106_3_SLOPES[stormCol] ?? TABLE_1106_3_SLOPES[0], stormCol] as const;
       const row = TABLE_1106_3.find((r) => (r.maxSqFt[s[1]]?.[drainCol - 1] ?? 0) >= sqft - 1e-9);
       if (!row) {
         findings.push({ code: "no_size_fits", severity: "error", elementId: seg.id, message: `${round(sqft, 0)} sq ft at ${rate} in/h is beyond Table 1106.3 at ${s[0]} in/ft (the ${label})` });
