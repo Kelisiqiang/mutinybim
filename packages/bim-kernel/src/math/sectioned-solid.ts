@@ -248,22 +248,65 @@ function toWorld(frame: SectionFrame3d, p: Vec2, shift?: Vec3Mm): Vec3Mm {
   };
 }
 
-/** Exact signed volume in cubic metres from a closed triangle mesh (world mm). */
+/**
+ * Validate untrusted surface topology before measuring it. Some exporters duplicate
+ * cap vertices. Join exact coordinates only, then require exactly two opposite uses
+ * of every edge. An open shell has no volume, even when the file claims it is closed.
+ * This linear pass does not detect self-intersections.
+ */
+export function closedTriangleMeshVolumeM3(positionsMm: ArrayLike<number>, indices: ArrayLike<number>): number | undefined {
+  if (positionsMm.length % 3 || indices.length < 12 || indices.length % 3) return undefined;
+  const points = new Map<string, number>();
+  const ids: number[] = [];
+  for (let i = 0; i < positionsMm.length; i += 3) {
+    const x = positionsMm[i], y = positionsMm[i + 1], z = positionsMm[i + 2];
+    if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) return undefined;
+    const key = `${x},${y},${z}`;
+    const id = points.get(key) ?? points.size;
+    points.set(key, id);
+    ids.push(id);
+  }
+  const edges = new Map<string, number>();
+  const addEdge = (a: number, b: number): boolean => {
+    if (a === b) return false;
+    const key = a < b ? `${a}:${b}` : `${b}:${a}`;
+    const direction = a < b ? 1 : -1;
+    const prior = edges.get(key);
+    if (prior !== undefined && prior !== -direction) return false;
+    edges.set(key, prior === undefined ? direction : 0);
+    return true;
+  };
+  for (let i = 0; i < indices.length; i += 3) {
+    const a = ids[indices[i]!], b = ids[indices[i + 1]!], c = ids[indices[i + 2]!];
+    if (a === undefined || b === undefined || c === undefined) return undefined;
+    if (!addEdge(a, b) || !addEdge(b, c) || !addEdge(c, a)) return undefined;
+  }
+  for (const balance of edges.values()) if (balance !== 0) return undefined;
+  const volume = computeTriangleMeshVolumeM3(positionsMm, indices);
+  return Number.isFinite(volume) && volume > 0 ? volume : undefined;
+}
+
+/** Absolute volume in cubic metres for an already closed triangle mesh (world mm). */
 export function computeTriangleMeshVolumeM3(positionsMm: ArrayLike<number>, indices: ArrayLike<number>): number {
+  // Subtract a local origin before taking triple products at survey coordinates.
+  const origin = (indices[0] ?? 0) * 3;
+  const ox = positionsMm[origin] ?? 0;
+  const oy = positionsMm[origin + 1] ?? 0;
+  const oz = positionsMm[origin + 2] ?? 0;
   let vol6Mm3 = 0;
   for (let i = 0; i < indices.length; i += 3) {
     const i0 = indices[i]! * 3;
     const i1 = indices[i + 1]! * 3;
     const i2 = indices[i + 2]! * 3;
-    const ax = positionsMm[i0] ?? 0;
-    const ay = positionsMm[i0 + 1] ?? 0;
-    const az = positionsMm[i0 + 2] ?? 0;
-    const bx = positionsMm[i1] ?? 0;
-    const by = positionsMm[i1 + 1] ?? 0;
-    const bz = positionsMm[i1 + 2] ?? 0;
-    const cx = positionsMm[i2] ?? 0;
-    const cy = positionsMm[i2 + 1] ?? 0;
-    const cz = positionsMm[i2 + 2] ?? 0;
+    const ax = (positionsMm[i0] ?? 0) - ox;
+    const ay = (positionsMm[i0 + 1] ?? 0) - oy;
+    const az = (positionsMm[i0 + 2] ?? 0) - oz;
+    const bx = (positionsMm[i1] ?? 0) - ox;
+    const by = (positionsMm[i1 + 1] ?? 0) - oy;
+    const bz = (positionsMm[i1 + 2] ?? 0) - oz;
+    const cx = (positionsMm[i2] ?? 0) - ox;
+    const cy = (positionsMm[i2 + 1] ?? 0) - oy;
+    const cz = (positionsMm[i2 + 2] ?? 0) - oz;
     vol6Mm3 += ax * (by * cz - bz * cy) + ay * (bz * cx - bx * cz) + az * (bx * cy - by * cx);
   }
   return Math.abs(vol6Mm3) / 6e9;

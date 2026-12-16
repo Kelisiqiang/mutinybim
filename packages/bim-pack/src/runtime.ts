@@ -104,7 +104,7 @@ export { ELEMENT_KIND_POINT, type ElementKindItem, type ElementKindValue, type E
 export { CONNECTOR_END_TYPE_POINT, type ConnectorEndTypeItem, type ConnectorEndTypeVia, type EndTypeJoin, connectorEndTypeTable, type ConnectorIntegrityIssue, type PartImportReport } from "@permitzip/bim-kernel";
 export { IFC_IMPORT_RULE_POINT, MESH_GEOMETRY, type ImportMesh, type ImportRuleDef, type ImportRuleContext, type ImportProduct, type ImportSweptDisk, type ImportPort, type ImportJoin, type ImportGroup, type ImportGroupLink, type ImportGroupContext, type ImportWrittenValue, type ImportValue, type ImportValueParameter, type ImportValueSets } from "@permitzip/bim-kernel";
 export { alignment3dLengthMm, evaluateAlignmentFrame, evaluateCant, evaluateHorizontal2d, evaluateHorizontalSegment, evaluateVertical, sampleAlignment3d, stationAtDistanceMm, type Alignment3dSpec, type AlignmentFrame3d, type CantAlignmentSegment, type CantCurveKind, type CantReferenceMode, type HorizontalAlignmentSegment, type HorizontalCurveKind, type LinearPlacement, type StationEquation, type VerticalAlignmentSegment, type VerticalCurveKind } from "@permitzip/bim-kernel";
-export { computeTriangleMeshVolumeM3, sweepSectionAlongAlignment, tessellateSectionedSolid, type AlignmentProfileStation, type SectionFrame3d, type SectionedSolidMesh, type SectionedStation } from "@permitzip/bim-kernel";
+export { closedTriangleMeshVolumeM3, computeTriangleMeshVolumeM3, sweepSectionAlongAlignment, tessellateSectionedSolid, type AlignmentProfileStation, type SectionFrame3d, type SectionedSolidMesh, type SectionedStation } from "@permitzip/bim-kernel";
 
 // Contract 1.8.0 (round 10).
 // P10: pipe products (kernel.pipe_product v1) and the stored-joint reader.
