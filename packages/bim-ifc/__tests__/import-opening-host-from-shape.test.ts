@@ -397,6 +397,26 @@ describe("a door or window standing in the cavity of a two-leaf wall", () => {
     }
   });
 
+  it.each([-177, -77])("finds the same turned cavity across a plan cell edge (y shift %i mm)", (shift) => {
+    const a = Math.PI / 6;
+    const at = (along: number, across: number): [number, number] => [along * Math.cos(a) - across * Math.sin(a), shift + along * Math.sin(a) + across * Math.cos(a)];
+    for (const [gap, hosted] of [[149, true], [151, false]] as const) {
+      const f = IfcText.start();
+      f.storey("Level 1", 0);
+      wall(f, "Level 1", "Inner", at(0, 0), 6000, 200, 3000, 30);
+      // The outer piece starts 99 mm past the jamb. At 149 mm beyond the window's face that is
+      // about 179 mm along world y. Only the first shift puts a grid edge between the padded boxes.
+      wall(f, "Level 1", "Outer", at(3699, 260 + gap + 50), 2301, 100, 3000, 30);
+      loose(f, "Level 1", "window", "W", at(3000, 230), 900, 1200, 1200, 30, 60);
+      const { byName, linked } = plan(f.text());
+      if (hosted) expect(get(byName, "W")).toMatchObject({ hostId: get(byName, "Inner").id, offset: 3000 });
+      else {
+        expect(byName.has("W")).toBe(false);
+        expect(linked).toEqual([{ label: "Windows", reason: NONE, count: 1 }]);
+      }
+    }
+  });
+
   it("a window standing in front of a wall in pieces doesn't count as one of its gaps' doors: the wall and its door still convert", () => {
     const f = IfcText.start();
     f.storey("Level 1", 0);

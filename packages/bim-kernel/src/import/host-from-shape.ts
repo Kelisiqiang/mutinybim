@@ -99,10 +99,10 @@ export function hostFinder(
   /** The one wall on its level a door or window that no wall holds stands in front of, or why not; null: none. */
   const inFrontOf = (opening: ImportProduct, b: Box, own: Level, turn: Turn | null): HostFromShape | null => {
     grid ??= build();
-    const x0 = Math.floor((b.min.x - CAVITY_MM) / CELL_MM);
-    const x1 = Math.floor((b.max.x + CAVITY_MM) / CELL_MM);
-    const y0 = Math.floor((b.min.y - CAVITY_MM) / CELL_MM);
-    const y1 = Math.floor((b.max.y + CAVITY_MM) / CELL_MM);
+    const x0 = Math.floor((b.min.x - CAVITY_SEARCH_MM) / CELL_MM);
+    const x1 = Math.floor((b.max.x + CAVITY_SEARCH_MM) / CELL_MM);
+    const y0 = Math.floor((b.min.y - CAVITY_SEARCH_MM) / CELL_MM);
+    const y1 = Math.floor((b.max.y + CAVITY_SEARCH_MM) / CELL_MM);
     if ((x1 - x0 + 1) * (y1 - y0 + 1) > MAX_CELLS) return null;
     const near = new Set<WallEntry>(wide);
     for (let i = x0; i <= x1; i++) for (let j = y0; j <= y1; j++) for (const e of grid.get(`${i},${j}`) ?? []) near.add(e);
@@ -310,6 +310,8 @@ function standsInFront(f: Frame, p: ImportProduct, width: number, turn: Turn | n
 
 /** How far past a door's or window's ends and top and bottom a second leaf's piece may stop and still back it. */
 const BACKING_REACH_MM = 100;
+// A turned wall can project both gaps onto one grid axis. The wall-frame checks still bound each gap separately.
+const CAVITY_SEARCH_MM = Math.hypot(CAVITY_MM, BACKING_REACH_MM);
 
 /**
  * Whether another wall stands on a door's or window's far side from its wall, as the other leaf of a cavity: parallel,
