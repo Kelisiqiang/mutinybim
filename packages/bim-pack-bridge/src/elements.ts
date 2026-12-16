@@ -798,7 +798,12 @@ function bridgeConcreteVolumeM3(product: ImportProduct, mesh: BridgeStoredMesh |
   if (extrusions.length !== 1 || !prism || prism.outerBound || prism.circle || prism.topCuts?.length || prism.holes?.length) return undefined;
   if (prism.base.length < 3 || prism.base.some((pt) => pt.z !== prism.base[0]!.z)) return undefined;
   const gross = polygonAreaAndCentroid(prism.base).areaMm2 * Math.abs(prism.along.z) / 1e9;
-  return Number.isFinite(gross) && authored <= gross ? authored : undefined;
+  if (!Number.isFinite(gross)) return undefined;
+  // placeSubstructure publishes the prism volume to 0.001 m³. Only accept
+  // an upward rounding when the subtotal exactly matches that published value.
+  const roundedPier = product.entity === "IfcColumn" && product.predefinedType === "PIERSTEM" &&
+    authored === Math.round(gross * 1000) / 1000;
+  return authored <= gross || roundedPier ? authored : undefined;
 }
 
 function makeMeshDeckImportRule(
