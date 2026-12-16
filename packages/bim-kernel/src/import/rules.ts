@@ -417,6 +417,8 @@ function rectangularTurn(p: ImportProduct, outline: readonly Vec2[]): { readonly
 
 /** Native members are solid. A rolled or hollow profile's outer dimensions cannot stand in for its section (#923). */
 function incompleteMemberSection(p: ImportProduct): boolean {
+  // A separate IfcRelVoidsElement cuts the member even if its own body is a complete prism.
+  if ((p.openings ?? 0) > 0) return true;
   const [only] = p.geometry.extrusions;
   return p.geometry.extrusions.length === 1 && !!(only?.outerBound || only?.holes?.length || only?.topCuts?.length);
 }

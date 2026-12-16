@@ -115,6 +115,21 @@ describe("a member or slab written as a closed triangulated or polygonal face se
     expect(linkedReasons(plan)).toEqual(converts ? [] : ["its shape is a mesh"]);
   });
 
+  it.each(["IFCBEAM", "IFCCOLUMN"])("keeps a rectangular %s linked when a separate opening cuts it", (entity) => {
+    const f = start();
+    const beam = entity === "IFCBEAM";
+    const section = [[-200, -150], [200, -150], [200, 150], [-200, 150]] as const;
+    const body = triangulatedTube(f, beam ? along([0, 3000], () => section) : upward([0, 3000], section));
+    const member = f.product("Level 1", entity, "Member", [0, 0, 0], tessellation(f, [body]), beam ? ".BEAM." : ".COLUMN.");
+    const shape = f.body([f.extrude(f.rect(100, 100), beam ? 320 : 3020)]);
+    const at = f.place(null, f.axis3(beam ? [1500, 0, -160] : [0, 0, -10]));
+    const opening = f.add("IFCOPENINGELEMENT", `${f.guid()},$,'Opening',$,$,#${at},#${shape},$,.OPENING.`);
+    f.add("IFCRELVOIDSELEMENT", `${f.guid()},$,$,$,#${member},#${opening}`);
+    const plan = importIfc(f.text(), opts);
+    expect(plan.records.filter((r) => r.kind === "beam" || r.kind === "column")).toHaveLength(0);
+    expect(linkedReasons(plan)).toContainEqual(expect.stringContaining("isn't a solid"));
+  });
+
   it("a column converts as the box it is", () => {
     const f = start();
     const box = triangulatedTube(f, upward([0, 3000], [[-200, -150], [200, -150], [200, 150], [-200, 150]]));
