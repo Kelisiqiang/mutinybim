@@ -99,6 +99,8 @@ interface Plate {
   readonly thickness: number;
 }
 
+const SLOPED_OPENING = "a sloped roof here cannot preserve a separate opening cut through it";
+
 const NOT_PLUMB = "a sloped plate of it has edges that aren't plumb (cut square to its slope), and a roof here has plumb edges";
 
 /** A solid as a sloped plate, or why it isn't one. */
@@ -255,6 +257,8 @@ function fromParts(p: ImportProduct, parts: readonly string[], ctx: ImportRuleCo
   const plates = platesOf(slabs.flatMap((s) => s.geometry.extrusions));
   if (typeof plates === "string") return fail(plates);
   if (plates.every((q) => Math.hypot(q.rise.x, q.rise.y) < FLAT_RISE)) return fail("its parts are flat, and come in on their own as slabs");
+  // Separate openings are counted on the host, even when the plate profile is unbroken.
+  if ((p.openings ?? 0) > 0 || slabs.some((s) => (s.openings ?? 0) > 0)) return fail(SLOPED_OPENING);
   const madeOf = slabs.map((s) => s.sourceId);
   const roof = oneRoof(plates, level, ctx.idFor(p.sourceId));
   if (roof) return { ok: true, records: [{ ...base(ctx, p, level), ...roof } as unknown as BimElement], madeOf };
@@ -279,6 +283,7 @@ export const ROOF_IMPORT_RULE: ImportRuleDef = {
     if (p.geometry.extrusions.length === 0 && !p.geometry.unread && p.parts && p.parts.length > 0) return fromParts(p, p.parts, ctx, level);
     const blocks = blocksOf(p, "roof");
     if (blocks === SLOPED_ROOF) {
+      if ((p.openings ?? 0) > 0) return fail(SLOPED_OPENING);
       // A body of sloped plates: one roof when they are exactly one.
       const plates = platesOf(p.geometry.extrusions);
       if (typeof plates === "string") return fail(plates);

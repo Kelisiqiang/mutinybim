@@ -32,7 +32,7 @@ interface Plane {
 }
 
 /** A roof at `z` on Level 1 with no shape of its own, made of these slabs. */
-function roofFile(planes: readonly Plane[], thickness = 40, z = 2400): string {
+function roofFile(planes: readonly Plane[], thickness = 40, z = 2400, cut?: "slab" | "roof"): string {
   const t = IfcText.start();
   t.storey("Level 1", 0);
   const storeyPlace = t.storeyPlacements.get("Level 1") ?? null;
@@ -56,6 +56,13 @@ function roofFile(planes: readonly Plane[], thickness = 40, z = 2400): string {
     return t.add("IFCSLAB", `${t.guid()},$,'Roof plane',$,$,#${place},#${body},$,.ROOF.`);
   });
   t.add("IFCRELAGGREGATES", `${t.guid()},$,$,$,#${roof},(${parts.map((p) => `#${p}`).join(",")})`);
+  if (cut) {
+    // Through the first plane, whose underside here is 500 mm above the eaves.
+    const at = t.place(roofPlace, t.axis3([6000, 2000, 0]));
+    const body = t.body([t.extrude(t.rect(800, 800), 1200)]);
+    const opening = t.add("IFCOPENINGELEMENT", `${t.guid()},$,'Skylight opening',$,$,#${at},#${body},$,.OPENING.`);
+    t.add("IFCRELVOIDSELEMENT", `${t.guid()},$,$,$,#${cut === "slab" ? parts[0] : roof},#${opening}`);
+  }
   return t.text();
 }
 
@@ -97,6 +104,17 @@ describe("#925 a sloped roof made of its slabs comes in as a roof", () => {
     expect(roofFaceAt(roof, host.elements, { x: 6000, y: 8000 })?.underside).toBeCloseTo(2400, 3);
     // The roof and both its slabs are counted as brought in.
     expect(plan.report.classes.reduce((s, c) => s + c.converted, 0)).toBe(3);
+  });
+
+  it.each(["slab", "roof"] as const)("keeps a gable linked when a separate opening cuts the %s", (cut) => {
+    const { roofs, slabs, linked, plan } = run(roofFile([
+      { box: [0, 12_000, 0, 4000], up: 1, eaves: 0 },
+      { box: [0, 12_000, 4000, 8000], up: -1, eaves: 0 },
+    ], 40, 2400, cut));
+    expect(roofs).toHaveLength(0);
+    expect(slabs).toHaveLength(0);
+    expect(linked.some((s) => s.startsWith("Roofs:") && s.includes("opening"))).toBe(true);
+    expect(plan.report.classes.reduce((sum, c) => sum + c.converted, 0)).toBe(0);
   });
 
   it("does not turn the readable part of an incomplete gable into a shed", () => {
