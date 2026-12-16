@@ -68,14 +68,18 @@ export default defineScript({ kind: "layout", reads: ${JSON.stringify(reads)}, p
       project_id: "local", model_id: model.modelId, level, script: { source },
       clashes: { scope, types: ["junctions"], detail: "full", level: checkLevel },
     } });
-    const response = JSON.parse((content as { text: string }[])[0]!.text) as { status: string; clashes: unknown };
+    const response = JSON.parse((content as { text: string }[])[0]!.text) as { status: string; clashes: Record<string, unknown> };
     expect(response.status).toBe("previewed");
     return response.clashes;
   }
   try {
     const full = await report("touched");
     expect(await report("touched", "Level 1")).toEqual(full);
-    expect(await report("all", "Level 1")).toEqual(await report("all"));
+    const whole = await report("all");
+    expect(whole).not.toHaveProperty("warning");
+    expect(await report("all", "Level 1")).toEqual({
+      ...whole, warning: expect.stringContaining("limited to a level or zone"),
+    });
     if (options.withRoof) {
       expect(await report("touched", "Level 2", "Level 1")).toEqual(full);
       expect(await report("all", "Level 2", "Level 1")).toEqual(await report("all", undefined, "Level 1"));
