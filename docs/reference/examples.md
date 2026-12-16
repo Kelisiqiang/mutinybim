@@ -4166,7 +4166,7 @@ export default defineScript({
 });
 ```
 
-## Synthetic EnergyPlus design-day basis
+## Thermal design day receipt
 
 Authors one synthetic conditioned zone and two explicit typed Fahrenheit design days. Reports the EnergyPlus input digest, zone map, converted SI values and missing authored facts without running a solver.
 
