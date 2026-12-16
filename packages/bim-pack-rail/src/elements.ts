@@ -5,6 +5,7 @@ import {
   evaluateHorizontal2d,
   type ElementId,
   type KindSolidShape,
+  type Level,
   type Point3,
   type Vec2,
 } from "@permitzip/bim-kernel";
@@ -507,15 +508,15 @@ function byKindClass(kind: string, classId: string) {
 }
 
 export const RAIL_CLASSES: readonly PackClass[] = [
-  { id: RAIL_CLASS.trackCorridor, label: "Railway track corridor", discipline: "civil", ifc: { entity: "IfcRail" }, recognize: byKindClass(RAIL_KIND.trackCorridor, RAIL_CLASS.trackCorridor), description: "Canted railway track superstructure (rails, sleepers, ballast/slab) swept along a 3D alignment" },
-  { id: RAIL_CLASS.trackElement, label: "Railway track element", discipline: "civil", ifc: { entity: "IfcTrackElement" }, recognize: byKindClass(RAIL_KIND.trackCorridor, RAIL_CLASS.trackElement), description: "Sleepers, frogs, derailers, and railway track elements" },
+  { id: RAIL_CLASS.trackCorridor, label: "Railway track corridor", discipline: "civil", ifc: { entity: "IfcRail", import: { rule: RAIL_CLASS.trackCorridor } }, recognize: byKindClass(RAIL_KIND.trackCorridor, RAIL_CLASS.trackCorridor), description: "Canted railway track superstructure (rails, sleepers, ballast/slab) swept along a 3D alignment" },
+  { id: RAIL_CLASS.trackElement, label: "Railway track element", discipline: "civil", ifc: { entity: "IfcTrackElement", import: { rule: RAIL_CLASS.trackElement } }, recognize: byKindClass(RAIL_KIND.trackCorridor, RAIL_CLASS.trackElement), description: "Sleepers, frogs, derailers, and railway track elements" },
   { id: RAIL_CLASS.turnout, label: "Railway turnout", discipline: "civil", ifc: { entity: "IfcElementAssembly", predefinedType: "TURNOUTPANEL" }, recognize: byKindClass(RAIL_KIND.turnout, RAIL_CLASS.turnout), description: "Switch and crossing turnout, crossover, or diamond assembly" },
   { id: RAIL_CLASS.oleStructure, label: "OLE mast / portal", discipline: "electrical", ifc: { entity: "IfcElementAssembly", predefinedType: "MAST" }, recognize: byKindClass(RAIL_KIND.oleStructure, RAIL_CLASS.oleStructure), description: "Overhead line equipment mast, cantilever, or portal structure" },
   { id: RAIL_CLASS.oleContactWire, label: "OLE contact wire", discipline: "electrical", ifc: { entity: "IfcCableSegment", predefinedType: "CONTACTWIRESEGMENT", requiresPredefinedType: true }, recognize: byKindClass(RAIL_KIND.oleWire, RAIL_CLASS.oleContactWire), description: "Staggered overhead contact wire and catenary span" },
   { id: RAIL_CLASS.oleCatenaryWire, label: "OLE catenary wire", discipline: "electrical", ifc: { entity: "IfcCableCarrierSegment", predefinedType: "CATENARYWIRE", requiresPredefinedType: true }, recognize: byKindClass(RAIL_KIND.oleWire, RAIL_CLASS.oleCatenaryWire), description: "Overhead catenary messenger wire and droppers" },
-  { id: RAIL_CLASS.signal, label: "Railway signal", discipline: "electrical", ifc: { entity: "IfcSignal" }, recognize: byKindClass(RAIL_KIND.signalingAsset, RAIL_CLASS.signal), description: "Lineside optical or audible railway signal" },
-  { id: RAIL_CLASS.sensor, label: "Trackside sensor / balise", discipline: "electrical", ifc: { entity: "IfcSensor" }, recognize: byKindClass(RAIL_KIND.signalingAsset, RAIL_CLASS.sensor), description: "ETCS Eurobalise, axle counter, wheel sensor, or trackside detector" },
-  { id: RAIL_CLASS.commsAppliance, label: "Railway telecom / cabinet", discipline: "electrical", ifc: { entity: "IfcCommunicationsAppliance" }, recognize: byKindClass(RAIL_KIND.signalingAsset, RAIL_CLASS.commsAppliance), description: "Lineside electronic unit, radio block center, or signaling cabinet" },
+  { id: RAIL_CLASS.signal, label: "Railway signal", discipline: "electrical", ifc: { entity: "IfcSignal", import: { rule: RAIL_CLASS.signal } }, recognize: byKindClass(RAIL_KIND.signalingAsset, RAIL_CLASS.signal), description: "Lineside optical or audible railway signal" },
+  { id: RAIL_CLASS.sensor, label: "Trackside sensor / balise", discipline: "electrical", ifc: { entity: "IfcSensor", import: { rule: RAIL_CLASS.sensor } }, recognize: byKindClass(RAIL_KIND.signalingAsset, RAIL_CLASS.sensor), description: "ETCS Eurobalise, axle counter, wheel sensor, or trackside detector" },
+  { id: RAIL_CLASS.commsAppliance, label: "Railway telecom / cabinet", discipline: "electrical", ifc: { entity: "IfcCommunicationsAppliance", import: { rule: RAIL_CLASS.commsAppliance } }, recognize: byKindClass(RAIL_KIND.signalingAsset, RAIL_CLASS.commsAppliance), description: "Lineside electronic unit, radio block center, or signaling cabinet" },
   { id: RAIL_CLASS.clearanceEnvelope, label: "Kinematic clearance envelope", discipline: "civil", ifc: { entity: "IfcVirtualElement", predefinedType: "CLEARANCE" }, recognize: byKindClass(RAIL_KIND.clearanceEnvelope, RAIL_CLASS.clearanceEnvelope), description: "Swept kinematic train structure-gauge clearance volume" },
 ];
 
@@ -680,6 +681,10 @@ const trackProperties = z.object({
   [RAIL_PARAM.ballastVolumeM3]: z.number().finite().nonnegative(),
 });
 
+function importedElement(record: object, product: ImportProduct, ctx: ImportRuleContext, level: Level): BimElement {
+  return { ...record, partition: ctx.partition(level), provenance: ctx.provenance(product) } as BimElement;
+}
+
 function makeTrackImportRule(classId: string, label: string): ImportRuleDef {
   return {
     id: classId,
@@ -727,7 +732,7 @@ function makeTrackImportRule(classId: string, label: string): ImportRuleDef {
           mesh,
         },
       };
-      return { ok: true, records: [rec as unknown as BimElement] };
+      return { ok: true, records: [importedElement(rec, product, ctx, level)] };
     },
   };
 }
@@ -763,7 +768,7 @@ function makeSignalingImportRule(classId: string, category: SignalingAssetCatego
           ...(mesh ? { mesh } : {}),
         },
       };
-      return { ok: true, records: [rec as unknown as BimElement] };
+      return { ok: true, records: [importedElement(rec, product, ctx, level)] };
     },
   };
 }
@@ -812,7 +817,7 @@ function makeOleWireImportRule(classId: string, label: string): ImportRuleDef {
           paths,
         },
       };
-      return { ok: true, records: [rec as unknown as BimElement] };
+      return { ok: true, records: [importedElement(rec, product, ctx, level)] };
     },
   };
 }
@@ -853,7 +858,7 @@ export const RAIL_IFC_IMPORT_RULES: readonly ImportRuleDef[] = [
           ...(mesh ? { mesh } : {}),
         },
       };
-      return { ok: true, records: [rec as unknown as BimElement] };
+      return { ok: true, records: [importedElement(rec, product, ctx, level)] };
     },
   },
   {
@@ -885,7 +890,7 @@ export const RAIL_IFC_IMPORT_RULES: readonly ImportRuleDef[] = [
           ...(mesh ? { mesh } : {}),
         },
       };
-      return { ok: true, records: [rec as unknown as BimElement] };
+      return { ok: true, records: [importedElement(rec, product, ctx, level)] };
     },
   },
   makeSignalingImportRule(RAIL_CLASS.signal, "signal"),

@@ -1,4 +1,4 @@
-import { asElementId, asRevision, DEFAULT_SETTINGS, executeCommand, type Command, type Level, type ModelState } from "@permitzip/bim-kernel";
+import { asElementId, asRevision, DEFAULT_SETTINGS, executeCommand, landImport, withUpgradePolicy, type Command, type Level, type ModelState } from "@permitzip/bim-kernel";
 import { exportIfc, importIfc, readIfcSource, readStep } from "@permitzip/bim-ifc";
 import { PackSet, runPackLint, withPackSet } from "@permitzip/bim-pack";
 import { BRIDGE_COMMAND, BRIDGE_PACK } from "@permitzip/bim-pack-bridge";
@@ -549,6 +549,36 @@ describe("Rail geometry, quantities and placement", () => {
       expect(sides).toEqual(new Set([-1, 1]));
       expect(low).toBeCloseTo(-480, 2);
       expect(convert(text.replace("rail.track_form", "unknown"))).toBeUndefined();
+    });
+  });
+
+  it.each([
+    ["signal", RAIL_CLASS.signal],
+    ["etcs_balise", RAIL_CLASS.sensor],
+    ["lineside_cabinet", RAIL_CLASS.commsAppliance],
+  ] as const)("retains the %s class and category across IFC", (category, classId) => {
+    withPackSet(packs, () => {
+      const source = file(exec(line(), {
+        type: RAIL_COMMAND.placeSignalingAsset, id: "s", levelId: "lv-rail", alignmentId: "align",
+        mark: "S", category, distanceAlongMm: 1000,
+      }));
+      const result = importIfc(source, { ...opts, model: makeBaseModel() });
+      expect(result.report.classes).toContainEqual(expect.objectContaining({ classId, converted: 1 }));
+      const landed = withUpgradePolicy(() => true, () => landImport(makeBaseModel(), result.records));
+      expect(landed.dropped).toEqual([]);
+      expect(Object.values(landed.model.elements)).toContainEqual(expect.objectContaining({
+        classId, provenance: { source: opts.sourceId, ifcGlobalId: expect.any(String) },
+      }));
+      expect(result.records).toContainEqual(expect.objectContaining({ classId, railSignal: expect.objectContaining({ category }) }));
+    });
+  });
+
+  it("keeps the track element class when importing a complete schedule and mesh", () => {
+    withPackSet(packs, () => {
+      const source = file(exec(line(), track)).replace("IFCRAIL(", "IFCTRACKELEMENT(");
+      const result = importIfc(source, { ...opts, model: makeBaseModel() });
+      expect(result.report.classes).toContainEqual(expect.objectContaining({ classId: RAIL_CLASS.trackElement, converted: 1 }));
+      expect(result.records).toContainEqual(expect.objectContaining({ classId: RAIL_CLASS.trackElement }));
     });
   });
 
