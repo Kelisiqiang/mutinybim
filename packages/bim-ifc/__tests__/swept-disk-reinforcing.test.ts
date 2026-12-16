@@ -468,10 +468,10 @@ it("joins full circular swept disks once without end caps and keeps partial trim
   const ring = circularDisk(360, false).sweptDisks[0]!;
   expect(ring.closed).toBe(true);
   expect(ring.pointsMm).toHaveLength(24);
-  // 24 stations, 8 vertices per ring and two triangles per quad, no cap fans.
+  // Five chords per source interval, 8 vertices per ring, one seam and no cap fans.
   const mesh = tessellateSweptDisk([ring], { radialSegments: 8 });
-  expect(mesh.positionsMm.length).toBe(24 * 8 * 3);
-  expect(mesh.indices.length).toBe(24 * 8 * 2 * 3);
+  expect(mesh.positionsMm.length).toBe(120 * 8 * 3);
+  expect(mesh.indices.length).toBe(120 * 8 * 2 * 3);
   const quarter = circularDisk(90, false).sweptDisks[0]!;
   expect(quarter.closed).toBeFalsy();
   expect(quarter.pointsMm.at(-1)!.y).toBeCloseTo(1000, 6);
