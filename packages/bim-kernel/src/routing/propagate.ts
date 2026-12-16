@@ -162,6 +162,8 @@ export class RunPropagator {
       this.moved.set(seg.id, scale3(d, 0));
       return;
     }
+    // Even a nearly square push can include an intentional change in the lateral's length.
+    if (this.refitOntoTakeoff(seg, end, d)) return;
     if (perpendicular(d, axis) || nearlySquare(seg, d, axis)) {
       this.moved.set(seg.id, d);
       this.set({ ...seg, start: round3(add3(seg.start, d)), end: round3(add3(seg.end, d)) });
@@ -175,7 +177,6 @@ export class RunPropagator {
       }
       return;
     }
-    if (this.refitOntoTakeoff(seg, end, d)) return;
     // At an angle (a 45° leg, a sloped rise): the entered end takes all of `d`, the piece keeps its direction.
     this.bendLeg(seg, end, d);
   }
@@ -297,9 +298,9 @@ export class RunPropagator {
   /**
    * A pitched pipe pushed level by `d` at one end while its other end sits on a
    * takeoff on a level or pitched trunk (a lateral between a moved stack and
-   * its building drain). The part of `d` square to it in plan moves it whole,
-   * so the takeoff slides along its trunk; the part along it lengthens or
-   * shortens it on its own slope, the takeoff end staying put. Its entered end
+   * its building drain). In plan the takeoff must slide along its trunk and the
+   * pipe can lengthen or shorten along its own axis. At a wye those directions
+   * need not be perpendicular. The pipe keeps its slope, so its entered end
    * rises or falls with that, and what pushed it takes the change in height.
    * False when this isn't that case, and the usual rules apply.
    */
@@ -311,22 +312,25 @@ export class RunPropagator {
     const takeoff = far ? this.current(far.elementId) : null;
     if (!far || takeoff?.kind !== "run_fitting" || !takeoff.host) return false;
     const trunk = this.current(takeoff.host.segmentId);
-    if (trunk.kind !== "run_segment" || Math.hypot(segmentAxis(trunk).x, segmentAxis(trunk).y) < EPS) return false;
+    if (trunk.kind !== "run_segment") return false;
     // A takeoff or trunk the command moves itself goes where the command sends it.
     if (this.moving.has(takeoff.id) || this.moving.has(trunk.id)) return false;
-    const plan = Math.hypot(axis.x, axis.y);
-    const run = (d.x * axis.x + d.y * axis.y) / plan;
-    const square: RunPoint = { x: d.x - (axis.x / plan) * run, y: d.y - (axis.y / plan) * run, z: 0 };
-    const grow = scale3(axis, run / plan);
+    const hostPlan = { ...segmentAxis(trunk), z: 0 };
+    if (len3(hostPlan) < EPS) return false;
+    const plan = { ...axis, z: 0 };
+    const slide = absorbInto(d, unit3(plan), unit3(hostPlan));
+    if (!slide) return false;
+    const along = dot3(sub3(d, slide), plan) / dot3(plan, plan);
+    const grow = scale3(axis, along);
     this.moved.set(seg.id, d);
-    if (len3(square) > EPS) {
-      this.set({ ...seg, start: round3(add3(seg.start, square)), end: round3(add3(seg.end, square)) });
-      this.translateInto(far, square);
+    if (len3(slide) > EPS) {
+      this.set({ ...seg, start: round3(add3(seg.start, slide)), end: round3(add3(seg.end, slide)) });
+      this.translateInto(far, slide);
       for (const id of seg.branches) {
         const b = this.current(id);
         if (b.kind !== "run_fitting") continue;
-        this.moveFittingBody(b, square);
-        for (const p of b.ports) if (p.link) this.translateInto(p.link, square);
+        this.moveFittingBody(b, slide);
+        for (const p of b.ports) if (p.link) this.translateInto(p.link, slide);
       }
     }
     if (len3(grow) < EPS) return true;
@@ -337,7 +341,7 @@ export class RunPropagator {
       for (const id of now.branches) {
         const b = this.current(id);
         if (b.kind !== "run_fitting" || !b.host) continue;
-        this.set({ ...b, host: { ...b.host, s: Math.round((b.host.s - run / plan) * 1000) / 1000 } });
+        this.set({ ...b, host: { ...b.host, s: Math.round((b.host.s - along) * 1000) / 1000 } });
       }
     } else {
       this.set({ ...now, end: round3(add3(now.end, grow)) });

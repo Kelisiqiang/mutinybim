@@ -45,6 +45,7 @@ import { ScriptRunError, type ScriptContext } from "./context";
 import type { PlacedPart, PlanPoint } from "./kit-building";
 import { routes, type MovedRiser, type RouteHandle, type RoutePoint } from "./kit-routes";
 import { levelOf } from "./levels";
+import { assertKnownOptions, knownOptionKeys } from "./option-keys";
 import { onWorking } from "./working";
 
 /**
@@ -538,6 +539,8 @@ export interface MoveStackSpec {
   /** How far to move it, in plan. Give this or `to`. */
   readonly by?: { readonly x: Measure; readonly y: Measure };
 }
+
+const MOVE_STACK_OPTIONS = knownOptionKeys<MoveStackSpec>({ stack: true, to: true, by: true });
 
 export type ManageStackSpec =
   | { readonly action: "name" | "create"; readonly stacks: readonly StackEntrySpec[] }
@@ -1828,6 +1831,7 @@ export const plumbing = {
    * stack by its number or name).
    */
   moveStack(ctx: ScriptContext, spec: MoveStackSpec): MovedRiser {
+    assertKnownOptions(spec, MOVE_STACK_OPTIONS, "plumbing.moveStack");
     const { stack, ...where } = spec;
     if (typeof stack !== "string") return routes.moveRiser(ctx, { riser: stack, ...where });
     const pipeId = onWorking(ctx, "plumbing.moveStack", (m) => {

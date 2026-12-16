@@ -10,7 +10,7 @@
  * lateral keeps its slope, and the plumb piece at the foot takes up the change
  * in height. A move that really would pull the wye off is still refused.
  */
-import { DEFAULT_SETTINGS, collectRiserElements, executeCommand, validateModel, withUpgradePolicy, type Command, type ModelState, type Revision, type RunFitting, type RunSegment } from "../src";
+import { DEFAULT_SETTINGS, collectRiserElements, executeCommand, planCommit, validateModel, withUpgradePolicy, type Command, type ModelState, type Revision, type RunFitting, type RunSegment } from "../src";
 
 const FT = 304.8;
 /** Rounded as the kernel stores lengths, so plan points compare exactly. */
@@ -58,7 +58,7 @@ const drainZ = (m: ModelState, x: number): number => {
  * through two levels with a one-foot stub on each and a vent above; a lateral
  * from the drain (a combination wye) to the foot of the stack.
  */
-function stackModel(): ModelState {
+function stackModel(station = 10): ModelState {
   const system = { id: "san-1", kind: "sanitary", name: "Sanitary" } as const;
   const pipe = (inches: number) => ({ shape: "pipe", nominalMm: inches * IN, material: "pvc" }) as const;
   const at = { x: ft(10), y: ft(6) };
@@ -72,7 +72,7 @@ function stackModel(): ModelState {
     { type: "route_run", ...base, idPrefix: "stub1", levelId: "L1", size: pipe(3), elevationMm: 1 * FT, points: [at, { x: ft(11), y: ft(6) }], from: { kind: "run_branch", segmentId: "stk1-s2" } },
     { type: "route_run", ...base, idPrefix: "stub2", levelId: "L2", size: pipe(3), elevationMm: 1 * FT, points: [at, { x: ft(11), y: ft(6) }], from: { kind: "run_branch", segmentId: "stk2-s1" } },
     { type: "route_run", ...base, idPrefix: "vtr", levelId: "L2", size: pipe(3), elevationMm: 14 * FT, points: [{ ...at, elevationMm: 14 * FT }], from: { kind: "run_end", elementId: "stk2-s1", port: "end" } },
-    { type: "route_run", ...base, idPrefix: "lat", levelId: "L1", size: pipe(3), points: [{ x: ft(10), y: 0 }, at], from: { kind: "run_branch", segmentId: "bd-s1" }, to: { kind: "run_end", elementId: "stk1-s1", port: "start" }, slopeInPerFt: 0.25 },
+    { type: "route_run", ...base, idPrefix: "lat", levelId: "L1", size: pipe(3), points: [{ x: ft(station), y: 0 }, at], from: { kind: "run_branch", segmentId: "bd-s1" }, to: { kind: "run_end", elementId: "stk1-s1", port: "start" }, slopeInPerFt: 0.25 },
   ] as Command[]);
 }
 
@@ -158,6 +158,45 @@ describe("a lateral's takeoff follows its sloped trunk (#1115)", () => {
   it("moves the stack on a diagonal: both at once", () => {
     const m = apply(before, [{ type: "move_elements", ids: WHOLE, delta: { x: FT, y: -FT } }]);
     expectFitted(m, before, { x: ft(11), y: ft(5) });
+  });
+
+  it.each([[FT, IN], [FT, -IN], [-FT, IN], [-FT, -IN]])("keeps the lateral fitted when moving %s mm along the drain and %s mm across", (x, y) => {
+    const m = apply(before, [{ type: "move_elements", ids: WHOLE, delta: { x, y } }]);
+    expectFitted(m, before, { x: ft(10 + x / FT), y: ft(6 + y / FT) });
+    // The two slopes both matter even for a small adjustment across the drain.
+    expect(seg(m, "lat-s1").end.z - seg(before, "lat-s1").end.z).toBeCloseTo((y - x) * SLOPE, 2);
+  });
+
+  it.each([[FT, 0], [0, IN], [-FT, -IN]])("moves the stack by %s, %s mm on a 45° lateral and undoes the real command", (x, y) => {
+    // The branch initially runs from (16, 0) to (10, 6) ft. To keep its
+    // diagonal in plan, the takeoff must move by x + y along the drain.
+    const initial = stackModel(16);
+    expect(fit(initial, "lat-f2").family).toBe("dwv.wye");
+    const actor = { kind: "human" as const, id: "engineer", name: "Engineer" };
+    const now = () => "2026-12-16T00:00:00.000Z";
+    const request = { actor, clientSessionId: "move-stack", idempotencyKey: "move-diagonal-stack", baseRevision: initial.revision };
+    const edit = planCommit(initial, [], { ...request, command: { type: "move_elements", ids: WHOLE, delta: { x, y } } }, now, []);
+    if (!edit.ok) throw new Error(edit.error.message);
+    const m = edit.model;
+    const lateral = seg(m, "lat-s1");
+    const wye = fit(m, "lat-f2");
+    expect(wye.position.x).toBeCloseTo(ft(16) + x + y, 2);
+    expect(wye.position.y).toBeCloseTo(0, 2);
+    expect(wye.position.z).toBeCloseTo(drainZ(m, wye.position.x), 2);
+    expect(lateral.end.x).toBeCloseTo(ft(10) + x, 2);
+    expect(lateral.end.y).toBeCloseTo(ft(6) + y, 2);
+    expect(lateral.start.x - lateral.end.x).toBeCloseTo(lateral.end.y - lateral.start.y, 2);
+    expect(fall(lateral)).toBeCloseTo(SLOPE, 5);
+    expect(lateral.end).toEqual(seg(m, "lat-s2").start);
+    expect(validateModel(m)).toEqual([]);
+    const undo = planCommit(m, [], { ...request, idempotencyKey: "undo-diagonal-stack", baseRevision: m.revision, command: { type: "undo", revision: edit.changeset.revision } }, now, [edit.changeset]);
+    if (!undo.ok) throw new Error(undo.error.message);
+    for (const id of [...STACK, ...STUBS, "lat-s1", "bd-s1"]) {
+      const original = seg(initial, id);
+      expect(seg(undo.model, id)).toMatchObject({ start: original.start, end: original.end, links: original.links });
+    }
+    expect(fit(undo.model, "lat-f2").host).toEqual(fit(initial, "lat-f2").host);
+    expect(validateModel(undo.model)).toEqual([]);
   });
 
   it("one undo-sized command: moving there and back restores every piece", () => {

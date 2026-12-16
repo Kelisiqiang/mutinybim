@@ -173,6 +173,14 @@ describe("plumbing.moveStack (#1115)", () => {
     expect(await refusalOf(m, (ctx) => void plumbing.moveStack(ctx, { stack: "stk1-s1" }))).toContain("needs `to`");
   });
 
+  it("rejects a conflicting riser option instead of moving a different stack", async () => {
+    const { model } = await run(await stackModel(), (ctx) => {
+      routes.along(ctx, { id: "other", domain: "pipe", system: san, level: "L1", size: pipe(3), height: ft(1), points: [at(30, 6), { ...at(30, 6), height: ft(8) }] });
+    });
+    const spec = { stack: "stk1-s1", riser: "other-s1", by: at(1, 0) };
+    expect(await refusalOf(model, (ctx) => void plumbing.moveStack(ctx, spec))).toContain('Unknown plumbing.moveStack option "riser"');
+  });
+
   it("passes on the kernel's refusal when a move would pull the wye past the drain's end", async () => {
     const m = await stackModel();
     expect(await refusalOf(m, (ctx) => void plumbing.moveStack(ctx, { stack: "stk1-s1", by: { x: ft(-12), y: ft(0) } }))).toContain(
