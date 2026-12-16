@@ -131,7 +131,7 @@ function summaryOf(model: Pick<ModelState, "elements">, def: FormScheduleDefinit
     totals.push({ label: "SPARES / SPACES", value: `${spareCount} / ${spaceCount}` });
   }
   // A saved profile that can't be used keeps its own words (what is wrong with it), not the general no-edition line.
-  const footer = !report.rules.placeholder ? `Demand: ${report.rules.label}` : report.rules.id === CONNECTED_LOAD_ONLY.id ? "Connected loads only: no code edition chosen for demand factors" : report.rules.label;
+  const footer = !report.rules.placeholder ? `Demand: ${report.rules.label}` : report.rules.id === CONNECTED_LOAD_ONLY.id && report.rules.label === CONNECTED_LOAD_ONLY.label ? "Connected loads only: no code edition chosen for demand factors" : report.rules.label;
   return { summary, totals, footer };
 }
 

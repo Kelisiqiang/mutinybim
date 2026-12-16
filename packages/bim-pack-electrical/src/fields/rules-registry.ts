@@ -74,7 +74,9 @@ function chainOf(model: Model, entry: DemandProfileEntry): DemandProfileEntry[] 
 
 function projectRules(model: Model, id: string): ProjectRules | null {
   const entry = demandProfileEntryOf(model.elements, id);
-  if (!entry) return null;
+  // Catalog keys fold case and whitespace. An alias must not revive a
+  // reserved project record that the picker and named reads both reject.
+  if (!entry || hasRegisteredElectricalRules(entry.name)) return null;
   const chain = chainOf(model, entry);
   const known = PROJECT_RULES.get(entry);
   if (known && known.chain.length === chain.length && known.chain.every((e, i) => e === chain[i])) return known;
@@ -141,6 +143,9 @@ export function electricalDisplayReport(model: Model, nodeId: string, id?: strin
     if (!(error instanceof DemandProfileError) || !id || hasRegisteredElectricalRules(id)) throw error;
     const entry = demandProfileEntryOf(model.elements, id);
     if (!entry) throw error;
-    return new ElectricalLoadEngine(unavailableProfile(entry, error)).report(model, nodeId);
+    // The grid already counted horsepower-only motors using this edition.
+    // Losing the demand factors must not remove those loads from the totals.
+    const { motorLoad } = engine.rules;
+    return new ElectricalLoadEngine({ ...unavailableProfile(entry, error), ...(motorLoad ? { motorLoad } : {}) }).report(model, nodeId);
   }
 }

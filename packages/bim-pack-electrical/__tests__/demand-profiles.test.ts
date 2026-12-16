@@ -10,7 +10,7 @@ import { installFirstPartyAddOns } from "@permitzip/bim-first-party";
 import { NEC_EDITIONS, NEC_LIGHTING_OCCUPANCIES, evaluateDemandProfile, type DemandRule, necDemandProfile, necDwellingOptionalProfile, necEdition } from "@permitzip/bim-calc";
 import { ELECTRICAL_SCRIPT_READS, ElectricalLoadEngine, registeredElectricalRules, demandLoad, necElectricalRules, necRuleSets, necRulesFor, profileElectricalRules, resolveModelElectricalRules, type LoadClass } from "@permitzip/bim-pack-electrical";
 import { builtinFormTemplate, commandSchema, evaluateFormSchedule, fieldText } from "@permitzip/bim-kernel";
-import { Building, distributionType, loadType, referenceBuilding } from "../../bim-kernel/__tests__/fixtures/electrical-building";
+import { Building, distributionType, loadType, referenceBuilding, referenceDistribution } from "../../bim-kernel/__tests__/fixtures/electrical-building";
 
 type Load = { class: LoadClass; va: number; quantity: number; label: string; continuous?: boolean };
 const load = (cls: LoadClass, va: number, quantity = 1, continuous?: boolean): Load => ({ class: cls, va, quantity, label: `${cls} ${va}`, ...(continuous === undefined ? {} : { continuous }) });
@@ -411,6 +411,42 @@ describe("a demand profile saved in the project", () => {
     expect(form.totals).toEqual(schedule(b, "").totals);
     save(b, { ...entry, facts: { laundry_circuits: 1 } });
     expect(schedule(b, entry.name).footer).toContain("UNVERIFIED");
+  });
+
+  it("keeps horsepower-only motors in the connected totals when profile facts fail", () => {
+    const b = referenceDistribution();
+    save(b, { type: "connection_type", designator: "M.10", description: "Pump", connection: "Hardwired", comments: "", continuous: false, loadVa: 0, motorHp: 10, voltage: 480, poles: 3, loadClass: "motor" });
+    b.place("pump", "mech3", { voltage: 480, connection_type: "M.10" }, "P-1");
+    b.ok({ type: "create_service_link", linkId: "c-pump", sourceId: "h1", members: [{ elementId: "pump" }] });
+    const entry = { ...derived(), profile: { ...derived().profile, base: "nec-2023-dwelling-optional", overrides: [] }, facts: { laundry_circuits: 1.5 } };
+    save(b, entry);
+    const connected = (rules: string) => fieldText(b.head.elements, "h1", "connected_va", { rules });
+    const expected = connected("nec-2023");
+    expect(Number(expected.replace(/,/g, ""))).toBeGreaterThan(0);
+    const form = schedule(b, entry.name);
+    expect(form.footer).toContain("whole count");
+    expect(form.grid).toEqual(schedule(b, "nec-2023").grid);
+    expect(connected(entry.name)).toBe(expected);
+    expect(form.totals.find((t) => t.label === "TOTAL CONNECTED LOAD")).toEqual(schedule(b, "nec-2023").totals.find((t) => t.label === "TOTAL CONNECTED LOAD"));
+  });
+
+  it("keeps the refusal visible when a project profile shares the fallback id", () => {
+    const b = referenceDistribution();
+    const name = "connected-only";
+    save(b, { ...derived(), name, profile: { ...derived().profile, id: name, base: "nec-2023-dwelling-optional", overrides: [] }, facts: { laundry_circuits: 1.5 } });
+    expect(schedule(b, name).footer).toContain("whole count");
+    expect(schedule(b, "").footer).toContain("no code edition chosen");
+  });
+
+  it("does not activate a reserved project record through a catalog alias", () => {
+    const b = referenceBuilding();
+    const name = "nec-2023-hospital";
+    save(b, { ...derived(), name, profile: { ...derived().profile, id: name } });
+    const alias = name.toUpperCase();
+    expect(read(b, "electrical.loads", { panel: "H1", profile: alias })).toMatchObject({ refused: expect.stringContaining("registered") });
+    expect(schedule(b, name).footer).toContain("hospital lighting");
+    expect(schedule(b, alias).footer).toContain("Connected loads only");
+    expect(fieldText(b.head.elements, "h1", "rules", { rules: alias })).toBe(fieldText(b.head.elements, "h1", "rules", {}));
   });
 
   it("refuses ambiguous saved names and keeps registered bases intact for derived profiles", () => {
