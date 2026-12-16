@@ -3,9 +3,12 @@ import { REACH_ZONE_RULES } from "./clearance-reach";
 import { aabbOverlap, growAabb, p3, unionAabb, type Aabb } from "./geometry/convex";
 import { IndexState, pointInPolygon, type BodyRecord, type Surface } from "./index-state";
 import { findingId, rulesFor, type RuleContext, type RuleDef } from "./rules/registry";
+import { effectiveLintConfig } from "./settings";
 import { activeLintRules } from "./rules";
 import { elementName, elementShape } from "./shapes";
 import type { Finding, LintConfig, LinkedModelIndex, LinkedRef } from "./types";
+
+const NO_PARAMS: RuleContext["params"] = Object.freeze({});
 
 /**
  * The lint engine: a derived read over one model revision. It never edits
@@ -255,10 +258,13 @@ export class LintEngine {
   }
 
   /** Findings for one scope, at the revision the engine holds. Sorted: errors first, then by id. */
-  run(scope: LintScope, opts: LintRunOptions): Finding[] {
+  run(scope: LintScope, given: LintRunOptions): Finding[] {
     const state = this.state;
     const model = this.current;
     if (!state || !model) throw new Error("The lint engine has not read a model yet");
+    // The firm's and the project's rule settings travel with the model: merged here, under the caller's own, so every caller checks alike.
+    const config = effectiveLintConfig(model, given.config);
+    const opts = config === given.config ? given : { ...given, config };
     const avail = { model, linked: this.linkedModels, hasNativeCeilings: state.hasNativeCeilings() };
     const rules = rulesFor(this.rules, opts.config).filter((r) => !r.available || r.available(avail) === null);
     const found = new Map<string, Finding>();
@@ -409,8 +415,9 @@ export class LintEngine {
   }
 
   /** Which rules this configuration runs, and which can't run on this model yet (and why). */
-  availability(config: LintConfig): RuleAvailability[] {
+  availability(given: LintConfig): RuleAvailability[] {
     const model = this.current;
+    const config = model ? effectiveLintConfig(model, given) : given;
     return rulesFor(this.rules, config).map((r) => {
       const reason = model && r.available ? r.available({ model, linked: this.linkedModels, hasNativeCeilings: this.state?.hasNativeCeilings() ?? false }) : null;
       return { rule: r.id, pack: r.pack, title: r.title, available: reason === null, reason };
@@ -599,6 +606,7 @@ export class LintEngine {
       pairsFrom,
       editedByAgent: opts.editedByAgent ?? false,
       projectName: opts.projectName ?? null,
+      params: NO_PARAMS,
       body: (id) => {
         const slot = state.slotOfKey(id);
         return slot === undefined ? undefined : recordAt(slot);

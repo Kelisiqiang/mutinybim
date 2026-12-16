@@ -1,15 +1,20 @@
 export * from "./types";
 export * from "./engine";
 export * from "./block";
+export { effectiveLintConfig, ruleSettingSources, storedRuleOverrides } from "./settings";
 export { ALL_RULES, LINT_RULE_POINT, activeLintRules, lintRuleRank, withLintRank } from "./rules";
 export { LOAD_RULE_FIX, loadRuleAt } from "./rules/packs/requirements";
 export {
   RULESET_PACKS,
+  effectiveRuleParams,
   findingId,
   inspectLintRules,
   mergeRuleOverrides,
   resolveRuleConfig,
   resolveRuleParams,
+  ruleOverrideProblems,
+  ruleParamDefaults,
+  ruleParamProblem,
   ruleSourceOf,
   rulesFor,
   type ExtensibleRuleConfig,
@@ -18,7 +23,11 @@ export {
   type RuleDef,
   type RuleOverride,
   type RuleOverrideMap,
+  type RuleParamDef,
+  type RuleParamEntry,
+  type RuleParamType,
   type RuleParamValue,
+  type RuleSettingSource,
   type RuleScope,
 } from "./rules/registry";
 export * from "./rules/format";
