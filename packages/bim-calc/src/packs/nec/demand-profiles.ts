@@ -77,7 +77,30 @@ export function necDemandProfile(nec: NecEdition, occupancy: LightingOccupancy =
   };
 }
 
-export const NEC_DWELLING_OPTIONAL_UNVERIFIED = "Entered from memory of the optional dwelling-unit method, not transcribed from the code book or cross-checked. A licensed electrical engineer must check every value before it is used for permit work.";
+/**
+ * What is and is not checked about the optional dwelling profiles.
+ *
+ * 2020: on 2026-12-16 every figure was compared with 220.82(A), (B) and (C)
+ * as the PermitZIP firm code library holds them (Virginia Electrical Code,
+ * NEC 2020 numbering) and matches: 33 VA/m2 (3 VA/ft2), 1500 VA for each
+ * small-appliance and laundry circuit, the first 10 kVA at 100% and the
+ * remainder at 40%, air conditioning at 100%, a heat-pump compressor at
+ * 100% with supplemental electric heat at 65%. The defaults of two
+ * small-appliance circuits and one laundry circuit follow 210.11(C)(1) and
+ * (C)(2). That is a comparison of numbers, not an engineer's sign-off.
+ *
+ * 2023: not compared with the 2023 text; the library has no 2023 edition.
+ *
+ * Both stay unverified for the reasons in `NEC_DWELLING_OPTIONAL_OPEN`.
+ */
+export const NEC_DWELLING_OPTIONAL_OPEN = "Still for a licensed electrical engineer to decide: class hvac is counted as a heat-pump compressor and is left out when air conditioning governs; 220.82(A)'s limit to one 120/240 V or 208Y/120 V 3-wire service or feeder of 100 A or more is not checked; 40% for four or more separately controlled heating units (C)(5) and thermal storage at 100% (C)(6) are not modelled; without a floor area the modelled lighting and receptacles are used, which the section does not provide for.";
+const UNVERIFIED_BY_EDITION: Readonly<Record<string, string>> = {
+  "2020": `The figures match 220.82(B) and (C) as held in the firm code library (Virginia Electrical Code, NEC 2020 text), compared on 2026-12-16. ${NEC_DWELLING_OPTIONAL_OPEN}`,
+};
+/** Why the optional dwelling profile of an edition is not yet to be relied on. */
+export function necDwellingOptionalUnverified(nec: NecEdition): string {
+  return UNVERIFIED_BY_EDITION[nec.edition] ?? `Entered from memory of the optional dwelling-unit method and not compared with the NEC ${nec.edition} text. A licensed electrical engineer must check every value before it is used for permit work. ${NEC_DWELLING_OPTIONAL_OPEN}`;
+}
 
 /** "nec-2023-dwelling-optional". */
 export function necDwellingOptionalProfileId(nec: NecEdition): string {
@@ -104,8 +127,8 @@ export function necDwellingOptionalProfile(nec: NecEdition): DemandProfile {
     schema: DEMAND_PROFILE_SCHEMA,
     id: necDwellingOptionalProfileId(nec),
     label: `NEC ${nec.edition} 220.82 optional method, one dwelling unit`,
-    version: `${NEC_PACK_VERSION}-unverified.1`,
-    verification: { status: "unverified", note: NEC_DWELLING_OPTIONAL_UNVERIFIED },
+    version: `${NEC_PACK_VERSION}-unverified.2`,
+    verification: { status: "unverified", note: necDwellingOptionalUnverified(nec) },
     loadUnit: VA,
     facts: [
       { name: "floor_area", label: "Floor area of the dwelling unit", kind: "area", unit: "m2" },
@@ -131,8 +154,8 @@ export function necDwellingOptionalProfile(nec: NecEdition): DemandProfile {
         kind: "noncoincident",
         key: "heating_cooling",
         sets: [
-          { key: "heat_pump", label: "Heat pump and electric heat", parts: [{ class: "hvac", label: "Heat pump compressors", factor: 1 }, { class: "heating", label: "Electric heat", factor: 0.65 }] },
-          { key: "cooling", label: "Air conditioning", parts: [{ class: "cooling", label: "Air conditioning", factor: 1 }] },
+          { key: "heat_pump", label: "Heat pump and electric heat", parts: [{ class: "hvac", label: "Heat pump compressors", factor: 1, cite: [clauseCite(nec, "220.82(C)(3)", "heat pump compressor at 100%")] }, { class: "heating", label: "Electric heat", factor: 0.65, cite: [clauseCite(nec, "220.82(C)(3) and (C)(4)", "electric space heating at 65%")] }] },
+          { key: "cooling", label: "Air conditioning", parts: [{ class: "cooling", label: "Air conditioning", factor: 1, cite: [clauseCite(nec, "220.82(C)(1)", "air conditioning and cooling at 100%")] }] },
         ],
         cite: [clauseCite(nec, "220.82(C)", "the largest of the heating and air-conditioning selections")],
       },

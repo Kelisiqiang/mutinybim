@@ -4101,6 +4101,29 @@ function buildShowcase(modelId: string): ModelState {
     { type: "create_sheet", sheetId: "sheet-e201", number: "E-201", name: "ELECTRICAL ONE-LINE DIAGRAM", discipline: "electrical", group: "Electrical", sortOrder: 503 },
     { type: "place_viewport", viewportId: "vp-oneline", sheetId: "sheet-e201", viewId: "view-oneline", center: { x: 420, y: 295 } },
 
+    // ---- Sheet E-204: one panel under two registered demand rule sets (#1098) ----
+    // The same panel, the same connected loads, two sets of rules a schedule can store by id. Each schedule prints the rules it used.
+    { type: "create_view", viewId: "view-sched-hp1-demand-standard", name: "Panel HP-1 Demand: NEC 2023 Standard Method", viewType: "schedule", props: { discipline: "electrical", formSchedule: { kind: "panel", elementId: "hp-1", template: builtinFormTemplate("panel"), rules: "nec-2023" } } },
+    { type: "create_view", viewId: "view-sched-hp1-demand-hospital", name: "Panel HP-1 Demand: NEC 2023 Hospital Lighting", viewType: "schedule", props: { discipline: "electrical", formSchedule: { kind: "panel", elementId: "hp-1", template: builtinFormTemplate("panel"), rules: "nec-2023-hospital" } } },
+    { type: "create_sheet", sheetId: "sheet-e204", number: "E-204", name: "DEMAND PROFILES: PANEL HP-1 COMPARED", discipline: "electrical", group: "Electrical", sortOrder: 507 },
+    { type: "place_viewport", viewportId: "vp-sched-hp1-demand-standard", sheetId: "sheet-e204", viewId: "view-sched-hp1-demand-standard", center: { x: 225, y: 330 } },
+    { type: "place_viewport", viewportId: "vp-sched-hp1-demand-hospital", sheetId: "sheet-e204", viewId: "view-sched-hp1-demand-hospital", center: { x: 615, y: 330 } },
+    {
+      type: "create_text_note",
+      itemId: "note-e204-demand-profiles",
+      ownerId: "sheet-e204",
+      at: { x: 60, y: 90 },
+      width: 700,
+      paragraphs: [
+        { runs: [{ text: "DEMAND PROFILES", bold: true }] },
+        { runs: [{ text: "A demand profile is the set of rules that turns everything connected below a panel into its calculated load. Both schedules read panel HP-1; only the rules differ. Each schedule names the rules it used." }] },
+        { runs: [{ text: "Left: the NEC 2023 standard method. Right: the same method with the hospital lighting demand steps, so only the lighting line and the total change. A schedule's Demand figures setting lists every registered rule set." }] },
+        { runs: [{ text: "SHOWCASE EXERCISE: A PROJECT PROFILE", bold: true }] },
+        { runs: [{ text: "Run the demand-profile example, or read HP-1 with ctx.read(\"electrical.loads\", { panel: \"HP-1\", nec_edition: \"2023\", profile }). Give a profile derived from nec-2023 with one line changed and a reason; the reason prints as that line's citation. Nothing is saved by the read." }] },
+        { runs: [{ text: "The figures in a project profile are the engineer's decision, not code values. A profile whose values are not yet checked against its source says UNVERIFIED on every schedule that uses it." }] },
+      ],
+    },
+
     { type: "create_sheet", sheetId: "sheet-e202", number: "E-202", name: "LIGHTING CONTROLS & FIXTURE SCHEDULES", discipline: "electrical", group: "Electrical", sortOrder: 504 },
     { type: "place_viewport", viewportId: "vp-controls", sheetId: "sheet-e202", viewId: "view-controls", center: { x: 420, y: 175 } },
     { type: "place_viewport", viewportId: "vp-sched-lctrl", sheetId: "sheet-e202", viewId: "view-sched-lctrl", center: { x: 225, y: 440 } },

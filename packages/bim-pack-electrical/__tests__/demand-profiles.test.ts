@@ -218,6 +218,11 @@ describe("profile selection across direct and script callers", () => {
 
   it("refuses in words: a broken profile, one not in VA, a profile with a method, facts the method doesn't read", () => {
     const loads = (extra: object) => read("electrical.loads", { panel: "H1", nec_edition: "2023", ...extra });
+    // Plain data from a script: a missing reason, line or list is refused in words, never a crash.
+    expect(loads({ profile: { id: "z", label: "Z", version: "1", base: "nec-2023", overrides: [{ line: "receptacle", rule: { kind: "full" } }] } })).toMatchObject({ refused: expect.stringContaining("gives no reason") });
+    expect(loads({ profile: { id: "z", label: "Z", version: "1", base: "nec-2023", overrides: [{ rule: { kind: "full" }, reason: "why" }] } })).toMatchObject({ refused: expect.stringContaining("doesn't name its line") });
+    expect(loads({ profile: { id: "z", label: "Z", version: "1", base: "nec-2023" } })).toMatchObject({ refused: expect.stringContaining("needs a list of overrides") });
+    expect(loads({ profile: { id: "z", base: "nec-2023", overrides: [] } })).toMatchObject({ refused: expect.stringContaining("needs a label and a version") });
     expect(loads({ profile: { id: "x", label: "X", version: "1", base: "nec-1999", overrides: [] } })).toMatchObject({ refused: expect.stringContaining("There is no demand profile nec-1999 (the base of x)") });
     expect(loads({ profile: { id: "x", schema: 2 } })).toMatchObject({ refused: expect.stringContaining("can't be used") });
     const cite = [{ code: "T", edition: null, clause: "t" }];

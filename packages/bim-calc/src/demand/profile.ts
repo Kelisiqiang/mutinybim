@@ -908,16 +908,22 @@ export interface DemandProfileChange {
  */
 export function overrideDemandProfile(base: DemandProfile, change: DemandProfileChange): DemandProfile {
   assertDemandProfile(base);
-  if (!change.id.trim() || change.id === base.id) throw new DemandProfileError("An overridden profile needs an id of its own.");
+  // A change can arrive as plain data from a script or a stored record, so its shape is checked in words before it is read.
+  const text = (value: unknown): value is string => typeof value === "string" && value.trim() !== "";
+  if (!text(change?.id) || change.id === base.id) throw new DemandProfileError("An overridden profile needs an id of its own.");
+  if (!text(change.label) || !text(change.version)) throw new DemandProfileError(`The overridden profile ${change.id} needs a label and a version.`);
+  if (!Array.isArray(change.overrides)) throw new DemandProfileError(`The overridden profile ${change.id} needs a list of overrides.`);
   const byLine = new Map<string, DemandProfileOverride>();
   for (const o of change.overrides) {
+    if (!text(o?.line)) throw new DemandProfileError(`An override of ${base.label} doesn't name its line. Its lines: ${base.lines.map((l) => l.key).join(", ")}.`);
+    if (!text(o.reason)) throw new DemandProfileError(`The override of ${o.line} gives no reason. Say why the line departs from ${base.label}.`);
+    if (o.by !== undefined && typeof o.by !== "string") throw new DemandProfileError(`The override of ${o.line} names who decided it with something other than text.`);
     const target = base.lines.find((l) => l.key === o.line);
     if (!target) throw new DemandProfileError(`${base.label} has no line ${o.line}. Its lines: ${base.lines.map((l) => l.key).join(", ")}.`);
     if (target.kind === "noncoincident") throw new DemandProfileError(`${o.line} is a noncoincident line; only a class line's rule or an adder's factor can be overridden.`);
     if (target.kind === "largest_adder" ? o.factor === undefined || o.rule !== undefined : o.rule === undefined || o.factor !== undefined) {
       throw new DemandProfileError(target.kind === "largest_adder" ? `${o.line} is a largest-unit adder: give the override a factor, not a rule.` : `${o.line} is a class line: give the override a rule, not a factor.`);
     }
-    if (!o.reason.trim()) throw new DemandProfileError(`The override of ${o.line} gives no reason. Say why the line departs from ${base.label}.`);
     if (byLine.has(o.line)) throw new DemandProfileError(`${o.line} is overridden twice.`);
     byLine.set(o.line, o);
   }

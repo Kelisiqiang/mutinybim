@@ -16,7 +16,7 @@ import { buildSheetSceneFor, projectIssueVariant, sheetProof, buildViewScene, ca
 import { asRailing, asStair, railingCompliance, railingSpec, stairGeometry, stairLayout } from "@permitzip/bim-pack-architecture";
 import { activeLintRules, DEFAULT_LINT_CONFIG, LintEngine } from "@permitzip/bim-lint";
 import { decodeFeatureLineRecord } from "@permitzip/bim-pack-civil";
-import { circuitHomeRunsOnPaper, circuitJoinsOnPaper, evaluateEgressPhotometrics, evaluateNormalPhotometrics } from "@permitzip/bim-pack-electrical";
+import { circuitHomeRunsOnPaper, circuitJoinsOnPaper, ELECTRICAL_SCRIPT_READS, evaluateEgressPhotometrics, evaluateNormalPhotometrics } from "@permitzip/bim-pack-electrical";
 import { createDemoModel } from "@permitzip/bim-pack-mechanical/seed";
 import { plumbingDiagramGraph } from "@permitzip/bim-pack-plumbing";
 import { BEAM_SCHEDULE, COLUMN_SCHEDULE, beamStrips, footingUnsupportedAll, frameOf, structuralLoadPath } from "@permitzip/bim-pack-structural";
@@ -516,6 +516,25 @@ describe("createShowcaseDemoModel", () => {
     }
   });
 
+  it("E-204 shows panel HP-1 under two registered demand rule sets: same connected load, different demand (#1098)", () => {
+    const rulesOf = (viewId: string) => {
+      const view = model.elements[viewId];
+      return view?.kind === "view" ? (view.props as { formSchedule?: { elementId?: string; rules?: string } }).formSchedule : undefined;
+    };
+    expect(rulesOf("view-sched-hp1-demand-standard")).toMatchObject({ elementId: "hp-1", rules: "nec-2023" });
+    expect(rulesOf("view-sched-hp1-demand-hospital")).toMatchObject({ elementId: "hp-1", rules: "nec-2023-hospital" });
+    const loads = (occupancy?: string) =>
+      ELECTRICAL_SCRIPT_READS.find((entry) => entry.id === "electrical.loads")!.run(model, { panel: "HP-1", nec_edition: "2023", ...(occupancy ? { occupancy } : {}) }) as { rules: { id: string }; demand: { connectedVa: number; demandVa: number } };
+    const standard = loads();
+    const hospital = loads("hospital");
+    expect(standard.rules.id).toBe("nec-2023");
+    expect(hospital.rules.id).toBe("nec-2023-hospital");
+    expect(hospital.demand.connectedVa).toBe(standard.demand.connectedVa);
+    expect(hospital.demand.demandVa).toBeLessThan(standard.demand.demandVa);
+    const scene = buildSheetSceneFor(model, "sheet-e204", { projectName: "MutinyBIM Showcase" });
+    expect(scene.textBlocks?.length ?? 0).toBeGreaterThanOrEqual(1);
+  });
+
   it("renders all expected sheets cleanly with resolved callouts and passing normal + egress photometrics", () => {
     const sheets = active.filter((el): el is Extract<typeof el, { kind: "sheet" }> => el.kind === "sheet");
     expect(sheets.map((s) => s.number).sort()).toEqual([
@@ -546,6 +565,7 @@ describe("createShowcaseDemoModel", () => {
       "E-201",
       "E-202",
       "E-203",
+      "E-204",
       "G-023",
       "G-024",
       "G-025",
