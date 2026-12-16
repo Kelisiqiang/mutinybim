@@ -99,6 +99,25 @@ describe("#925 a sloped roof made of its slabs comes in as a roof", () => {
     expect(plan.report.classes.reduce((s, c) => s + c.converted, 0)).toBe(3);
   });
 
+  it("does not turn the readable part of an incomplete gable into a shed", () => {
+    const file = roofFile([
+      { box: [0, 12_000, 0, 4000], up: 1, eaves: 0 },
+      { box: [0, 12_000, 4000, 8000], up: -1, eaves: 0 },
+    ]);
+    for (const damaged of [
+      file.replace(/IFCSLAB\('[^']*'/, "IFCSLAB($"),
+      file.replace(/(IFCRELAGGREGATES\([^;]+,\()#\d+,/, "$1#999999,"),
+      file.replace(/(IFCRELAGGREGATES\([^;]+,\()#\d+,/, "$1$,"),
+      file.replace(/(IFCRELAGGREGATES\([^;]+,\()#\d+,(#\d+)/, "$1$2,$2"),
+    ]) {
+      expect(damaged).not.toBe(file);
+      const { roofs, linked, plan } = run(damaged);
+      expect(roofs).toHaveLength(0);
+      expect(linked.some((s) => s.includes("incomplete or repeated parts"))).toBe(true);
+      expect(plan.report.classes.reduce((sum, c) => sum + c.converted, 0)).toBe(0);
+    }
+  });
+
   it("one sloped plane comes in as a shed roof rising its way", () => {
     const { roofs, linked } = run(roofFile([{ box: [0, 6000, 0, 4000], up: 1, eaves: 300 }], 200));
     expect(linked).toEqual([]);
