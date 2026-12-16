@@ -71,10 +71,12 @@ export default defineScript({
 });`;
 
 describe("agent ergonomics on a large model (#1117)", () => {
+  // Each test starts its own model server from the same immutable snapshot.
+  const seed = createShowcaseDemoModel();
+
   /** Showcase ships with strict provenance on (a decision blocks the edit); `advisory` turns it off, as a new model has it: decisions then advise in the preview. */
   async function open(provenance: "strict" | "advisory" = "strict") {
     const models = startInMemoryModelServer();
-    const seed = createShowcaseDemoModel();
     const showcase = provenance === "strict" ? seed : { ...seed, settings: { ...seed.settings, strictProvenance: false } };
     await models.seed(showcase);
     const host = createLocalHost({ server: models, repoRoot: process.cwd(), approve: "auto" });
@@ -82,7 +84,7 @@ describe("agent ergonomics on a large model (#1117)", () => {
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
     const client = new Client({ name: "issue-1117", version: "1.0.0" });
     await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
-    return { modelId: showcase.modelId, client, close: async () => { await client.close(); await models.close(); } };
+    return { modelId: showcase.modelId, client, close: async () => { host.dispose(); await client.close(); await models.close(); } };
   }
 
   describe("bim_script_reference", () => {
@@ -110,6 +112,12 @@ describe("agent ergonomics on a large model (#1117)", () => {
         expect(none.body.functions).toEqual([]);
         expect(String(none.body.message)).toContain('Nothing in routes matches "zzzqqx"');
         expect(String(none.body.message)).toContain("bim_script_reference({ search");
+
+        // A recipe can match even if no function does. Do not describe that response as empty.
+        const recipe = await call(env.client, "bim_script_reference", { namespace: "ctx", search: "Rooftop" });
+        expect(recipe.body.matched).toBe(0);
+        expect(recipe.body.recipes).toContainEqual(expect.objectContaining({ name: "Rooftop unit" }));
+        expect(recipe.body.message).toBeUndefined();
       } finally {
         await env.close();
       }
@@ -128,6 +136,11 @@ describe("agent ergonomics on a large model (#1117)", () => {
         expect(withNamespace.isError).toBe(false);
         expect((withNamespace.body.functions as unknown[]).length).toBeGreaterThan(0);
         expect(String(withNamespace.body.note)).toContain('{ namespace: "routes", search: "drain" }');
+        const quoted = 'valve "A"';
+        const hint = await call(env.client, "bim_script_reference", { grep: quoted });
+        expect(hint.text).toContain(`{ search: ${JSON.stringify(quoted)} }`);
+        const scoped = await call(env.client, "bim_script_reference", { namespace: "routes", grep: quoted });
+        expect(scoped.body.note).toContain(`{ namespace: "routes", search: ${JSON.stringify(quoted)} }`);
         // Control: a lookup without grep carries no note.
         const plain = await call(env.client, "bim_script_reference", { namespace: "routes", search: "drain" });
         expect(plain.body.note).toBeUndefined();

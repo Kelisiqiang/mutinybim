@@ -1520,14 +1520,14 @@ const INSPECT_READS = "lines, grep and context read one script's text";
 
 /** `lines`, `grep` or `context` with nothing to read: say what they read, and what searches the reference instead. */
 function inspectNeedsScript(grep: string | undefined): string {
-  const instead = grep !== undefined ? ` To search the kit reference for "${grep}" pass { search: "${grep}" }, or { namespace, search } to search one namespace.` : " To search the kit reference pass { search }, or { namespace, search } to search one namespace.";
+  const instead = grep !== undefined ? ` To search the kit reference for ${JSON.stringify(grep)} pass { search: ${JSON.stringify(grep)} }, or { namespace, search } to search one namespace.` : " To search the kit reference pass { search }, or { namespace, search } to search one namespace.";
   return `${INSPECT_READS}: name the script with script_id (a kept script, from an earlier answer) or library: "read" with key (a saved script).${instead}`;
 }
 
 /** `lines`, `grep` or `context` sent with a reference lookup: the lookup answers, and the note says they were not used. */
 function inspectIgnoredNote(args: { grep?: string | undefined; namespace?: string | undefined; search?: string | undefined }): string {
-  const scope = args.namespace ? `namespace: "${args.namespace}", ` : "";
-  const narrow = args.grep !== undefined && !args.search ? ` To narrow this answer pass { ${scope}search: "${args.grep}" }.` : "";
+  const scope = args.namespace ? `namespace: ${JSON.stringify(args.namespace)}, ` : "";
+  const narrow = args.grep !== undefined && !args.search ? ` To narrow this answer pass { ${scope}search: ${JSON.stringify(args.grep)} }.` : "";
   return `${INSPECT_READS} (script_id, or library: "read" with key); they were not used for this lookup.${narrow}`;
 }
 
@@ -1607,8 +1607,8 @@ function referenceDetailBody(args: { example?: string | undefined; command?: str
         message: `No kit namespace "${args.namespace}".${hint} Available namespaces: ${namespaces.join(", ")}.`,
       };
     }
-    const nothing = result.matched === 0
-      ? { message: `Nothing in ${result.namespace} matches "${args.search}". Try a shorter word, list the namespace with bim_script_reference({ namespace: "${result.namespace}" }), or search the whole kit with bim_script_reference({ search: "${args.search}" }).` }
+    const nothing = result.matched === 0 && !result.recipes?.length
+      ? { message: `Nothing in ${result.namespace} matches ${JSON.stringify(args.search)}. Try a shorter word, list the namespace with bim_script_reference({ namespace: "${result.namespace}" }), or search the whole kit with bim_script_reference({ search: ${JSON.stringify(args.search)} }).` }
       : {};
     return { ...result, ...nothing };
   }
