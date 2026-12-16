@@ -156,7 +156,7 @@ export default defineScript({
 });
 ```
 
-## Plumbing venting check by rule name
+## Plumbing venting check
 
 Lays out a lavatory with a dry vent, a water closet and a floor drain on a wet-vented 3 in. branch, then runs the plumbing venting rules by name (checks.rules, onlyRules) and reports trap to vent, wet vent, dry vent and air admittance valve findings with their IPC clauses.
 
