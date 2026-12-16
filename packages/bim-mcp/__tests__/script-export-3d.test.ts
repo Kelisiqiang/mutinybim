@@ -12,6 +12,26 @@ import { defineScript, documents, runScript, sliceModel } from "@permitzip/bim-s
 import { exportScriptRequests } from "../src/scripts/export-files";
 import { localScriptFileExporter } from "../src/local/export-files";
 
+/** Triangles in a binary glTF, summed over every mesh primitive's index accessor (or its positions when it has none). */
+function glbTriangleCount(glb: Uint8Array): number {
+  const view = new DataView(glb.buffer, glb.byteOffset, glb.byteLength);
+  expect(view.getUint32(0, true)).toBe(0x46546c67);
+  const jsonLength = view.getUint32(12, true);
+  expect(view.getUint32(16, true)).toBe(0x4e4f534a);
+  const doc = JSON.parse(new TextDecoder().decode(glb.subarray(20, 20 + jsonLength))) as {
+    accessors: { count: number }[];
+    meshes: { primitives: { indices?: number; mode?: number; attributes: { POSITION: number } }[] }[];
+  };
+  let triangles = 0;
+  for (const mesh of doc.meshes) {
+    for (const prim of mesh.primitives) {
+      expect(prim.mode ?? 4).toBe(4);
+      triangles += (doc.accessors[prim.indices ?? prim.attributes.POSITION]?.count ?? 0) / 3;
+    }
+  }
+  return triangles;
+}
+
 describe("bim_run_script 3D model & object export (GLB, OBJ, STL)", () => {
   afterEach(() => setPartMeshProvider(null));
 
@@ -107,8 +127,11 @@ describe("bim_run_script 3D model & object export (GLB, OBJ, STL)", () => {
       expect(glbFull.mime).toBe("model/gltf-binary");
       expect(glbFull.sizeBytes).toBeGreaterThan(glbSingle.sizeBytes);
       const fullGlbBytes = new Uint8Array(await readFile(glbFull.filePath!));
-      const parsedFull = readGltf(fullGlbBytes, { mmPerUnit: 1000, upAxis: "y" });
-      expect(parsedFull.indices.length / 3).toBeGreaterThan(parsedGlb.indices.length / 3);
+      // The whole building is counted from the file's own index accessors: `readGltf` is the part importer and
+      // refuses a body over 300,000 triangles, a cap for one imported part, not for a model export.
+      const fullTriangles = glbTriangleCount(fullGlbBytes);
+      expect(fullTriangles).toBeGreaterThan(parsedGlb.indices.length / 3);
+      expect(fullTriangles).toBeGreaterThan(100_000);
     } finally {
       await rm(outDir, { recursive: true, force: true });
     }
