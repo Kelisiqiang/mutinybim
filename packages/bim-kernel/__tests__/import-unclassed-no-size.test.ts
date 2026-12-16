@@ -1,7 +1,7 @@
 /**
  * @jest-environment node
  *
- * A physical product no class takes comes in as a box of its size (`ObjectClassIfc.takesUnclassed`). One with no
+ * A rectangular solid no class takes comes in as a box of its size (`ObjectClassIfc.takesUnclassed`). One with no
  * size that can be read has no box: it stays on the linked model with a plain reason, and the import goes on. A
  * reader's box that isn't numbers (NaN, infinite) counts as no size, not as a box to build or a rule that failed.
  *
@@ -36,6 +36,7 @@ function member(sourceId: string, geometry: ImportProduct["geometry"]): ImportPr
     hostId: null,
     groupIds: [],
     geometry,
+    placement: { origin: pt(0, 0, 0), xAxis: pt(1, 0, 0), zAxis: pt(0, 0, 1), bounds: geometry.bounds },
     properties: {},
     overall: { width: null, height: null },
     material: null,
@@ -61,18 +62,27 @@ describe("importing a product no class takes, with no size that can be read", ()
     expect(report.classes.find((c) => c.classId === "gen.generic_model")).toEqual({ classId: "gen.generic_model", label: "Generic models", converted: 0, linked: [{ reason, count: 1 }] });
   });
 
+  const base = [pt(0, 0, 0), pt(50, 0, 0), pt(50, 150, 0), pt(0, 150, 0)];
+  const solid = { base, along: pt(0, 0, 3000) };
+  const bounds = { min: pt(0, 0, 0), max: pt(50, 150, 3000) };
+  const box = { extrusions: [solid], bounds, unread: null, boxEvidence: "extrusion" } as const;
+
   it.each([
-    ["it fills under half of its box", 0.49 * 50 * 150 * 3000, "it fills less than half of the box around it, so a box would misstate it"],
-    ["how full its box is isn't known", undefined, "how much of the box around it is solid couldn't be read, so a box might misstate it"],
-    ["how full its box is isn't a number", Number.NaN, "how much of the box around it is solid couldn't be read, so a box might misstate it"],
-  ] as const)("%s: stays linked with that reason", (_what, solidMm3, reason) => {
-    const { records, report } = plan([member("m-1", { extrusions: [], bounds: { min: pt(0, 0, 0), max: pt(50, 150, 3000) }, unread: null, ...(solidMm3 !== undefined ? { solidMm3 } : {}) })]);
+    ["no complete source evidence", { extrusions: [solid], bounds, unread: null }],
+    ["an outer bound", { ...box, extrusions: [{ ...solid, outerBound: true }] }],
+    ["a cut", { ...box, unread: "a boolean cut" }],
+    ["two identical extrusions", { ...box, extrusions: [solid, solid] }],
+    ["an outline with a hole", { ...box, extrusions: [{ ...solid, holes: [base] }] }],
+    ["a self-crossing loop through the four corners", { ...box, extrusions: [{ ...solid, base: [pt(0, 0, 0), pt(50, 150, 0), pt(50, 0, 0), pt(0, 150, 0)] }] }],
+    ["a repeated mesh side", { ...box, extrusions: [], boxEvidence: { faces: Array(6).fill(base) } }],
+  ] as const)("%s stays linked", (_what, geometry) => {
+    const { records, report } = plan([member("m-1", geometry)]);
     expect(records.filter((r) => r.kind === "part" || r.kind === "part_type")).toEqual([]);
-    expect(report.classes.find((c) => c.classId === "gen.generic_model")?.linked).toEqual([{ reason, count: 1 }]);
+    expect(report.classes.find((c) => c.classId === "gen.generic_model")?.linked).toEqual([{ reason: "the importer could not verify a matching rectangular solid", count: 1 }]);
   });
 
   it("the rest of the file still comes in", () => {
-    const sized = member("m-2", { extrusions: [], bounds: { min: pt(0, 0, 0), max: pt(50, 150, 3000) }, unread: null, solidMm3: 50 * 150 * 3000 });
+    const sized = member("m-2", box);
     const { records, report } = plan([member("m-1", { extrusions: [], bounds: { min: pt(0, 0, 0), max: pt(Number.NaN, 1, 1) }, unread: null }), sized]);
     expect(records.filter((r) => r.kind === "part")).toHaveLength(1);
     expect(report.classes.find((c) => c.classId === "gen.generic_model")).toMatchObject({ converted: 1, linked: [{ reason: "its size couldn't be read", count: 1 }] });

@@ -77,10 +77,10 @@ export interface ImportGeometry {
   /** Why the shape couldn't be read exactly ("a curved surface", "a boolean cut"), when it couldn't. */
   readonly unread: string | null;
   /**
-   * The solid the shape holds, cubic millimetres: how full the box around it is. Absent: not all of it could be
-   * measured (a cut, an open surface, an outline that couldn't be followed), so a box can't be said to stand for it.
+   * The reader traced the whole uncut product to one exact extrusion or a single mesh of simple
+   * faces (world coordinates, ordered outwards). The kernel still has to match it to the saved box.
    */
-  readonly solidMm3?: number;
+  readonly boxEvidence?: "extrusion" | { readonly faces: readonly (readonly ImportPoint[])[] };
 }
 
 /**
@@ -189,7 +189,7 @@ export interface ImportProduct {
   /**
    * The reader says its entity is a physical element (an `IfcElement` of the building, not a space, grid, port,
    * opening or annotation). With no class homed on its entity, such a product comes in through the class that takes
-   * the unclassed (`ObjectClassIfc.takesUnclassed`), as a box of its size. Absent: not known to be one.
+   * the unclassed (`ObjectClassIfc.takesUnclassed`), when its solid matches a box. Absent: not known to be one.
    */
   readonly physical?: boolean;
   readonly predefinedType: string | null;

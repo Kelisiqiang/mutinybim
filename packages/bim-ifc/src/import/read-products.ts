@@ -12,7 +12,7 @@ import { fileUnitCode, isRatioMeasure, measureOf, unitTypeOfMeasure } from "../u
 import { ifcEntityName, isInstantiableEntity, ownAttributes, type StatedEnumAttribute } from "../schema-ifc4x3";
 import { specificEntityOf } from "./legacy-entities";
 import { GeometryReader, apply, boundsIn, boundsOf, compose, hostFrame, type Frame } from "./geometry";
-import { SolidMeter } from "./solid-volume";
+import { boxEvidence } from "./box-evidence";
 import { hasGlazedLeaf, stylesByItem } from "./glazed-leaf";
 
 /**
@@ -976,7 +976,6 @@ export function readIfcSource(text: string, opts: IfcReadOptions): ImportSource 
     ];
   };
 
-  const solids = new SolidMeter(geo, scale);
   const products: ImportProduct[] = [];
   const unreadable: ImportSource["unreadable"][number][] = [];
   const unreadableObjects: ImportUnreadableObject[] | undefined = opts.collectObjectEvidence ? [] : undefined;
@@ -1105,8 +1104,9 @@ export function readIfcSource(text: string, opts: IfcReadOptions): ImportSource 
       ...(typeof storedRun?.spec === "string" ? { spec: storedRun.spec } : {}),
     } : undefined;
     const physical = isPhysicalEntity(entity) && !wholes.has(e.id) && !drawnByWhole(e.id);
-    // A separate IfcRelVoidsElement removes material beyond what measuring the body can tell us.
-    const solidMm3 = !physical || openings > 0 ? null : e.args[6]?.kind === "ref" ? solids.ofShape(e.args[6]) : type ? solids.ofMaps(refs(type.args[6]).map((m) => file.entities.get(m))) : null;
+    // A separate IfcRelVoidsElement removes material even when the body alone is rectangular.
+    const evidence = physical && !openings && geo.readsLocalPlacement(placementRef)
+      ? boxEvidence(geo, frame, scale, e.args[6], type?.args[6]) : undefined;
     products.push({
       sourceId,
       entity,
@@ -1128,7 +1128,7 @@ export function readIfcSource(text: string, opts: IfcReadOptions): ImportSource 
       ...(sectionName ? { sectionName } : {}),
       ...(openings > 0 ? { openings } : {}),
       groupIds: groupsOf.get(e.id) ?? [],
-      geometry: { extrusions: shape.extrusions, bounds: boundsOf(shape.points), unread: shape.unread ?? (shape.topCut ? TOP_CUTS : shape.holed ? OUTLINE_WITH_HOLES : null), ...(solidMm3 !== null ? { solidMm3 } : {}) },
+      geometry: { extrusions: shape.extrusions, bounds: boundsOf(shape.points), unread: shape.unread ?? (shape.topCut ? TOP_CUTS : shape.holed ? OUTLINE_WITH_HOLES : null), ...(evidence ? { boxEvidence: evidence } : {}) },
       placement: local ? { origin: frame.o, xAxis: frame.x, zAxis: frame.z, bounds: boundsIn(frame, shape.points) } : null,
       ...(lineFace ? { lineFace } : {}),
       ...(entity === "IfcColumn" && typeof topStorey === "string" && topStorey ? { topStoreyId: topStorey } : {}),

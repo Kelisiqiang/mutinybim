@@ -50,7 +50,7 @@ export const BUILTIN_CLASSES: readonly BuiltinClass[] = [
   category("mep.electrical_equipment", "Electrical equipment", "electrical", "electrical_equipment", { parent: "mep.equipment", ifc: { entity: "IfcElectricDistributionBoard", typeEntity: "IfcElectricDistributionBoardType" } }),
   category("mep.electrical_device", "Electrical devices", "electrical", "electrical_device", { ifc: { entity: "IfcOutlet", typeEntity: "IfcOutletType" } }),
   category("mep.lighting_fixture", "Lighting fixtures", "electrical", "lighting_fixture", { ifc: { entity: "IfcLightFixture", typeEntity: "IfcLightFixtureType" } }),
-  // Also the home of a physical product no class takes: a box of its size that keeps what the file says it is.
+  // Also the home of a rectangular solid no class takes: a matching box that keeps what the file says it is.
   category("gen.generic_model", "Generic models", "general", "generic", { ifc: { entity: "IfcBuildingElementProxy", typeEntity: "IfcBuildingElementProxyType", takesUnclassed: true } }),
   { id: "mep.duct", label: "Duct", discipline: "mechanical", ifc: { entity: "IfcDuctSegment", typeEntity: "IfcDuctSegmentType" }, recognize: { elementKinds: ["run_segment"], where: [{ path: "domain", op: "equals", value: "duct" }] } },
   { id: "mep.pipe", label: "Pipe", discipline: "plumbing", ifc: { entity: "IfcPipeSegment", typeEntity: "IfcPipeSegmentType" }, recognize: { elementKinds: ["run_segment"], where: [{ path: "domain", op: "equals", value: "pipe" }] } },

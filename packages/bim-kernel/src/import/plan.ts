@@ -578,11 +578,11 @@ function planInScope(source: ImportSource, opts: PlanImportOptions): IfcImportPl
 
   // Products no class takes, in as boxes: one note for the whole file, ahead of every other, since the report shows only the first few.
   const boxes = importedUnclassedBoxes(joinedTo);
-  const boxKinds = [...boxes.kinds].sort(([a, m], [b, n]) => n - m || a.localeCompare(b)).map(([kind, n]) => `${n} ${kind}`);
-  const boxCount = [...boxes.kinds.values()].reduce((sum, n) => sum + n, 0);
+  const boxKinds = [...boxes].sort(([a, m], [b, n]) => n - m || a.localeCompare(b)).map(([kind, n]) => `${n} ${kind}`);
+  const boxCount = [...boxes.values()].reduce((sum, n) => sum + n, 0);
   const boxKindsShown = boxKinds.length > GROUP_NAMES_SHOWN ? [...boxKinds.slice(0, GROUP_NAMES_SHOWN), `${boxKinds.length - GROUP_NAMES_SHOWN} more kinds`] : boxKinds;
   const boxNotes = boxCount === 0 ? [] : [
-    `${boxCount} ${boxCount === 1 ? "object" : "objects"} no class here takes came in as generic models, each a plain box of its size and not its real shape (${list(boxKindsShown)})${boxes.tilted > 0 ? `; ${boxes.tilted} of them ${boxes.tilted === 1 ? "is" : "are"} tilted in the file and came in upright, as the box around it` : ""}`,
+    `${boxCount} ${boxCount === 1 ? "rectangular solid came in as a generic model" : "rectangular solids came in as generic models"}. Default IFC export writes generic proxies. Part types keep the original IFC classes (${list(boxKindsShown)})`,
   ];
 
   const classes: ImportClassLine[] = [...lines.values()]

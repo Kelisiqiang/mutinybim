@@ -92,8 +92,8 @@ export interface ObjectClassIfc {
   readonly requiresPredefinedType?: boolean;
   /**
    * Import: this class is also the home of last resort. A physical product (`ImportProduct.physical`) of an entity
-   * no class names (or whose classes let the rest go, `othersUnclassed`) comes in through it, as long as it has a
-   * size. A product some class is homed on never does: it comes in through that class or stays linked with its
+   * no class names (or whose classes let the rest go, `othersUnclassed`) comes in through it, when the whole shape
+   * matches the generic box. A product some class is homed on never does: it comes in through that class or stays linked with its
    * reason. The kernel's generic model sets it; nothing here names an entity.
    */
   readonly takesUnclassed?: boolean;

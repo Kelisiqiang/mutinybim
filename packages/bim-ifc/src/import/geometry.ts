@@ -110,7 +110,7 @@ export interface ShapeReading {
   topCut?: boolean;
 }
 
-function numberList(token: StepToken | undefined, dimensions: 2 | 3): token is { readonly kind: "list"; readonly items: readonly Extract<StepToken, { kind: "number" }>[] } {
+export function numberList(token: StepToken | undefined, dimensions: 2 | 3): token is { readonly kind: "list"; readonly items: readonly Extract<StepToken, { kind: "number" }>[] } {
   return token?.kind === "list" && token.items.length === dimensions && token.items.every((v) => v.kind === "number" && Number.isFinite(v.value));
 }
 
@@ -225,12 +225,42 @@ export class GeometryReader {
     return items.length === 1 && this.readsRectangularSolid(items[0]);
   }
 
-  readsRectangularSolid(t: StepToken | undefined): boolean {
+  private extrusionProfile(t: StepToken | undefined): ReadEntity | null {
     const solid = this.entity(t);
-    if (solid?.type !== "IFCEXTRUDEDAREASOLID" || solid.args.length !== 4) return false;
-    if (solid.args[1]?.kind !== "null" && !this.readsAxisPlacement(solid.args[1], 3)) return false;
-    if (!this.readsDirection(solid.args[2], 3) || !this.positive(solid.args[3])) return false;
-    const profile = this.entity(solid.args[0]);
+    if (solid?.type !== "IFCEXTRUDEDAREASOLID" || solid.args.length !== 4) return null;
+    if (solid.args[1]?.kind !== "null" && !this.readsAxisPlacement(solid.args[1], 3)) return null;
+    if (!this.readsDirection(solid.args[2], 3) || !this.positive(solid.args[3])) return null;
+    return this.entity(solid.args[0]);
+  }
+
+  /** A plain rectangle or a complete straight loop. Never a profile represented only by its envelope. */
+  readsBoxProfile(t: StepToken | undefined): boolean {
+    const profile = this.extrusionProfile(t);
+    if (profile?.args[0]?.kind !== "enum" || profile.args[0].value !== "AREA") return false;
+    if (profile.type === "IFCRECTANGLEPROFILEDEF") return this.rectangularProfile(profile);
+    if (profile.type !== "IFCARBITRARYCLOSEDPROFILEDEF" || profile.args.length !== 3) return false;
+    const curve = this.entity(profile.args[2]);
+    if (curve?.type === "IFCPOLYLINE") {
+      const refs = curve.args[0];
+      return refs?.kind === "list" && refs.items.length === 5 && refs.items.every((ref) => {
+        const point = this.entity(ref);
+        return point?.type === "IFCCARTESIANPOINT" && numberList(point.args[0], 2);
+      });
+    }
+    if (curve?.type !== "IFCINDEXEDPOLYCURVE") return false;
+    const points = this.entity(curve.args[0]);
+    const coords = points?.args[0];
+    if (points?.type !== "IFCCARTESIANPOINTLIST2D" || coords?.kind !== "list" || !coords.items.every((c) => numberList(c, 2))) return false;
+    // curvePoints validates every segment and drops only a closing index. Without segments
+    // the kernel must also see the repeated closing point to distinguish an open outline.
+    return curve.args[1]?.kind === "null" ? coords.items.length === 5 : segmentsClose(curve);
+  }
+
+  readsRectangularSolid(t: StepToken | undefined): boolean {
+    return this.rectangularProfile(this.extrusionProfile(t));
+  }
+
+  private rectangularProfile(profile: ReadEntity | null): boolean {
     return profile?.type === "IFCRECTANGLEPROFILEDEF" && profile.args.length === 5
       && (profile.args[2]?.kind === "null" || this.readsAxisPlacement(profile.args[2], 2))
       && this.positive(profile.args[3]) && this.positive(profile.args[4]);
@@ -248,7 +278,7 @@ export class GeometryReader {
       && Number.isFinite(Math.hypot(...ratios.items.map((v) => v.value))) && ratios.items.some((v) => v.value !== 0);
   }
 
-  private readsAxisPlacement(t: StepToken | undefined, dimensions: 2 | 3): boolean {
+  readsAxisPlacement(t: StepToken | undefined, dimensions: 2 | 3): boolean {
     const axis = this.entity(t);
     if (axis?.type !== (dimensions === 3 ? "IFCAXIS2PLACEMENT3D" : "IFCAXIS2PLACEMENT2D") || axis.args.length !== dimensions) return false;
     const point = this.entity(axis.args[0]);
