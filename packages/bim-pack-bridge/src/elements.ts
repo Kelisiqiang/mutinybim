@@ -761,8 +761,18 @@ export const BRIDGE_CLASS_SOLIDS: readonly ClassSolidsRow[] = [
 // Surfacing/Courses/Kerbs/Coverings, Fasteners/Accessories/Railings, Geotech)
 // ---------------------------------------------------------------------------
 
-function isInfrastructureSource(source: { readonly storeys: readonly { readonly facilityKind?: string }[] }): boolean {
-  return source.storeys.some((s) => typeof s.facilityKind === "string" && s.facilityKind.length > 0);
+type SpatialLevels = readonly { readonly sourceId: string; readonly facilityKind?: string }[];
+const bridgeLevels = new WeakMap<SpatialLevels, ReadonlySet<string>>();
+
+/** Only a declined product in its own bridge container can become a bridge component. */
+function belongsToBridge(product: ImportProduct, source: { readonly storeys: SpatialLevels }): boolean {
+  if (product.storeyId === null) return false;
+  let ids = bridgeLevels.get(source.storeys);
+  if (!ids) {
+    ids = new Set(source.storeys.filter((s) => s.facilityKind === "IFCBRIDGE" || s.facilityKind === "IFCBRIDGEPART").map((s) => s.sourceId));
+    bridgeLevels.set(source.storeys, ids);
+  }
+  return ids.has(product.storeyId);
 }
 
 function makeMeshDeckImportRule(
@@ -777,7 +787,7 @@ function makeMeshDeckImportRule(
     ...(fallbackForEntities
       ? {
           fallbackForEntities,
-          canFallback: (_product, _reason, source) => isInfrastructureSource(source),
+          canFallback: (product, _reason, source) => belongsToBridge(product, source),
         }
       : {}),
     convert(product: ImportProduct, ctx: ImportRuleContext) {
@@ -793,7 +803,7 @@ function makeMeshDeckImportRule(
         version: 1,
         authoredRev: {},
         levelId: level.id,
-        classId: ctx.cls.id ?? classId,
+        classId: fallbackForEntities ? classId : ctx.cls.id,
         values: {
           ...(volumeM3 !== undefined ? { [BRIDGE_PARAM.volumeM3]: Math.round(volumeM3 * 1000) / 1000 } : {}),
         },
@@ -1077,7 +1087,7 @@ export const BRIDGE_IFC_IMPORT_RULES: readonly ImportRuleDef[] = [
     label: "Bridge substructure",
     forKinds: [BRIDGE_KIND.substructure],
     fallbackForEntities: ["IfcColumn"],
-    canFallback: (_product, _reason, source) => isInfrastructureSource(source),
+    canFallback: (product, _reason, source) => belongsToBridge(product, source),
     convert(product: ImportProduct, ctx: ImportRuleContext) {
       const box = boundsCenterAndSize(product);
       const mesh = mergeImportMeshes(product.geometry.meshes);
