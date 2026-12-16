@@ -1581,7 +1581,7 @@ function checkTrapArms(net: Dwv, out: VentLayoutFinding[]): void {
         code: "drain_vertical_before_vent",
         severity: "error",
         elementIds: [f.part.id, ...f.armIds.slice(0, LIST_CAP)],
-        message: `${what} drain drops ${net.len(f.verticalDropMm)} before it reaches a vent, so the trap can siphon; the vent connects no lower than the trap weir (IPC 909.2 / 1002.1)`,
+        message: `${what} drain drops ${net.len(f.verticalDropMm)} before any vent, so the trap can siphon; vent it above the trap weir (IPC 909.2 / 1002.1)`,
         cite: `${net.rules.codeBasis} / IPC 909.2`,
         fixHint: "vent the fixture drain before it turns down (a vent off the trap arm, above the trap weir)",
       });
@@ -1611,7 +1611,7 @@ function checkTrapArms(net: Dwv, out: VentLayoutFinding[]): void {
         code: "trap_arm_fall",
         severity: "error",
         elementIds: [f.part.id, ...f.armIds.slice(0, LIST_CAP)],
-        message: `${what} drain falls ${net.len(f.fallMm)} between the trap and its vent; the fall is no more than the ${inchText(f.trapIn)} fixture drain's own diameter (IPC 909.2)`,
+        message: `${what} drain falls ${net.len(f.fallMm)} from trap to vent; no more than its own ${inchText(f.trapIn)} diameter is allowed (IPC 909.2)`,
         cite: `${net.rules.codeBasis} / IPC 909.2`,
         fixHint: "bring the vent closer to the trap, or flatten the fixture drain to its minimum slope",
       });
@@ -1722,6 +1722,18 @@ function checkWetVents(net: Dwv, out: VentLayoutFinding[]): void {
   }
 }
 
+/** The longest a finding's sentence is shown at (the lint engine clips there). */
+const MESSAGE_MAX = 160;
+
+/** A sentence too long to show whole loses words from its middle, never the code clause it ends with. */
+function keepClause(message: string): string {
+  if (message.length <= MESSAGE_MAX) return message;
+  const m = /^(.*) (\((?:IPC|[A-Z])[^()]*\))$/.exec(message);
+  if (!m) return message;
+  const clause = m[2] as string;
+  return `${(m[1] as string).slice(0, MESSAGE_MAX - clause.length - 2).trimEnd()}… ${clause}`;
+}
+
 /** Every venting layout check, from one walk of the model's drainage and vent piping. */
 export function analyzeVentLayout(model: Pick<ModelState, "elements"> & { readonly settings?: ModelState["settings"] }, rulesOverride?: ResolvedPlumbingCodeRules): VentLayoutAnalysis {
   const els = model.elements;
@@ -1773,6 +1785,7 @@ export function analyzeVentLayout(model: Pick<ModelState, "elements"> & { readon
   });
 
   const byRule = new Map<VentLayoutRule, Map<string, VentLayoutFinding[]>>();
+  for (let i = 0; i < findings.length; i++) findings[i] = { ...(findings[i] as VentLayoutFinding), message: keepClause((findings[i] as VentLayoutFinding).message) };
   for (const f of findings) {
     let bySystem = byRule.get(f.rule);
     if (!bySystem) byRule.set(f.rule, (bySystem = new Map()));

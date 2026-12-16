@@ -81,6 +81,25 @@ describe("the rules as lint sees them", () => {
   });
 });
 
+describe("a finding's sentence is shown at 160 characters at most, and always ends with its clause", () => {
+  it("a long sentence loses words from its middle, never the clause (found on the live check: the fall rule's clause was cut)", () => {
+    const b = new VentBuilding();
+    trunk(b);
+    dryVentedLav(b, "lav-1", 5 * FT);
+    // Long marks make long sentences.
+    b.place("tub-1", "pt-tub", TUB, { x: 10 * FT, y: -7 * FT }, 0, "lvl-1", "SOAKING-TUB-MASTER-BATH-NORTH-WING-LEVEL-01-UNIT-A-TYPICAL");
+    b.ok({ type: "route_run", idPrefix: "tub-1-d", levelId: "lvl-1", domain: "pipe", size: PVC(1.5), elevationMm: trunkZ(10 * FT) + 7 * 0.5 * IN, slopeInPerFt: 0.5, system: SAN, from: { kind: "part", partId: "tub-1", connectorId: "waste" }, points: [{ x: 10 * FT, y: -7 * FT }, { x: 10 * FT, y: 0 }], to: { kind: "run_branch", segmentId: "trunk-s1" } });
+    const direct = checkVentLayout(b.head).filter((f) => f.rule === "trap-arm-length" || f.rule === "trap-arm-fall");
+    expect(direct.map((f) => f.rule).sort()).toEqual(["trap-arm-fall", "trap-arm-length"]);
+    const shown = lint(b.head).filter((f) => f.rule === "trap-arm-length" || f.rule === "trap-arm-fall");
+    expect(shown).toHaveLength(2);
+    for (const f of [...direct, ...shown]) {
+      expect(f.message.length).toBeLessThanOrEqual(160);
+      expect(f.message).toMatch(/\(IPC (Table 909\.1|909\.2)\)$/);
+    }
+  });
+});
+
 describe("trap-arm-length (IPC Table 909.1)", () => {
   const scene = (armFt: number, type = TUB, sizeIn = 1.5) => {
     const b = new VentBuilding();

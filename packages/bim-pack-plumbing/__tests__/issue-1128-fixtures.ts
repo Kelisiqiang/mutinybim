@@ -91,9 +91,9 @@ export class VentBuilding {
   }
 
   /** Place a fixture (its type is sent the first time the type id is used). */
-  place(partId: string, typeId: string, type: PartTypeDefinition, at: { readonly x: number; readonly y: number }, offsetMm: number, levelId = "lvl-1"): void {
+  place(partId: string, typeId: string, type: PartTypeDefinition, at: { readonly x: number; readonly y: number }, offsetMm: number, levelId = "lvl-1", mark = partId.toUpperCase()): void {
     const first = !this.types.has(typeId);
     this.types.add(typeId);
-    this.ok({ type: "place_part", partId, typeId, ...(first ? { partType: type } : {}), levelId, position: at, offsetMm, rotationDeg: 0, mark: partId.toUpperCase(), values: {} });
+    this.ok({ type: "place_part", partId, typeId, ...(first ? { partType: type } : {}), levelId, position: at, offsetMm, rotationDeg: 0, mark, values: {} });
   }
 }

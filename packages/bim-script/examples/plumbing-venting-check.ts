@@ -43,7 +43,8 @@ export default defineScript({
 
     // The venting rules by name, and what each one checks.
     const rules = checks.rules(ctx, { search: "IPC 9" }).filter((rule) => rule.pack === "systems" && rule.scope === "system");
-    const report = checks.clashReport(ctx, { onlyRules: rules.map((rule) => rule.id), scope: "all", detail: "compact", maxFindings: 50 });
+    // scope "touched": what this script drew. scope "all" checks every fixture in the model with the same rules.
+    const report = checks.clashReport(ctx, { onlyRules: rules.map((rule) => rule.id), scope: "touched", detail: "compact", maxFindings: 50 });
     const limits = plumbing.getCodeRules(ctx).venting;
     ctx.report("Venting check", {
       rules: rules.map((rule) => rule.id),
