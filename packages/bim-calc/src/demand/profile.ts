@@ -563,14 +563,23 @@ function checkProfile(profile: DemandProfile): Checked {
   const sameMeasure = sameUnit(profile.loadUnit, demandUnitOf(profile));
   const outUnit = demandUnitOf(profile).unit;
 
+  const countFacts = new Set<string>();
   const facts = new Set<string>();
   for (const f of profile.facts ?? []) {
     if (facts.has(f.name)) bad(`the fact ${f.name} is declared twice`);
     facts.add(f.name);
+    if (f.kind === "count") {
+      countFacts.add(f.name);
+      if (f.default !== undefined && !Number.isSafeInteger(f.default)) bad(`the default for ${f.name} must be a whole count`);
+    }
     unitOk(`the fact ${f.name}`, f);
   }
   const needFact = (where: string, fact: string) => {
     if (!facts.has(fact)) bad(`${where} reads the fact ${fact}, which the profile doesn't declare${facts.size ? ` (declared: ${[...facts].join(", ")})` : ""}`);
+  };
+  const needCount = (where: string, fact: string) => {
+    needFact(where, fact);
+    if (facts.has(fact) && !countFacts.has(fact)) bad(`${where} needs a count for ${fact}`);
   };
   const tables = new Set<string>();
   for (const t of profile.tables ?? []) {
@@ -683,7 +692,7 @@ function checkProfile(profile: DemandProfile): Checked {
         pooled.set(c, line.key);
       }
       if (line.minUnitValue !== undefined && !(line.minUnitValue > 0)) bad(`${line.key}: the minimum unit load must be above zero`);
-      if (line.unitsFact !== undefined) needFact(line.key, line.unitsFact);
+      if (line.unitsFact !== undefined) needCount(line.key, line.unitsFact);
       checkRule(line.key, line.rule);
     }
   }
@@ -696,7 +705,7 @@ function checkProfile(profile: DemandProfile): Checked {
     if (!(f.perUnit > 0)) bad(`${f.key}: the load per unit must be above zero`);
   }
   for (const f of profile.fixedLoads ?? []) {
-    if (f.quantityFact !== undefined) needFact(f.key, f.quantityFact);
+    if (f.quantityFact !== undefined) needCount(f.key, f.quantityFact);
     if (!(f.value > 0)) bad(`${f.key}: the load must be above zero`);
   }
   key(profile.unlisted.key);
@@ -746,6 +755,7 @@ export function evaluateDemandProfile(profile: DemandProfile, input: DemandProfi
     if (given !== undefined && !(Number.isFinite(given) && given >= 0)) throw new DemandProfileError(`${f.label} (${f.name}) must be zero or more ${symbol(f.unit)}; ${String(given)} was given.`);
     const value = given ?? f.default;
     if (value === undefined) continue;
+    if (f.kind === "count" && !Number.isSafeInteger(value)) throw new DemandProfileError(`${f.label} (${f.name}) must be a whole count.`);
     facts.set(f.name, value);
     usedFacts.push({ name: f.name, label: f.label, value, unit: f.unit, given: given !== undefined });
   }
@@ -778,7 +788,7 @@ export function evaluateDemandProfile(profile: DemandProfile, input: DemandProfi
   }
   for (const f of profile.fixedLoads ?? []) {
     const given = f.quantityFact ? facts.get(f.quantityFact) : undefined;
-    const quantity = Math.floor(given ?? f.quantity ?? 1);
+    const quantity = given ?? f.quantity ?? 1;
     if (quantity >= 1) add(f.class, { value: f.value, quantity, continuous: f.continuous ?? continuousByDefault.has(f.class), label: f.label });
   }
 
@@ -850,7 +860,7 @@ export function evaluateDemandProfile(profile: DemandProfile, input: DemandProfi
     if (line.unitsFact !== undefined) {
       const fromFact = facts.get(line.unitsFact);
       if (fromFact === undefined) notes.push(`${line.label}: ${line.unitsFact} was not given, so the ${plural(unitCount, "modelled unit")} were counted instead.`);
-      else unitCount = Math.floor(fromFact);
+      else unitCount = fromFact;
     }
     const ruled = line.minUnitValue === undefined ? list : list.map((u) => (u.value < line.minUnitValue! ? { ...u, value: line.minUnitValue! } : u));
     const out = applyRule(line.rule, { profile, line: line.key, list: ruled, units: unitCount, facts, formulas, sameMeasure });
@@ -900,6 +910,12 @@ export interface DemandProfileOverride {
   readonly by?: string;
 }
 
+// Check metadata before looking up lines. The resulting profile validates rule depth, shape and units.
+const storedChange = z.object({
+  id: z.string(), label: text, version: text,
+  overrides: z.array(z.object({ line: text, reason: z.string(), by: z.string().optional() })),
+});
+
 /** What a derived profile changes: its own identity and the lines it departs on. */
 export interface DemandProfileChange {
   readonly id: string;
@@ -917,6 +933,8 @@ export interface DemandProfileChange {
  */
 export function overrideDemandProfile(base: DemandProfile, change: DemandProfileChange): DemandProfile {
   assertDemandProfile(base);
+  const parsed = storedChange.safeParse(change);
+  if (!parsed.success) throw new DemandProfileError(`Invalid demand profile change: ${parsed.error.issues.map((issue) => issue.path.join(".") || "change").join(", ")}.`);
   if (!change.id.trim() || change.id === base.id) throw new DemandProfileError("An overridden profile needs an id of its own.");
   const byLine = new Map<string, DemandProfileOverride>();
   for (const o of change.overrides) {
