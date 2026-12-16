@@ -9,7 +9,7 @@
  *
  * Fails on main: every one of these stayed linked as "its shape is a mesh".
  */
-import { signedArea, type Beam, type Column, type Slab } from "@permitzip/bim-kernel";
+import { signedArea, type Column, type Slab } from "@permitzip/bim-kernel";
 import { importIfc } from "../src";
 import { hostModel, IfcText } from "./i9-fixtures";
 
