@@ -244,6 +244,17 @@ export default defineScript({
         const ids = ["det-rpz-selection", "rule:" + ruleId];
         expect(decisions.not_superseded_ids).toEqual(expect.arrayContaining(ids));
         expect(full_with).toContain('reads.kinds to ["rule"]');
+        // Include the rules in the runner's own slice too. This sends impacts through
+        // the script output parser before the host recomputes them on the full model.
+        const kinds = [...KINDS, "rule"];
+        const inclusive = await call(env.client, "bim_run_script", {
+          model_id: env.modelId, script: {
+            reads: { levels: true, kinds },
+            source: editRpz.replace(JSON.stringify(KINDS), JSON.stringify(kinds)),
+          },
+        });
+        expect(inclusive.body.status).toBe("previewed");
+        expect(inclusive.body.governance).toEqual(preview.body.governance);
         const reads = { kinds: ["rule"], ids: [ids[0]] };
         const source = `import { defineScript } from "@permitzip/bim-script";
 export default defineScript({
