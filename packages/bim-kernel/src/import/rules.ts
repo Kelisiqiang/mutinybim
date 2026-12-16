@@ -284,6 +284,8 @@ const slab: ImportRuleDef = {
   convert(p, ctx) {
     const level = needLevel(ctx, p);
     if (typeof level === "string") return fail(level);
+    // IfcRelVoidsElement can remove material even when the slab's own profile is complete.
+    if ((p.openings ?? 0) > 0) return fail("the file cuts openings separately, so importing the slab outline alone would fill them in");
     const prism = slabPrism(p.geometry);
     if (typeof prism === "string") return fail(prism);
     const outline = prism.outline.map(roundPlan);

@@ -9,7 +9,7 @@
  *
  * Fails on main: every one of these stayed linked as "its shape is a mesh".
  */
-import { signedArea, type Column, type Slab } from "@permitzip/bim-kernel";
+import { landImport, signedArea, type Column, type Slab } from "@permitzip/bim-kernel";
 import { importIfc } from "../src";
 import { hostModel, IfcText } from "./i9-fixtures";
 
@@ -151,6 +151,31 @@ describe("a member or slab written as a closed triangulated or polygonal face se
     const [slab] = plan.records.filter((r): r is Slab => r.kind === "slab");
     expect(slab).toBeDefined();
     expect(JSON.stringify(slab)).toContain("6000");
+  });
+
+  it.each(["Tessellation", "SweptSolid"])("keeps a %s slab linked when only a separate opening cuts its shaft", (kind) => {
+    const f = start();
+    const outline = [[0, 0], [4000, 0], [4000, 3000], [0, 3000]] as const;
+    const floor = (name: string, y: number) => {
+      const body = kind === "Tessellation"
+        ? tessellation(f, [triangulatedTube(f, upward([0, 200], outline))])
+        : f.body([f.extrude(f.polygon(outline), 200)]);
+      return f.product("Level 1", "IFCSLAB", name, [0, y, -200], body, ".FLOOR.");
+    };
+    // Filling the shaft would bring in 2.4 m³ of material instead of 2.2 m³.
+    const cut = floor("Floor with shaft", 0);
+    floor("Uncut floor", 4000);
+    const shape = f.body([f.extrude(f.rect(1000, 1000), 220)]);
+    const at = f.place(null, f.axis3([2000, 1500, -210]));
+    const opening = f.add("IFCOPENINGELEMENT", `${f.guid()},$,'Shaft',$,$,#${at},#${shape},$,.OPENING.`);
+    f.add("IFCRELVOIDSELEMENT", `${f.guid()},$,$,$,#${cut},#${opening}`);
+
+    const plan = importIfc(f.text(), opts);
+    const landed = landImport(opts.model, plan.records);
+    expect(landed.dropped).toEqual([]);
+    const slabs = Object.values(landed.model.elements).filter((r): r is Slab => r.kind === "slab");
+    expect(slabs.map((s) => Math.min(...s.outline.map((q) => q.y)))).toEqual([4000]);
+    expect(linkedReasons(plan)).toEqual(["the file cuts openings separately, so importing the slab outline alone would fill them in"]);
   });
 
   it("a slab written as an IfcPolygonalFaceSet converts", () => {
