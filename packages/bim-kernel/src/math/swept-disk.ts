@@ -257,12 +257,52 @@ export function sweptDiskBends(path: SweptDiskPath) {
   return { verts, closed, filleted, filletAt };
 }
 
+// Bound the extra rings across the entire mesh, even for many long, thin arcs.
+// Sharing a split limit also makes refinement independent of path order.
+function arcSplitLimit(stations: number): number {
+  return Math.min(64, 1 + Math.floor(8192 / Math.max(1, stations)));
+}
+
 /**
  * Sample a 3D swept-disk centerline with safely clamped circular fillets at bends.
  * Guarantees finite, deduplicated vertices with zero NaN output even for degenerate
  * or oversized-fillet inputs.
  */
 export function sampleSweptDiskCenterline(path: SweptDiskPath, arcSegmentsPerQuarter = 4): readonly RunPoint[] {
+  return sampleCenterline(path, arcSegmentsPerQuarter, arcSplitLimit(path.pointsMm.length));
+}
+
+function sampleCenterline(path: SweptDiskPath, arcSegmentsPerQuarter: number, splitLimit: number): readonly RunPoint[] {
+  const arcs = sweptDiskArcs(path);
+  if (arcs.length) {
+    // Refine only annotated circles. Preserve the original stations (including very
+    // short trims) and all straight leads without changing the analytic path.
+    const points = path.pointsMm;
+    const samples: RunPoint[] = [];
+    const append = (p: RunPoint) => {
+      const last = samples.at(-1);
+      if (Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.z)
+        && (!last || dist(last, p) > EPS)) samples.push(p);
+    };
+    let i = 0;
+    for (const arc of arcs) {
+      while (i < arc.start) append(points[i++]!);
+      const step = arc.sweepRad / (arc.end - arc.start);
+      // Target a sagitta below 5% of the tube radius or 0.5 mm, subject to budget.
+      // Invert h = 2R sin²(theta/4) to avoid cancellation on shallow arcs.
+      const h = Math.min(0.5, path.radiusMm * 0.05);
+      const angle = 4 * Math.asin(Math.sqrt(Math.min(1, h / (2 * arc.radiusMm))));
+      const splits = Math.min(splitLimit, Math.ceil(step / angle));
+      for (; i < arc.end; i++) {
+        append(points[i]!);
+        for (let j = 1; j < splits; j++) append(arc.at((i - arc.start + j / splits) * step));
+      }
+    }
+    while (i < points.length) append(points[i++]!);
+    if (path.closed && samples.length > 1) append(samples[0]!);
+    return samples;
+  }
+
   const { verts, closed, filleted, filletAt } = sweptDiskBends(path);
   if (verts.length < 2) return verts;
   if (!filleted) return closed ? [...verts, verts[0]!] : verts;
@@ -424,6 +464,7 @@ function transportNormal(normal: RunPoint, tPrev: RunPoint, tNext: RunPoint): Ru
  */
 export function tessellateSweptDisk(paths: readonly SweptDiskPath[], options: SweptDiskTessellationOptions = {}): SweptDiskMesh {
   const radial = Math.max(4, Math.min(32, Math.round(options.radialSegments ?? 10)));
+  const splitLimit = arcSplitLimit(paths.reduce((n, p) => n + (p.arcs?.length ? p.pointsMm.length : 0), 0));
   const arcPerQ = Math.max(1, Math.min(16, Math.round(options.arcSegmentsPerQuarter ?? 4)));
   const pos: number[] = [];
   const idx: number[] = [];
@@ -448,7 +489,7 @@ export function tessellateSweptDisk(paths: readonly SweptDiskPath[], options: Sw
 
   for (const path of paths) {
     if (!(Number.isFinite(path.radiusMm) && path.radiusMm > EPS)) continue;
-    const pts = sampleSweptDiskCenterline(path, arcPerQ);
+    const pts = sampleCenterline(path, arcPerQ, splitLimit);
     if (pts.length < 2) continue;
 
     const r = path.radiusMm;
