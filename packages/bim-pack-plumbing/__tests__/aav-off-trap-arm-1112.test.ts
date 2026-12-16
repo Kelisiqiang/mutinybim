@@ -62,11 +62,13 @@ function commit(model: ModelState, command: Command): ModelState {
 }
 
 /** A sink whose 2 in. trap arm runs 6 ft east, 18 in. below the sink, and a valve 12 in. above the arm, 2 ft along it. */
-function sinkAndValve(): ModelState {
+function sinkAndValve(kind: "sanitary" | "grease_waste" | "indirect_waste" | "storm" = "sanitary"): ModelState {
+  const sink = { ...SINK, connectors: SINK.connectors.map((c) => ({ ...c, systemKind: kind })) };
+  const drain = kind === "sanitary" ? SAN : { id: "waste-1", name: kind, kind };
   let m: ModelState = { modelId: "aav-1112", revision: 0 as ModelState["revision"], elements: {}, connections: [], settings: DEFAULT_SETTINGS };
   m = commit(m, { type: "create_level", levelId: "lvl-1", name: "Level 1", elevationMm: 0 });
-  m = commit(m, { type: "place_part", partId: "sink-1", typeId: "pt-sink", partType: SINK, levelId: "lvl-1", position: { x: 0, y: 0 }, offsetMm: 3 * FT, rotationDeg: 0, mark: "KS-1", values: {} });
-  m = commit(m, { type: "route_run", idPrefix: "arm", levelId: "lvl-1", domain: "pipe", size: PVC(2), elevationMm: 1.5 * FT, system: SAN, from: { kind: "part", partId: "sink-1", connectorId: "waste" }, points: [{ x: 0, y: 0, elevationMm: 1.5 * FT }, { x: 6 * FT, y: 0 }] });
+  m = commit(m, { type: "place_part", partId: "sink-1", typeId: "pt-sink", partType: sink, levelId: "lvl-1", position: { x: 0, y: 0 }, offsetMm: 3 * FT, rotationDeg: 0, mark: "KS-1", values: {} });
+  m = commit(m, { type: "route_run", idPrefix: "arm", levelId: "lvl-1", domain: "pipe", size: PVC(2), elevationMm: 1.5 * FT, system: drain, from: { kind: "part", partId: "sink-1", connectorId: "waste" }, points: [{ x: 0, y: 0, elevationMm: 1.5 * FT }, { x: 6 * FT, y: 0 }] });
   m = commit(m, { type: "place_part", partId: "aav-1", typeId: "pt-aav", partType: AAV, levelId: "lvl-1", position: { x: 2 * FT, y: 0 }, offsetMm: 2.5 * FT, rotationDeg: 0, mark: "AAV-1", values: {} });
   return m;
 }
@@ -119,6 +121,20 @@ describe("an air admittance valve joins the trap arm it vents (#1112)", () => {
     expect(validateModel(m)).toEqual([]);
     expect(openOn(m, "aav-1")).toEqual([]);
     expect(unventedTraps(m)).toEqual([]);
+  });
+
+  it.each(["grease_waste", "indirect_waste"] as const)("sizes a vent on a %s trap arm from the sink's 2 DFU", (kind) => {
+    const before = sinkAndValve(kind);
+    const m = commit(before, ventRiser(before, VENT));
+    expect(openOn(m, "aav-1")).toEqual([]);
+    const vent = sizing(m, VENT.id);
+    expect(vent.totalLoad).toBe(2);
+    expect(vent.proposals).toEqual([expect.objectContaining({ segmentId: "aav-s1", role: "branch_vent", carries: expect.stringMatching(/^2 DFU vented/) })]);
+  });
+
+  it("still refuses a vent takeoff on a storm pipe", () => {
+    const m = sinkAndValve("storm");
+    expect(run(m, ventRiser(m, VENT))).toMatchObject({ ok: false, error: { code: "profile_incompatible", message: expect.stringMatching(/branch it on that system/) } });
   });
 
   it("still refuses a sanitary run ending on the valve's vent connector", () => {

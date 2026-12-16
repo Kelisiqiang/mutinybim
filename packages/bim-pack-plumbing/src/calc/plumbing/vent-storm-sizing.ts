@@ -1,4 +1,4 @@
-import { elementsOfKind, isVerticalLeg, loadPointQuantities, loadPointTotals, mergePipeDesign, nominalInOf, runNeighbours as systemRunNeighbours, slopeInPerFt, specOfSize, type ElementId, type MepSystem, type ModelState, type RunSegment, runEndOf } from "@permitzip/bim-kernel";
+import { elementsOfKind, isVerticalLeg, loadPointQuantities, loadPointTotals, mergePipeDesign, nominalInOf, primaryQuantity, runNeighbours as systemRunNeighbours, slopeInPerFt, specOfSize, type ElementId, type MepSystem, type ModelState, type RunSegment, runEndOf } from "@permitzip/bim-kernel";
 import { pipeLoadWalk, pipeNodeId, type PipeLoadWalk, type PipeWarning } from "../../routing/pipe/hydraulics";
 import { nominalLabel, methodCite, ipcCite, type IpcEdition, round, ipcTables } from "@permitzip/bim-calc";
 import type { CalcStep, Citation } from "@permitzip/bim-calc";
@@ -167,7 +167,8 @@ interface Served {
 function sanitaryViews(model: ModelState, sanitarySizing: (systemId: string) => PipeSystemSizing | null): SanitaryView[] {
   const out: SanitaryView[] = [];
   for (const s of elementsOfKind(model.elements, "mep_system")) {
-    if (s.systemKind !== "sanitary") continue;
+    // Vent takeoffs can also land on grease or indirect waste. Storm flow is in gpm.
+    if (primaryQuantity(s.systemKind) !== "dfu") continue;
     const design = mergePipeDesign(undefined, s.design?.pipe);
     const seen = new Set<string>();
     const walks: PipeLoadWalk[] = [];
@@ -210,7 +211,9 @@ function drainServed(model: ModelState, served: readonly Served[]): { readonly s
       const seg = segOf(model, a);
       if (!seg) continue;
       const p = view.sizing?.proposals.find((x) => x.segmentId === seg.id);
-      return { segment: seg, inches: p?.proposedIn ?? nominalInOf(seg.size), role: p?.role ?? null };
+      // Drains without sizing proposals still have a drawn size and a stack axis.
+      const role: PipeSizingRole | null = p?.role ?? (vertical(seg) ? "stack" : null);
+      return { segment: seg, inches: p?.proposedIn ?? nominalInOf(seg.size), role };
     }
     return null;
   };
@@ -299,7 +302,7 @@ export function sizeVentSystem(model: ModelState, system: MepSystem, ipc: IpcEdi
       } else if (n.includes("#")) {
         const part = model.elements[pipeNodeId(n)];
         const type = part?.kind === "part" ? model.elements[part.typeId] : undefined;
-        const drains = type?.kind === "part_type" && type.definition.connectors.some((c) => c.systemKind === "sanitary" || c.systemKind === "storm");
+        const drains = type?.kind === "part_type" && type.definition.connectors.some((c) => primaryQuantity(c.systemKind) === "dfu" || c.systemKind === "storm");
         if (part?.kind === "part" && !drains) {
           const level = model.elements[part.levelId];
           const z = (level?.kind === "level" ? level.elevationMm : 0) + (part.offsetMm ?? 0);
