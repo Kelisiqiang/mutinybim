@@ -258,6 +258,30 @@ describe("mutiny export ifc and render sheet", () => {
     expect(entityCounts(parsed)).toMatchObject({ IFCWALL: 1, IFCDOOR: 1, IFCWINDOW: 1, IFCOPENINGELEMENT: 2, IFCRELVOIDSELEMENT: 2, IFCRELFILLSELEMENT: 2 });
   }, 120_000);
 
+  it("applies the same IFC schema selection and no-overwrite rule to downloaded snapshots", async () => {
+    const file = at("remote-witness.model.json");
+    const output = at("remote.ifc");
+    expect((await mutiny("new", file, "--example", "ifc-interchange-architecture")).code).toBe(0);
+    const origin = "https://example.test";
+    jest.replaceProperty(process, "env", { MUTINYBIM_SERVER: origin, MUTINYBIM_TOKEN: "fixture" });
+    jest.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+      if (url === origin + "/cli/account") return Response.json({ name: "Tester", scope: "cli:read", models: [] });
+      if (url === origin + "/cli/snapshot?model=remote-witness") return new Response(readFileSync(file, "utf8"));
+      if (url === origin + "/cli/snapshot?model=office") return new Response(readFileSync(at("office.model.json"), "utf8"));
+      throw new Error("Unexpected remote request");
+    });
+    const run = (model: string, ...options: string[]) => mutiny("export", "ifc", "--model", model, "--out", output, ...options);
+    expect((await run("office")).code).toBe(0);
+    expect(readStep(readFileSync(output, "utf8")).schemas).toEqual(["IFC4X3_ADD2"]);
+    expect((await run("remote-witness", "--schema", "IFC4")).code).toBe(0);
+    const prior = readFileSync(output);
+    expect(readStep(prior.toString("utf8")).schemas).toEqual(["IFC4"]);
+    const refused = await run("office", "--schema", "IFC4");
+    expect(refused.code).toBe(1);
+    expect(refused.err).toContain("bounded IFC4 profile");
+    expect(readFileSync(output)).toEqual(prior);
+  }, 120_000);
+
   it("never writes or replaces a target when the selected IFC4 profile can't cover the source", async () => {
     const file = at("office.model.json");
     const output = at("unsupported.ifc");
@@ -530,4 +554,80 @@ describe("mutiny mcp: the tool server on a model file", () => {
   it("refuses mutinybim-mcp's --model and --model-server: the file is the model", async () => {
     expect((await mutiny("mcp", at("served.model.json"), "--model", "other")).code).toBe(2);
   });
+});
+
+test.each([
+  ["run", "cli:member:demo", "mutiny auth login --model demo --member"],
+  ["run", "cli:branch:demo~copy_A", "mutiny auth login --model demo --branch copy_A"],
+  ["info", "cli:branch:demo~copy_A", "mutiny auth login"],
+  ["run", "native:member", "mutiny auth login --native --member"],
+])("recovery suggests the grant needed for %s with %s", async (action, scope, login) => {
+  const { credential } = await import("../src/login");
+  jest.replaceProperty(process, "env", {});
+  const origin = "https://example.test";
+  const keychain = jest.fn(async (_account: string, _operation: string): Promise<string | null> => null);
+  expect(await credential(origin, action, scope, jest.fn(), keychain)).toEqual({
+    kind: "login", message: `Run ${login} first. Keep the same --server value.`,
+  });
+  expect(keychain.mock.calls).toEqual([[scope === "native:member" ? origin + "/native" : origin, "get"]]);
+});
+
+test.each([
+  ["native:member", "/native", "mutiny auth login --native --member", "mutiny auth logout --native"],
+  ["cli:read", "", "mutiny auth login", "mutiny auth logout"],
+])("login recovery stays on the selected account (%s)", async (scope, suffix, login, logout) => {
+  const { credential } = await import("../src/login");
+  jest.replaceProperty(process, "env", {});
+  const origin = "https://example.test";
+  const saved = JSON.stringify({ access: "fixture", expires: 0, scope });
+  const keychain = jest.fn(async (_account: string, _operation: string): Promise<string | null> => saved);
+  keychain.mockResolvedValueOnce(null);
+  const run = (action: string) => credential(origin, action, scope, jest.fn(), keychain);
+  const recovery = `Run ${logout}, then ${login}.`;
+  for (const [action, hint] of [["status", login + " first"], ["login", logout + " to replace"], ["status", recovery]] as const) {
+    const result = await run(action);
+    expect(result).toMatchObject({ message: expect.stringContaining(hint) });
+    expect(result).toMatchObject({ message: expect.stringContaining("--server") });
+  }
+  expect(keychain.mock.calls).toEqual(Array(3).fill([origin + suffix, "get"]));
+});
+
+test.each(["{broken", '{"unexpected":"field"}'])("an unreadable login can still be removed locally (%s)", async value => {
+  const { credential } = await import("../src/login");
+  jest.replaceProperty(process, "env", {});
+  const keychain = jest.fn(async (_account: string, operation: string) => operation === "get" ? value : null);
+  const run = (action: string) => credential("https://example.test", action, "cli:read", jest.fn(), keychain);
+  expect(await run("status")).toMatchObject({ message: expect.stringContaining("auth logout") });
+  expect(await run("logout")).toMatchObject({ message: expect.stringContaining("The local login was removed") });
+  expect(keychain.mock.calls.map(([, operation]) => operation)).toEqual(["get", "get", "delete"]);
+});
+
+test("remote failures identify the problem without echoing request data", async () => {
+  jest.replaceProperty(process, "env", { MUTINYBIM_TOKEN: "fixture" });
+  const fetch = jest.spyOn(globalThis, "fetch");
+  for (const [error, message] of [
+    [new DOMException("private", "TimeoutError"), "timed out"],
+    [Object.assign(new Error("private"), { code: "ENOSPC" }), "ENOSPC"],
+    [new Error("private"), "Remote command failed"],
+  ] as const) {
+    fetch.mockRejectedValueOnce(error);
+    const result = await mutiny("auth", "status");
+    expect(result.err).toContain(message);
+    expect(result.err).not.toContain("private");
+  }
+  fetch.mockResolvedValueOnce(Response.json({ name: "private" }));
+  expect((await mutiny("auth", "status")).err).toContain("compatible");
+});
+
+test("remote commands refuse ambiguous edits and credentials for another server", async () => {
+  const env = process.env;
+  process.env = { ...env, MUTINYBIM_SERVER: "https://example.test", MUTINYBIM_TOKEN: "fixture" };
+  try {
+    expect((await mutiny("run", "edit.ts", "--server", "https://example.test", "--model", "abc", "--apply")).err).toContain("--branch");
+    expect((await mutiny("info", "--model", "https://other.test/m/abc")).err).toContain("selected server");
+    expect((await mutiny("auth", "status", "--server", "https://other.test")).err).toContain("different server");
+    expect((await mutiny("auth", "status", "--server", "http://example.test")).err).toContain("HTTPS");
+  } finally {
+    process.env = env;
+  }
 });

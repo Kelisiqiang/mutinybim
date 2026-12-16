@@ -8,6 +8,8 @@ The bounded export refuses project names, project numbers, combined building nam
 
 The bounded IFC4 profile rejects unpaired UTF-16 surrogates in STEP attributes. Both exporters write supplementary characters as STEP `X4` escapes so independent readers can recover the original text.
 
+A [remote export](../packages/bim-cli/README.md#remote-models) uses the same local writer on the downloaded snapshot. Choose the bounded profile with `mutiny export ifc --model <id> --schema IFC4 --out building.ifc`. An unsupported snapshot leaves the output untouched.
+
 ## Try it on synthetic data
 
 From a checkout with the usual Node dependencies installed:
