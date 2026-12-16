@@ -1087,23 +1087,43 @@ function branchFitting(p: ImportProduct, ctx: ImportRuleContext, level: Level): 
   if (!branchFitsTrunk(branch.segment.size, host.size, hosted.face, rules.branchMayEqualTrunk, hosted.t).ok) {
     return fail(rules.branchMayEqualTrunk ? "its branch is larger than the run it leaves" : "its branch does not fit on the face of the run it leaves");
   }
-  const at = hostedPoints(host, hosted.s, hosted.side, hosted.dir, hosted.face, hosted.t);
+  // A pipe branch whose first piece leaves at 45° in plan is a lateral (a wye): it keeps that angle, entering the run the way the piece leans away from.
+  const lateral = host.domain === "pipe" && !plumb && !hosted.face && !hosted.dir ? lateralOf(axis, branch.away, hosted.side) : undefined;
+  const at = hostedPoints(host, hosted.s, hosted.side, hosted.dir, hosted.face, hosted.t, undefined, lateral);
   if (dist3(at.branch, branch.at) > MEET_MM) return fail("its branch doesn't start on the face of the run it leaves");
   const name = p.name?.trim() ?? "";
   // The file has one type for every branch fitting: its name says which when it is one of this system's own words, else the system's usual one.
   const shape = BRANCH_SHAPES.find((type) => fittingLabel(type, rules, branch.segment.size).toLowerCase() === name.toLowerCase()) ?? rules.branch;
   const portName = out.port.name?.trim() ?? "";
-  const make = fileMake(p, { fittingType: shape, domain: host.domain, sizes: [branch.segment.size], main: host.size, systemKind: system.systemKind });
+  const make = fileMake(p, { fittingType: shape, domain: host.domain, sizes: [branch.segment.size], main: host.size, systemKind: system.systemKind, ...(lateral ? { angleDeg: lateral.angleDeg } : {}) });
   const record: RunFitting = {
     ...fittingBase(ctx, p, hostLevel, host, system),
     fittingType: shape,
     label: (name || fittingLabel(shape, rules, branch.segment.size)).slice(0, 120),
     position: at.onAxis,
     ports: [{ id: ID_WORD.test(portName) ? portName : "branch", position: at.branch, direction: at.outward, size: branch.segment.size, link: { elementId: branch.segment.id, port: branch.end } }],
-    host: hosted,
+    host: lateral ? { ...hosted, ...lateral } : hosted,
     ...(make ? { family: make.family.id, ...(make.params ? { params: make.params } : {}) } : {}),
   };
   return { ok: true, records: [record] };
+}
+
+/**
+ * The angle a side branch keeps when its first piece leaves the run at 45° in plan (within 2°), and which way along
+ * the run it enters: `downstreamSign` is the way opposite to the piece's lean, as `hostedPoints` draws it. Undefined
+ * for a square branch.
+ */
+function lateralOf(axis: RunPoint, away: RunPoint, side: 1 | -1): { readonly angleDeg: number; readonly downstreamSign: 1 | -1 } | undefined {
+  const axisPlan = Math.hypot(axis.x, axis.y);
+  const awayPlan = Math.hypot(away.x, away.y);
+  if (axisPlan < 1e-6 || awayPlan < 1e-6) return undefined;
+  // Out of the run on the branch's side, whichever way the file's direction points along the piece.
+  const across = ((away.x * -axis.y + away.y * axis.x) / (axisPlan * awayPlan)) * side;
+  const flip = across < 0 ? -1 : 1;
+  const along = ((away.x * axis.x + away.y * axis.y) / (axisPlan * awayPlan)) * flip;
+  const fromAxis = (Math.acos(Math.min(1, Math.abs(along))) * 180) / Math.PI;
+  if (Math.abs(fromAxis - 45) > 2) return undefined;
+  return { angleDeg: 45, downstreamSign: along < 0 ? 1 : -1 };
 }
 
 const NOT_READ_KIND = "it is a kind of fitting that isn't read from the file yet";

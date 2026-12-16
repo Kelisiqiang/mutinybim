@@ -536,8 +536,9 @@ function lateralHint(elements: Readonly<Record<string, BimElement>>, anchor: Anc
   const legPlan = Math.hypot(leg.x, leg.y);
   if (outPlan < 1e-6 || legPlan < 1e-6) return "";
   const reach = 1000;
-  const aim = `(${Math.round(onTrunk.x + (out.x / outPlan) * reach)}, ${Math.round(onTrunk.y + (out.y / outPlan) * reach)})`;
-  const words = sign === 1 ? `put the next point toward ${aim} mm` : `come in from the direction of ${aim} mm`;
+  // The aim point in the model's units, like every other length a person reads.
+  const aim = `x ${lengthText(onTrunk.x + (out.x / outPlan) * reach, units)}, y ${lengthText(onTrunk.y + (out.y / outPlan) * reach, units)}`;
+  const words = sign === 1 ? `put the next point toward ${aim}` : `come in from the direction of ${aim}`;
   if (br.angleDeg !== undefined) {
     return `. A ${Math.round(br.angleDeg)}° branch enters the trunk pointing downstream, so its pipe heads back upstream at ${Math.round(br.angleDeg)}° to the trunk: ${words} (${lengthText(reach, units)} out from the trunk), or leave out angleDeg for a square branch`;
   }

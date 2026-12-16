@@ -15,6 +15,7 @@ import {
   executeCommand,
   hostedPipeLayout,
   hostedSlidePlan,
+  lengthText,
   planCommit,
   shortestStraightMm,
   straightPiece,
@@ -194,20 +195,29 @@ describe("#1116 (2) a 45° wye side branch on a sloped 3 in. sanitary trunk", ()
     expect(m.fit(m.seg("main-s1").branches[0] ?? "").family).toBe("dwv.combo_wye_eighth");
   });
 
+  // One metre out from the branch point (2500, 0), back upstream at 45°: (1792.9, 707.1) mm, in the model's units.
+  const AIM = `x ${lengthText(2500 - 1000 * Math.SQRT1_2, "imperial")}, y ${lengthText(1000 * Math.SQRT1_2, "imperial")}`;
+
+  it("prints the aim point in feet and inches, not raw millimetres", () => {
+    expect(AIM).toBe(`x 5'-10 9/16", y 2'-3 13/16"`);
+  });
+
   it("refuses a 45° leg heading downstream and says which way to draw it", () => {
     const m = trunk();
     const drawn = m.refused(lateral({ x: 3500, y: 1000 }));
     expect(drawn.code).toBe("unsupported_geometry");
     expect(drawn.message).toMatch(/has to leave 3" PVC sanitary pipe straight out of it\. This leg heads downstream at 45°.*has to head upstream/);
     const asked = m.refused(lateral({ x: 3500, y: 1000 }, 45));
-    expect(asked.message).toMatch(/A 45° branch enters the trunk pointing downstream.*put the next point toward \(1793, 707\) mm/);
+    expect(asked.message).toMatch(/A 45° branch enters the trunk pointing downstream/);
+    expect(asked.message).toContain(`put the next point toward ${AIM}`);
   });
 
   it("refuses angleDeg: 45 with a square first leg instead of placing a square fitting", () => {
     const m = trunk();
     const r = m.refused(lateral({ x: 2500, y: 1000 }, 45));
     expect(r.code).toBe("unsupported_geometry");
-    expect(r.message).toMatch(/put the next point toward \(1793, 707\) mm.*or leave out angleDeg for a square branch/);
+    expect(r.message).toContain(`put the next point toward ${AIM}`);
+    expect(r.message).toMatch(/or leave out angleDeg for a square branch$/);
   });
 });
 
