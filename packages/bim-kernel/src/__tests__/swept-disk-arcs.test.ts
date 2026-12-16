@@ -1,5 +1,5 @@
 /** @jest-environment node */
-import { sweptDiskArcs, sweptDiskBoundsMm, sweptDiskPathLengthMm, type SweptDiskPath } from "../math/swept-disk";
+import { sampleSweptDiskCenterline, tessellateSweptDisk, sweptDiskArcs, sweptDiskBoundsMm, sweptDiskPathLengthMm, type SweptDiskPath } from "../math/swept-disk";
 
 function quarter(steps: number, r: number, angle = 0): SweptDiskPath {
   return {
@@ -29,6 +29,10 @@ it("includes off-station extrema and the return span on a rotated full turn", ()
   });
   const path = { radiusMm: 8, closed: true, pointsMm, arcs: [{ start: 0, end: steps, sweepRad: 2 * Math.PI }] };
   expect(sweptDiskPathLengthMm(path)).toBeCloseTo(2000 * Math.PI, 8);
+  const samples = sampleSweptDiskCenterline(path);
+  expect(samples).toHaveLength(121);
+  expect(samples.at(-1)).toBe(samples[0]);
+  expect(samples.filter((_, i) => i % 5 === 0)).toEqual([...pointsMm, pointsMm[0]]);
   const bounds = sweptDiskBoundsMm([path])!;
   expect(bounds.min.x).toBeCloseTo(-1008, 8);
   expect(bounds.min.y).toBeCloseTo(-1008, 8);
@@ -41,6 +45,9 @@ it("preserves straight leads and adjoining spans without counting their internal
   const b = quarter(6, 1000, Math.PI / 2);
   const pointsMm = [{ x: 1000, y: 21, z: -10 }, ...a.pointsMm, ...b.pointsMm.slice(1), { x: -1000, y: 21, z: -30 }];
   const arcs = [{ start: 1, end: 7, sweepRad: Math.PI / 2 }, { start: 7, end: 13, sweepRad: Math.PI / 2 }];
+  const samples = sampleSweptDiskCenterline({ radiusMm: 8, pointsMm, arcs });
+  expect(samples).toHaveLength(63);
+  expect(samples.filter((_, i) => i === 0 || i === 62 || (i - 1) % 5 === 0)).toEqual(pointsMm);
   expect(sweptDiskPathLengthMm({ radiusMm: 8, pointsMm, arcs })).toBeCloseTo(1000 * Math.PI + 40, 8);
 });
 
@@ -53,4 +60,37 @@ it("discards stale, overlapping or malformed arc claims after an edit or project
   const pointsMm = path.pointsMm.map(p => ({ ...p, z: 0 }));
   expect(sweptDiskArcs({ ...path, pointsMm })).toHaveLength(0);
   expect(sweptDiskPathLengthMm({ ...path, pointsMm })).toBeCloseTo(1000, 8);
+});
+
+it.each([2, 8, 40])("limits display chord error for a %i mm tube radius", radiusMm => {
+  const path = { ...quarter(6, 1000), radiusMm };
+  const samples = sampleSweptDiskCenterline(path);
+  for (let i = 1; i < samples.length; i++) {
+    const a = samples[i - 1]!;
+    const b = samples[i]!;
+    const radial = Math.hypot(a.x + b.x, a.z + b.z) / 2;
+    expect(1000 - radial).toBeLessThanOrEqual(Math.min(0.5, radiusMm * 0.05));
+  }
+  expect(sampleSweptDiskCenterline({ ...path, arcs: undefined })).toEqual(path.pointsMm);
+  expect(sampleSweptDiskCenterline({ ...path, arcs: [path.arcs![0]!, path.arcs![0]!] })).toEqual(path.pointsMm);
+});
+
+it("retains tiny open arcs with sub-micron station spacing", () => {
+  const sweepRad = 0.0001 * Math.PI / 180;
+  const pointsMm = Array.from({ length: 4 }, (_, i) => ({
+    x: 1000 * Math.cos(i * sweepRad / 3), y: 1000 * Math.sin(i * sweepRad / 3), z: 0,
+  }));
+  const path = { radiusMm: 8, pointsMm, arcs: [{ start: 0, end: 3, sweepRad }] };
+  expect(sampleSweptDiskCenterline(path)).toEqual(pointsMm);
+});
+
+it("caps refinement per interval and per mesh even for many huge arcs", () => {
+  const path = quarter(6, 1e7);
+  expect(sampleSweptDiskCenterline(path)).toHaveLength(6 * 64 + 1);
+  const paths = Array.from({ length: 40 }, () => path);
+  const mesh = tessellateSweptDisk(paths, { radialSegments: 4 });
+  const rings = (mesh.positionsMm.length / 3 - 2 * paths.length) / 4;
+  const source = path.pointsMm.length * paths.length;
+  expect(rings).toBeGreaterThan(source);
+  expect(rings).toBeLessThanOrEqual(source + 8192);
 });
