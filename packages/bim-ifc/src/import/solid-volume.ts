@@ -149,9 +149,12 @@ export class SolidMeter {
       case "IFCCIRCLEPROFILEDEF":
         area = Math.PI * size(3) ** 2;
         break;
-      case "IFCCIRCLEHOLLOWPROFILEDEF":
-        area = Math.PI * (size(3) ** 2 - (size(3) - size(4)) ** 2);
+      case "IFCCIRCLEHOLLOWPROFILEDEF": {
+        const radius = size(3), wall = size(4);
+        if (!(wall > 0 && wall < radius)) return null;
+        area = Math.PI * (radius ** 2 - (radius - wall) ** 2);
         break;
+      }
       case "IFCARBITRARYCLOSEDPROFILEDEF":
       case "IFCARBITRARYPROFILEDEFWITHVOIDS": {
         const outer = this.geo.closedCurvePoints(this.geo.entity(profile.args[2]));

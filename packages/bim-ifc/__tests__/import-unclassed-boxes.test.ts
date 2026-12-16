@@ -318,6 +318,19 @@ describe("importIfc: a box only stands in for what fills at least half of it", (
     expect(plan.report.classes.find((c) => c.classId === "gen.generic_model")?.linked).toEqual([{ reason: UNSURE, count: 1 }]);
   });
 
+  it.each([
+    // At a 50 mm radius, a 25 mm wall fills 59% of the bounding box and a 10 mm wall fills 28%.
+    [25, 1, null],
+    [10, 0, UNFAIR],
+    [50, 0, UNSURE],
+    [60, 0, UNSURE],
+    [0, 0, UNSURE],
+  ] as const)("checks the bore before measuring a circular hollow section with a %d mm wall", (wall, count, reason) => {
+    const plan = shaped((t) => [t.extrude(t.add("IFCCIRCLEHOLLOWPROFILEDEF", `.AREA.,$,$,50.,${wall}.`), 3000)]);
+    expect(ofKind(plan.records, "part")).toHaveLength(count);
+    if (reason) expect(plan.report.classes.find((c) => c.classId === "gen.generic_model")?.linked).toEqual([{ reason, count: 1 }]);
+  });
+
   it("does not use gross volume when a separate opening cuts a plate", () => {
     const t = IfcText.start();
     t.storey("Level 1", 0);
