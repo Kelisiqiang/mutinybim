@@ -21,6 +21,16 @@ it.each([3, 4, 5, 6, 24, 128])("measures a 1004 mm radius arc independently of i
   expect(sweptDiskPathLengthMm({ ...path, pointsMm: reversed })).toBeCloseTo(length, 6);
 });
 
+it.each([3, 6, 24])("measures distance to the finite arc between its %i display chords", (n) => {
+  const arc = sweptDiskArcs(quarter(n, 1000))[0]!;
+  const t = Math.PI / (4 * n);
+  const x = 1000 * Math.cos(t), z = 1000 * Math.sin(t);
+  expect(arc.distanceTo({ x, y: 21, z })).toBeCloseTo(0, 7);
+  expect(arc.distanceTo({ x, y: 24, z })).toBeCloseTo(3, 7);
+  expect(arc.distanceTo({ x: 1000, y: 21, z: -30 })).toBeCloseTo(30, 7);
+  expect(arc.distanceTo({ x: -40, y: 21, z: 1000 })).toBeCloseTo(40, 7);
+});
+
 it("includes off-station extrema and the return span on a rotated full turn", () => {
   const steps = 24;
   const pointsMm = Array.from({ length: steps }, (_, i) => {

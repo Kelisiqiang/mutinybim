@@ -463,6 +463,19 @@ ENDSEC;
 END-ISO-10303-21;`);
         expect(volume(withSubtotal(mixed))).toBeUndefined();
         expect(volume(withSubtotal(closed))).toBe(5);
+        // Keep the readable component visible, without scheduling it as the whole body.
+        for (const items of ["#21,#27", "#27,#21"]) {
+          const partial = closed.replace("Tessellation',(#21)", "Tessellation',(" + items + ")")
+            .replace("#22=IFCSHAPEREPRESENTATION", "#27=IFCTRIANGULATEDFACESET(#20,$,.T.,((1,2,404)),$);\n#22=IFCSHAPEREPRESENTATION");
+          expect(volume(partial)).toBeUndefined();
+          expect(volume(withSubtotal(partial))).toBeUndefined();
+        }
+        const withDisk = closed.replace("Tessellation',(#21)", "SolidModel',(#21,#29)")
+          .replace("#22=IFCSHAPEREPRESENTATION", `#27=IFCCARTESIANPOINT((12.,0.,0.));
+#28=IFCPOLYLINE((#6,#27));
+#29=IFCSWEPTDISKSOLID(#28,0.2,$,$,$);
+#22=IFCSHAPEREPRESENTATION`);
+        expect(volume(withDisk)).toBeUndefined();
         expect(volume(closed)).toBeCloseTo(30, 6);
         expect(volume(raised(closed))).toBeCloseTo(30, 6);
         expect(volume(closed.replace("(1,3,2)", "(1,2,3)"))).toBeUndefined();

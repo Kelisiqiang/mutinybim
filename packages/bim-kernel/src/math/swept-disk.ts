@@ -118,7 +118,24 @@ function circularSpan(points: readonly RunPoint[], arc: SweptDiskArc) {
     const p = points[(start + i) % points.length]!;
     if (!(dist(p, at(i * step)) <= 0.010001)) return null;
   }
-  return { start, end, sweepRad, radiusMm, at, u, v, phase: offset * step + half };
+  const phase = offset * step + half;
+  // Project into the circle plane. If the projection falls off this finite
+  // span the closest point is one of its ends, even for a major arc.
+  const distanceTo = (p: RunPoint) => {
+    const d = sub(p, origin);
+    const angle = Math.atan2(dot(d, u) - radiusMm * Math.sin(half), radiusMm * Math.cos(half) - dot(d, v)) + phase;
+    const t = angle < 0 ? angle + 2 * Math.PI : angle;
+    return t <= sweepRad ? dist(p, at(t)) : Math.min(dist(p, at(0)), dist(p, at(sweepRad)));
+  };
+  // The tangent has direction u cos(angle − phase) + v sin(angle − phase).
+  const extrema = (include: (p: RunPoint) => void) => {
+    for (const axis of ["x", "y", "z"] as const) {
+      const angle = Math.atan2(-u[axis], v[axis]) + phase;
+      const first = ((angle % Math.PI) + Math.PI) % Math.PI;
+      for (let a = first; a < sweepRad; a += Math.PI) include(at(a));
+    }
+  };
+  return { start, end, sweepRad, radiusMm, at, u, v, phase, distanceTo, extrema };
 }
 
 /** Ignore stale span metadata after a non-circular edit. Never infer curves from a polyline. */
@@ -400,16 +417,8 @@ export function sweptDiskBoundsMm(paths: readonly SweptDiskPath[]): { readonly m
       if (p.y + r > maxY) maxY = p.y + r;
       if (p.z + r > maxZ) maxZ = p.z + r;
     };
-    // Include extrema between samples. The tangent has direction
-    // u cos(angle − phase) + v sin(angle − phase), with zeros π apart on each axis.
     const arcs = sweptDiskArcs(path);
-    for (const arc of arcs) {
-      for (const axis of ["x", "y", "z"] as const) {
-        const angle = Math.atan2(-arc.u[axis], arc.v[axis]) + arc.phase;
-        const first = ((angle % Math.PI) + Math.PI) % Math.PI;
-        for (let a = first; a < arc.sweepRad; a += Math.PI) include(arc.at(a));
-      }
-    }
+    for (const arc of arcs) arc.extrema(include);
     if (arcs.length) {
       // Polygonal cleanup can discard an endpoint or even the entire short trim.
       for (const p of path.pointsMm) {

@@ -9,8 +9,8 @@ import {
   type Level,
   type ModelState,
 } from "@permitzip/bim-kernel";
-import { PackSet, withPackSet } from "@permitzip/bim-pack";
-import { BRIDGE_COMMAND, BRIDGE_KIND, BRIDGE_PACK, buildBridgeSummary, buildPileSchedule, computePileVolumeM3, computeTendonSteelMassKg, decodeBridgeAlignment, decodeBridgeDeckSegment, decodeBridgePile, decodeBridgeTendon } from "../src";
+import { PackSet, runPackLint, withPackSet } from "@permitzip/bim-pack";
+import { BRIDGE_COMMAND, BRIDGE_KIND, BRIDGE_LINT, BRIDGE_PACK, buildBridgeSummary, buildPileSchedule, computePileVolumeM3, computeTendonSteelMassKg, decodeBridgeAlignment, decodeBridgeDeckSegment, decodeBridgePile, decodeBridgeTendon } from "../src";
 import { exportIfc, importIfc, readIfcSource, readStep } from "@permitzip/bim-ifc";
 
 function makeBaseModel(): ModelState {
@@ -303,7 +303,7 @@ it("exports an authored single strand in project area units", () => {
   });
 });
 
-it("uses the original arc for the mass of a curved IFC tendon", () => {
+it("uses the original arc for the mass and bend check of a complete IFC tendon", () => {
   withPackSet(PackSet.create([BRIDGE_PACK]), () => {
     const file = `ISO-10303-21;
 HEADER;
@@ -331,8 +331,22 @@ DATA;
 #26=IFCRELCONTAINEDINSPATIALSTRUCTURE('0000000000000000000009',$,$,$,(#25),#9);
 ENDSEC;
 END-ISO-10303-21;`;
-    const result = importIfc(file, { model: makeBaseModel(), sourceId: "pt", label: "PT", referenceId: "r", sourceKey: "pt", disciplines: ["structural", "civil"] });
-    const tendon = result.records.map(decodeBridgeTendon).find(Boolean)!.bridgeTendon;
+    const read = (text: string) => importIfc(text, { model: makeBaseModel(), sourceId: "pt", label: "PT", referenceId: "r", sourceKey: "pt", disciplines: ["structural", "civil"] }).records;
+    const lint = (records: ReturnType<typeof read>) => {
+      const base = makeBaseModel();
+      const model = { ...base, elements: { ...base.elements, ...Object.fromEntries(records.map(r => [r.id, r])) } };
+      return runPackLint(model, PackSet.create([BRIDGE_PACK]));
+    };
+    const partial = file.replace("(#22));", "(#22,#27));\n#27=IFCBOUNDINGBOX(#4,1000.,1000.,16.);");
+    expect(read(partial).some(decodeBridgeTendon)).toBe(false);
+    const loose = read(file.replace("#5,1004.", "#5,3000."));
+    expect(loose.some(decodeBridgeTendon)).toBe(true);
+    expect(lint(loose).some(f => f.rule === BRIDGE_LINT.tendonMinRadius)).toBe(false);
+    const records = read(file);
+    const tendon = records.map(decodeBridgeTendon).find(Boolean)!.bridgeTendon;
+    const findings = lint(records);
+    expect(findings.filter(f => f.rule === BRIDGE_LINT.tendonMinRadius)).toHaveLength(1);
+    expect(findings.filter(f => f.rule === BRIDGE_LINT.tendonCurvature)).toHaveLength(0);
     expect(tendon.steelAreaMm2).toBeCloseTo(1000, 9);
     expect(computeTendonSteelMassKg(tendon)).toBe(Math.round(1004 * Math.PI / 2 * 1000 * 7.85e-6 * 100) / 100);
   });

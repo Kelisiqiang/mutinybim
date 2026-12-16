@@ -874,6 +874,9 @@ export const RC_IFC_IMPORT_RULES: readonly ImportRuleDef[] = [
       if (!disks || disks.length === 0) {
         return { ok: false, reason: "no swept-disk bar geometry was found on this reinforcing element" };
       }
+      if (p.geometry.unread || p.geometry.meshes?.length || p.geometry.extrusions.length) {
+        return { ok: false, reason: "the swept bars do not account for the complete reinforcing body" };
+      }
       const level = ctx.level(p);
       if (!level) return { ok: false, reason: "it isn't on a storey this model has a level for" };
       const reinf = p.properties.IfcReinforcingBar ?? p.properties.IfcReinforcingMesh ?? {};

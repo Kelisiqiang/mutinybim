@@ -1,13 +1,12 @@
 /** @jest-environment node */
-import { asElementId, asRevision, DEFAULT_SETTINGS, type Level } from "@permitzip/bim-kernel";
+import { asElementId, asRevision, DEFAULT_SETTINGS, executeCommand, withUpgradePolicy, type Command, type Level } from "@permitzip/bim-kernel";
 import { importIfc } from "@permitzip/bim-ifc";
-import { PackSet, withPackSet } from "@permitzip/bim-pack";
-import { buildBbsSchedule, RC_PACK } from "../src";
+import { PackSet, runPackLint, withPackSet } from "@permitzip/bim-pack";
+import { buildBbsSchedule, RC_COMMAND, RC_LINT, RC_PACK } from "../src";
 
-it("keeps an imported quarter circle above the 1575 mm cutting threshold", () => {
-  withPackSet(PackSet.create([RC_PACK]), () => {
-    const level: Level = { id: asElementId("lv"), kind: "level", version: 1, authoredRev: {}, name: "Level 1", elevationMm: 0 };
-    const file = `ISO-10303-21;
+const packs = PackSet.create([RC_PACK]);
+const level: Level = { id: asElementId("lv"), kind: "level", version: 1, authoredRev: {}, name: "Level 1", elevationMm: 0 };
+const file = `ISO-10303-21;
 HEADER;
 FILE_DESCRIPTION((''),'2;1');
 FILE_NAME('quarter-turn.ifc','2026-12-16T00:00:00',('QC'),('QC'),'QC','QC','');
@@ -32,13 +31,57 @@ DATA;
 #26=IFCRELCONTAINEDINSPATIALSTRUCTURE('0000000000000000000009',$,$,$,(#25),#9);
 ENDSEC;
 END-ISO-10303-21;`;
-    const result = importIfc(file, {
-      model: { modelId: "rc-arc", revision: asRevision(0), elements: { [level.id]: level }, connections: [], settings: DEFAULT_SETTINGS },
-      sourceId: "rc", label: "B16", referenceId: "r", sourceKey: "rc", disciplines: ["structure"],
-    });
-    const schedule = buildBbsSchedule(Object.fromEntries(result.records.map(r => [r.id, r])));
+const read = (text: string) => importIfc(text, {
+  model: { modelId: "rc-arc", revision: asRevision(0), elements: { [level.id]: level }, connections: [], settings: DEFAULT_SETTINGS },
+  sourceId: "rc", label: "B16", referenceId: "r", sourceKey: "rc", disciplines: ["structure"],
+});
+function modelFor(text: string) {
+  const { records } = read(text);
+  return {
+    modelId: "rc-arc", revision: asRevision(0), connections: [], settings: DEFAULT_SETTINGS,
+    elements: { [level.id]: level, ...Object.fromEntries(records.map(r => [r.id, r])) },
+  };
+}
+
+it("keeps an imported quarter circle above the 1575 mm cutting threshold", () => {
+  withPackSet(packs, () => {
+    const schedule = buildBbsSchedule(modelFor(file).elements);
     expect(schedule.rows).toMatchObject([{
       exactMeanLengthMm: 1577.1, bs8666CutLengthMm: 1600, totalLengthM: 1.577, totalMassKg: 2.489,
     }]);
+  });
+});
+
+it.each([39, 40])("checks the inside radius of a B16 arc with %i mm centreline radius", (radius) => {
+  withPackSet(packs, () => {
+    const model = modelFor(file.replace("#5,1004.", "#5," + radius + "."));
+    const findings = runPackLint(model, packs).filter(f => f.rule === RC_LINT.minBendRadius);
+    expect(findings).toHaveLength(radius === 39 ? 1 : 0);
+  });
+});
+
+it("does not count the 1044 mm display chord of a curved bar as a straight splice", () => {
+  withPackSet(packs, () => {
+    const model = modelFor(file.replace("#5,1004.", "#5,4000."));
+    const angle = Math.PI / 24;
+    const result = withUpgradePolicy(() => true, () => executeCommand(model, {
+      type: RC_COMMAND.placeRebarSet, id: "lap", levelId: "lv", barMark: "B2", lapWithMark: "B16",
+      shapeCode: "00", diameterMm: 16, layer: "T2", coverMm: 55, dims: { A: 1000 }, count: 1, spacingMm: 100,
+      frame: {
+        originMm: { x: 4000, y: 0, z: 30 }, uAxis: { x: -Math.sin(angle), y: Math.cos(angle), z: 0 },
+        vAxis: { x: 0, y: 0, z: 1 }, distributionAxis: { x: Math.cos(angle), y: Math.sin(angle), z: 0 },
+      },
+    } as unknown as Command));
+    if (!result.ok) throw new Error(JSON.stringify(result));
+    const findings = runPackLint(result.model, packs).filter(f => f.rule === RC_LINT.lapLength);
+    expect(findings).toHaveLength(1);
+    expect(findings[0]!.message).toMatch(/by only 0(?:\.0+)?(?: mm|")/);
+  });
+});
+
+it("withholds a set with an unsupported sibling instead of scheduling only the readable bar", () => {
+  withPackSet(packs, () => {
+    const mixed = file.replace("(#22));", "(#22,#27));\n#27=IFCBOUNDINGBOX(#4,1000.,1000.,16.);");
+    expect(buildBbsSchedule(modelFor(mixed).elements).rows).toHaveLength(0);
   });
 });

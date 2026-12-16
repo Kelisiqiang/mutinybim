@@ -786,8 +786,10 @@ function importedVolumeM3(mesh: BridgeStoredMesh | undefined): number | undefine
  * source geometry supports it. Never use a bounding box as volume evidence.
  */
 function bridgeConcreteVolumeM3(product: ImportProduct, mesh: BridgeStoredMesh | undefined): number | undefined {
-  const { extrusions, unread } = product.geometry;
+  const { extrusions, sweptDisks, unread } = product.geometry;
   if (product.openings || (unread && unread !== MESH_GEOMETRY)) return undefined;
+  // Neither volume calculation covers a mixture of solid types.
+  if (sweptDisks?.length || (mesh && extrusions.length)) return undefined;
   const calculated = importedVolumeM3(mesh);
   const authored = product.properties.MutinyBIM_Parameters?.[BRIDGE_PARAM.volumeM3];
   if (typeof authored !== "number" || !Number.isFinite(authored) || authored <= 0) return calculated;
@@ -1040,17 +1042,16 @@ export const BRIDGE_IFC_IMPORT_RULES: readonly ImportRuleDef[] = [
     convert(product: ImportProduct, ctx: ImportRuleContext) {
       const level = ctx.level(product);
       if (!level) return { ok: false, reason: "it isn't on a storey this model has a level for" };
-      const paths: readonly SweptDiskPath[] = product.geometry.sweptDisks ?? [];
-      const mesh = mergeImportMeshes(product.geometry.meshes);
-      if (paths.length === 0 && !mesh && !product.geometry.bounds) {
-        return { ok: false, reason: "it has no tendon path or mesh geometry" };
+      const { sweptDisks: paths, unread, meshes, extrusions } = product.geometry;
+      if (!paths?.length || unread || meshes?.length || extrusions.length) {
+        return { ok: false, reason: "it has no complete tendon path to measure" };
       }
       const attrs = product.properties.IfcTendon;
       const nominalDiameterMm = attrs?.NominalDiameter;
       const steelAreaMm2 = attrs?.CrossSectionArea;
-      if (!paths.length || typeof nominalDiameterMm !== "number" || nominalDiameterMm <= 0 ||
+      if (typeof nominalDiameterMm !== "number" || nominalDiameterMm <= 0 ||
           typeof steelAreaMm2 !== "number" || steelAreaMm2 <= 0) {
-        return { ok: false, reason: "the tendon path, nominal diameter or steel area is unknown" };
+        return { ok: false, reason: "the tendon nominal diameter or steel area is unknown" };
       }
       const spec: BridgeTendonSpec = {
         mark: product.tag ?? product.name ?? product.sourceId,
@@ -1060,7 +1061,6 @@ export const BRIDGE_IFC_IMPORT_RULES: readonly ImportRuleDef[] = [
         ...(typeof attrs?.SteelGrade === "string" ? { steelGrade: attrs.SteelGrade } : {}),
         ...(typeof attrs?.TensionForce === "number" ? { jackingForceKn: attrs.TensionForce / 1000 } : {}),
         ...(typeof attrs?.MinCurvatureRadius === "number" ? { minBendRadiusMm: attrs.MinCurvatureRadius } : {}),
-        ...(mesh ? { mesh } : {}),
       };
       const rec: BridgeTendonRecord = {
         id: asElementId(ctx.idFor(product.sourceId)),
