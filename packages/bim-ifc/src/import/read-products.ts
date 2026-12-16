@@ -1113,7 +1113,14 @@ export function readIfcSource(text: string, opts: IfcReadOptions): ImportSource 
     }
     if (shape.extrusions.length === 0 && shape.sweptDisks.length === 0 && shape.meshes.length === 0 && shape.points.length === 0 && type) {
       // No shape of its own: its type's representation maps, placed at the product.
-      for (const m of refs(type.args[6])) {
+      const maps = refs(type.args[6]);
+      // A broken auxiliary reference is not part of the type's Body. Keep
+      // refusals for incomplete occurrence bodies and between mapped items.
+      if (shape.incompleteDisks && !geo.hasBody(e.args[6]) && maps.some(m => geo.isBody(file.entities.get(m)?.args[1]))) {
+        delete shape.incompleteDisks;
+        shape.unread = null;
+      }
+      for (const m of maps) {
         const map = file.entities.get(m);
         if (map) geo.readRepresentation(map.args[1], compose(frame, geo.axis2(map.args[0])), shape, readOpts);
       }
