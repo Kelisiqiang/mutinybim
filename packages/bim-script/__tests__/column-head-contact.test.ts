@@ -256,6 +256,27 @@ describe("explicit column head contact (#984)", () => {
     }
   });
 
+  it("checks openings against the actual web and flange of a steel column", () => {
+    const subjects = (x0: number, y0: number, y1: number) => {
+      const m = twoLevels();
+      m.ok({ type: "update_level", levelId: "L2", elevationMm: 1200 });
+      m.ok({ type: "create_element", kind: "column", elementId: "post", levelId: "L1",
+        classId: "struct.column_steel", material: "steel", values: { "struct.section": "W14x22" },
+        placement: { kind: "point", position: { x: 0, y: 0 } }, size: { widthMm: 127, depthMm: 347.98, heightMm: 1000 } });
+      const outline = [{ x: -500, y: -500 }, { x: 500, y: -500 }, { x: 500, y: 500 }, { x: -500, y: 500 }];
+      const hole = [{ x: x0, y: y0 }, { x: 45, y: y0 }, { x: 45, y: y1 }, { x: x0, y: y1 }];
+      m.ok({ type: "create_element", kind: "slab", elementId: "rafter", levelId: "L2",
+        placement: { kind: "area", outline, holes: [hole] }, size: { thicknessMm: 200 } });
+      m.ok(mark);
+      return inspect(m.head).map(f => f.subject);
+    };
+    // W14x22 web edge x = 0.23 in / 2 = 2.921 mm. Inner flange y = (13.7 / 2 - 0.335) in = 165.481 mm.
+    expect(subjects(4, -20, 20)).toEqual([]);
+    expect(subjects(2, -20, 20)).toEqual(["joint/coverage"]);
+    expect(subjects(20, 130, 164)).toEqual([]);
+    expect(subjects(20, 130, 168)).toEqual(["joint/coverage"]);
+  });
+
   it("finds missing material inside the head even when all four corners touch", () => {
     const m = post();
     const square = (r: number) => [{ x: -r, y: -r }, { x: r, y: -r }, { x: r, y: r }, { x: -r, y: r }];
