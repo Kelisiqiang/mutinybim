@@ -1,7 +1,7 @@
 import { ELECTRICAL_LOAD_CLASSES, type ConductorSet } from "@permitzip/bim-kernel";
 import { INVENTORY_LARGEST_COUNT } from "../connections/inventory";
 import { type AmpacityAnswer, type DemandInput, type DemandLine, type DemandResult, type ElectricalRules, type MinimumConductors } from "../connections/rules";
-import { NEC_EDITIONS, NEC_LIGHTING_OCCUPANCIES, DemandProfileError, ampsFromVa, assertDemandProfile, createDemandProfileRegistry, demandUnitOf, necDemandProfile, necDemandProfileId, continuousClassRule, evaluateDemandProfile, necDwellingOptionalProfile, necEdition, q, type DemandProfile, type DemandProfileRegistry, type DemandRule, type StoredDemandProfile, type NecEdition, type NecEditionYear, CONDUCTOR_SIZES, parseConductorSize, sizeLabel, type LightingOccupancy } from "@permitzip/bim-calc";
+import { NEC_EDITIONS, NEC_LIGHTING_OCCUPANCIES, DemandProfileError, ampsFromVa, assertDemandProfile, createDemandProfileRegistry, demandFormulaNeedsIndividualLoads, demandUnitOf, necDemandProfile, necDemandProfileId, continuousClassRule, evaluateDemandProfile, necDwellingOptionalProfile, necEdition, q, type DemandProfile, type DemandProfileRegistry, type DemandRule, type StoredDemandProfile, type NecEdition, type NecEditionYear, CONDUCTOR_SIZES, parseConductorSize, sizeLabel, type LightingOccupancy } from "@permitzip/bim-calc";
 import { demandLoad, type DemandInput as CalcDemandInput } from "./demand";
 import { motorFullLoad } from "./motor";
 import { conductorAmpacity, defaultTerminalTemp, egcFromTable, nextStandardRating, protection } from "./nec";
@@ -144,7 +144,7 @@ export function necElectricalRules(edition: NecEdition | NecEditionYear, options
 }
 
 /** Why a rule can't be worked from a panel's compact inventory, or null when it can. */
-function inventoryLimit(rule: DemandRule): string | null {
+function inventoryLimit(profile: DemandProfile, rule: DemandRule): string | null {
   switch (rule.kind) {
     case "by_count":
       return (rule.floorLargest ?? 0) > INVENTORY_LARGEST_COUNT ? `needs the largest ${rule.floorLargest} loads.` : null;
@@ -153,10 +153,10 @@ function inventoryLimit(rule: DemandRule): string | null {
       return ranked > INVENTORY_LARGEST_COUNT ? `ranks the largest ${ranked} loads one by one.` : null;
     }
     case "formula":
-      return /\{smallest\}|\bloads\b/.test(rule.expression) ? "has a formula that reads the loads one by one." : null;
+      return demandFormulaNeedsIndividualLoads(profile, rule.expression) ? "has a formula that reads the loads one by one." : null;
     case "larger_of":
     case "smaller_of":
-      return rule.rules.map(inventoryLimit).find((p) => p !== null) ?? null;
+      return rule.rules.map((r) => inventoryLimit(profile, r)).find((p) => p !== null) ?? null;
     default:
       return null;
   }
@@ -189,7 +189,7 @@ export function profileElectricalRules(edition: NecEdition | NecEditionYear, pro
     if (line.minUnitValue !== undefined) {
       throw new DemandProfileError(`${line.key} has a per-unit minimum. Panel inventories average smaller loads. Use evaluateDemandProfile with individual loads.`);
     }
-    const problem = inventoryLimit(line.rule);
+    const problem = inventoryLimit(profile, line.rule);
     if (problem) throw new DemandProfileError(`${line.key} ${problem} Panel inventories keep only the largest ${INVENTORY_LARGEST_COUNT} per class and continuity. Use evaluateDemandProfile with individual loads.`);
   }
   const base = necElectricalRules(nec, options);
