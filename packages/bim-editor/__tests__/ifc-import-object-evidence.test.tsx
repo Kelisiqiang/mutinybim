@@ -13,6 +13,14 @@ const rows = [
   { outcome: 'unreadable', sourceId: '000000000000000000001C', entity: 'IfcCurtainWall', name: null, reason: 'it has no shape of its own' },
 ] as const
 
+it('reports a single linked member and multiple linked members separately', () => {
+  const linked = [{ count: 1, reason: "its section isn't a solid rectangle or circle" }, { count: 2, reason: 'of cuts' }]
+  const classes = [{ classId: 'struct.beam', label: 'Beams', converted: 0, linked }]
+  const report = importReportSchema.parse({ ...summary, stayLinked: 3, classes })
+  render(<MutinyThemeProvider><ImportReport report={report} /></MutinyThemeProvider>)
+  expect(screen.getByText(/1 stays linked because its section/)).toHaveTextContent('2 stay linked because of cuts')
+})
+
 it.each(['light', 'dark'] as const)('keeps section warnings after the fifth import note accessible in %s mode', (colorScheme) => {
   const notes = ['Levels matched', 'Steel A', 'Steel B', 'Steel C', 'Steel D']
   const view = (messages: string[]) => (

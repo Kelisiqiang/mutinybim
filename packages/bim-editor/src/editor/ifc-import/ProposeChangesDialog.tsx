@@ -371,7 +371,7 @@ export function ImportReport({ report, focus }: { readonly report: ImportReportV
             {left.map((c) => (
               <li key={c.classId ?? c.label}>
                 <span className="font-medium">{c.label}</span>
-                {c.converted > 0 ? ` (${c.converted} converted)` : ''}: {c.linked.map((r) => `${r.count} stay linked because ${r.reason}`).join('; ')}.
+                {c.converted > 0 ? ` (${c.converted} converted)` : ''}: {c.linked.map((r) => `${r.count} ${r.count === 1 ? 'stays' : 'stay'} linked because ${r.reason}`).join('; ')}.
               </li>
             ))}
           </ul>
