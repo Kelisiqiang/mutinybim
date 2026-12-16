@@ -1,4 +1,4 @@
-import { asElementId, polygonAreaAndCentroid, type ElementId, type KindSolidShape, type Vec2 } from "@permitzip/bim-kernel";
+import { asElementId, polygonAreaAndCentroid, type ElementId, type KindSolidShape, type Level, type Vec2 } from "@permitzip/bim-kernel";
 import {
   alignment3dLengthMm,
   closedTriangleMeshVolumeM3,
@@ -808,6 +808,10 @@ function bridgeConcreteVolumeM3(product: ImportProduct, mesh: BridgeStoredMesh |
   return authored <= gross || roundedPier ? authored : undefined;
 }
 
+function importedElement(record: object, product: ImportProduct, ctx: ImportRuleContext, level: Level): BimElement {
+  return { ...record, partition: ctx.partition(level), provenance: ctx.provenance(product) } as BimElement;
+}
+
 function makeMeshDeckImportRule(
   classId: string,
   label: string,
@@ -826,6 +830,10 @@ function makeMeshDeckImportRule(
     convert(product: ImportProduct, ctx: ImportRuleContext) {
       const box = boundsCenterAndSize(product);
       const mesh = mergeImportMeshes(product.geometry.meshes);
+      // Keep an unreadable body linked even when a placement gives it bounds.
+      if (!mesh && product.geometry.unread && !product.geometry.extrusions.length && !product.geometry.sweptDisks?.length) {
+        return { ok: false, reason: product.geometry.unread };
+      }
       if (!box && !mesh) return { ok: false, reason: "it has no readable geometry or bounds" };
       const level = ctx.level(product);
       if (!level) return { ok: false, reason: "it isn't on a storey this model has a level for" };
@@ -836,7 +844,7 @@ function makeMeshDeckImportRule(
         version: 1,
         authoredRev: {},
         levelId: level.id,
-        classId: fallbackForEntities ? classId : ctx.cls.id,
+        classId: fallbackForEntities?.includes(product.entity) ? classId : ctx.cls.id,
         values: {
           ...(volumeM3 !== undefined ? { [BRIDGE_PARAM.volumeM3]: Math.round(volumeM3 * 1000) / 1000 } : {}),
         },
@@ -860,7 +868,7 @@ function makeMeshDeckImportRule(
           ...(volumeM3 !== undefined ? { volumeM3 } : {}),
         },
       };
-      return { ok: true, records: [rec as unknown as BimElement] };
+      return { ok: true, records: [importedElement(rec, product, ctx, level)] };
     },
   };
 }
@@ -905,7 +913,7 @@ function makeAccessoryImportRule(classId: string, category: BridgeAccessorySpec[
           ...(mesh ? { mesh } : {}),
         },
       };
-      return { ok: true, records: [rec as unknown as BimElement] };
+      return { ok: true, records: [importedElement(rec, product, ctx, level)] };
     },
   };
 }
@@ -937,7 +945,7 @@ export const BRIDGE_IFC_IMPORT_RULES: readonly ImportRuleDef[] = [
         values: {},
         alignmentSpec: spec,
       };
-      return { ok: true, records: [rec as unknown as BimElement] };
+      return { ok: true, records: [importedElement(rec, product, ctx, level)] };
     },
   },
   {
@@ -989,7 +997,7 @@ export const BRIDGE_IFC_IMPORT_RULES: readonly ImportRuleDef[] = [
         },
         bridgePile: spec,
       };
-      return { ok: true, records: [rec as unknown as BimElement] };
+      return { ok: true, records: [importedElement(rec, product, ctx, level)] };
     },
   },
   {
@@ -1032,7 +1040,7 @@ export const BRIDGE_IFC_IMPORT_RULES: readonly ImportRuleDef[] = [
           ...(mesh ? { mesh } : {}),
         },
       };
-      return { ok: true, records: [rec as unknown as BimElement] };
+      return { ok: true, records: [importedElement(rec, product, ctx, level)] };
     },
   },
   {
@@ -1075,7 +1083,7 @@ export const BRIDGE_IFC_IMPORT_RULES: readonly ImportRuleDef[] = [
         },
         bridgeTendon: spec,
       };
-      return { ok: true, records: [rec as unknown as BimElement] };
+      return { ok: true, records: [importedElement(rec, product, ctx, level)] };
     },
   },
   {
@@ -1104,7 +1112,7 @@ export const BRIDGE_IFC_IMPORT_RULES: readonly ImportRuleDef[] = [
           ...(mesh ? { mesh } : {}),
         },
       };
-      return { ok: true, records: [rec as unknown as BimElement] };
+      return { ok: true, records: [importedElement(rec, product, ctx, level)] };
     },
   },
   makeMeshDeckImportRule(BRIDGE_CLASS.deckSegment, "Bridge deck segment", ["IfcBeam", "IfcSlab", "IfcWall", "IfcFooting"]),
@@ -1149,7 +1157,7 @@ export const BRIDGE_IFC_IMPORT_RULES: readonly ImportRuleDef[] = [
           ...(mesh ? { mesh } : {}),
         },
       };
-      return { ok: true, records: [rec as unknown as BimElement] };
+      return { ok: true, records: [importedElement(rec, product, ctx, level)] };
     },
   },
   makeMeshDeckImportRule(BRIDGE_CLASS.pavement, "IfcPavement"),
