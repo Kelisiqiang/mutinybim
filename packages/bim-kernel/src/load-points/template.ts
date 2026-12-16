@@ -199,7 +199,7 @@ export function resolveLoadTemplate(
  * What a template stands for on `service` (every service when none is given),
  * by name: each counted item's label and its connection type's description,
  * and the connection types of its source group's load points. A reader that
- * treats a kind of connection specially (a code minimum for one fixture) asks
+ * treats a kind of connection specially (a code minimum for one device) asks
  * here, so a typical unit is read the same as the devices it is made of.
  */
 export function loadTemplateNames(elements: Elements, templateKey: string | undefined, service?: string | null): readonly string[] {

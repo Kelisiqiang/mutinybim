@@ -2182,7 +2182,7 @@ function buildShowcase(modelId: string): ModelState {
         { x: Math.round(2.2 * FT), y: Math.round(Y_SAN), elevationMm: H1 - 350 },
         { x: Math.round(16.0 * FT), y: Math.round(Y_SAN), elevationMm: H1 - 350 },
       ],
-      // Left open: the typical unit's sanitary load point (lp-typical-unit-201-san, UNIT-1BR) ties in on this end.
+      capEnd: true,
     },
   ]);
 
@@ -2772,9 +2772,6 @@ function buildShowcase(modelId: string): ModelState {
       { id: "cut_sheet", kind: "parameter" as const, path: "cut_sheet", heading: "CUT SHEET", hideWhenEmpty: true },
     ],
   };
-
-  // The Level 2 sanitary header's open east end (x = 16 ft), where the typical unit's sanitary load point ties in.
-  const sanL2HeaderEastEnd = findSeg(m, "san-stack", (s) => s.start.z > H1 - 600 && Math.abs(s.end.x - Math.round(16.0 * FT)) < 2 && Math.abs(s.end.x - s.start.x) > 100);
 
   m = runCmds(m, [
     // ---- First-Class View Templates (Kernel Bedrock — live-bound across discipline plans) ----
@@ -3658,8 +3655,7 @@ function buildShowcase(modelId: string): ModelState {
         },
         {
           id: "lp-typical-unit-201-san",
-          // On the open east end of the Level 2 sanitary header, so the stack and building drain below carry and are sized for it.
-          anchor: { kind: "run_end", hostId: sanL2HeaderEastEnd, port: "end" },
+          anchor: { kind: "none" },
           templateKey: "UNIT-1BR",
           service: "sanitary",
           mark: "UNIT-201-SAN",
@@ -4419,7 +4415,8 @@ function buildShowcase(modelId: string): ModelState {
       },
     },
     // Live sanitary sizing (plumbing.size_system) beside the DWV plans: drains laid at the nominal 1/4 in per ft read their
-    // own column of Table 710.1(1), and the typical 1BR unit on the Level 2 header holds the stack at 3 in. (#1113, #1114).
+    // own column of Table 710.1(1), and no drain below a water closet is under 3 in. (#1113, #1114). It counts typical unit
+    // load points once they are piped to this system; the UNIT-1BR points here are still unhosted rows.
     {
       type: "add_field_block",
       itemId: "calc-sanitary-sizing",
