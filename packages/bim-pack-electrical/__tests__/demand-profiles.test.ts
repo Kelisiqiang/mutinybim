@@ -61,6 +61,14 @@ describe("the limits of a panel inventory", () => {
   const loads = [1_000, 900, 800, 100].map((va) => load("kitchen", va));
   const exact = loads.map(({ va, ...l }) => ({ ...l, value: va }));
 
+  it("passes fractional quantities to the profile for refusal instead of dropping the load", () => {
+    const rules = profileElectricalRules("2023", base);
+    const input = { node: "P", system: { lineToLine: 240, lineToNeutral: 120, phases: 1, wires: 3 } } as const;
+    const demand = (quantity: number) => rules.demand({ ...input, loads: [{ label: "Unit", loadClass: "other", va: 500, continuous: false, quantity }] });
+    expect(demand(2).connectedVa).toBe(1_000);
+    expect(() => demand(0.5)).toThrow(/whole count/);
+  });
+
   it("preserves largest-three evaluation for exact units and refuses a lossy panel adapter", () => {
     const profile = custom(3);
     expect(evaluateDemandProfile(profile, { loads: exact }).demand).toBe(2_700);
@@ -413,18 +421,24 @@ describe("a demand profile saved in the project", () => {
     expect(schedule(b, entry.name).footer).toContain("UNVERIFIED");
   });
 
-  it("keeps horsepower-only motors in the connected totals when profile facts fail", () => {
+  it.each([
+    { problem: "whole count", profile: { ...derived().profile, base: "nec-2023-dwelling-optional", overrides: [] }, facts: { laundry_circuits: 1.5 } },
+    { problem: "overrides.0.by", profile: { ...derived().profile, overrides: [{ ...derived().profile.overrides[0]!, by: 2 }] } },
+    { problem: "missing.base", profile: { ...derived().profile, base: "missing.base" } },
+  ])("keeps horsepower-only motors in connected totals after a profile refusal ($problem)", ({ problem, ...change }) => {
     const b = referenceDistribution();
     save(b, { type: "connection_type", designator: "M.10", description: "Pump", connection: "Hardwired", comments: "", continuous: false, loadVa: 0, motorHp: 10, voltage: 480, poles: 3, loadClass: "motor" });
     b.place("pump", "mech3", { voltage: 480, connection_type: "M.10" }, "P-1");
     b.ok({ type: "create_service_link", linkId: "c-pump", sourceId: "h1", members: [{ elementId: "pump" }] });
-    const entry = { ...derived(), profile: { ...derived().profile, base: "nec-2023-dwelling-optional", overrides: [] }, facts: { laundry_circuits: 1.5 } };
+    const entry = { ...derived(), ...change };
     save(b, entry);
+    expect(read(b, "electrical.loads", { panel: "H1", profile: entry.name })).toMatchObject({ refused: expect.stringContaining(problem) });
     const connected = (rules: string) => fieldText(b.head.elements, "h1", "connected_va", { rules });
     const expected = connected("nec-2023");
     expect(Number(expected.replace(/,/g, ""))).toBeGreaterThan(0);
     const form = schedule(b, entry.name);
-    expect(form.footer).toContain("whole count");
+    expect(form.footer).toContain(problem);
+    expect(form.footer).toContain("Connected loads only");
     expect(form.grid).toEqual(schedule(b, "nec-2023").grid);
     expect(connected(entry.name)).toBe(expected);
     expect(form.totals.find((t) => t.label === "TOTAL CONNECTED LOAD")).toEqual(schedule(b, "nec-2023").totals.find((t) => t.label === "TOTAL CONNECTED LOAD"));

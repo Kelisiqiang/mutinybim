@@ -3,7 +3,7 @@ import { CONNECTED_LOAD_ONLY, type ElectricalRules } from "../connections/rules"
 import { defineExtensionPoint, activePackSet, type PackSet } from "@permitzip/bim-kernel/packs";
 import type { ModelState } from "@permitzip/bim-kernel";
 import { DEMAND_RULE_MAX_DEPTH, DemandProfileError, isDerivedDemandProfile } from "@permitzip/bim-calc";
-import { electricalRulesForProfile } from "../calc/aggregation-rules";
+import { electricalRulesForProfile, necElectricalRules } from "../calc/aggregation-rules";
 import { demandProfileEntries, demandProfileEntryLabel, demandProfileEntryOf, type DemandProfileEntry } from "../catalog/demand-profiles";
 
 /**
@@ -44,7 +44,15 @@ export function hasRegisteredElectricalRules(id: string): boolean {
 }
 
 function unavailableProfile(entry: DemandProfileEntry, error: DemandProfileError): ElectricalRules {
-  return { ...CONNECTED_LOAD_ONLY, id: entry.name, label: `${demandProfileEntryLabel(entry)} can't be used (${error.message}) Connected loads only` };
+  // A refusal disables profile demand factors. The saved edition still supplies
+  // the motor, conductor and ampacity tables used by the panel and feeder fields.
+  return {
+    ...necElectricalRules(entry.edition),
+    id: entry.name,
+    label: `${demandProfileEntryLabel(entry)} can't be used (${error.message}) Connected loads only`,
+    placeholder: true,
+    demand: CONNECTED_LOAD_ONLY.demand,
+  };
 }
 
 /**
@@ -143,9 +151,6 @@ export function electricalDisplayReport(model: Model, nodeId: string, id?: strin
     if (!(error instanceof DemandProfileError) || !id || hasRegisteredElectricalRules(id)) throw error;
     const entry = demandProfileEntryOf(model.elements, id);
     if (!entry) throw error;
-    // The grid already counted horsepower-only motors using this edition.
-    // Losing the demand factors must not remove those loads from the totals.
-    const { motorLoad } = engine.rules;
-    return new ElectricalLoadEngine({ ...unavailableProfile(entry, error), ...(motorLoad ? { motorLoad } : {}) }).report(model, nodeId);
+    return new ElectricalLoadEngine(unavailableProfile(entry, error)).report(model, nodeId);
   }
 }
