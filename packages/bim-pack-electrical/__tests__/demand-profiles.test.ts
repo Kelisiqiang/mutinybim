@@ -6,6 +6,8 @@
  * node of the reference building, the occupancy and optional-method rule sets
  * are registered under stable ids, and a read can ask for them.
  */
+import { builtinFormTemplate, evaluateFormSchedule } from "@permitzip/bim-kernel";
+import { installFirstPartyAddOns } from "@permitzip/bim-first-party";
 import { NEC_EDITIONS, NEC_LIGHTING_OCCUPANCIES, evaluateDemandProfile, type DemandRule, necDemandProfile, necDwellingOptionalProfile, necEdition } from "@permitzip/bim-calc";
 import { ELECTRICAL_SCRIPT_READS, ElectricalLoadEngine, demandLoad, necElectricalRules, necRuleSets, necRulesFor, profileElectricalRules, resolveModelElectricalRules, type LoadClass } from "@permitzip/bim-pack-electrical";
 import { Building, distributionType, loadType, referenceBuilding } from "../../bim-kernel/__tests__/fixtures/electrical-building";
@@ -255,6 +257,24 @@ describe("profile selection across direct and script callers", () => {
     const out = read("electrical.loads", { ...optional, facts: { floor_area: 100 } }) as { demand: { notes: string[] }; rules: { label: string } };
     expect(out.rules.label).toContain("UNVERIFIED");
     expect(out.demand.notes).toContain("Floor area of the dwelling unit: 100 m2.");
+  });
+
+  it("separates fixed profile allowances from modeled connected load on the printed panel", () => {
+    installFirstPartyAddOns();
+    const b = new Building();
+    const panel = distributionType("Panelboard", "120/240 V", 240, "1", 24, 225, "MLO", { voltage_system: "120/240 1PH 3W" });
+    b.ok({ type: "place_part", partId: "mp", typeId: "mp-type", partType: panel, levelId: "lvl-1", position: { x: 0, y: 0 }, values: { panel_name: "MP" } });
+    const form = (rules: string) => evaluateFormSchedule(b.head, { kind: "panel", elementId: "mp", template: builtinFormTemplate("panel"), rules });
+    const optionalForm = form("nec-2023-dwelling-optional");
+    // No circuits are connected. Two small-appliance allowances and one laundry allowance add 3 × 1.5 kVA.
+    expect(optionalForm.summary?.rows[0]?.[1]).toBe("4.50");
+    expect(optionalForm.summary?.headings[1]).toBe("BASIS (kVA)");
+    expect(optionalForm.totals).toContainEqual({ label: "TOTAL CONNECTED LOAD", value: "0.00 kVA   0 A" });
+    expect(optionalForm.totals).toContainEqual({ label: "PROFILE BASIS", value: "4.50 kVA" });
+    expect(optionalForm.footer).toContain("UNVERIFIED");
+    const standard = form("nec-2023");
+    expect(standard.summary?.headings[1]).toBe("CONNECTED (kVA)");
+    expect(standard.totals?.some((row) => row.label === "PROFILE BASIS")).toBe(false);
   });
 
   it("reports the optional demand and the independent feeder sizing basis on the same panel", () => {
