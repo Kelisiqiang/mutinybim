@@ -847,6 +847,7 @@ Contract version: **1.14.0**
 - `type SurfaceSample`
 - `type SurfaceSlope`
 - `sweepSectionAlongAlignment`
+- `sweptDiskArcs`
 - `sweptDiskBends`
 - `sweptDiskBoundsMm`
 - `type SweptDiskMesh`

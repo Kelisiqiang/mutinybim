@@ -248,6 +248,7 @@ export {
   type TableLookupOptions,
   type TableOutOfRange,
   sampleSweptDiskCenterline,
+  sweptDiskArcs,
   sweptDiskBends,
   sweptDiskPathLengthMm,
   sweptDiskBoundsMm,

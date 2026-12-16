@@ -378,8 +378,13 @@ export class GeometryReader {
   readRepresentation(rep: StepToken | undefined, frame: Frame, out: ShapeReading, opts: ReadShapeOptions = {}): void {
     const r = this.entity(rep);
     const items = r?.args[3]?.kind === "list" ? r.args[3].items : [];
+    // A readable mesh is a fallback representation, not a reason to mask an
+    // incomplete sibling. Keep a more specific refusal in either item order.
+    if (out.unread === MESH_GEOMETRY) out.unread = null;
+    if (!items.length) this.incompleteBody(out);
     for (const item of items) this.item(item, frame, out, 0, opts);
     if (out.incompleteDisks) out.sweptDisks.length = 0;
+    if (out.meshes.length) out.unread ??= MESH_GEOMETRY;
   }
 
   /** Representations to read: the Body ones (else Box, else every one). */
@@ -395,9 +400,15 @@ export class GeometryReader {
     return box.length > 0 ? box : reps.filter((r) => !["axis", "footprint", "annotation", "plan"].includes(id(r)));
   }
 
+  private incompleteBody(out: ShapeReading): void {
+    // The omitted item may itself be a bar. A sibling disk cannot stand for the full set.
+    out.incompleteDisks = true;
+    out.unread ??= "an incomplete body representation";
+  }
+
   private item(t: StepToken, frame: Frame, out: ShapeReading, depth: number, opts: ReadShapeOptions, uniformDiskMap = true): void {
     const e = this.entity(t);
-    if (!e || depth > 8) return;
+    if (!e || depth > 8) return this.incompleteBody(out);
     switch (e.type) {
       case "IFCEXTRUDEDAREASOLID": {
         const local = compose(frame, this.axis2(e.args[1]));
@@ -498,14 +509,15 @@ export class GeometryReader {
         out.points.push(...first.points);
         if (first.holed) out.holed = true;
         if (first.topCut || top) out.topCut = true;
-        if (first.incompleteDisks) out.incompleteDisks = true;
+        // A boolean operand is not a measured directrix of the resulting solid.
+        if (first.incompleteDisks || (cuts && first.sweptDisks.length)) out.incompleteDisks = true;
         if (first.unread) out.unread ??= first.unread;
         if (cuts && !top) out.unread ??= "cut by another shape";
         return;
       }
       case "IFCMAPPEDITEM": {
         const map = this.entity(e.args[0]);
-        if (!map) return;
+        if (map?.type !== "IFCREPRESENTATIONMAP") return this.incompleteBody(out);
         const target = this.operator(e.args[1]);
         const origin = this.axis2(map.args[0]);
         const placed = compose(compose(frame, target), origin);
@@ -513,9 +525,10 @@ export class GeometryReader {
         const items = rep?.args[3]?.kind === "list" ? rep.args[3].items : [];
         // operator() reads the common scale only. A second or third factor can turn a disk into an ellipse.
         const op = this.entity(e.args[1]);
-        const nonuniform = op?.type === "IFCCARTESIANTRANSFORMATIONOPERATOR3DNONUNIFORM" ? 5
-          : op?.type === "IFCCARTESIANTRANSFORMATIONOPERATOR2DNONUNIFORM" ? 4 : null;
-        const uniform = uniformDiskMap && (!op || nonuniform === null ||
+        if (!op || !items.length) return this.incompleteBody(out);
+        const nonuniform = op.type === "IFCCARTESIANTRANSFORMATIONOPERATOR3DNONUNIFORM" ? 5
+          : op.type === "IFCCARTESIANTRANSFORMATIONOPERATOR2DNONUNIFORM" ? 4 : null;
+        const uniform = uniformDiskMap && (nonuniform === null ||
           op.args.slice(nonuniform).every((k) => k.kind === "null" || this.num(k) === (this.num(op.args[3]) ?? 1)));
         for (const item of items) this.item(item, placed, out, depth + 1, opts, uniform);
         return;
@@ -531,13 +544,13 @@ export class GeometryReader {
       case "IFCTRIANGULATEDIRREGULARNETWORK": {
         const mesh = readTriangulatedFaceSet(this.file, e, this.scale, frame, out.meshWorldCorners);
         if (mesh) out.meshes.push(mesh);
-        out.unread ??= MESH_GEOMETRY;
+        if (!mesh) out.unread ??= "an incomplete mesh";
         return;
       }
       case "IFCPOLYGONALFACESET": {
         const mesh = readPolygonalFaceSet(this.file, e, this.scale, frame, out.meshWorldCorners);
         if (mesh) out.meshes.push(mesh);
-        out.unread ??= MESH_GEOMETRY;
+        if (!mesh) out.unread ??= "an incomplete mesh";
         return;
       }
       case "IFCFACETEDBREP": {
@@ -559,7 +572,7 @@ export class GeometryReader {
         const mesh = readFacetedBrep(this.file, e, this.scale, frame, out.meshWorldCorners);
         if (mesh) out.meshes.push(mesh);
         else this.brepPoints(e.args[0], frame, out);
-        out.unread ??= MESH_GEOMETRY;
+        if (!mesh) out.unread ??= "an incomplete mesh";
         return;
       }
       // Sets of faces, open or closed (Revit writes many door and window families this way): their corners, like a brep's.
@@ -577,14 +590,13 @@ export class GeometryReader {
         const mesh = readShellBasedSurfaceModel(this.file, e, this.scale, frame, out.meshWorldCorners);
         if (mesh) out.meshes.push(mesh);
         else for (const set of sets) this.brepPoints(set, frame, out);
-        out.unread ??= MESH_GEOMETRY;
+        if (!mesh) out.unread ??= "an incomplete mesh";
         return;
       }
       case "IFCSECTIONEDSOLIDHORIZONTAL": {
         const mesh = readSectionedSolidHorizontal(this, e, frame, out.meshWorldCorners);
         if (mesh) {
           out.meshes.push(mesh);
-          out.unread ??= MESH_GEOMETRY;
         } else {
           out.unread ??= "a sectionedsolidhorizontal shape";
         }
@@ -595,7 +607,6 @@ export class GeometryReader {
         const mesh = readDirectrixSweptAreaSolid(this, e, frame, out.meshWorldCorners);
         if (mesh) {
           out.meshes.push(mesh);
-          out.unread ??= MESH_GEOMETRY;
         } else {
           out.unread ??= `a ${e.type.replace(/^IFC/, "").toLowerCase()} shape`;
         }
