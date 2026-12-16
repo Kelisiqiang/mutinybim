@@ -212,6 +212,17 @@ describe("#1116 (2) a 45° wye side branch on a sloped 3 in. sanitary trunk", ()
     expect(asked.message).toContain(`put the next point toward ${AIM}`);
   });
 
+  it("prints both target coordinates in the model units for either end of the branch", () => {
+    const m = trunk();
+    m.head = { ...m.head, settings: { ...m.head.settings, unitSystem: "metric" } };
+    const outgoing = lateral({ x: 2500, y: 1000 }, 45);
+    if (outgoing.type !== "route_run") throw new Error("expected a route");
+    const { from, ...route } = outgoing;
+    const incoming: Command = { ...route, to: from, points: [...route.points].reverse() };
+    expect(m.refused(outgoing).message).toContain("put the next point toward x 1 793 mm, y 707 mm");
+    expect(m.refused(incoming).message).toContain("come in from the direction of x 1 793 mm, y 707 mm");
+  });
+
   it("refuses angleDeg: 45 with a square first leg instead of placing a square fitting", () => {
     const m = trunk();
     const r = m.refused(lateral({ x: 2500, y: 1000 }, 45));
