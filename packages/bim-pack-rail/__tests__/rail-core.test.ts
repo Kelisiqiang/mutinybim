@@ -134,6 +134,38 @@ ENDSEC;\nEND-ISO`);
     });
   });
 
+  it.each([true, false])("tests dropper contact on the actual circular runs (on curve %s)", (onCurve) => {
+    withPackSet(packSet, () => {
+      // The midpoint of the first of 24 chords is over 21 mm inside a 10 m semicircle.
+      const angle = Math.PI / 48;
+      const r = onCurve ? 10 : 10 * Math.cos(angle);
+      const xy = [r * Math.cos(angle), r * Math.sin(angle)].join(",");
+      const text = mixedWiresIfc("IFCRAILWAY")
+        .replace("'Contact',$,$,#7,#24", "'Contact',$,$,#7,#61")
+        .replace("ENDSEC;\nEND-ISO", `#50=IFCCARTESIANPOINTLIST3D(((10.,0.,0.),(0.,10.,0.),(-10.,0.,0.)),$);
+#51=IFCCARTESIANPOINTLIST3D(((10.,0.,1.),(0.,10.,1.),(-10.,0.,1.)),$);
+#52=IFCINDEXEDPOLYCURVE(#50,(IFCARCINDEX((1,2,3))),.F.);
+#53=IFCINDEXEDPOLYCURVE(#51,(IFCARCINDEX((1,2,3))),.F.);
+#54=IFCSWEPTDISKSOLID(#52,0.005,$,$,$);
+#55=IFCSWEPTDISKSOLID(#53,0.005,$,$,$);
+#56=IFCCARTESIANPOINT((${xy},1.));
+#57=IFCCARTESIANPOINT((${xy},0.));
+#58=IFCPOLYLINE((#56,#57));
+#59=IFCSWEPTDISKSOLID(#58,0.003,$,$,$);
+#60=IFCSHAPEREPRESENTATION(#2,'Body','AdvancedSweptSolid',(#54,#59,#55));
+#61=IFCPRODUCTDEFINITIONSHAPE($,$,(#60));
+ENDSEC;\nEND-ISO`);
+      const result = importIfc(text, {
+        model: makeBaseModel(), sourceId: "arc", label: "arc", referenceId: "ref-arc",
+        sourceKey: "arc", disciplines: ["civil", "electrical", "structural"],
+      });
+      expect(result.records).toContainEqual(expect.objectContaining({
+        classId: RAIL_CLASS.oleContactWire,
+        railWire: expect.objectContaining({ name: "Contact", wireLengthM: onCurve ? 62.83 : 63.83 }),
+      }));
+    });
+  });
+
   it("counts a parallel 6 mm wire while excluding a reversed dropper between the two main runs", () => {
     withPackSet(packSet, () => {
       const text = mixedWiresIfc("IFCRAILWAY")

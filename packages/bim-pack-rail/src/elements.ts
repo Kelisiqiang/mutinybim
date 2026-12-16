@@ -10,6 +10,7 @@ import {
 } from "@permitzip/bim-kernel";
 import {
   sweepSectionAlongAlignment,
+  sweptDiskArcs,
   sweptDiskPathLengthMm,
   type Alignment3dSpec,
   type BimElement,
@@ -149,35 +150,59 @@ export function oleWireLengthM(paths: readonly SweptDiskPath[]): number {
 
 // IFC export removes redundant collinear vertices. A dropper can therefore meet
 // the middle of a run segment. Index contiguous spans once for all fittings.
-function wireContact(points: readonly Point3[], start = 0, end = points.length - 1): {
-  min: Point3; max: Point3; touches: (p: Point3) => boolean;
-} {
+interface WireContact {
+  min: Point3;
+  max: Point3;
+  touches(p: Point3): boolean;
+}
+
+function wireContact(path: SweptDiskPath): WireContact {
   // Each coordinate is rounded to 0.01 mm at export.
   const tolerance = 0.02;
-  if (end - start <= 1) {
-    const a = points[start]!, b = points[end]!;
+  const points = path.pointsMm;
+  const arcs = sweptDiskArcs(path);
+  const spans: WireContact[] = [];
+  let next = 0;
+  const end = points.length - (path.closed ? 0 : 1);
+  for (let i = 0; i < end;) {
+    const arc = arcs[next];
+    if (arc && arc.start === i) {
+      // Bound the entire finite arc, including extrema between display samples.
+      const bounds = [arc.at(0), arc.at(arc.sweepRad)];
+      arc.extrema(p => bounds.push(p));
+      spans.push({ ...aabbOf(bounds), touches: p => arc.distanceTo(p) <= tolerance });
+      i = arc.end;
+      next++;
+      continue;
+    }
+    const a = points[i]!, b = points[(i + 1) % points.length]!;
     const x = b.x - a.x, y = b.y - a.y, z = b.z - a.z;
     const length2 = x * x + y * y + z * z;
-    return {
+    spans.push({
       ...aabbOf([a, b]),
       touches(p) {
         const dx = p.x - a.x, dy = p.y - a.y, dz = p.z - a.z;
         const t = length2 ? Math.max(0, Math.min(1, (dx * x + dy * y + dz * z) / length2)) : 0;
         return Math.hypot(dx - t * x, dy - t * y, dz - t * z) <= tolerance;
       },
+    });
+    i++;
+  }
+  function tree(start: number, stop: number): WireContact {
+    if (stop - start === 1) return spans[start]!;
+    const mid = Math.floor((start + stop) / 2);
+    const left = tree(start, mid);
+    const right = tree(mid, stop);
+    const { min, max } = aabbOf([left.min, left.max, right.min, right.max]);
+    return {
+      min, max,
+      touches: (p) => p.x >= min.x - tolerance && p.x <= max.x + tolerance &&
+        p.y >= min.y - tolerance && p.y <= max.y + tolerance &&
+        p.z >= min.z - tolerance && p.z <= max.z + tolerance &&
+        (left.touches(p) || right.touches(p)),
     };
   }
-  const mid = Math.floor((start + end) / 2);
-  const left = wireContact(points, start, mid);
-  const right = wireContact(points, mid, end);
-  const { min, max } = aabbOf([left.min, left.max, right.min, right.max]);
-  return {
-    min, max,
-    touches: (p) => p.x >= min.x - tolerance && p.x <= max.x + tolerance &&
-      p.y >= min.y - tolerance && p.y <= max.y + tolerance &&
-      p.z >= min.z - tolerance && p.z <= max.z + tolerance &&
-      (left.touches(p) || right.touches(p)),
-  };
+  return tree(0, spans.length);
 }
 
 // IFC representation items are unordered. Only separate droppers for the pack's
@@ -185,10 +210,10 @@ function wireContact(points: readonly Point3[], start = 0, end = points.length -
 function importedWireRuns(paths: readonly SweptDiskPath[]): readonly SweptDiskPath[] {
   if (paths.length <= 2) return paths;
   const runs = paths.filter((p) => p.radiusMm >= 4);
-  if (runs.length !== 2 || !paths.every((p) => p.radiusMm >= 4 ||
+  if (runs.length !== 2 || runs.some(p => p.pointsMm.length < 2) || !paths.every((p) => p.radiusMm >= 4 ||
     (Math.abs(p.radiusMm - DROPPER_RADIUS_MM) < 1e-6 && p.pointsMm.length === 2))) return paths;
-  const first = wireContact(runs[0]!.pointsMm);
-  const second = wireContact(runs[1]!.pointsMm);
+  const first = wireContact(runs[0]!);
+  const second = wireContact(runs[1]!);
   return paths.filter((path) => {
     if (path.radiusMm >= 4) return true;
     const [a, b] = path.pointsMm;
