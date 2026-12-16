@@ -9,6 +9,7 @@ import { peerReads } from "../elements/feature";
 import { ROUTING_TAP_FACES_FEATURE, ROUTING_TAP_OFFSET_FEATURE } from "../connections/connector-faces";
 import { PUMPED_SEGMENT_KEY } from "../connections/regimes/from-model";
 import { activeServiceRegistry, serviceById } from "../services/registry";
+import { serviceBranchesFrom } from "./service-branch";
 import { draftElements, elementsOfKind } from "../store";
 import { asElementId, type BimElement, type ElementId, type Level, type ModelState, type Partition, type Vec2 } from "../types";
 import {
@@ -265,7 +266,10 @@ class RouteBuilder {
         }
         if (host.systemId !== system.id) {
           const other = this.working[host.systemId];
-          refuse("profile_incompatible", `${name} is on ${other?.kind === "mep_system" ? other.name : "another system"}; branch it on that system`, [host.id]);
+          // Another system's run takes this branch only when an add-on allows this run's service to leave that one (`SERVICE_BRANCH_POINT`).
+          if (other?.kind !== "mep_system" || host.domain !== this.cmd.domain || other.systemKind === system.systemKind || !serviceBranchesFrom(system.systemKind, other.systemKind)) {
+            refuse("profile_incompatible", `${name} is on ${other?.kind === "mep_system" ? other.name : "another system"}; branch it on that system`, [host.id]);
+          }
         }
         const pts = this.cmd.points;
         const onTrunk = (which === "start" ? pts[0] : pts[pts.length - 1]) ?? (ep.face ? towards ?? undefined : undefined);

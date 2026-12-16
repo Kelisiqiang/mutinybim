@@ -1,0 +1,94 @@
+/**
+ * @jest-environment node
+ *
+ * #1112, the shared rule: a branch stays on its trunk's system unless an
+ * add-on's `SERVICE_BRANCH_POINT` row lets the branch's service leave the
+ * trunk's. An outside add-on (a test fixture, namespace `zzrl`) brings a relief
+ * service that may leave the first-party wet sprinkler main, with no kernel edit. The takeoff
+ * is the relief system's fitting hosted on the main, and the run graph treats
+ * it as the boundary between the two systems.
+ */
+import { SERVICE_BRANCH_POINT, SERVICE_POINT, activeServiceRegistry, runNeighbours, serviceBranchesFrom, serviceById, validateModel } from "../src";
+import { PACK_CONTRACT_VERSION, PackSet, contribute, definePack, withPackSet } from "../src/packs";
+import { COPPER, FT, K15Model } from "./k15-fixtures";
+
+const wet = serviceById("fire_protection_wet", activeServiceRegistry());
+if (!wet) throw new Error("the first-party wet sprinkler service is the test's starting row");
+
+const ADDON = definePack({ id: "zzrl", name: "Relief line test add-on", version: "1.0.0", kernel: `^${PACK_CONTRACT_VERSION}` }, [
+  contribute(SERVICE_POINT, [
+    { ...wet, id: "zzrl.relief", label: "Relief (test add-on)" },
+    { ...wet, id: "zzrl.plain", label: "Plain (test add-on)" },
+  ]),
+  contribute(SERVICE_BRANCH_POINT, [{ id: "zzrl.relief", serviceId: "zzrl.relief", branchesFrom: ["fire_protection_wet"] }]),
+]);
+
+const MAIN = { id: "sys-main", kind: "fire_protection_wet", name: "Sprinkler main" };
+const RELIEF = { id: "sys-relief", kind: "zzrl.relief", name: "Relief" };
+const PLAIN = { id: "sys-plain", kind: "zzrl.plain", name: "Plain" };
+
+function main(): K15Model {
+  const m = new K15Model();
+  m.ok({ type: "route_run", idPrefix: "main", levelId: "lvl-1", domain: "pipe", size: COPPER(2), elevationMm: 10 * FT, system: MAIN, points: [{ x: 0, y: 0 }, { x: 30 * FT, y: 0 }] });
+  return m;
+}
+const offMain = (system: typeof MAIN, idPrefix: string, arriving = false) => ({
+  type: "route_run" as const, idPrefix, levelId: "lvl-1", domain: "pipe" as const, size: COPPER(1), elevationMm: 10 * FT, system,
+  points: arriving ? [{ x: 10 * FT, y: 6 * FT }, { x: 10 * FT, y: 0 }] : [{ x: 10 * FT, y: 0 }, { x: 10 * FT, y: 6 * FT }],
+  ...(arriving ? { to: { kind: "run_branch" as const, segmentId: "main-s1" } } : { from: { kind: "run_branch" as const, segmentId: "main-s1" } }),
+});
+
+describe("a branch onto another service's run (#1112)", () => {
+  it("the allowance runs one way: the row names the branching service and its trunks", () => {
+    withPackSet(PackSet.create([ADDON]), () => {
+      expect(serviceBranchesFrom("zzrl.relief", "fire_protection_wet")).toBe(true);
+      expect(serviceBranchesFrom("fire_protection_wet", "zzrl.relief")).toBe(false);
+      expect(serviceBranchesFrom("zzrl.plain", "fire_protection_wet")).toBe(false);
+      expect(serviceBranchesFrom("zzrl.relief", "zzrl.relief")).toBe(true);
+      expect(serviceBranchesFrom("zzrl.relief", "not_a_service")).toBe(false);
+      // Not across connectors: a pipe service never names its way onto a duct.
+      expect(serviceBranchesFrom("zzrl.relief", "supply_air")).toBe(false);
+    });
+  });
+
+  it.each([[false, "leaving"], [true, "arriving on"]])("a relief run %s the main is hosted on it as the relief system's own takeoff", (arriving) => {
+    withPackSet(PackSet.create([ADDON]), () => {
+      const m = main();
+      m.ok(offMain(RELIEF, "rl", arriving));
+      const takeoff = Object.values(m.head.elements).find((el) => el.kind === "run_fitting" && el.host?.segmentId === "main-s1");
+      expect(takeoff).toMatchObject({ kind: "run_fitting", systemId: "sys-relief", host: { segmentId: "main-s1", s: 10 * FT } });
+      expect(m.head.elements["main-s1"]).toMatchObject({ systemId: "sys-main", branches: [takeoff?.id] });
+      expect(validateModel(m.head)).toEqual([]);
+      // Each system's walk stops at the takeoff; a reader that wants the junction asks for it.
+      expect(runNeighbours(m.head.elements, "main-s1")).toEqual([]);
+      expect(runNeighbours(m.head.elements, "main-s1", { acrossSystems: true })).toEqual([takeoff?.id]);
+      expect(runNeighbours(m.head.elements, takeoff?.id ?? "")).not.toContain("main-s1");
+      expect(runNeighbours(m.head.elements, takeoff?.id ?? "", { acrossSystems: true })).toContain("main-s1");
+    });
+  });
+
+  it("a same-system branch still joins the walk both ways", () => {
+    withPackSet(PackSet.create([ADDON]), () => {
+      const m = main();
+      m.ok(offMain(MAIN, "br"));
+      expect(runNeighbours(m.head.elements, "main-s1")).toEqual(["br-f1"]);
+      expect(runNeighbours(m.head.elements, "br-f1")).toEqual(["br-s1", "main-s1"]);
+    });
+  });
+
+  it("refuses a service whose row names no trunk, and the trunk's service on the relief line", () => {
+    withPackSet(PackSet.create([ADDON]), () => {
+      const m = main();
+      expect(m.refused(offMain(PLAIN, "pl"))).toMatch(/is on Sprinkler main; branch it on that system$/);
+      m.ok({ type: "route_run", idPrefix: "rl", levelId: "lvl-1", domain: "pipe", size: COPPER(2), elevationMm: 10 * FT, system: RELIEF, points: [{ x: 0, y: 20 * FT }, { x: 30 * FT, y: 20 * FT }] });
+      expect(m.refused({ ...offMain(MAIN, "back"), points: [{ x: 10 * FT, y: 20 * FT }, { x: 10 * FT, y: 26 * FT }], from: { kind: "run_branch", segmentId: "rl-s1" } })).toMatch(/is on Relief; branch it on that system$/);
+    });
+  });
+
+  it("refuses a second system of the trunk's own kind, as before", () => {
+    withPackSet(PackSet.create([ADDON]), () => {
+      const m = main();
+      expect(m.refused(offMain({ ...MAIN, id: "sys-main-2", name: "Sprinkler main 2" }, "m2"))).toMatch(/is on Sprinkler main; branch it on that system$/);
+    });
+  });
+});
