@@ -10,6 +10,7 @@
 import { installFirstPartyAddOns } from '@permitzip/bim-first-party'
 import { createShowcaseDemoModel } from '@permitzip/bim-first-party/seed'
 import { executeCommand, withUpgradePolicy, type Command, type ModelState, type PartInstance, type PartTypeElement } from '@permitzip/bim-kernel'
+import { collectPlacedLuminaires } from '@permitzip/bim-pack-electrical'
 import { displayText, inspectorSections, planParameterEdit, storedValue } from '../src/editor/inspector/parameter-model'
 import { syncLuminaireEmergencyEdits } from '../src/editor/electrical/emergency-sync'
 import { buildSceneLightEmitters } from '../src/editor/electrical/photometrics-heatmap'
@@ -28,6 +29,27 @@ function run(model: ModelState, cmd: Command): ModelState {
 }
 
 describe('PartInspector pack parameters & unified emergency fixture sync', () => {
+  it.each([0, 0.08])('uses the resolved emergency head output in both blackout views at a ballast factor of %s', (factor) => {
+    const model = run(createShowcaseDemoModel(), {
+      type: 'set_element_values',
+      elementIds: ['lt-214'],
+      values: {
+        'electrical.emergency_role': 'emergency_heads',
+        'electrical.emergency_mode': 'inverter',
+        'electrical.emergency_ballast_factor': factor,
+      },
+    })
+    const photo = collectPlacedLuminaires(model).find((l) => l.id === 'lt-214')?.photo
+    expect(photo).toMatchObject({ isEmergency: true, isEmergencyOnly: true, emergencyScale: factor })
+    const heads = buildSceneLightEmitters(model).find((e) => e.id === 'lt-214:em-heads')
+    expect(heads).toMatchObject({
+      activeInNormal: false,
+      activeInBlackout: factor > 0,
+      blackoutScale: factor,
+      blackout90MinScale: factor,
+    })
+  })
+
   it('renders Photometrics and Emergency Egress pack parameters on F2-18 (lt-214) and syncs toggles immediately to 3D blackout emitters', () => {
     let model = createShowcaseDemoModel()
     const part = model.elements['lt-214'] as PartInstance

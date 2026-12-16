@@ -455,7 +455,7 @@ export function buildSceneLightEmitters(model: ModelState): readonly SceneLightE
 
       // Exit/Emergency combo unit (EX-2): emergency flood heads stay OFF in normal mode, snap ON at emergency_lumens in Blackout!
       const floodPos = box ? toWorldPos(box.lensCenter[0], box.lensCenter[1], box.minZ - 4) : ([lum.xMm, lum.yMm, lum.zMm - 4] as const)
-      const emScale = Math.max(0.1, lum.photo.emergencyScale)
+      const emScale = lum.photo.emergencyScale
       out.push({
         id: `${lum.id}:em-heads`,
         positionMm: floodPos,
