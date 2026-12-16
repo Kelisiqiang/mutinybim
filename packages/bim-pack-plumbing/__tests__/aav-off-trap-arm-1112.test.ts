@@ -10,10 +10,11 @@
  * `SERVICE_BRANCH_POINT` row), so the kernel's own `route_run` places the
  * takeoff on the trap arm and the short vent riser up into the valve.
  */
-import { DEFAULT_SETTINGS, elementsOfKind, executeCommand, openEndsOf, runNeighbours, validateModel, withUpgradePolicy, type Command, type DiagramNode, type MepSystem, type ModelState, type PartTypeDefinition, type RunSize } from "@permitzip/bim-kernel";
+import { asElementId, DEFAULT_SETTINGS, elementsOfKind, executeCommand, openEndsOf, runNeighbours, validateModel, withUpgradePolicy, type Command, type DiagramNode, type MepSystem, type ModelState, type PartTypeDefinition, type RunSize } from "@permitzip/bim-kernel";
 import { builtinCalcRegistry } from "@permitzip/bim-calc";
 import type { PipeSystemSizing } from "../src";
 import { checkTrapVenting } from "../src/checks/venting";
+import { layoutPipingRiser } from "../src/diagrams/piping-layout";
 import { plumbingTrees } from "../src/diagrams/plumbing-topology";
 
 const IN = 25.4;
@@ -93,6 +94,13 @@ const riser = (m: ModelState, systemId: string): string[] => {
   return plumbingTrees(m.elements, m.elements[systemId] as MepSystem).flatMap((t) => walk(t.root, 0));
 };
 
+function ventSourceSymbol(m: ModelState) {
+  const root = plumbingTrees(m.elements, m.elements["vent-1"] as MepSystem)[0]?.root;
+  if (!root) throw new Error("Expected a vent riser");
+  const layout = layoutPipingRiser([root], [{ id: asElementId("lvl-1"), name: "Level 1", elevationMm: 0 }]);
+  return layout.items.find((item) => item.nodeId === root.id && item.shape === "polyline");
+}
+
 describe("an air admittance valve joins the trap arm it vents (#1112)", () => {
   it("before the vent riser: the valve's inlet is open and the sink's trap is unvented", () => {
     const m = sinkAndValve();
@@ -155,6 +163,7 @@ describe("an air admittance valve joins the trap arm it vents (#1112)", () => {
     });
 
     it("the vent riser starts at the valve and ends on the drain; the sanitary riser is unchanged", () => {
+      expect(ventSourceSymbol(m)).toMatchObject({ closed: true });
       expect(riser(m, "vent-1")).toEqual(["AAV-1", "  TO DRAIN"]);
       expect(riser(m, "vent-1").join(" ")).not.toMatch(/NO SOURCE CONNECTED|OPEN END/);
       expect(riser(m, "san-1")).toEqual(riser(before, "san-1"));
@@ -199,6 +208,14 @@ describe("a stack vent continues from the open top of a drainage stack (#1112)",
     const vent = sizing(m, "vent-1");
     expect(vent.totalLoad).toBe(4);
     expect(vent.proposals.map((p) => p.segmentId)).toEqual(["sv-s1"]);
+  });
+
+  it.each([3, 2])("shows both ends of a %i in. stack vent, including a reducer at the drain", (inches) => {
+    const m = commit(stack(), stackVent(inches));
+    const roof = ventSourceSymbol(m);
+    expect(roof).toBeDefined();
+    expect(roof).not.toMatchObject({ closed: true });
+    expect(riser(m, "vent-1")).toEqual(["THRU ROOF", "  TO DRAIN"]);
   });
 
   it("a smaller vent leaves the stack through a reducer on the vent system", () => {
