@@ -656,6 +656,7 @@ function diskPair(path: string, items = "#6,#7") {
 
 it.each([
   ["missing item", "", "#404"],
+  ["missing operator", "#30=IFCMAPPEDITEM(#31,#404);\n#31=IFCREPRESENTATIONMAP(#33,#32);\n#32=IFCSHAPEREPRESENTATION($,'Body','AdvancedSweptSolid',(#6));\n#33=IFCAXIS2PLACEMENT3D(#1,$,$);", "#30"],
   ["missing map", "#30=IFCMAPPEDITEM(#404,#405);", "#30"],
   ["unresolved mapped representation", "#30=IFCMAPPEDITEM(#31,#32);\n#31=IFCREPRESENTATIONMAP(#33,#404);\n#32=IFCCARTESIANTRANSFORMATIONOPERATOR3D($,$,#1,1.,$);\n#33=IFCAXIS2PLACEMENT3D(#1,$,$);", "#30"],
   ["boolean difference", "#30=IFCBOOLEANRESULT(.DIFFERENCE.,#6,#7);", "#30"],
