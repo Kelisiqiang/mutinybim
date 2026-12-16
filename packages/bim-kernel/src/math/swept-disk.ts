@@ -392,8 +392,6 @@ export function sweptDiskBoundsMm(paths: readonly SweptDiskPath[]): { readonly m
   for (const path of paths) {
     if (!(Number.isFinite(path.radiusMm) && path.radiusMm > 0)) continue;
     const r = path.radiusMm;
-    const { verts, filletAt } = sweptDiskBends(path);
-    if (verts.length < 2) continue;
     const include = (p: RunPoint): void => {
       if (p.x - r < minX) minX = p.x - r;
       if (p.y - r < minY) minY = p.y - r;
@@ -404,13 +402,23 @@ export function sweptDiskBoundsMm(paths: readonly SweptDiskPath[]): { readonly m
     };
     // Include extrema between samples. The tangent has direction
     // u cos(angle − phase) + v sin(angle − phase), with zeros π apart on each axis.
-    for (const arc of sweptDiskArcs(path)) {
+    const arcs = sweptDiskArcs(path);
+    for (const arc of arcs) {
       for (const axis of ["x", "y", "z"] as const) {
         const angle = Math.atan2(-arc.u[axis], arc.v[axis]) + arc.phase;
         const first = ((angle % Math.PI) + Math.PI) % Math.PI;
         for (let a = first; a < arc.sweepRad; a += Math.PI) include(arc.at(a));
       }
     }
+    if (arcs.length) {
+      // Polygonal cleanup can discard an endpoint or even the entire short trim.
+      for (const p of path.pointsMm) {
+        if (Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.z)) include(p);
+      }
+      continue;
+    }
+    const { verts, filletAt } = sweptDiskBends(path);
+    if (verts.length < 2) continue;
     for (let i = 0; i < verts.length; i++) {
       const bend = filletAt(i);
       if (!bend) {
