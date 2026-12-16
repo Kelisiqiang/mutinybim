@@ -35,6 +35,34 @@ function exec(model: ModelState, cmd: Record<string, unknown>): ModelState {
 describe("@permitzip/bim-pack-bridge standalone pack", () => {
   const packSet = PackSet.create([BRIDGE_PACK]);
 
+  it("retains an abutment rounded up to 0.001 m³ without accepting larger claims", () => {
+    withPackSet(packSet, () => {
+      const model = exec(makeBaseModel(), {
+        type: BRIDGE_COMMAND.placeSubstructure, id: "abutment", levelId: "lv-sub",
+        name: "Abutment", role: "abutment", baseZMm: 0, topZMm: 1800,
+        baseOutlineMm: [{ x: 0, y: 0 }, { x: 2001, y: 0 }, { x: 2001, y: 1000 }, { x: 0, y: 1000 }],
+      });
+      // 2.001 × 1 × 1.8 = 3.6018 m³, published as 3.602 m³.
+      expect(buildBridgeSummary(model.elements).substructureConcreteM3).toBe(3.602);
+      const { text } = exportIfc({
+        model, project: { id: "bridge", name: "Bridge" },
+        facility: { kind: "bridge", predefinedType: "GIRDER" }, timeStamp: "2026-12-11T10:00:00Z",
+      });
+      const readVolume = (file: string) => {
+        const result = importIfc(file, {
+          model: makeBaseModel(), sourceId: "rt", label: "rt", referenceId: "ref-rt",
+          sourceKey: "rt", disciplines: ["structural", "civil"],
+        });
+        const sub = result.records.map(decodeBridgeSubstructure).find(Boolean);
+        if (!sub) throw new Error("Abutment was lost");
+        return sub.values[BRIDGE_PARAM.volumeM3];
+      };
+      expect(readVolume(text)).toBe(3.602);
+      expect(readVolume(text.replace("IFCREAL(3.602)", "IFCREAL(3.603)"))).toBeUndefined();
+      expect(readVolume(text.replace("IFCREAL(3.602)", "IFCREAL(3.6019)"))).toBeUndefined();
+    });
+  });
+
   it("authors a curved hollow box-girder viaduct span with piles, bearings, tendons, QTO, and IFC 4.3 round-trip", () => {
     withPackSet(packSet, () => {
       let model = makeBaseModel();
