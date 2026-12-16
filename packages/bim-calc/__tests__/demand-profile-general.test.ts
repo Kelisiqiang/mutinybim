@@ -131,6 +131,29 @@ describe("ranked, larger-of and counts from a fact", () => {
     expect(() => evaluateDemandProfile(profile, { loads: [], facts: { dwelling_units: -1 } })).toThrow("Dwelling units served (dwelling_units) must be zero or more ea");
   });
 
+  it("refuses area as a count for a line or fixed load", () => {
+    const profile = power({ kind: "full" }, {
+      facts: [{ name: "area", label: "Area", kind: "area", unit: "m2" }],
+      lines: [{ key: "a", label: "A", classes: ["a"], unitsFact: "area", rule: { kind: "full" }, cite }],
+      fixedLoads: [{ key: "f", label: "F", class: "a", quantityFact: "area", value: 500, cite }],
+    });
+    expect(validateDemandProfile(profile)).toEqual(["a needs a count for area", "f needs a count for area"]);
+  });
+
+  it("refuses fractional count facts and defaults", () => {
+    const beds = { name: "beds", label: "Beds", kind: "count", unit: "ea" } as const;
+    const profile = power({ kind: "full" }, { facts: [beds] });
+    expect(() => evaluateDemandProfile(profile, { loads: [], facts: { beds: 2.5 } })).toThrow(/whole count/);
+    expect(validateDemandProfile({ ...profile, facts: [{ ...beds, default: 2.5 }] })).toEqual(["the default for beds must be a whole count"]);
+  });
+
+  it.each([undefined, [null], [{ line: "a", rule: { kind: "full" } }], [{ line: "a", reason: "adjust", by: 2, rule: { kind: "full" } }]].map((overrides) => ({ overrides })))(
+    "refuses malformed override metadata with a demand error %#", ({ overrides }) => {
+      const change = { id: "project.x", label: "X", version: "1", overrides };
+      expect(() => overrideDemandProfile(power({ kind: "full" }), change as unknown as Parameters<typeof overrideDemandProfile>[1])).toThrow(DemandProfileError);
+    },
+  );
+
   it("refuses a rule that reads a fact the profile doesn't declare", () => {
     const profile = power({ kind: "full" }, { lines: [{ key: "a", label: "A", classes: ["a"], unitsFact: "beds", rule: { kind: "full" }, cite }], fixedLoads: [{ key: "f", class: "a", label: "F", value: 100, quantityFact: "rooms", cite }] });
     expect(validateDemandProfile(profile)).toEqual(["a reads the fact beds, which the profile doesn't declare", "f reads the fact rooms, which the profile doesn't declare"]);
