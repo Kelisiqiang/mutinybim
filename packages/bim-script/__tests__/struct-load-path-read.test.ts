@@ -189,6 +189,6 @@ describe("struct.load_path: the load path read from a script (#79)", () => {
   });
 });
 
-it.each(["S-301", "unsupported beam ends"])("finds the load path example by %s", (query) => {
+it.each(["S-301", "unsupported beam ends", "check beam deflection"])("finds the load path example by %s", (query) => {
   expect(searchReference(query, 3).map((hit) => hit.name)).toContain("structural-load-path");
 });
