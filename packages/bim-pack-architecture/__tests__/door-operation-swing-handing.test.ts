@@ -49,7 +49,7 @@ function run(commands: readonly Command[]): ModelState {
   return cur;
 }
 
-function makeDoorModel(values: Record<string, string | number | boolean> = {}, side: 1 | -1 = 1, widthMm = 1800): ModelState {
+function makeDoorModel(values: Record<string, string | number | boolean> = {}, side: 1 | -1 = 1, widthMm = 1800, s = 3000, heightMm = 2100): ModelState {
   return withPackSet(PackSet.create([ARCHITECTURE_PACK]), () =>
     withUpgradePolicy(
       () => true,
@@ -57,7 +57,7 @@ function makeDoorModel(values: Record<string, string | number | boolean> = {}, s
         run([
           { type: "create_level", levelId: "L1", name: "Level 1", elevationMm: 0 },
           { type: "create_element", elementId: "w", kind: "wall", levelId: "L1", size: { thicknessMm: 200, heightMm: 3000 }, placement: { kind: "line", start: { x: 0, y: 0 }, end: { x: 6000, y: 0 } } },
-          { type: "create_hosted", elementId: "d", kind: "opening", openingType: "door", mark: "D1", hostId: "w", s: 3000, side, size: { widthMm, heightMm: 2100 }, values },
+          { type: "create_hosted", elementId: "d", kind: "opening", openingType: "door", mark: "D1", hostId: "w", s, side, size: { widthMm, heightMm }, values },
         ]),
     ),
   );
@@ -127,6 +127,19 @@ describe("arch.door operation, swing, and handing", () => {
       if (shape.form !== "prism") throw new Error("Expected a glass prism");
       expect(shape.outline[1]!.x - shape.outline[0]!.x).toBeCloseTo(20);
     }
+  });
+
+  it.each([
+    { width: 240, height: 2100, offset: 1000.1, sill: 0, layout: { horizontal: [0.5] } },
+    { width: 1000, height: 250, offset: 3000, sill: 900.1, layout: { vertical: [0.5] } },
+  ])("keeps minimum panes at wall offset $offset and sill $sill", ({ width, height, offset, sill, layout }) => {
+    const values = {
+      "architecture.glazed_leaf": true,
+      "opening.sill_mm": sill,
+      [GLAZING_DIVIDERS_KEY]: encodeGlazingDividers(layout, width, height),
+    };
+    const model = makeDoorModel(values, 1, width, offset, height);
+    expect(bodyOf(model).filter(part => part.look === "glazing")).toHaveLength(2);
   });
 
   it("rejects invalid centres and uses one pane if stored dividers no longer fit", () => {

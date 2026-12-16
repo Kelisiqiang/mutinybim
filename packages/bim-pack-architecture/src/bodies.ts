@@ -1,6 +1,6 @@
 import { hostLineOf, hostVoidRow, wallBaseAtMm, type BimElement, type ClassSolidPart, type ClassSolidsRow, type KindSolidContext, type Vec2 } from "@permitzip/bim-kernel";
 import { resolveDoorOperation, resolveDoorSide, WINDOW_PARTITIONING_KEY } from "./graphics";
-import { BOTTOM_RAIL_MM, DIVIDER_MM, FRAME_FACE_MM, MIN_PANE_MM, readGlazingDividers, STILE_MM } from "./glazing-dividers";
+import { BOTTOM_RAIL_MM, DIVIDER_MM, FRAME_FACE_MM, MIN_PANE_MM, readGlazingDividers, STILE_MM, type GlazingDividers } from "./glazing-dividers";
 import { GLAZED_LEAF_KEY, GLAZING_DIVIDERS_KEY } from "./parameters";
 import { railingClassParts } from "./railing";
 import { valueOf } from "./values";
@@ -95,12 +95,11 @@ function frame(h: Hole, bottom: number, out: ClassSolidPart[]): void {
 
 /** The moving panel, including the rails around the clear opening. Never
  * leave a solid backing behind the pane or invert the rails on a tiny leaf. */
-function glazedPanel(h: Hole, a: number, b: number, offset: number, top: number, out: ClassSolidPart[], dividers?: unknown): void {
+function glazedPanel(h: Hole, a: number, b: number, offset: number, top: number, out: ClassSolidPart[], layout?: GlazingDividers | null): void {
   const stile = STILE_MM;
   const bottomRail = BOTTOM_RAIL_MM;
   const l0 = offset - LEAF_MM / 2;
   const l1 = offset + LEAF_MM / 2;
-  const layout = readGlazingDividers(dividers, h.b - h.a, h.hi - h.lo);
   // The validated grid accepts the exact pane minimum on an undivided axis.
   // Keep the legacy small-leaf fallback for doors without a usable grid.
   if (!layout?.horizontal && !layout?.vertical
@@ -151,7 +150,11 @@ export const DOOR_BODY: ClassSolidsRow = {
     const s1 = h.b - FRAME_FACE_MM;
     const top = h.hi - FRAME_FACE_MM;
     if ((op === "SINGLE_SWING_LEFT" || op === "SINGLE_SWING_RIGHT") && valueOf(el, ctx.elements, GLAZED_LEAF_KEY) === true) {
-      glazedPanel(h, s0, s1, (d0 + d1) / 2, top, out, valueOf(el, ctx.elements, GLAZING_DIVIDERS_KEY));
+      // Subtracting translated void bounds can round an exact minimum pane below 20 mm.
+      const width = el.kind === "opening" ? el.width : h.b - h.a;
+      const height = el.kind === "opening" ? el.height : h.hi - h.lo;
+      const layout = readGlazingDividers(valueOf(el, ctx.elements, GLAZING_DIVIDERS_KEY), width, height);
+      glazedPanel(h, s0, s1, (d0 + d1) / 2, top, out, layout);
     } else if (op.includes("SLIDING")) {
       const mid = (s0 + s1) / 2;
       glazedPanel(h, s0, mid + 20, -LEAF_MM * 0.45, top, out);
