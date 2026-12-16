@@ -192,6 +192,12 @@ export default defineScript({
   reads: { levels: true, kinds: ["mep_system", "part_type"], calc: ["plumbing.size_system"] },
   parameters: {},
   run(ctx) {
+    // Saving a type by an existing id can replace it throughout the project.
+    const sinkTypeId = "example.aav.island-sink";
+    const valveTypeId = "example.aav.valve";
+    for (const id of [sinkTypeId, valveTypeId]) {
+      if (ctx.model.find(id)) throw new Error(`The project already has ${id}. Run this example on a fresh demo or choose unused type ids.`);
+    }
     const level = building.level(ctx, { name: "Level 1", elevation: units.mm(0) });
     const pipe = routes.pipe(units.in(2), "pvc");
     const sanitary = { id: "aav-example-san", kind: "sanitary", name: "Sanitary (AAV example)" } as const;
@@ -208,18 +214,18 @@ export default defineScript({
       type: "save_part_types",
       label: "Island sink and air admittance valve",
       types: [
-        { typeId: "example.aav.island-sink", definition: sinkType.build() },
-        { typeId: "example.aav.valve", definition: valveType.build() },
+        { typeId: sinkTypeId, definition: sinkType.build() },
+        { typeId: valveTypeId, definition: valveType.build() },
       ],
     });
 
     // The sink 3 ft up; its tailpiece drops to the trap arm 18 in. above the floor, which runs 6 ft at 1/4 in per ft.
-    const sink = equipment.place(ctx, { level, type: "example.aav.island-sink", at: at(0, 0), height: ft(3), mark: "KS-AAV" });
+    const sink = equipment.place(ctx, { level, type: sinkTypeId, at: at(0, 0), height: ft(3), mark: "KS-AAV" });
     const drain = routes.along(ctx, { level, domain: "pipe", size: pipe, system: sanitary, from: sink.connector("waste"), height: ft(1.5), slope: { rise: units.in(0.25), per: ft(1) }, points: [at(0, 0), at(6, 0)] });
     const trapArm = drain.segment(2);
 
     // The valve sits over the trap arm, 2 ft along it and 1 ft above it.
-    const valve = equipment.place(ctx, { level, type: "example.aav.valve", at: at(2, 0), height: ft(2.5), mark: "AAV-1" });
+    const valve = equipment.place(ctx, { level, type: valveTypeId, at: at(2, 0), height: ft(2.5), mark: "AAV-1" });
 
     // The vent riser: off the top of the sanitary trap arm, on the vent system, straight up into the valve.
     const riser = routes.branch(ctx, { trunk: trapArm, face: "top", level, domain: "pipe", size: pipe, system: vent, height: ft(2), to: valve.connector("vent_in") });
