@@ -117,6 +117,38 @@ ENDSEC;\nEND-ISO`);
     });
   });
 
+  it("counts a parallel 6 mm wire while excluding a reversed dropper between the two main runs", () => {
+    withPackSet(packSet, () => {
+      const text = mixedWiresIfc("IFCRAILWAY")
+        .replace("'Contact',$,$,#7,#24", "'Contact',$,$,#7,#61")
+        .replace("ENDSEC;\nEND-ISO", `#50=IFCCARTESIANPOINT((0.,0.,1.));
+#51=IFCCARTESIANPOINT((10.,0.,1.));
+#52=IFCPOLYLINE((#50,#51));
+#53=IFCSWEPTDISKSOLID(#52,0.005,$,$,$);
+#54=IFCCARTESIANPOINT((0.,1.,0.));
+#55=IFCCARTESIANPOINT((10.,1.,0.));
+#56=IFCPOLYLINE((#54,#55));
+#57=IFCSWEPTDISKSOLID(#56,0.003,$,$,$);
+#58=IFCCARTESIANPOINT((5.,0.,1.));
+#59=IFCCARTESIANPOINT((5.,0.,0.));
+#60=IFCSHAPEREPRESENTATION(#2,'Body','AdvancedSweptSolid',(#57,#22,#63,#53));
+#61=IFCPRODUCTDEFINITIONSHAPE($,$,(#60));
+#62=IFCPOLYLINE((#58,#59));
+#63=IFCSWEPTDISKSOLID(#62,0.003,$,$,$);
+ENDSEC;\nEND-ISO`);
+      const result = importIfc(text, {
+        model: makeBaseModel(), sourceId: "mixed", label: "mixed", referenceId: "ref-mixed",
+        sourceKey: "mixed", disciplines: ["civil", "electrical", "structural"],
+      });
+      expect(result.records).toContainEqual(expect.objectContaining({
+        classId: RAIL_CLASS.oleContactWire,
+        railWire: expect.objectContaining({ name: "Contact", wireLengthM: 30 }),
+      }));
+      const summary = buildRailSummary(Object.fromEntries(result.records.map((r) => [r.id, r])));
+      expect(summary.totalOleWireLengthM).toBe(40); // Plus the separate 10 m messenger.
+    });
+  });
+
   it("keeps a bounding box linked instead of measuring it as wire", () => {
     withPackSet(packSet, () => {
       const text = mixedWiresIfc("IFCRAILWAYPART")

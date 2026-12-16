@@ -1,9 +1,11 @@
 import { z } from "zod";
 import {
+  aabbOf,
   asElementId,
   evaluateHorizontal2d,
   type ElementId,
   type KindSolidShape,
+  type Point3,
   type Vec2,
 } from "@permitzip/bim-kernel";
 import {
@@ -145,6 +147,39 @@ export function oleWireLengthM(paths: readonly SweptDiskPath[]): number {
   return Math.round(lengthMm / 10) / 100;
 }
 
+// IFC export removes redundant collinear vertices. A dropper can therefore meet
+// the middle of a run segment. Index contiguous spans once for all fittings.
+function wireContact(points: readonly Point3[], start = 0, end = points.length - 1): {
+  min: Point3; max: Point3; touches: (p: Point3) => boolean;
+} {
+  // Each coordinate is rounded to 0.01 mm at export.
+  const tolerance = 0.02;
+  if (end - start <= 1) {
+    const a = points[start]!, b = points[end]!;
+    const x = b.x - a.x, y = b.y - a.y, z = b.z - a.z;
+    const length2 = x * x + y * y + z * z;
+    return {
+      ...aabbOf([a, b]),
+      touches(p) {
+        const dx = p.x - a.x, dy = p.y - a.y, dz = p.z - a.z;
+        const t = length2 ? Math.max(0, Math.min(1, (dx * x + dy * y + dz * z) / length2)) : 0;
+        return Math.hypot(dx - t * x, dy - t * y, dz - t * z) <= tolerance;
+      },
+    };
+  }
+  const mid = Math.floor((start + end) / 2);
+  const left = wireContact(points, start, mid);
+  const right = wireContact(points, mid, end);
+  const { min, max } = aabbOf([left.min, left.max, right.min, right.max]);
+  return {
+    min, max,
+    touches: (p) => p.x >= min.x - tolerance && p.x <= max.x + tolerance &&
+      p.y >= min.y - tolerance && p.y <= max.y + tolerance &&
+      p.z >= min.z - tolerance && p.z <= max.z + tolerance &&
+      (left.touches(p) || right.touches(p)),
+  };
+}
+
 // IFC representation items are unordered. Only separate droppers for the pack's
 // two-wire profile (wire diameters >= 8 mm and straight 6 mm droppers).
 function importedWireRuns(paths: readonly SweptDiskPath[]): readonly SweptDiskPath[] {
@@ -152,7 +187,14 @@ function importedWireRuns(paths: readonly SweptDiskPath[]): readonly SweptDiskPa
   const runs = paths.filter((p) => p.radiusMm >= 4);
   if (runs.length !== 2 || !paths.every((p) => p.radiusMm >= 4 ||
     (Math.abs(p.radiusMm - DROPPER_RADIUS_MM) < 1e-6 && p.pointsMm.length === 2))) return paths;
-  return runs;
+  const first = wireContact(runs[0]!.pointsMm);
+  const second = wireContact(runs[1]!.pointsMm);
+  return paths.filter((path) => {
+    if (path.radiusMm >= 4) return true;
+    const [a, b] = path.pointsMm;
+    if (!a || !b) return true;
+    return !((first.touches(a) && second.touches(b)) || (first.touches(b) && second.touches(a)));
+  });
 }
 
 export interface RailOleWireSpec {
