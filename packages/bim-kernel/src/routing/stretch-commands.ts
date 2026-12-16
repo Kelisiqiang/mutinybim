@@ -12,6 +12,7 @@ import { add3, angleBetween, connectorAccepts, dot3, len3, partConnector, p3, ro
 import { RunPropagator } from "./propagate";
 import { branchFitMessage, systemRules, domainWord, fittingLabel, sameSize, sizeFitsDomain, sizeLabel, transitionReason } from "./rules";
 import { branchClearance, partLabelOf, runLabel } from "./validate";
+import { hostedPipeLayout, hostedSlidePlan, hostedSlideWords } from "./pipe/run-checks";
 import { runSizeSchema, type MepSystem, type PortRef, type RunFitting, type RunPoint, type RunPort, type RunSegment, type RunSize } from "./types";
 
 /**
@@ -55,6 +56,12 @@ export const stretchCommandSchemas = [
     size: runSizeSchema,
     /** The transition to place where a neighbour keeps its size; absent: each system's default. */
     transition: z.object({ family: z.string().min(1).max(80), params: paramsSchema.optional() }).optional(),
+    /**
+     * Pipe: when the new size leaves a hosted fitting (a branch tee or wye, a valve, a cleanout) too close to the
+     * fitting at the pipe's end or to its neighbour, slide it along the pipe the least distance that clears, with
+     * its branch following. Refused when the branch can't follow (it runs straight to a fixture). Absent: refuse and say how far to slide.
+     */
+    slideHosted: z.boolean().optional(),
   }),
   z.object({
     type: z.literal("drag_run"),
@@ -440,6 +447,46 @@ function resizeStretch(model: ModelState, cmd: Extract<StretchCommand, { type: "
     if (fresh?.kind === "run_segment") prop.rehost(fresh);
   }
 
+  // Hosted pipe fittings that the new size leaves too close to an end fitting or to each other: say how far each has to slide, or slide them.
+  const slid: string[] = [];
+  const units = unitSystemOf(model);
+  for (const host of hosts) {
+    const fresh = ctx.working[host.id];
+    if (fresh?.kind !== "run_segment" || fresh.domain !== "pipe") continue;
+    const hostName = runLabel(ctx.working, fresh);
+    // Refusals name the pipe as the person still sees it, at its old size.
+    const was = model.elements[host.id];
+    const oldName = was?.kind === "run_segment" ? runLabel(model.elements, was) : hostName;
+    const plan = hostedSlidePlan(hostedPipeLayout(ctx.working, fresh));
+    if (!plan.ok) {
+      if (!cmd.slideHosted) continue;
+      refuse("outside_host", `The ${oldName} can't be ${sizeLabel(size)}: at that size its ${plural(fresh.branches.length, "hosted fitting")} need ${lengthText(plan.needMm, units, { round: "up" })} of straight pipe and it has ${lengthText(plan.haveMm, units)} between its end fittings. Make the pipe longer, or move a branch off it first`, [fresh.id, ...fresh.branches]);
+    }
+    if (plan.slides.length === 0) continue;
+    if (!cmd.slideHosted) {
+      // Fittings that were already too close before this edit are an open issue on the model, not this resize's to refuse.
+      const before = was?.kind === "run_segment" ? hostedSlidePlan(hostedPipeLayout(model.elements, was)) : null;
+      if (before && (!before.ok || before.slides.length > 0)) continue;
+      const each = plan.slides.map((sl) => `the ${sl.name} (${sl.id}) ${hostedSlideWords(sl, units)}`);
+      refuse("outside_host", `The ${oldName} can't be ${sizeLabel(size)} with its fittings where they are: at that size ${plan.slides.length === 1 ? "one runs" : "they run"} into the next fitting. Slide ${each.join("; ")}. Or resize with slideHosted: true to slide ${plan.slides.length === 1 ? "it" : "them"} for you`, [fresh.id, ...plan.slides.map((sl) => sl.id)]);
+    }
+    // Toward the start: slide the nearest the start first; toward the end: the nearest the end first, so none passes through its neighbour.
+    const order = [...plan.slides.filter((sl) => sl.byMm < 0), ...plan.slides.filter((sl) => sl.byMm > 0).reverse()];
+    for (const sl of order) {
+      const f = current(ctx, sl.id);
+      if (f.kind !== "run_fitting") continue;
+      try {
+        // Its own propagator: the branch already followed the trunk's new width above.
+        new RunPropagator(ctx.reader, ctx.working, ctx.touched).slide(f, sl.toS);
+      } catch (err) {
+        if (!(err instanceof KernelError)) throw err;
+        refuse(err.code, `The ${oldName} can't be ${sizeLabel(size)}: the ${sl.name} (${sl.id}) would have to slide ${hostedSlideWords(sl, units).replace(/^at least /, "")}, and its branch can't follow. ${err.message}. Reroute that branch, or resize a shorter stretch`, [fresh.id, sl.id, ...(err.elementIds ?? [])]);
+      }
+      authored.push({ elementId: sl.id, field: "s", value: sl.toS });
+      slid.push(`Slid the ${sl.name} (${sl.id}) ${lengthText(Math.abs(sl.byMm), units)} toward the ${sl.byMm < 0 ? "start" : "end"} of the ${hostName}`);
+    }
+  }
+
   // Real fittings take real length: a new or changed transition that doesn't fit refuses, and nothing changes.
   const check = new Set<ElementId>(stretch);
   for (const id of ctx.touched) {
@@ -453,14 +500,14 @@ function resizeStretch(model: ModelState, cmd: Extract<StretchCommand, { type: "
     if (room) refuse("min_straight_length", `The new size doesn't fit: the ${runLabel(ctx.working, el)} ${room}. Resize a longer stretch, or pick a transition with a steeper wall angle`, [el.id]);
   }
 
-  const resized = authored.length;
+  const resized = authored.filter((a) => a.field === "size").length;
   summary.push(`${resized === 1 ? "One piece is" : `${resized} pieces are`} now ${sizeLabel(size)}`);
   if (added > 0) {
     const names = [...transitionFamilies].map((f) => fittingFamily(f)?.name.toLowerCase() ?? f);
     summary.push(`Added ${plural(added, "transition")}${names.length > 0 ? ` (${names.join(", ")})` : ""}`);
   }
   if (dropped > 0) summary.push(`Removed ${plural(dropped, "transition")} no longer needed`);
-  summary.push(...refits);
+  summary.push(...refits, ...slid);
   return finish(
     ctx.reader,
     ctx.working,

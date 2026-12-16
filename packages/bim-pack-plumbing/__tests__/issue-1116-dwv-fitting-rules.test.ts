@@ -1,0 +1,321 @@
+/**
+ * @jest-environment node
+ *
+ * Issue #1116 — three drain-waste-vent fitting rules that blocked standard details:
+ * 1. A short trap-arm stub: small pipe may be as short as a close nipple and its fittings allow.
+ * 2. A 45° wye side branch on a sloped 3" sanitary trunk, drawn or asked for with `angleDeg: 45`.
+ * 3. Resizing a trunk whose hosted branch fittings end up too close: the refusal names the
+ *    fitting, the direction and the distance, and `slideHosted` slides it the least it needs.
+ */
+import {
+  DEFAULT_SETTINGS,
+  applyChangeset,
+  builtinPartType,
+  canonicalJson,
+  executeCommand,
+  hostedPipeLayout,
+  hostedSlidePlan,
+  planCommit,
+  shortestStraightMm,
+  straightPiece,
+  validateModel,
+  type Changeset,
+  type Command,
+  type CommandRequest,
+  type ModelState,
+  type RunFitting,
+  type RunSegment,
+} from "@permitzip/bim-kernel";
+import { installFirstPartyPacks } from "@permitzip/bim-kernel/packs";
+import { PLUMBING_GAS_PACK } from "../src";
+
+const IN = 25.4;
+const FT = 304.8;
+const NOW = () => "2026-12-16T00:00:00.000Z";
+const SAN = { id: "sys-san", kind: "sanitary" as const, name: "Sanitary 1" };
+const SA = { id: "sys-sa", kind: "supply_air" as const, name: "Supply Air 1" };
+const pvc = (inches: number) => ({ shape: "pipe" as const, nominalMm: inches * IN, material: "pvc" as const });
+
+let seq = 0;
+class Model {
+  head: ModelState;
+  readonly log: Changeset[] = [];
+  constructor(id = "issue-1116") {
+    this.head = { modelId: id, revision: 0 as ModelState["revision"], elements: {}, connections: [], settings: DEFAULT_SETTINGS };
+    this.ok({ type: "create_level", levelId: "lvl-1", name: "Level 1", elevationMm: 0 });
+  }
+  submit(command: Command) {
+    seq += 1;
+    const base = this.head.revision;
+    const req: CommandRequest = { idempotencyKey: `i1116-${seq}`, baseRevision: base, actor: { id: "engineer", name: "Engineer", kind: "human" }, command, clientSessionId: "issue-1116" };
+    return planCommit(this.head, this.log.filter((cs) => cs.revision > base), req, NOW, this.log);
+  }
+  ok(command: Command): Changeset {
+    const d = this.submit(command);
+    if (!d.ok) throw new Error(`expected ${command.type} to commit: ${d.error.message}`);
+    expect(canonicalJson(applyChangeset(this.head, d.changeset))).toBe(canonicalJson(d.model));
+    this.head = d.model;
+    this.log.push(d.changeset);
+    return d.changeset;
+  }
+  /** The refusal, with the model left exactly as it was. */
+  refused(command: Command): { code: string; message: string; elementIds: readonly string[] } {
+    const before = this.head;
+    const d = this.submit(command);
+    if (d.ok) throw new Error(`expected ${command.type} to be refused`);
+    expect(this.head).toBe(before);
+    return { code: d.error.code, message: d.error.message, elementIds: d.error.elementIds ?? [] };
+  }
+  seg(id: string): RunSegment {
+    const el = this.head.elements[id];
+    if (el?.kind !== "run_segment") throw new Error(`${id} is not a run segment`);
+    return el;
+  }
+  fit(id: string): RunFitting {
+    const el = this.head.elements[id];
+    if (el?.kind !== "run_fitting") throw new Error(`${id} is not a fitting`);
+    return el;
+  }
+}
+
+beforeAll(() => {
+  installFirstPartyPacks([PLUMBING_GAS_PACK]);
+});
+
+describe("#1116 (1) a short trap-arm stub is as short as the pipe and its fittings allow", () => {
+  /** A level stub of `legMm`, then a turn straight down: the trap arm turning down inside a furring wall. */
+  const stub = (size: ReturnType<typeof pvc>, legMm: number): Command => ({
+    type: "route_run",
+    idPrefix: "arm",
+    levelId: "lvl-1",
+    domain: "pipe",
+    size,
+    system: SAN,
+    elevationMm: 600,
+    points: [{ x: 0, y: 0 }, { x: legMm, y: 0 }, { x: legMm, y: 0, elevationMm: 100 }],
+  });
+
+  it("the shortest piece follows the pipe's size and never exceeds the model's setting", () => {
+    // 1-1/2" PVC is 1.900" outside diameter: a close nipple seats one diameter, 48.26 mm.
+    expect(shortestStraightMm(DEFAULT_SETTINGS, pvc(1.5))).toBeCloseTo(1.9 * IN, 2);
+    expect(shortestStraightMm(DEFAULT_SETTINGS, pvc(3))).toBeCloseTo(3.5 * IN, 2);
+    // 6" pipe (6.625" outside diameter) and larger keep the setting, as does every duct.
+    expect(shortestStraightMm(DEFAULT_SETTINGS, pvc(6))).toBe(DEFAULT_SETTINGS.minStraightMm);
+    expect(shortestStraightMm(DEFAULT_SETTINGS, { shape: "round", diameter: 4 * IN })).toBe(DEFAULT_SETTINGS.minStraightMm);
+    expect(shortestStraightMm({ minStraightMm: 40 }, pvc(3))).toBe(40);
+  });
+
+  it("routes a 3 1/2 in. stub of 1-1/2 in. pipe into its elbow, with the fittings fitting", () => {
+    const m = new Model("stub-ok");
+    m.ok(stub(pvc(1.5), 90));
+    const arm = m.seg("arm-s1");
+    expect(Math.hypot(arm.end.x - arm.start.x, arm.end.y - arm.start.y)).toBeCloseTo(90, 0);
+    expect(arm.end.x).toBeCloseTo(90, 3);
+    // The elbow's take-out comes out of the stub and still leaves pipe.
+    const piece = straightPiece(m.head.elements, arm);
+    expect(piece.cutEnd).toBeGreaterThan(0);
+    expect(piece.lengthMm).toBeGreaterThan(0);
+    expect(validateModel(m.head)).toEqual([]);
+  });
+
+  it("still refuses a stub too short for its elbow, in the fitting's own numbers", () => {
+    const m = new Model("stub-elbow");
+    // Longer than a 2" close nipple (2.375"), shorter than the elbow's take-out.
+    const elbow = (() => {
+      const probe = new Model("stub-elbow-probe");
+      probe.ok(stub(pvc(2), 150));
+      return straightPiece(probe.head.elements, probe.seg("arm-s1")).cutEnd;
+    })();
+    const legMm = Math.max(61, Math.floor(elbow) - 2);
+    expect(legMm).toBeLessThan(elbow);
+    const r = m.refused(stub(pvc(2), legMm));
+    expect(r.code).toBe("min_straight_length");
+    expect(r.message).toMatch(/Leg 1 is .* long, but the elbow there needs /);
+  });
+
+  it("still refuses a piece shorter than a close nipple of its size, and larger pipe keeps its limit", () => {
+    const small = new Model("stub-nipple").refused(stub(pvc(1.5), 40));
+    expect(small.code).toBe("min_straight_length");
+    expect(small.message).toMatch(/Leg 1 would be 0'-1 9\/16"; the shortest straight piece is 0'-1 15\/16"/);
+    // 3" pipe can't do what 1-1/2" pipe can: the same 60 mm stub is under its 3 1/2" diameter.
+    const three = new Model("stub-3in").refused(stub(pvc(3), 60));
+    expect(three.code).toBe("min_straight_length");
+    expect(three.message).toMatch(/the shortest straight piece is 0'-3 1\/2"/);
+  });
+
+  it("leaves duct at the model's shortest straight piece", () => {
+    const r = new Model("duct-short").refused({ type: "route_run", idPrefix: "d", levelId: "lvl-1", domain: "duct", size: { shape: "round", diameter: 4 * IN }, system: SA, elevationMm: 3000, points: [{ x: 0, y: 0 }, { x: 120, y: 0 }] });
+    expect(r.code).toBe("min_straight_length");
+    expect(r.message).toMatch(/the shortest straight piece is 0'-5 15\/16"/);
+  });
+});
+
+describe("#1116 (2) a 45° wye side branch on a sloped 3 in. sanitary trunk", () => {
+  /** 3" PVC falling at 1/4" per ft along +X; the water runs toward x = 5000. */
+  const trunk = (): Model => {
+    const m = new Model("wye-3in");
+    m.ok({ type: "route_run", idPrefix: "main", levelId: "lvl-1", domain: "pipe", size: pvc(3), system: SAN, elevationMm: 1000, slopeInPerFt: 0.25, points: [{ x: 0, y: 0 }, { x: 5000, y: 0 }] });
+    expect(m.seg("main-s1").start.z).toBeGreaterThan(m.seg("main-s1").end.z);
+    return m;
+  };
+  const lateral = (next: { x: number; y: number }, angleDeg?: number): Command => ({
+    type: "route_run",
+    idPrefix: "tub",
+    levelId: "lvl-1",
+    domain: "pipe",
+    size: pvc(2),
+    system: SAN,
+    from: { kind: "run_branch", segmentId: "main-s1", ...(angleDeg !== undefined ? { angleDeg } : {}) },
+    points: [{ x: 2500, y: 0 }, next],
+  });
+
+  it.each([
+    ["asked for with angleDeg: 45", 45],
+    ["drawn at 45° with no angle given", undefined],
+  ])("places a dwv.wye at 45° in plan when %s", (_name, angleDeg) => {
+    const m = trunk();
+    m.ok(lateral({ x: 1500, y: 1000 }, angleDeg));
+    const wye = m.fit(m.seg("main-s1").branches[0] ?? "");
+    expect(wye.family).toBe("dwv.wye");
+    expect(wye.host?.angleDeg).toBe(45);
+    // The branch port points back upstream at 45°, so the wye enters the trunk pointing downstream.
+    expect(wye.ports[0]?.direction.x).toBeCloseTo(-Math.SQRT1_2, 3);
+    expect(wye.ports[0]?.direction.y).toBeCloseTo(Math.SQRT1_2, 3);
+    const leg = m.seg("tub-s1");
+    const plan = Math.hypot(leg.end.x - leg.start.x, leg.end.y - leg.start.y);
+    expect((leg.end.x - leg.start.x) / plan).toBeCloseTo(-Math.SQRT1_2, 3);
+    expect((leg.end.y - leg.start.y) / plan).toBeCloseTo(Math.SQRT1_2, 3);
+    expect(validateModel(m.head)).toEqual([]);
+  });
+
+  it("a square branch with no angle still takes the combination wye", () => {
+    const m = trunk();
+    m.ok(lateral({ x: 2500, y: 1000 }));
+    expect(m.fit(m.seg("main-s1").branches[0] ?? "").family).toBe("dwv.combo_wye_eighth");
+  });
+
+  it("refuses a 45° leg heading downstream and says which way to draw it", () => {
+    const m = trunk();
+    const drawn = m.refused(lateral({ x: 3500, y: 1000 }));
+    expect(drawn.code).toBe("unsupported_geometry");
+    expect(drawn.message).toMatch(/has to leave 3" PVC sanitary pipe straight out of it\. This leg heads downstream at 45°.*has to head upstream/);
+    const asked = m.refused(lateral({ x: 3500, y: 1000 }, 45));
+    expect(asked.message).toMatch(/A 45° branch enters the trunk pointing downstream.*put the next point toward \(1793, 707\) mm/);
+  });
+
+  it("refuses angleDeg: 45 with a square first leg instead of placing a square fitting", () => {
+    const m = trunk();
+    const r = m.refused(lateral({ x: 2500, y: 1000 }, 45));
+    expect(r.code).toBe("unsupported_geometry");
+    expect(r.message).toMatch(/put the next point toward \(1793, 707\) mm.*or leave out angleDeg for a square branch/);
+  });
+});
+
+describe("#1116 (3) resizing a trunk with hosted branch fittings close to its end", () => {
+  /**
+   * A 3" trunk east then north (an elbow at x = 3000), with a 2" branch 450 mm
+   * short of the elbow that turns west after 1500 mm and ends open.
+   */
+  const fixture = (): Model => {
+    const m = new Model("resize-near-branch");
+    m.ok({ type: "route_run", idPrefix: "main", levelId: "lvl-1", domain: "pipe", size: pvc(3), system: SAN, elevationMm: 1000, slopeInPerFt: 0.25, points: [{ x: 0, y: 0 }, { x: 3000, y: 0 }, { x: 3000, y: 3000 }] });
+    m.ok({ type: "route_run", idPrefix: "br", levelId: "lvl-1", domain: "pipe", size: pvc(2), system: SAN, from: { kind: "run_branch", segmentId: "main-s1" }, points: [{ x: 2550, y: 0 }, { x: 2550, y: 1500 }, { x: 1000, y: 1500 }] });
+    expect(validateModel(m.head)).toEqual([]);
+    return m;
+  };
+  /** The branch fitting a route put on the trunk (its elbows take the lower numbers). */
+  const takeoff = (m: Model, prefix: string): string => m.seg("main-s1").branches.find((id) => id.startsWith(`${prefix}-`)) ?? "";
+  const resize = (inches: number, slideHosted?: boolean): Command => ({ type: "resize_stretch", idPrefix: `rz${inches}`, segmentIds: ["main-s1", "main-s2"], size: pvc(inches), ...(slideHosted !== undefined ? { slideHosted } : {}) });
+
+  it("the refusal names the fitting, the direction and the distance, and the option that slides it", () => {
+    const m = fixture();
+    const id = takeoff(m, "br");
+    const r = m.refused(resize(6));
+    expect(r.code).toBe("outside_host");
+    expect(r.elementIds).toEqual(expect.arrayContaining(["main-s1", id]));
+    expect(r.message).toContain(`(${id})`);
+    expect(r.message).toMatch(/Slide the Combination wye & 1\/8 bend \(2" PVC\) \([\w-]+\) at least \d+'-\d+[ \d/]*" toward the start of the pipe \(to \d+'-\d+[ \d/]*" from its start\)/);
+    expect(r.message).toMatch(/^The 3" PVC sanitary pipe can't be 6" PVC with its fittings where they are/);
+    expect(r.message).toMatch(/Or resize with slideHosted: true to slide it for you/);
+  });
+
+  it("slideHosted slides the fitting the least it needs, and its branch follows", () => {
+    const m = fixture();
+    const id = takeoff(m, "br");
+    const before = m.fit(id);
+    const legBefore = m.seg("br-s1");
+    const tailBefore = m.seg("br-s2");
+    const preview = executeCommand(m.head, resize(6, true));
+    const summary = preview.ok ? (preview.summary ?? []).join(" ") : "";
+    m.ok(resize(6, true));
+    const after = m.fit(id);
+    const host = m.seg("main-s1");
+    expect(host.size).toEqual(pvc(6));
+
+    // Exactly clear of the elbow at the end, no further: the slide plan now asks for nothing.
+    const layout = hostedPipeLayout(m.head.elements, host);
+    const span = layout.spans.find((s) => s.id === id)!;
+    expect(span.s + span.half).toBeCloseTo(layout.hi, 2);
+    expect(hostedSlidePlan(layout)).toEqual({ ok: true, slides: [] });
+    const slid = (before.host?.s ?? 0) - (after.host?.s ?? 0);
+    expect(slid).toBeGreaterThan(0);
+
+    // The branch leg moved with its fitting along the trunk and kept its direction; the leg past its elbow took up the difference.
+    const leg = m.seg("br-s1");
+    expect(legBefore.start.x - leg.start.x).toBeCloseTo(slid, 1);
+    expect(leg.end.x).toBeCloseTo(leg.start.x, 3);
+    const tail = m.seg("br-s2");
+    expect(tail.end.x).toBeCloseTo(tailBefore.end.x, 3);
+    expect(tail.end.y).toBeCloseTo(tailBefore.end.y, 3);
+    expect(validateModel(m.head)).toEqual([]);
+    expect(summary).toMatch(/Slid the Combination wye & 1\/8 bend \(2" PVC\) \([\w-]+\) .* toward the start of the 6" PVC sanitary pipe/);
+    expect(summary).toContain(`(${id})`);
+  });
+
+  it("slideHosted moves nothing when the fittings already fit the new size", () => {
+    const m = fixture();
+    const before = m.fit(takeoff(m, "br")).host?.s;
+    m.ok(resize(4, true));
+    expect(m.fit(takeoff(m, "br")).host?.s).toBe(before);
+    expect(validateModel(m.head)).toEqual([]);
+  });
+
+  it("slideHosted keeps two fittings in order and clear of each other", () => {
+    const m = fixture();
+    m.ok({ type: "route_run", idPrefix: "b2", levelId: "lvl-1", domain: "pipe", size: pvc(2), system: SAN, from: { kind: "run_branch", segmentId: "main-s1" }, points: [{ x: 2300, y: 0 }, { x: 2300, y: -1500 }, { x: 1000, y: -1500 }] });
+    m.ok(resize(6, true));
+    const layout = hostedPipeLayout(m.head.elements, m.seg("main-s1"));
+    expect(layout.spans.map((s) => s.id)).toEqual([takeoff(m, "b2"), takeoff(m, "br")]);
+    const [a, b] = layout.spans;
+    expect(a!.s + a!.half).toBeLessThanOrEqual(b!.s - b!.half + 0.5);
+    expect(b!.s + b!.half).toBeLessThanOrEqual(layout.hi + 0.5);
+    expect(validateModel(m.head)).toEqual([]);
+  });
+
+  it("slideHosted refuses, naming the fixture, when sliding would pull the branch off it", () => {
+    const WC = builtinPartType("builtin:water-closet-floor@1");
+    if (!WC) throw new Error("starter library");
+    const m = new Model("resize-fixture");
+    // The closet's waste drops and runs straight into the trunk 550 mm short of the trunk's elbow.
+    m.ok({ type: "place_part", partId: "wc", typeId: WC.id, partType: WC.definition, levelId: "lvl-1", position: { x: 2450 + 150, y: 2 * FT }, offsetMm: 0, mark: "WC-1" });
+    m.ok({ type: "route_run", idPrefix: "main", levelId: "lvl-1", domain: "pipe", size: pvc(4), system: SAN, elevationMm: -2 * FT, points: [{ x: 0, y: 0 }, { x: 3000, y: 0 }, { x: 3000, y: -3000 }] });
+    m.ok({ type: "route_run", idPrefix: "wcb", levelId: "lvl-1", domain: "pipe", size: pvc(3), system: SAN, elevationMm: -2 * FT, points: [{ x: 2450, y: 2 * FT }, { x: 2450, y: 0 }], from: { kind: "part", partId: "wc", connectorId: "waste" }, to: { kind: "run_branch", segmentId: "main-s1" } });
+    const branchId = m.seg("main-s1").branches[0] ?? "";
+    const part = m.head.elements["wc"];
+    const r = m.refused({ type: "resize_stretch", idPrefix: "rz", segmentIds: ["main-s1", "main-s2"], size: pvc(8), slideHosted: true });
+    expect(r.code).toBe("anchored_would_move");
+    expect(r.message).toMatch(new RegExp(`\\(${branchId}\\) would have to slide .* toward the start of the pipe .*its branch can't follow\\. WC-1.* stays where it is`));
+    expect(r.elementIds).toEqual(expect.arrayContaining(["main-s1", branchId, "wc"]));
+    expect(m.head.elements["wc"]).toBe(part);
+  });
+
+  it("slideHosted refuses when the pipe is too short for its fittings at the new size", () => {
+    const m = new Model("resize-no-room");
+    m.ok({ type: "route_run", idPrefix: "main", levelId: "lvl-1", domain: "pipe", size: pvc(3), system: SAN, elevationMm: 1000, slopeInPerFt: 0.25, points: [{ x: 0, y: 0 }, { x: 1000, y: 0 }, { x: 1000, y: 3000 }] });
+    m.ok({ type: "route_run", idPrefix: "br", levelId: "lvl-1", domain: "pipe", size: pvc(2), system: SAN, from: { kind: "run_branch", segmentId: "main-s1" }, points: [{ x: 550, y: 0 }, { x: 550, y: 1500 }, { x: -800, y: 1500 }] });
+    m.ok({ type: "route_run", idPrefix: "b2", levelId: "lvl-1", domain: "pipe", size: pvc(2), system: SAN, from: { kind: "run_branch", segmentId: "main-s1" }, points: [{ x: 250, y: 0 }, { x: 250, y: -1500 }, { x: -800, y: -1500 }] });
+    const r = m.refused({ type: "resize_stretch", idPrefix: "rz", segmentIds: ["main-s1", "main-s2"], size: pvc(8), slideHosted: true });
+    expect(r.code).toBe("outside_host");
+    expect(r.message).toMatch(/its 2 hosted fittings need .* of straight pipe and it has .* between its end fittings/);
+  });
+});
