@@ -444,8 +444,8 @@ export const RAIL_CLASSES: readonly PackClass[] = [
   { id: RAIL_CLASS.trackElement, label: "Railway track element", discipline: "civil", ifc: { entity: "IfcTrackElement" }, recognize: byKindClass(RAIL_KIND.trackCorridor, RAIL_CLASS.trackElement), description: "Sleepers, frogs, derailers, and railway track elements" },
   { id: RAIL_CLASS.turnout, label: "Railway turnout", discipline: "civil", ifc: { entity: "IfcElementAssembly", predefinedType: "TURNOUTPANEL" }, recognize: byKindClass(RAIL_KIND.turnout, RAIL_CLASS.turnout), description: "Switch and crossing turnout, crossover, or diamond assembly" },
   { id: RAIL_CLASS.oleStructure, label: "OLE mast / portal", discipline: "electrical", ifc: { entity: "IfcElementAssembly", predefinedType: "MAST" }, recognize: byKindClass(RAIL_KIND.oleStructure, RAIL_CLASS.oleStructure), description: "Overhead line equipment mast, cantilever, or portal structure" },
-  { id: RAIL_CLASS.oleContactWire, label: "OLE contact wire", discipline: "electrical", ifc: { entity: "IfcCableSegment", predefinedType: "CONTACTWIRESEGMENT" }, recognize: byKindClass(RAIL_KIND.oleWire, RAIL_CLASS.oleContactWire), description: "Staggered overhead contact wire and catenary span" },
-  { id: RAIL_CLASS.oleCatenaryWire, label: "OLE catenary wire", discipline: "electrical", ifc: { entity: "IfcCableCarrierSegment", predefinedType: "CATENARYWIRE" }, recognize: byKindClass(RAIL_KIND.oleWire, RAIL_CLASS.oleCatenaryWire), description: "Overhead catenary messenger wire and droppers" },
+  { id: RAIL_CLASS.oleContactWire, label: "OLE contact wire", discipline: "electrical", ifc: { entity: "IfcCableSegment", predefinedType: "CONTACTWIRESEGMENT", requiresPredefinedType: true }, recognize: byKindClass(RAIL_KIND.oleWire, RAIL_CLASS.oleContactWire), description: "Staggered overhead contact wire and catenary span" },
+  { id: RAIL_CLASS.oleCatenaryWire, label: "OLE catenary wire", discipline: "electrical", ifc: { entity: "IfcCableCarrierSegment", predefinedType: "CATENARYWIRE", requiresPredefinedType: true }, recognize: byKindClass(RAIL_KIND.oleWire, RAIL_CLASS.oleCatenaryWire), description: "Overhead catenary messenger wire and droppers" },
   { id: RAIL_CLASS.signal, label: "Railway signal", discipline: "electrical", ifc: { entity: "IfcSignal" }, recognize: byKindClass(RAIL_KIND.signalingAsset, RAIL_CLASS.signal), description: "Lineside optical or audible railway signal" },
   { id: RAIL_CLASS.sensor, label: "Trackside sensor / balise", discipline: "electrical", ifc: { entity: "IfcSensor" }, recognize: byKindClass(RAIL_KIND.signalingAsset, RAIL_CLASS.sensor), description: "ETCS Eurobalise, axle counter, wheel sensor, or trackside detector" },
   { id: RAIL_CLASS.commsAppliance, label: "Railway telecom / cabinet", discipline: "electrical", ifc: { entity: "IfcCommunicationsAppliance" }, recognize: byKindClass(RAIL_KIND.signalingAsset, RAIL_CLASS.commsAppliance), description: "Lineside electronic unit, radio block center, or signaling cabinet" },
@@ -701,6 +701,20 @@ function makeSignalingImportRule(classId: string, category: SignalingAssetCatego
   };
 }
 
+const railwayLevels = new WeakMap<object, ReadonlySet<string>>();
+
+// A declined building cable is still a building cable when the file also contains a railway.
+const canInferWire: NonNullable<ImportRuleDef["canFallback"]> = (product, _reason, { storeys }) => {
+  if (product.storeyId === null || (product.predefinedType && product.predefinedType !== "NOTDEFINED")) return false;
+  if (!product.geometry.sweptDisks?.length) return false;
+  let ids = railwayLevels.get(storeys);
+  if (!ids) {
+    ids = new Set(storeys.filter((s) => s.facilityKind === "IFCRAILWAY" || s.facilityKind === "IFCRAILWAYPART").map((s) => s.sourceId));
+    railwayLevels.set(storeys, ids);
+  }
+  return ids.has(product.storeyId);
+};
+
 function makeOleWireImportRule(classId: string, label: string, fallbackForEntities?: readonly string[]): ImportRuleDef {
   return {
     id: classId,
@@ -709,12 +723,7 @@ function makeOleWireImportRule(classId: string, label: string, fallbackForEntiti
     ...(fallbackForEntities
       ? {
           fallbackForEntities,
-          canFallback: (_product, _reason, source) =>
-            source.storeys.some(
-              (s) =>
-                typeof s.facilityKind === "string" &&
-                (s.facilityKind.startsWith("IFCRAILWAY") || s.facilityKind.startsWith("IFCBRIDGE") || s.facilityKind.startsWith("IFCFACILITY")),
-            ),
+          canFallback: canInferWire,
         }
       : {}),
     convert(product: ImportProduct, ctx: ImportRuleContext) {
@@ -742,7 +751,8 @@ function makeOleWireImportRule(classId: string, label: string, fallbackForEntiti
         version: 1,
         authoredRev: {},
         levelId: level.id,
-        classId: ctx.cls.id ?? classId,
+        // Direct contact and catenary imports share a kind. A fallback instead receives the declined class.
+        classId: ctx.cls.recognize?.elementKinds?.includes(RAIL_KIND.oleWire) ? ctx.cls.id : classId,
         values: {
           [RAIL_PARAM.wireLengthM]: lenM,
         },

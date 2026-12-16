@@ -7,6 +7,7 @@ import {
   buildRailSummary,
   decodeRailTrackCorridor,
   buildRailTrackSchedule,
+  RAIL_CLASS,
   RAIL_COMMAND,
   RAIL_LINT,
   RAIL_PACK,
@@ -32,6 +33,61 @@ function exec(model: ModelState, cmd: Record<string, unknown>): ModelState {
 
 describe("@permitzip/bim-pack-rail standalone pack", () => {
   const packSet = PackSet.create([BRIDGE_PACK, RAIL_PACK]);
+
+  it.each(["IFCRAILWAY", "IFCRAILWAYPART"])("infers wires only for untyped paths on their own %s level", (facility) => {
+    withPackSet(packSet, () => {
+      const text = `ISO-10303-21;
+HEADER;
+FILE_DESCRIPTION(('ViewDefinition [ReferenceView]'),'2;1');
+FILE_NAME('mixed.ifc','2026-12-11T09:00:00',(''),(''),'','','');
+FILE_SCHEMA(('IFC4X3_ADD2'));
+ENDSEC;
+DATA;
+#1=IFCPROJECT('0000000000000000000001',$,'Mixed',$,$,$,$,(#2),#3);
+#2=IFCGEOMETRICREPRESENTATIONCONTEXT($,'Model',3,1.E-5,#4,$);
+#3=IFCUNITASSIGNMENT((#5));
+#4=IFCAXIS2PLACEMENT3D(#6,$,$);
+#5=IFCSIUNIT(*,.LENGTHUNIT.,$,.METRE.);
+#6=IFCCARTESIANPOINT((0.,0.,0.));
+#7=IFCLOCALPLACEMENT($,#4);
+#10=${facility}('0000000000000000000010',$,'Rail',$,$,#7,$,$,.ELEMENT.,${facility === "IFCRAILWAYPART" ? ".LATERAL.," : ""}.NOTDEFINED.);
+#11=IFCBUILDINGSTOREY('0000000000000000000011',$,'Building',$,$,#7,$,$,.ELEMENT.,0.);
+#12=IFCRELAGGREGATES('0000000000000000000012',$,$,$,#1,(#10,#11));
+#20=IFCCARTESIANPOINT((10.,0.,0.));
+#21=IFCPOLYLINE((#6,#20));
+#22=IFCSWEPTDISKSOLID(#21,0.005,$,$,$);
+#23=IFCSHAPEREPRESENTATION(#2,'Body','AdvancedSweptSolid',(#22));
+#24=IFCPRODUCTDEFINITIONSHAPE($,$,(#23));
+#30=IFCCABLECARRIERSEGMENT('0000000000000000000030',$,'Rail path',$,$,#7,#24,$,.NOTDEFINED.);
+#31=IFCCABLECARRIERSEGMENT('0000000000000000000031',$,'Building path',$,$,#7,#24,$,.NOTDEFINED.);
+#32=IFCCABLECARRIERSEGMENT('0000000000000000000032',$,'Rail conduit',$,$,#7,#24,$,.CONDUITSEGMENT.);
+#33=IFCCABLESEGMENT('0000000000000000000033',$,'Building cable',$,$,#7,#24,$,$);
+#34=IFCCABLECARRIERSEGMENT('0000000000000000000034',$,'Messenger',$,$,#7,#24,$,.CATENARYWIRE.);
+#35=IFCCABLESEGMENT('0000000000000000000035',$,'Contact',$,$,#7,#24,$,.CONTACTWIRESEGMENT.);
+#40=IFCRELCONTAINEDINSPATIALSTRUCTURE('0000000000000000000040',$,$,$,(#30,#32,#34,#35),#10);
+#41=IFCRELCONTAINEDINSPATIALSTRUCTURE('0000000000000000000041',$,$,$,(#31,#33),#11);
+ENDSEC;
+END-ISO-10303-21;`;
+      const result = importIfc(text, {
+        model: makeBaseModel(), sourceId: "mixed", label: "mixed", referenceId: "ref-mixed",
+        sourceKey: "mixed", disciplines: ["civil", "electrical", "structural"],
+      });
+      expect(result.report).toMatchObject({ converted: 3, stayLinked: 3 });
+      const wires = result.records.filter((r) => "railWire" in r);
+      expect(wires).toHaveLength(3);
+      for (const [name, classId] of [
+        ["Rail path", RAIL_CLASS.oleContactWire],
+        ["Messenger", RAIL_CLASS.oleCatenaryWire],
+        ["Contact", RAIL_CLASS.oleContactWire],
+      ]) {
+        expect(wires).toContainEqual(expect.objectContaining({ classId, railWire: expect.objectContaining({ name, wireLengthM: 10 }) }));
+      }
+      expect(result.report.classes.filter((row) => row.converted)).toEqual(expect.arrayContaining([
+        expect.objectContaining({ classId: RAIL_CLASS.oleContactWire, converted: 2 }),
+        expect.objectContaining({ classId: RAIL_CLASS.oleCatenaryWire, converted: 1 }),
+      ]));
+    });
+  });
 
   it.each([0, Math.PI / 4])("keeps both wire lengths across IFC at heading %f", (angle) => {
     withPackSet(packSet, () => {
