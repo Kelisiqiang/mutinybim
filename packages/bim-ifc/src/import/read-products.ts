@@ -1062,7 +1062,9 @@ export function readIfcSource(text: string, opts: IfcReadOptions): ImportSource 
     const predefinedIndex = spatial ? 9 : ownIndex(written, "PredefinedType");
     // What a product is may be said once, on its type: its own PredefinedType wins, and the type's fills in when it is unset.
     const own = predefinedIndex !== null ? enumOf(e.args[predefinedIndex]) : null;
-    const typed = unset(own) ? typePredefined(type) : null;
+    const assigned = typePredefined(type);
+    const typed = unset(own) ? assigned : null;
+    const ambiguousPredefinedType = uncertainType.has(e.id) || (!unset(own) && !unset(assigned) && own !== assigned);
     const predefinedType = unset(typed) ? own : typed;
     // A user-defined kind named on the type is named in the type's ElementType.
     const objectType = str(e.args[4]) ?? (typed === "USERDEFINED" ? str(type?.args[TYPE_OWN_START - 1]) : null);
@@ -1226,6 +1228,7 @@ export function readIfcSource(text: string, opts: IfcReadOptions): ImportSource 
       // A whole made of other elements isn't boxed when no class takes it: its parts come in on their own. Nor is a part its whole already draws.
       ...(physical ? { physical: true } : {}),
       predefinedType,
+      ...(ambiguousPredefinedType ? { ambiguousPredefinedType: true } : {}),
       objectType,
       name,
       longName: spatial ? str(e.args[7]) : null,

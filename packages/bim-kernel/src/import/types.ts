@@ -231,6 +231,8 @@ export interface ImportProduct {
   /** Present only when a generic part can be written back under its original entity and classifications. */
   readonly partExportClass?: PartExportClass;
   readonly predefinedType: string | null;
+  /** The assigned type is ambiguous or contradicts the occurrence's explicit classification. */
+  readonly ambiguousPredefinedType?: true;
   readonly objectType: string | null;
   readonly name: string | null;
   readonly longName: string | null;
