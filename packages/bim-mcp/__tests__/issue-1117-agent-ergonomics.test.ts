@@ -1,0 +1,273 @@
+/**
+ * @jest-environment node
+ *
+ * Two things that slowed a long agent session on a large model (#1117):
+ *
+ * 1. `bim_script_reference({ namespace, search })` answered with the whole
+ *    namespace when the search repeated the namespace's own word, and `grep`
+ *    without a script only said to pass a `script_id`.
+ * 2. A `bim_run_script` preview repeated every impacted decision in full, twice
+ *    (`decision_impacts` and `governance_notices`), on every call. It now
+ *    carries their counts and ids; a script reads them whole on request
+ *    (`ctx.decisions.query`). No tool argument is added: the core tool schema
+ *    is at its size cap.
+ *
+ * The approval rule is not touched here: the control at the end pins that a
+ * preview of more than 50 changes still asks every time.
+ */
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { installFirstPartyAddOns } from "@permitzip/bim-first-party";
+import { createShowcaseDemoModel } from "@permitzip/bim-first-party/seed";
+import { createBimToolServer, LOCAL_SCHEMAS } from "../src/index";
+import { createLocalHost, LOCAL_RUNS_WHERE, startInMemoryModelServer } from "../src/local/index";
+import { SESSION_APPROVAL_MAX_CHANGES, scriptApprovalTier } from "../src/scripts/tier";
+
+installFirstPartyAddOns();
+
+type JsonObject = Record<string, unknown>;
+
+async function call(client: Client, name: string, args: JsonObject): Promise<{ text: string; body: JsonObject; isError: boolean }> {
+  const result = await client.callTool({ name, arguments: args });
+  const content = Array.isArray(result.content) ? result.content : [];
+  const first = content[0] as { type?: string; text?: string } | undefined;
+  const text = typeof first?.text === "string" ? first.text : "";
+  const body = text.trimStart().startsWith("{") ? (JSON.parse(text) as JsonObject) : {};
+  return { text, body, isError: result.isError === true };
+}
+
+const KINDS = ["part", "part_type", "run_segment", "run_fitting", "mep_system", "service_link", "view", "sheet", "viewport", "determination"];
+const MANY = 40;
+
+/** Records MANY more decisions on RPZ-1 (next to Showcase's own), then edits RPZ-1's mark: every one of them is impacted. */
+const recordMany = `import { defineScript } from "@permitzip/bim-script";
+export default defineScript({
+  kind: "layout",
+  reads: { levels: true, kinds: ${JSON.stringify(KINDS)} },
+  parameters: {},
+  run(ctx) {
+    for (let i = 0; i < ${MANY}; i += 1) {
+      ctx.decisions.record({ determinationId: "det-many-" + i, subject: { kind: "element", id: "rpz-1" }, key: "demo_basis_" + i, value: "basis " + i,
+        title: "RPZ-1 demo basis " + i, reasoning: "Synthetic decision " + i + " for the preview size check.",
+        publicNote: "Synthetic public note " + i + " that a full preview repeats for each decision.", decidedBy: "Test Engineer" });
+    }
+    ctx.note({ publicNote: "Record synthetic decisions on RPZ-1." });
+    ctx.label("Record many decisions");
+  },
+});`;
+
+const editRpz = `import { defineScript } from "@permitzip/bim-script";
+export default defineScript({
+  kind: "layout",
+  reads: { levels: true, kinds: ${JSON.stringify(KINDS)} },
+  parameters: {},
+  run(ctx) {
+    ctx.edit({ type: "set_parameters", id: "rpz-1", scope: "instance", values: { room: "MEP / Electrical 101 (reviewed)" } });
+    ctx.note({ publicNote: "Reworded RPZ-1's room value." });
+    ctx.label("Reword RPZ-1 room");
+  },
+});`;
+
+describe("agent ergonomics on a large model (#1117)", () => {
+  /** Showcase ships with strict provenance on (a decision blocks the edit); `advisory` turns it off, as a new model has it: decisions then advise in the preview. */
+  async function open(provenance: "strict" | "advisory" = "strict") {
+    const models = startInMemoryModelServer();
+    const seed = createShowcaseDemoModel();
+    const showcase = provenance === "strict" ? seed : { ...seed, settings: { ...seed.settings, strictProvenance: false } };
+    await models.seed(showcase);
+    const host = createLocalHost({ server: models, repoRoot: process.cwd(), approve: "auto" });
+    const server = createBimToolServer({ host, schemas: LOCAL_SCHEMAS, runsWhere: LOCAL_RUNS_WHERE });
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: "issue-1117", version: "1.0.0" });
+    await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
+    return { modelId: showcase.modelId, client, close: async () => { await client.close(); await models.close(); } };
+  }
+
+  describe("bim_script_reference", () => {
+    it("namespace + search narrows to the matching entries, even when the search says the namespace's word", async () => {
+      const env = await open();
+      try {
+        const whole = await call(env.client, "bim_script_reference", { namespace: "routes" });
+        const narrowed = await call(env.client, "bim_script_reference", { namespace: "routes", search: "route a drain" });
+        const all = whole.body.functions as { name: string }[];
+        const hits = narrowed.body.functions as { name: string; signature?: string; example?: string }[];
+        expect(hits.length).toBeGreaterThan(0);
+        expect(hits.length).toBeLessThan(all.length);
+        expect(narrowed.body.matched).toBe(hits.length);
+        expect(narrowed.body.total).toBe(all.length);
+        expect(hits.every((h) => typeof h.signature === "string" && typeof h.example === "string")).toBe(true);
+      } finally {
+        await env.close();
+      }
+    }, 120_000);
+
+    it("a namespace search with no match says so and says what to try", async () => {
+      const env = await open();
+      try {
+        const none = await call(env.client, "bim_script_reference", { namespace: "routes", search: "zzzqqx" });
+        expect(none.body.functions).toEqual([]);
+        expect(String(none.body.message)).toContain('Nothing in routes matches "zzzqqx"');
+        expect(String(none.body.message)).toContain("bim_script_reference({ search");
+      } finally {
+        await env.close();
+      }
+    }, 120_000);
+
+    it("grep without a script says what grep reads and what to pass to search the reference", async () => {
+      const env = await open();
+      try {
+        const alone = await call(env.client, "bim_script_reference", { grep: "drain" });
+        expect(alone.isError).toBe(true);
+        expect(alone.text).toContain("search");
+        expect(alone.text).toContain('{ search: "drain" }');
+        expect(alone.text).toContain("script_id");
+        // With a lookup, grep was ignored without a word; the answer now says so and how to narrow.
+        const withNamespace = await call(env.client, "bim_script_reference", { namespace: "routes", grep: "drain" });
+        expect(withNamespace.isError).toBe(false);
+        expect((withNamespace.body.functions as unknown[]).length).toBeGreaterThan(0);
+        expect(String(withNamespace.body.note)).toContain('{ namespace: "routes", search: "drain" }');
+        // Control: a lookup without grep carries no note.
+        const plain = await call(env.client, "bim_script_reference", { namespace: "routes", search: "drain" });
+        expect(plain.body.note).toBeUndefined();
+      } finally {
+        await env.close();
+      }
+    }, 120_000);
+  });
+
+  describe("bim_run_script preview", () => {
+    it("lists impacted decisions by count and id, a script reads them whole on request, and the preview applies", async () => {
+      const env = await open("advisory");
+      try {
+        const seeded = await call(env.client, "bim_run_script", { model_id: env.modelId, script: { reads: { levels: true, kinds: KINDS }, source: recordMany } });
+        expect(seeded.body.status).toBe("previewed");
+        const seededApply = await call(env.client, "bim_apply_output", (seeded.body.apply_with as { args: JsonObject }).args);
+        expect(seededApply.body.status).toBe("saved");
+
+        const preview = await call(env.client, "bim_run_script", { model_id: env.modelId, script: { reads: { levels: true, kinds: KINDS }, source: editRpz } });
+        expect(preview.body.status).toBe("previewed");
+
+        // Counts and every id; no titles or notes; and how to read the detail.
+        expect(preview.body.decision_impacts).toBeUndefined();
+        expect(preview.body.governance_notices).toBeUndefined();
+        const governance = preview.body.governance as { decisions: { total: number; not_superseded: number; superseded: number; not_superseded_ids: string[]; superseded_ids: string[]; subject_ids: string[] }; full_with: string };
+        expect(governance.decisions.total).toBeGreaterThan(MANY);
+        expect(governance.decisions.not_superseded).toBe(governance.decisions.total);
+        expect(governance.decisions.superseded).toBe(0);
+        expect(governance.decisions.not_superseded_ids).toHaveLength(governance.decisions.total);
+        expect(governance.decisions.not_superseded_ids).toEqual(expect.arrayContaining(["det-rpz-selection", "det-many-0", `det-many-${MANY - 1}`]));
+        expect(governance.decisions.subject_ids).toContain("rpz-1");
+        expect(governance.full_with).toContain("ctx.decisions.query({ elementIds: subject_ids })");
+        expect(preview.text).not.toContain("Synthetic public note");
+        expect(preview.text).not.toContain("High-hazard commercial service protection");
+
+        // The detail on request: the script read the preview names returns each of those decisions whole.
+        const readDetail = `import { defineScript } from "@permitzip/bim-script";
+export default defineScript({
+  kind: "layout",
+  reads: { levels: true, kinds: ${JSON.stringify(KINDS)} },
+  parameters: {},
+  run(ctx) {
+    ctx.report("decisions", ctx.decisions.query({ elementIds: ${JSON.stringify(governance.decisions.subject_ids)}, limit: 200 }));
+  },
+});`;
+        const detail = await call(env.client, "bim_run_script", { model_id: env.modelId, script: { reads: { levels: true, kinds: KINDS }, source: readDetail } });
+        expect(detail.body.status).toBe("reported");
+        const whole = ((detail.body.report as { label: string; value: unknown }[]).find((r) => r.label === "decisions")?.value ?? []) as { id: string; title: string; publicNote?: string }[];
+        const byId = new Map(whole.map((d) => [d.id, d]));
+        for (const id of governance.decisions.not_superseded_ids) expect(byId.has(id)).toBe(true);
+        expect(byId.get("det-many-0")?.publicNote).toContain("Synthetic public note 0");
+        expect(byId.get("det-rpz-selection")?.title.length).toBeGreaterThan(0);
+        // What the preview no longer repeats is at least as large as that detail: the preview is well under half of it.
+        expect(preview.text.length).toBeLessThan(JSON.stringify(whole).length / 2);
+
+        // Nothing a person approves from is shortened: the changes, the checks, the approval and the apply step are whole.
+        expect(preview.body.label).toBe("Reword RPZ-1 room");
+        expect(preview.body.changes).toEqual({ creates: 1, edits: 1, deletes: 0 }); // the edit, and the change note ctx.note records
+        expect(Array.isArray(preview.body.checks)).toBe(true);
+        expect(preview.body.approval).toBe("session_allowed");
+        expect((preview.body.detail_impacts as { viewId: string }[]).some((d) => d.viewId === "view-detail-rpz")).toBe(true);
+        const applyWith = preview.body.apply_with as { tool: string; args: JsonObject };
+        expect(applyWith.tool).toBe("bim_apply_output");
+        expect(applyWith.args).not.toHaveProperty("governance");
+        const applied = await call(env.client, "bim_apply_output", applyWith.args);
+        expect(applied.body.status).toBe("saved");
+      } finally {
+        await env.close();
+      }
+    }, 120_000);
+
+    it("a decision superseded in the same script is counted and named as superseded", async () => {
+      const env = await open();
+      try {
+        const source = `import { defineScript } from "@permitzip/bim-script";
+export default defineScript({
+  kind: "layout",
+  reads: { levels: true, kinds: ${JSON.stringify(KINDS)} },
+  parameters: {},
+  run(ctx) {
+    ctx.decisions.supersede({ determinationId: "det-rpz-selection", newDeterminationId: "det-rpz-selection-v2", value: "ASSE 1013 RPZ, reviewed", reasoning: "Reviewed with the room rename.", publicNote: "Reviewed with the room rename.", decidedBy: "Test Engineer" });
+    ctx.edit({ type: "set_parameters", id: "rpz-1", scope: "instance", values: { room: "MEP / Electrical 101 (reviewed)" } });
+    ctx.label("Reword RPZ-1 room and supersede its decision");
+  },
+});`;
+        const preview = await call(env.client, "bim_run_script", { model_id: env.modelId, script: { reads: { levels: true, kinds: KINDS }, source } });
+        expect(preview.body.status).toBe("previewed");
+        expect(preview.body.decision_impacts).toBeUndefined();
+        const decisions = (preview.body.governance as { decisions: { total: number; not_superseded: number; superseded: number; not_superseded_ids: string[]; superseded_ids: string[] } }).decisions;
+        expect(decisions.superseded_ids).toEqual(["det-rpz-selection"]);
+        expect(decisions.superseded).toBe(1);
+        expect(decisions.not_superseded_ids).not.toContain("det-rpz-selection");
+        expect(decisions.total).toBe(decisions.superseded + decisions.not_superseded);
+      } finally {
+        await env.close();
+      }
+    }, 120_000);
+
+    it("a refusal stays whole: under strict provenance the blocked edit still names each decision and its note", async () => {
+      const env = await open("strict");
+      try {
+        const script = { reads: { levels: true, kinds: KINDS }, source: editRpz };
+        const compact = await call(env.client, "bim_run_script", { model_id: env.modelId, script });
+        expect(compact.body.status).toBe("stopped");
+        expect(String(compact.body.message)).toContain("Strict provenance enforcement refused this edit");
+        expect(String(compact.body.message)).toContain("det-rpz-selection");
+        expect(String(compact.body.message)).toContain("High-hazard commercial service protection");
+        expect(compact.body.apply_with).toBeUndefined();
+        expect(compact.body.governance).toBeUndefined();
+      } finally {
+        await env.close();
+      }
+    }, 120_000);
+
+    it("a preview with no impacted decision carries no governance block (control)", async () => {
+      const env = await open();
+      try {
+        const source = `import { defineScript } from "@permitzip/bim-script";
+export default defineScript({
+  kind: "layout",
+  reads: { levels: true },
+  parameters: {},
+  run(ctx) {
+    ctx.edit({ type: "create_level", levelId: "lvl-1117", name: "Mezzanine 1117", elevationMm: 9000 });
+    ctx.note({ publicNote: "Add a mezzanine level for the preview control." });
+    ctx.label("Add a level");
+  },
+});`;
+        const preview = await call(env.client, "bim_run_script", { model_id: env.modelId, script: { reads: { levels: true }, source } });
+        expect(preview.body.status).toBe("previewed");
+        expect(preview.body.governance).toBeUndefined();
+        expect(preview.body.decision_impacts).toBeUndefined();
+      } finally {
+        await env.close();
+      }
+    }, 120_000);
+  });
+
+  it("the approval rule is unchanged: more than 50 changes in one result asks every time", () => {
+    expect(SESSION_APPROVAL_MAX_CHANGES).toBe(50);
+    const base = { edits: 0, deletes: 0, crossSystem: false, touchesSignoffs: false, insidePreviewedScope: true };
+    expect(scriptApprovalTier({ ...base, creates: 50 })).toEqual({ tier: "session_allowed" });
+    expect(scriptApprovalTier({ ...base, creates: 51 })).toEqual({ tier: "ask_every_time", reasons: ["It changes 51 things at once (more than 50)."] });
+  });
+});
