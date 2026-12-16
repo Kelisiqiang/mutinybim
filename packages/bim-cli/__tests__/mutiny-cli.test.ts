@@ -258,6 +258,40 @@ describe("mutiny export ifc and render sheet", () => {
     expect(entityCounts(parsed)).toMatchObject({ IFCWALL: 1, IFCDOOR: 1, IFCWINDOW: 1, IFCOPENINGELEMENT: 2, IFCRELVOIDSELEMENT: 2, IFCRELFILLSELEMENT: 2 });
   }, 120_000);
 
+  it.each(["wall", "door", "window"])("keeps the output intact when %s names two storeys", async (kind) => {
+    const file = at(kind + ".model.json");
+    const dest = at(kind + ".ifc");
+    expect((await mutiny("new", file, "--example", "ifc-interchange-architecture")).code).toBe(0);
+    const model = modelAt(file);
+    const door = model.elements["exchange-door"];
+    const id = kind === "wall" && door?.kind === "opening" ? door.hostId : "exchange-" + kind;
+    expect(model.elements[id]).toBeDefined();
+    const lower = starterModel("lower").elements["level-1"];
+    expect(lower).toMatchObject({ kind: "level", elevationMm: 0 });
+    expect(model.elements["exchange-level"]).toMatchObject({ kind: "level", elevationMm: 3200 });
+    const write = (levelId: string) => {
+      writeFileSync(file, JSON.stringify({ ...model, elements: { ...model.elements, "level-1": lower, [id]: { ...model.elements[id], levelId } } }));
+      return mutiny("export", "ifc", file, "--schema", "IFC4", "--out", dest);
+    };
+    expect((await write("exchange-level")).code).toBe(0);
+    const prior = readFileSync(dest);
+    const refused = await write("level-1");
+    expect(refused.code).toBe(1);
+    expect(refused.err).toContain("conflicting storeys");
+    expect(readFileSync(dest)).toEqual(prior);
+  }, 120_000);
+
+  it("rejects conflicting schema options before touching the output", async () => {
+    const dest = at("ambiguous.ifc");
+    writeFileSync(dest, "keep");
+    for (const [first, second] of [["IFC4", "IFC4X3_ADD2"], ["IFC4X3_ADD2", "IFC4"]] as const) {
+      const result = await mutiny("export", "ifc", at("office.model.json"), "--out", dest, "--schema", first, "--schema", second);
+      expect(result.code).toBe(2);
+      expect(result.err).toContain("--schema");
+      expect(readFileSync(dest, "utf8")).toBe("keep");
+    }
+  });
+
   it("applies the same IFC schema selection and no-overwrite rule to downloaded snapshots", async () => {
     const file = at("remote-witness.model.json");
     const output = at("remote.ifc");
@@ -276,6 +310,14 @@ describe("mutiny export ifc and render sheet", () => {
     expect((await run("remote-witness", "--schema", "IFC4")).code).toBe(0);
     const prior = readFileSync(output);
     expect(readStep(prior.toString("utf8")).schemas).toEqual(["IFC4"]);
+    const model = modelAt(file);
+    const id = "exchange-door";
+    writeFileSync(file, JSON.stringify({ ...model, elements: { ...model.elements, "level-1": starterModel("lower").elements["level-1"], [id]: { ...model.elements[id], levelId: "level-1" } } }));
+    const inconsistent = await run("remote-witness", "--schema", "IFC4");
+    expect(inconsistent.code).toBe(1);
+    expect(inconsistent.err).toContain("bounded IFC4 profile");
+    expect(inconsistent.err).not.toContain(id);
+    expect(readFileSync(output)).toEqual(prior);
     const refused = await run("office", "--schema", "IFC4");
     expect(refused.code).toBe(1);
     expect(refused.err).toContain("bounded IFC4 profile");

@@ -77,6 +77,8 @@ export function assertIfc4ArchitectureSource(model: ModelState, projectName: str
     if (el.typeId || (el.classId && el.classId !== `arch.${kind}`)) reject(`${el.id} uses a custom class or named type not supported by this profile.`);
     const levelId = storey(el.partition?.level);
     if (!levelId) reject(`${el.id} does not name an existing storey.`);
+    // The writer prefers a direct levelId over the partition for placement and containment.
+    if ("levelId" in el && el.levelId !== levelId) reject(`${el.id} names conflicting storeys. Check its level and partition.`);
     if (el.kind === "wall") {
       checkLabel(`${el.id} wall type`, el.wallType);
       const p = el.placement;

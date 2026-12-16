@@ -124,6 +124,7 @@ function parseFlags(args: readonly string[]): Parsed {
     }
     const value = args[i + 1];
     if (value === undefined || value.startsWith("--")) throw new UsageError(`--${name} needs a value.`);
+    if (named.has(name) && named.get(name) !== value) throw new UsageError(`Give --${name} a single value.`);
     named.set(name, value);
     i++;
   }
