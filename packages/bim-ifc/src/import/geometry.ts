@@ -57,20 +57,8 @@ export interface ReadShapeOptions {
    * outline isn't a rectangle (a curved wall stays linked as not one straight piece).
    */
   readonly arcOutlines?: boolean;
-  /**
-   * With `arcOutlines`: a section whose outline has arcs in it (a rolled steel shape with its fillets) reads as the
-   * box around it in its own plane, `outerBound`, as a parametric I, L, T, U, C or Z
-   * profile already does; one whose arcs all lie on one circle reads as that circle. A mesh read as a prism whose
-   * section isn't a rectangle reads the same way (`sectionBox`), and a tessellated one may be read within 1 mm
-   * (`capPrismOf`). For beams, columns and members: their profile is their section, read by its size.
-   */
-  readonly sectionBoxes?: boolean;
-  /**
-   * With `sectionBoxes`: the product's material is plainly not a rolled metal (concrete, timber, masonry: see
-   * `notRolledMaterial` in read-products.ts), so a section is read as its box only when it is a rectangle with rounded
-   * or cut corners, never because its proportions look like a rolled shape's. A slim concrete T stays linked.
-   */
-  readonly notRolled?: boolean;
+  /** Recognise circular sections and fit tessellated member prisms within 1 mm. Keep the actual outline for other sections. */
+  readonly memberSections?: boolean;
 }
 
 /** A footprint corner may stand this far outside its bounding box, mm. */
@@ -386,7 +374,7 @@ export class GeometryReader {
         const local = compose(frame, this.axis2(e.args[1]));
         const dir = this.direction(e.args[2], { x: 0, y: 0, z: 1 });
         const length = (this.num(e.args[3]) ?? 0) * this.scale;
-        const profile = this.profile(e.args[0], opts.arcOutlines === true, opts.sectionBoxes === true, opts.notRolled !== true);
+        const profile = this.profile(e.args[0], opts.arcOutlines === true, opts.memberSections === true);
         if (!profile) {
           out.unread ??= "a section that couldn't be read";
           return;
@@ -472,7 +460,7 @@ export class GeometryReader {
         if (typeof prism === "string") {
           const again = this.fitFaces(this.shellFaces(e.args[0], frame), opts);
           if (again && typeof again !== "string") prism = again;
-        } else if (prism && opts.sectionBoxes) prism = sectionBox(prism, opts.notRolled !== true);
+        } else if (prism && opts.memberSections) prism = roundMemberPrism(prism);
         if (prism && typeof prism !== "string") {
           this.pushPrism(prism, out);
           return;
@@ -767,7 +755,7 @@ export class GeometryReader {
   /**
    * Closed faces read as one prism, as `meshPrisms` or `meshPrismsAlong` ask: as they are, and failing that with
    * neighbouring faces in one plane put together (`mergeCoplanar`: a triangulated solid's triangles back into its
-   * faces). With `sectionBoxes`, a member's section that isn't a rectangle reads as the box around it (`sectionBox`).
+   * faces). A member may also be a faceted round bar.
    * Null when neither is asked for; else, in words, why not.
    */
   fitFaces(faces: readonly MeshFace[] | string, opts: ReadShapeOptions): ImportExtrusion | string | null {
@@ -781,7 +769,7 @@ export class GeometryReader {
       const merged = mergeCoplanar(faces);
       if (merged.length < faces.length) prism = fit(merged);
       // A member, read by its size: within the tessellation's tolerance (`capPrismOf`).
-      if (typeof prism === "string" && opts.sectionBoxes) {
+      if (typeof prism === "string" && opts.memberSections) {
         if (opts.meshPrisms) prism = capPrismOf(merged, faces);
         else {
           const t = upAlongEnds(merged);
@@ -790,7 +778,7 @@ export class GeometryReader {
         }
       }
     }
-    return typeof prism !== "string" && opts.sectionBoxes ? sectionBox(prism, opts.notRolled !== true) : prism;
+    return typeof prism !== "string" && opts.memberSections ? roundMemberPrism(prism) : prism;
   }
 
   /**
@@ -961,7 +949,7 @@ export class GeometryReader {
    * outlines cut through it, when every one was read. `outerBound`: the points are only the profile's outer bound (a
    * hollow section, a rounded rectangle, a rolled shape as its box).
    */
-  profile(t: StepToken | undefined, arcs = false, sectionBox = false, rolled = true): { points: { x: number; y: number }[]; rectangle?: { x: number; y: number }; circle?: { cx: number; cy: number; r: number }; holes?: { x: number; y: number }[][]; outerBound?: true; unread?: string } | null {
+  profile(t: StepToken | undefined, arcs = false, memberSection = false): { points: { x: number; y: number }[]; rectangle?: { x: number; y: number }; circle?: { cx: number; cy: number; r: number }; holes?: { x: number; y: number }[][]; outerBound?: true; unread?: string } | null {
     const e = this.entity(t);
     if (!e) return null;
     const pos = this.axis2(e.args[2]);
@@ -1003,8 +991,11 @@ export class GeometryReader {
         const curve = this.entity(e.args[2]);
         const points = this.curvePoints(curve, arcs);
         if (!points) return { points: [], unread: this.curveProblem(curve) };
-        // A member's section with arcs in it: its size, as a parametric rolled shape is read (straight-edged ones keep their outline).
-        if (sectionBox && e.type === "IFCARBITRARYCLOSEDPROFILEDEF" && !this.curvePoints(curve)) return arcSection(points, rolled);
+        // A circle described by arcs keeps its radius. Fillets on a rolled section belong to its outline.
+        if (memberSection && e.type === "IFCARBITRARYCLOSEDPROFILEDEF" && !this.curvePoints(curve)) {
+          const circle = facetedCircle(points);
+          if (circle) return { points, circle };
+        }
         if (e.type !== "IFCARBITRARYPROFILEDEFWITHVOIDS") return { points };
         // Every hole read: they go with the outline. One that has arcs or isn't a closed line: the outline alone, and the reason.
         const inner = e.args[3]?.kind === "list" ? e.args[3].items.map((item) => this.curvePoints(this.entity(item), arcs)) : [];
@@ -1124,22 +1115,6 @@ export class GeometryReader {
 }
 
 /**
- * A section outline that follows arcs, read by its size: a circle when it is one (`facetedCircle`), else the box
- * around it in the profile's own plane, marked `outerBound` (the box isn't its outline), when that box stands for it
- * (`boxesAs`: a rolled steel shape, or a rectangle with rounded corners). Anything else (a concrete L or T) keeps its
- * outline, as a brep member's does, and its rule refuses it. Not for one with voids: it keeps its holes, as a hollow
- * brep member does.
- */
-function arcSection(points: readonly { x: number; y: number }[], rolled = true): { points: { x: number; y: number }[]; rectangle?: { x: number; y: number }; circle?: { cx: number; cy: number; r: number }; outerBound?: true } {
-  const circle = facetedCircle(points);
-  if (circle) return { points: [...points], circle };
-  const [x0, x1] = range(points.map((p) => p.x));
-  const [y0, y1] = range(points.map((p) => p.y));
-  if (!boxesAs(points, x1 - x0, y1 - y0, rolled)) return { points: [...points] };
-  return { points: [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }], rectangle: { x: x1 - x0, y: y1 - y0 }, outerBound: true };
-}
-
-/**
  * An outline (in its own plane, in order round) that is a circle drawn in straight pieces: eight corners or more,
  * every one as far from the middle of its box as the others (within `ARC_OUTLINE_MM` either way), and no piece
  * straying more than `ARC_OUTLINE_MM` from the circle (r - sqrt(r^2 - (c/2)^2) for a piece c long), so an
@@ -1160,41 +1135,6 @@ function facetedCircle(points: readonly { x: number; y: number }[]): { cx: numbe
   }));
   const sag = r - Math.sqrt(Math.max(0, r * r - (chord / 2) ** 2));
   return sag <= ARC_OUTLINE_MM ? { cx, cy, r } : null;
-}
-
-/** A section whose box is at most this across, mm, and... */
-const ROLLED_MAX_NARROW_MM = 500;
-/** ...at most this deep, mm, is as big as a rolled steel shape (the heaviest W14 columns are about 455 x 570). */
-const ROLLED_MAX_DEEP_MM = 1200;
-/** A rolled shape's walls are at most this share of its box's narrow side (a W14x730 is 0.22; a concrete L 0.28). */
-const ROLLED_WALL_SHARE = 0.25;
-/** A section within this share of its box's area (a rectangle with rounded or cut corners) is read as its box. */
-const NEAR_RECTANGLE_SHARE = 0.03;
-
-/**
- * Whether a member's section that isn't a rectangle (in its own plane, in order round) is read as its `width` x
- * `depth` box: when it fills the box but for `NEAR_RECTANGLE_SHARE` (rounded or cut corners), or when it looks like a
- * rolled steel shape (an I or H, a channel, an angle, a tee, with or without fillets): a box no bigger than a rolled
- * shape's (`ROLLED_MAX_NARROW_MM` by `ROLLED_MAX_DEEP_MM`) and thin walls (twice its area over its perimeter, the
- * thickness of a thin-walled section, at most `ROLLED_WALL_SHARE` of the box's narrow side). A concrete L column or
- * T beam is neither: its box would add 80% or more to it, so it keeps its outline and stays linked. Proportions alone
- * can't tell a slim concrete T from a steel tee, so with `rolled` false (its material is plainly not a rolled metal)
- * only the first holds.
- */
-function boxesAs(outline: readonly { x: number; y: number }[], width: number, depth: number, rolled = true): boolean {
-  let twice = 0;
-  let perimeter = 0;
-  outline.forEach((p, i) => {
-    const q = outline[(i + 1) % outline.length] as { x: number; y: number };
-    twice += p.x * q.y - q.x * p.y;
-    perimeter += Math.hypot(q.x - p.x, q.y - p.y);
-  });
-  const area = Math.abs(twice) / 2;
-  if (!(area > 0 && width > 0 && depth > 0)) return false;
-  if (area >= (1 - NEAR_RECTANGLE_SHARE) * width * depth) return true;
-  if (!rolled) return false;
-  const narrow = Math.min(width, depth);
-  return narrow <= ROLLED_MAX_NARROW_MM && Math.max(width, depth) <= ROLLED_MAX_DEEP_MM && (2 * area) / perimeter <= ROLLED_WALL_SHARE * narrow;
 }
 
 /** How many straight segments draw an arc of radius `r` (mm) through `sweep` radians within `ARC_OUTLINE_MM` of it. */
@@ -1376,15 +1316,8 @@ function capPrismOf(merged: readonly MeshFace[], raw: readonly MeshFace[]): Impo
   return { base: flat(outline), along: { x: 0, y: 0, z: zMax - zMin }, ...(holes.length > 0 ? { holes: holes.map(flat) } : {}) };
 }
 
-/**
- * A member's mesh prism whose section isn't a rectangle, read by its size as a parametric section is: a faceted
- * circle (`facetedCircle`) as that circle; else, when that box stands for it (`boxesAs`: a rolled steel shape, or a
- * rectangle with rounded corners), the box around the section square to the most of its edges (the smallest such),
- * marked `outerBound`. Anything else (a concrete L or T), a rectangle (after points on its edges are dropped), a
- * section with four corners or fewer, or one with holes (a tube, whose hole a solid native member would lose) comes
- * back as it was.
- */
-function sectionBox(prism: ImportExtrusion, rolled = true): ImportExtrusion {
+/** Recognise a faceted round bar. Keep every other section's outline for the kernel member rules. */
+function roundMemberPrism(prism: ImportExtrusion): ImportExtrusion {
   const base = prism.base;
   const l = Math.hypot(prism.along.x, prism.along.y, prism.along.z);
   // A hollow one keeps its holes and stays as it was: a native member is solid, so the hole would be lost.
@@ -1401,40 +1334,7 @@ function sectionBox(prism: ImportExtrusion, rolled = true): ImportExtrusion {
   // A faceted circle (a round bar): read as that circle.
   const circle = facetedCircle(flat);
   if (circle) return { base: prism.base, along: prism.along, circle: { centre: add(o, add(mul(u0, circle.cx), mul(v0, circle.cy))), radius: circle.r } };
-  // The box square to the most of the section's edges (an I, a channel or an angle: all of them), the smallest of
-  // those: an angle's smallest box can lie across it.
-  const edgeLengths = flat.map((a, i) => {
-    const b = flat[(i + 1) % flat.length] as { x: number; y: number };
-    return { dx: b.x - a.x, dy: b.y - a.y, l: Math.hypot(b.x - a.x, b.y - a.y) };
-  });
-  let best: { square: number; area: number; c: number; s: number; x0: number; x1: number; y0: number; y1: number } | null = null;
-  for (const edge of edgeLengths) {
-    if (edge.l < MESH_PRISM_MM) continue;
-    const c = edge.dx / edge.l;
-    const s = edge.dy / edge.l;
-    const square = edgeLengths.reduce((sum, e) => (e.l > 0 && Math.abs(e.dx * c + e.dy * s) * Math.abs(-e.dx * s + e.dy * c) <= 1e-3 * e.l * e.l ? sum + e.l : sum), 0);
-    const xs = flat.map((p) => p.x * c + p.y * s);
-    const ys = flat.map((p) => -p.x * s + p.y * c);
-    const [bx0, bx1] = range(xs);
-    const [by0, by1] = range(ys);
-    const box = { c, s, x0: bx0, x1: bx1, y0: by0, y1: by1 };
-    const area = (box.x1 - box.x0) * (box.y1 - box.y0);
-    if (!best || square > best.square + MESH_PRISM_MM || (Math.abs(square - best.square) <= MESH_PRISM_MM && area < best.area - 1e-6)) best = { square, area, ...box };
-  }
-  if (!best || !(best.area > 0)) return prism;
-  const { c, s, x0, x1, y0, y1 } = best;
-  const at = (x: number, y: number): ImportPoint => add(o, add(mul(u0, x * c - y * s), mul(v0, x * s + y * c)));
-  const width = x1 - x0;
-  const height = y1 - y0;
-  // A rectangle already (every corner on the box): as it was.
-  const onBox = flat.every((p) => {
-    const x = p.x * c + p.y * s;
-    const y = -p.x * s + p.y * c;
-    return Math.min(Math.abs(x - x0), Math.abs(x - x1), Math.abs(y - y0), Math.abs(y - y1)) <= MESH_PRISM_MM;
-  });
-  // Only a box that stands for the section: else it keeps its outline and its rule refuses it, as an extruded one is.
-  if (onBox || !boxesAs(flat, width, height, rolled)) return prism;
-  return { base: [at(x0, y0), at(x1, y0), at(x1, y1), at(x0, y1)], along: prism.along, rectangle: { x: width, y: height }, outerBound: true };
+  return prism;
 }
 
 /** An IfcIndexedPolyCurve whose explicit segments end at the point the first one starts from. */

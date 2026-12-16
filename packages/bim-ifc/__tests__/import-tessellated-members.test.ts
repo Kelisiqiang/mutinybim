@@ -3,9 +3,8 @@
  *
  * A beam, column or slab written as a closed IfcTriangulatedFaceSet or IfcPolygonalFaceSet (how Revit writes every
  * body in an IFC4 Reference View) reads like the same solid written as a faceted brep: its triangles are put back
- * into the faces they were cut from, and a straight prism converts. A tessellated member whose side triangles join
- * the section's corners at different places along it (a rounded corner sampled differently at each station) reads
- * as a prism within 1 mm, by the box around its section. A solid that bends, an open set of faces, and a member
+ * into the faces they were cut from, and a straight prism converts. Rolled and rounded sections stay linked even
+ * when the prism can be recognised. A solid that bends, an open set of faces, and a member
  * written as several separate solids stay linked with a reason. Synthetic STEP only.
  *
  * Fails on main: every one of these stayed linked as "its shape is a mesh".
@@ -150,37 +149,28 @@ describe("a member or slab written as a closed triangulated or polygonal face se
     expect(plan.records.filter((r) => r.kind === "slab")).toHaveLength(1);
   });
 
-  it("a straight I beam converts as the box around its section, with the note", () => {
+  it("a straight I beam stays linked to preserve its section area", () => {
     const f = start();
+    // Filling the gaps between the flanges would turn 0.06048 m³ of steel into 0.48 m³.
+    const steelArea = signedArea(I_SECTION.map(([u, v]) => ({ u, v, near: 0 })));
+    expect(steelArea * 6000 / 1e9).toBeCloseTo(0.06048, 6);
     const tube = triangulatedTube(f, along([0, 6000], () => I_SECTION), 0, I_CAP);
     f.product("Level 1", "IFCBEAM", "B1", [0, 0, 2800], tessellation(f, [tube]), ".BEAM.");
     const plan = importIfc(f.text(), opts);
-    expect(linkedReasons(plan)).toEqual([]);
-    const [beam] = plan.records.filter((r): r is Beam => r.kind === "beam");
-    expect(beam?.widthMm).toBeCloseTo(200, 1);
-    expect(beam?.depthMm).toBeCloseTo(400, 1);
-    expect([beam?.start, beam?.end]).toEqual([{ x: 0, y: 0 }, { x: 6000, y: 0 }]);
-    // The box keeps the outer dimensions but 200 x 400 is not the steel area.
-    const steelArea = signedArea(I_SECTION.map(([u, v]) => ({ u, v, near: 0 })));
-    expect(steelArea * 6000 / 1e9).toBeCloseTo(0.06048, 6);
-    expect(beam!.widthMm! * beam!.depthMm! * 6000 / 1e9).toBeCloseTo(0.48, 6);
-    expect(plan.report.notes.filter((n) => /isn't a rectangle in the file/.test(n))).toEqual([
-      expect.stringContaining("The solid box can overstate material volume."),
-    ]);
+    expect(plan.records.filter((r) => r.kind === "beam")).toEqual([]);
+    expect(linkedReasons(plan)).toEqual(["its section isn't a solid rectangle or circle"]);
   });
 
-  it("an angle (L) beam converts upright as its 90 x 200 box, not the smaller box that lies across it", () => {
+  it("an angle (L) beam stays linked", () => {
     const f = start();
     const angle: [number, number][] = [[-45, -100], [45, -100], [45, -90], [-35, -90], [-35, 100], [-45, 100]];
     f.product("Level 1", "IFCBEAM", "Lintel", [0, 0, 2100], tessellation(f, [triangulatedTube(f, along([0, 2000], () => angle))]), ".LINTEL.");
     const plan = importIfc(f.text(), opts);
-    expect(linkedReasons(plan)).toEqual([]);
-    const [beam] = plan.records.filter((r): r is Beam => r.kind === "beam");
-    expect(beam?.widthMm).toBeCloseTo(90, 1);
-    expect(beam?.depthMm).toBeCloseTo(200, 1);
+    expect(plan.records.filter((r) => r.kind === "beam")).toEqual([]);
+    expect(linkedReasons(plan)).toEqual(["its section isn't a solid rectangle or circle"]);
   });
 
-  it("a beam whose rounded corner is sampled differently along it reads as a prism within 1 mm", () => {
+  it("a rounded section stays linked even when its samples fit one prism within 1 mm", () => {
     const f = start();
     // The ends sample the arc at 0, 30, 60 and 90 degrees; the middle station at 0, 20, 50 and 90.
     const ends = roundedSection([0, 30, 60, 90]);
@@ -188,10 +178,8 @@ describe("a member or slab written as a closed triangulated or polygonal face se
     const tube = triangulatedTube(f, along([0, 3000, 6000], (x) => (x === 3000 ? middle : ends)));
     f.product("Level 1", "IFCBEAM", "B2", [0, 0, 2800], tessellation(f, [tube]), ".BEAM.");
     const plan = importIfc(f.text(), opts);
-    expect(linkedReasons(plan)).toEqual([]);
-    const [beam] = plan.records.filter((r): r is Beam => r.kind === "beam");
-    expect(beam?.widthMm).toBeCloseTo(200, 0);
-    expect(beam?.depthMm).toBeCloseTo(400, 0);
+    expect(plan.records.filter((r) => r.kind === "beam")).toEqual([]);
+    expect(linkedReasons(plan)).toEqual(["its section isn't a solid rectangle or circle"]);
   });
 
   it("a beam that bends stays linked as a mesh", () => {

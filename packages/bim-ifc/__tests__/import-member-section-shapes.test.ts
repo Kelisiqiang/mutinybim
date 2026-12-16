@@ -1,18 +1,9 @@
 /**
  * @jest-environment node
  *
- * Which member sections the importer reads as the box around them, and which stay linked. A rolled steel shape (thin
- * walls, no bigger than a rolled shape) or a rectangle with rounded corners converts as its box, with a note naming
- * the section. A concrete L column or T beam does not: its box would add 80% or more to it, so it stays linked the
- * same whether the file writes it as an extruded outline, an outline with arcs or a faceted brep, and so does a slim
- * T whose material is concrete, though its proportions are a steel tee's. A faceted octagon is
- * an octagon, not a circle. A tessellated member that tapers, is haunched, stands on a base plate or is notched
- * through its flange stays linked: the tolerant fit only forgives how a straight member's triangles were cut. A mesh
- * too big to read leaves its product linked and the rest of the file converts. Synthetic STEP only.
- *
- * Fails on the branch before the review fixes: the brep L and T converted as their boxes, the octagon as a circle,
- * the note named no section when only ObjectType carried it, and the big mesh stopped the import with "Maximum call
- * stack size exceeded".
+ * Unsupported sections stay linked across materials and encodings (#923). The tolerant fit
+ * only forgives how a straight member's triangles were cut. A mesh too big to read leaves
+ * its product linked and the rest of the file converts. Synthetic STEP only.
  */
 import type { Beam, Column } from "@permitzip/bim-kernel";
 import { importIfc } from "../src";
@@ -35,7 +26,6 @@ function linkedReasons(plan: ReturnType<typeof importIfc>): string[] {
   return plan.report.classes.flatMap((c) => c.linked.flatMap((l) => Array<string>(l.count).fill(l.reason))).sort();
 }
 
-const boxNotes = (plan: ReturnType<typeof importIfc>) => plan.report.notes.filter((n) => /isn't a rectangle in the file/.test(n));
 
 /** A closed IfcPolygonalFaceSet of these faces (each a loop of points, turning outward), points shared by position. */
 function faceSet(f: IfcText, loops: readonly (readonly P3[])[]): number {
@@ -104,7 +94,6 @@ describe("a member whose section isn't a rectangle", () => {
     const plan = importIfc(f.text(), opts);
     expect(plan.records.filter((r) => r.kind === "column")).toEqual([]);
     expect(linkedReasons(plan)).toEqual(Array(3).fill("its section isn't a rectangle"));
-    expect(boxNotes(plan)).toEqual([]);
   });
 
   it("a concrete L column whose inside corner is an arc stays linked, as the same L with a straight corner does", () => {
@@ -132,12 +121,9 @@ describe("a member whose section isn't a rectangle", () => {
     const reasons = linkedReasons(plan);
     expect(reasons).toHaveLength(2);
     expect(reasons[0]).toBe(reasons[1]);
-    expect(boxNotes(plan)).toEqual([]);
   });
 
-  it("a slim T beam whose material is concrete stays linked; in steel, or with no material, it converts as its box", () => {
-    // 400 wide, 600 deep, flange and stem 100: as thin-walled as a steel tee, so its proportions alone would box it
-    // (2.7 times its area). Only its material says it isn't rolled.
+  it("a slim T beam stays linked in steel, concrete or unknown material", () => {
     const slimT: readonly P2[] = [[-200, 0], [-200, -100], [-50, -100], [-50, -600], [50, -600], [50, -100], [200, -100], [200, 0]];
     const f = start();
     const beam = (name: string, y: number, material: string | null) => {
@@ -148,16 +134,11 @@ describe("a member whose section isn't a rectangle", () => {
     beam("Steel T", 2000, "Metal - Steel 345 MPa");
     beam("Unknown T", 4000, null);
     const plan = importIfc(f.text(), opts);
-    const beams = plan.records.filter((r): r is Beam => r.kind === "beam");
-    expect(beams.map((b) => b.start.y).sort((p, q) => p - q)).toEqual([2000, 4000]);
-    for (const b of beams) {
-      expect(b.widthMm).toBeCloseTo(400, 1);
-      expect(b.depthMm).toBeCloseTo(600, 1);
-    }
-    expect(linkedReasons(plan)).toEqual(["it isn't one straight piece with a constant section"]);
+    expect(plan.records.filter((r) => r.kind === "beam")).toEqual([]);
+    expect(linkedReasons(plan)).toEqual(Array(3).fill("its section isn't a solid rectangle or circle"));
   });
 
-  it("checks a slim T's material through its IFC4 profile set usage", () => {
+  it("keeps a slim T linked with IFC4 profile set usage", () => {
     const slimT: readonly P2[] = [[-200, 0], [-200, -100], [-50, -100], [-50, -600], [50, -600], [50, -100], [200, -100], [200, 0]];
     const f = start();
     const beam = (name: string, y: number) => {
@@ -171,21 +152,34 @@ describe("a member whose section isn't a rectangle", () => {
     beam("Concrete", 0);
     beam("Steel", 2000);
     const plan = importIfc(f.text(), opts);
-    const beams = plan.records.filter((r): r is Beam => r.kind === "beam");
-    expect(beams.map((b) => b.start.y)).toEqual([2000]);
-    expect(linkedReasons(plan)).toEqual(["it isn't one straight piece with a constant section"]);
+    expect(plan.records.filter((r) => r.kind === "beam")).toEqual([]);
+    expect(linkedReasons(plan)).toEqual(Array(2).fill("its section isn't a solid rectangle or circle"));
   });
 
-  it("a steel I beam written as a brep still converts as its box, its note naming it by its ObjectType", () => {
+  it("a brep I beam stays linked even with a named steel ObjectType", () => {
     const f = start();
     const shape = f.body([brep(f, tubeFaces(along([0, 6000], () => I_SECTION)))], "Body", "Brep");
     f.product("Level 1", "IFCBEAM", "B1", [0, 0, 2800], shape, ".BEAM.", { objectType: "M_W-Wide Flange:W460X60:176883" });
     const plan = importIfc(f.text(), opts);
-    expect(linkedReasons(plan)).toEqual([]);
-    const [beam] = plan.records.filter((r): r is Beam => r.kind === "beam");
-    expect(beam?.widthMm).toBeCloseTo(200, 1);
-    expect(beam?.depthMm).toBeCloseTo(400, 1);
-    expect(boxNotes(plan)).toEqual([expect.stringMatching(/^Section "M_W-Wide Flange:W460X60:176883" isn't a rectangle in the file \(a rolled steel shape/)]);
+    expect(plan.records.filter((r) => r.kind === "beam")).toEqual([]);
+    expect(linkedReasons(plan)).toEqual(["its section isn't a solid rectangle or circle"]);
+  });
+
+  it("keeps parametric rolled, hollow and rounded sections linked even when their bounds fit", () => {
+    const f = start();
+    const axis = f.axis2([0, 0]);
+    const profiles = [
+      f.add("IFCISHAPEPROFILEDEF", `.AREA.,'W',#${axis},200.,400.,10.,16.,$,$,$`),
+      f.add("IFCRECTANGLEHOLLOWPROFILEDEF", `.AREA.,$,#${axis},200.,400.,10.,$,$`),
+      f.add("IFCROUNDEDRECTANGLEPROFILEDEF", `.AREA.,$,#${axis},200.,400.,20.`),
+      f.add("IFCCIRCLEHOLLOWPROFILEDEF", `.AREA.,$,#${axis},200.,10.`),
+    ];
+    profiles.forEach((profile, i) => {
+      f.product("Level 1", "IFCBEAM", `B${i}`, [0, i * 1000, 2800], f.body([f.extrude(profile, 6000, f.axis3([0, 0, 0], [1, 0, 0], [0, 1, 0]))]), ".BEAM.");
+    });
+    const plan = importIfc(f.text(), opts);
+    expect(plan.records.filter((r) => r.kind === "beam")).toEqual([]);
+    expect(linkedReasons(plan)).toEqual(Array(profiles.length).fill("its section isn't a solid rectangle or circle"));
   });
 
   it("an octagonal beam or column is an octagon, not a circle: it stays linked", () => {
@@ -199,7 +193,7 @@ describe("a member whose section isn't a rectangle", () => {
     const plan = importIfc(f.text(), opts);
     expect(plan.records.filter((r) => r.kind === "beam" || r.kind === "column")).toEqual([]);
     // Not a 600 round section (which the beam rule would then weigh against the library): an outline it can't take.
-    expect(linkedReasons(plan)).toEqual(["it isn't one straight piece with a constant section", "its section isn't a rectangle"]);
+    expect(linkedReasons(plan)).toEqual(["its section isn't a rectangle", "its section isn't a solid rectangle or circle"]);
   });
 
   it("a round bar faceted finely enough (each piece within 1 mm of the circle) still reads as a circle", () => {
@@ -210,7 +204,6 @@ describe("a member whose section isn't a rectangle", () => {
     // Round columns aren't converted today; the reason says why, and it isn't a box.
     expect(plan.records.filter((r) => r.kind === "column")).toEqual([]);
     expect(linkedReasons(plan)).toEqual(["its section isn't a rectangle"]);
-    expect(boxNotes(plan)).toEqual([]);
   });
 });
 
@@ -255,7 +248,6 @@ describe("the tolerant fit of a tessellated member refuses one that isn't straig
     const beams = plan.records.filter((r): r is Beam => r.kind === "beam");
     expect(beams.map((b) => [b.start.y, b.widthMm, b.depthMm])).toEqual([[2000, 300, 600]]);
     expect(linkedReasons(plan)).toEqual(["its shape is a mesh"]);
-    expect(boxNotes(plan)).toEqual([]);
   });
 
   it("a haunched beam (deeper at both ends) stays linked", () => {

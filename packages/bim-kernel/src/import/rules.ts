@@ -415,6 +415,12 @@ function rectangularTurn(p: ImportProduct, outline: readonly Vec2[]): { readonly
   return { rotationDeg: ((deg % 360) + 360) % 360, size: firstIsX ? { x: first, y: second } : { x: second, y: first } };
 }
 
+/** Native members are solid. A rolled or hollow profile's outer dimensions cannot stand in for its section (#923). */
+function incompleteMemberSection(p: ImportProduct): boolean {
+  const [only] = p.geometry.extrusions;
+  return p.geometry.extrusions.length === 1 && !!(only?.outerBound || only?.holes?.length || only?.topCuts?.length);
+}
+
 const column: ImportRuleDef = {
   id: "kernel.column",
   label: "Straight columns",
@@ -424,12 +430,12 @@ const column: ImportRuleDef = {
     if (typeof level === "string") return fail(level);
     const prism = verticalPrism(p.geometry);
     if (!prism) return fail(p.geometry.unread ? `its shape is ${p.geometry.unread}` : "it isn't one straight, upright piece");
+    if (incompleteMemberSection(p)) return fail("its section isn't a solid rectangle");
     const turn = rectangularTurn(p, prism.outline);
     if (!turn) return fail("its section isn't a rectangle");
     const material = p.material?.trim().slice(0, 80);
     const position = roundPlan(outlineCentre(prism.outline));
     const top = p.topStoreyId ? ctx.levelForStorey?.(p.topStoreyId) : null;
-    sectionBoxNote(p, ctx, turn.size.x, turn.size.y);
     const record: Column = {
       ...memberBase(ctx, p, level),
       kind: "column",
@@ -456,7 +462,9 @@ const beam: ImportRuleDef = {
     // Pushed straight up, a beam is its plan footprint (a flat strip) when that is longer than the push: it lies along it.
     const along = straightSweep(p.geometry);
     const sweep = along && Math.abs(along.end.z - along.start.z) > 1 ? (lyingSweep(p.geometry) ?? along) : along;
-    if (!sweep) return fail(p.geometry.unread ? `its shape is ${p.geometry.unread}` : "it isn't one straight piece with a constant section");
+    if (!sweep && p.geometry.unread) return fail(`its shape is ${p.geometry.unread}`);
+    if (incompleteMemberSection(p) || (!sweep && p.geometry.extrusions.length === 1)) return fail("its section isn't a solid rectangle or circle");
+    if (!sweep) return fail("it isn't one straight piece with a constant section");
     if (Math.abs(sweep.end.z - sweep.start.z) > 1) return fail("it slopes");
     if (!sweep.upright) return fail("its section is turned about its own length");
     // The sweep runs along the middle of the section. The beam's line is the face the file says (the top when it
@@ -495,23 +503,9 @@ const beam: ImportRuleDef = {
     // deep as the file's stays linked rather than landing a different shape.
     const drawn = drawnDepth(record, level);
     if (drawn !== null && Math.abs(drawn - depth) > 1) return fail(`its section isn't one this model's library knows, so it would come in ${lengthText(drawn)} deep instead of ${lengthText(depth)}`);
-    if (sweep.section.shape === "rect") sectionBoxNote(p, ctx, sweep.section.width, sweep.section.height);
     return { ok: true, records: [record] };
   },
 };
-
-/**
- * Say, once per section, that a member came in as the box around its section: the file's section is a rolled shape
- * (an I or H, a channel, an angle, a tee) or a rectangle with rounded or cut corners, and the reader took its size
- * (`ImportExtrusion.outerBound`). The section is named as the record is: its profile's name, else its type's, else
- * the product's ObjectType (Revit's "M_W-Wide Flange:W460X60:176883").
- */
-function sectionBoxNote(p: ImportProduct, ctx: ImportRuleContext, width: number, depth: number): void {
-  if (!p.geometry.extrusions[0]?.outerBound) return;
-  const name = (p.sectionName?.trim() || p.typeName?.trim() || p.objectType?.trim())?.slice(0, 80);
-  const size = `${lengthText(width)} × ${lengthText(depth)}`;
-  ctx.note(`${name ? `Section "${name}"` : `A ${size} section`} isn't a rectangle in the file (a rolled steel shape, a hollow section, or a rectangle with rounded or cut corners). Its beams and columns came in as the ${size} box around it. The solid box can overstate material volume.`);
-}
 
 /** How deep a record's body is as the model draws it on its level, or null when it draws none. */
 function drawnDepth(el: BimElement, level: Level): number | null {

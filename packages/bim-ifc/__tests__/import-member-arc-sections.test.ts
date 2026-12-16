@@ -1,14 +1,10 @@
 /**
  * @jest-environment node
  *
- * A beam or column whose section is a rolled steel shape written as an outline (Revit and Tekla write a W, H, channel
- * or angle as an IfcCompositeCurve of polylines and trimmed circles, its fillets the arcs) converts as the box around
- * its section, as a parametric IfcIShapeProfileDef already does, and the report says so once per section. A section
- * whose arcs make one circle reads as that circle. Synthetic STEP only.
- *
- * Fails on main: every such member stayed linked as "its shape is a curved outline".
+ * Fillets belong to the section. Preserve rolled profiles on the link until a member can
+ * carry their actual shape (#923). A section whose arcs make one circle reads as that circle.
+ * Synthetic STEP only.
  */
-import type { Beam, Column } from "@permitzip/bim-kernel";
 import { importIfc } from "../src";
 import { hostModel, IfcText } from "./i9-fixtures";
 
@@ -70,36 +66,22 @@ function start(): IfcText {
 }
 
 describe("a member whose section is a rolled shape with fillet arcs", () => {
-  it("a beam converts as the box around its section, and the report says so", () => {
+  it("a rolled beam stays linked with a section reason", () => {
     const f = start();
     // Along +x, the section's y up, its top at 3000.
     f.product("Level 1", "IFCBEAM", "B1", [0, 0, 3000 - D / 2], f.body([f.extrude(iSection(f), 6000, f.axis3([0, 0, 0], [1, 0, 0], [0, 1, 0]))]), ".BEAM.");
     const plan = importIfc(f.text(), opts);
-    expect(linkedReasons(plan)).toEqual([]);
-    const beams = plan.records.filter((r): r is Beam => r.kind === "beam");
-    expect(beams).toHaveLength(1);
-    expect(beams[0]?.widthMm).toBeCloseTo(B, 1);
-    expect(beams[0]?.depthMm).toBeCloseTo(D, 1);
-    expect(beams[0]?.start).toEqual({ x: 0, y: 0 });
-    expect(beams[0]?.end).toEqual({ x: 6000, y: 0 });
-    expect(plan.report.notes.filter((n) => /isn't a rectangle in the file/.test(n))).toHaveLength(1);
+    expect(plan.records.filter((r) => r.kind === "beam")).toEqual([]);
+    expect(linkedReasons(plan)).toEqual(["its section isn't a solid rectangle or circle"]);
   });
 
-  it("a column converts as the box around its section", () => {
+  it("both rolled columns stay linked", () => {
     const f = start();
     f.product("Level 1", "IFCCOLUMN", "C1", [1000, 2000, 0], f.body([f.extrude(iSection(f), 3000)]), ".COLUMN.");
     f.product("Level 1", "IFCCOLUMN", "C2", [5000, 2000, 0], f.body([f.extrude(iSection(f), 3000)]), ".COLUMN.");
     const plan = importIfc(f.text(), opts);
-    expect(linkedReasons(plan)).toEqual([]);
-    const columns = plan.records.filter((r): r is Column => r.kind === "column");
-    expect(columns.map((c) => c.position)).toEqual([{ x: 1000, y: 2000 }, { x: 5000, y: 2000 }]);
-    for (const c of columns) {
-      expect(c.size.x).toBeCloseTo(B, 1);
-      expect(c.size.y).toBeCloseTo(D, 1);
-      expect(c.height).toBe(3000);
-    }
-    // Once per section, not once per column.
-    expect(plan.report.notes.filter((n) => /isn't a rectangle in the file/.test(n))).toHaveLength(1);
+    expect(plan.records.filter((r) => r.kind === "column")).toEqual([]);
+    expect(linkedReasons(plan)).toEqual(Array(2).fill("its section isn't a rectangle"));
   });
 
   it("a column whose arcs make one circle reads as that circle, not a box", () => {

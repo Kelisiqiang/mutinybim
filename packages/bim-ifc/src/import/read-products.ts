@@ -1026,8 +1026,7 @@ export function readIfcSource(text: string, opts: IfcReadOptions): ImportSource 
       notchedPrisms: slab,
       footprints: entity === "IfcSpace",
       arcOutlines: true,
-      sectionBoxes: column || entity === "IfcBeam" || entity === "IfcBeamStandardCase" || general.includes("IfcBeam") || entity === "IfcMember" || entity === "IfcMemberStandardCase" || general.includes("IfcMember"),
-      notRolled: notRolledMaterial(material),
+      memberSections: column || entity === "IfcBeam" || entity === "IfcBeamStandardCase" || general.includes("IfcBeam") || entity === "IfcMember" || entity === "IfcMemberStandardCase" || general.includes("IfcMember"),
       topCuts: entity === "IfcWall" || entity === "IfcWallStandardCase" || general.includes("IfcWall"),
     };
     const shape = geo.readShape(e.args[6], frame, readOpts);
@@ -1140,21 +1139,6 @@ export function readIfcSource(text: string, opts: IfcReadOptions): ImportSource 
 function numberOf(t: StepToken | undefined, scale: number): number | null {
   const v = value(t);
   return typeof v === "number" && v > 0 ? v * scale : null;
-}
-
-/** Words in a material's name that say it is a rolled (or cold-formed) metal. */
-const METAL_WORDS = /steel|stahl|staal|acier|acero|metal|iron|alumin|\b(s235|s275|s355|s420|s460|a36|a572|a992|q235|q345)\b/i;
-/** Words that say it is plainly not: poured, cast, sawn or laid. */
-const NOT_METAL_WORDS = /concrete|b[eé]ton|hormig[oó]n|calcestruzzo|precast|cast[- ]in[- ]place|in[- ]situ|\b(c\d{2}\/\d{2}|fc\d+)\b|timber|wood|holz|hout|bois|madera|glulam|\blvl\b|\bclt\b|lumber|masonry|brick|block|\bcmu\b|stone|mauerwerk/i;
-
-/**
- * Whether a material's name says plainly that it isn't a rolled metal: a concrete, timber or masonry word and no
- * metal word. A name with both ("steel-reinforced concrete", "timber with steel flitch") or with neither, or no
- * material at all, isn't plain: the member's section is then judged by its proportions alone, as before.
- */
-export function notRolledMaterial(name: string | null | undefined): boolean {
-  if (!name) return false;
-  return NOT_METAL_WORDS.test(name) && !METAL_WORDS.test(name);
 }
 
 function materialName(file: StepFile, id: number, depth = 0): string | null {
