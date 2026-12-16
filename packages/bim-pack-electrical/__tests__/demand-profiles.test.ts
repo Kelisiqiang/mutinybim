@@ -81,6 +81,9 @@ describe("the limits of a panel inventory", () => {
     expect(() => profileElectricalRules("2023", withRule({ kind: "ranked", ranks: [{ units: 3, factor: 1 }, { units: null, factor: 0.5 }] }))).toThrow(/kitchen ranks the largest 3 loads one by one/);
     expect(() => profileElectricalRules("2023", withRule({ kind: "formula", expression: "{smallest} * {units}" }))).toThrow(/kitchen has a formula that reads the loads one by one/);
     expect(() => profileElectricalRules("2023", withRule({ kind: "larger_of", rules: [{ kind: "full" }, { kind: "formula", expression: "sum(loads, {value})" }] }))).toThrow(/reads the loads one by one/);
+    expect(() => profileElectricalRules("2023", withRule({ kind: "formula", expression: "{ smallest } * {units}" }))).toThrow(/reads the loads one by one/);
+    const namedFact = { ...withRule({ kind: "formula", expression: "{total} + {fact.loads}" }), facts: [{ name: "loads", label: "Additional loads", ...base.loadUnit }] };
+    expect(() => profileElectricalRules("2023", namedFact)).not.toThrow();
     // The two largest, the total and the count are exact in a panel inventory.
     const b = new Building();
     b.place("panel", "panel208", { panel_name: "P" });

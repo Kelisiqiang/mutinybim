@@ -718,6 +718,15 @@ export function assertDemandProfile(profile: DemandProfile): void {
   if (problems.length > 0) throw new DemandProfileError(`The demand profile ${(profile as { id?: string } | null)?.id || "(no id)"} can't be used: ${problems.join("; ")}.`);
 }
 
+/** A summary with totals, counts and the largest loads cannot recover these inputs. */
+export function demandFormulaNeedsIndividualLoads(profile: DemandProfile, expression: string): boolean {
+  assertDemandProfile(profile);
+  const formula = check(profile).formulas.get(expression);
+  if (!formula) throw new DemandProfileError("The formula does not belong to this demand profile.");
+  const { fields, relationships } = formula.dependencies;
+  return fields.includes("smallest") || relationships.some((r) => r.name === "loads");
+}
+
 /**
  * The calculated load of one node under a profile. Deterministic: the same
  * profile and inventory give the same rows in the same order.
