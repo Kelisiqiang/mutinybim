@@ -433,6 +433,8 @@ function planInScope(source: ImportSource, opts: PlanImportOptions): IfcImportPl
     return found;
   };
 
+  // Parts a product came in with (a roof's slabs), by the part's id: the product's id.
+  const cameWith = new Map<string, string>();
   const fallbackRulesByEntity = new Map<string, ImportRuleDef[]>();
   for (const rule of rules) {
     if (!rule.fallbackForEntities?.length) continue;
@@ -443,8 +445,6 @@ function planInScope(source: ImportSource, opts: PlanImportOptions): IfcImportPl
     }
   }
 
-  // Parts a product came in with (a roof's slabs), by the part's id: the product's id.
-  const cameWith = new Map<string, string>();
   for (const { product, choice } of chosen) {
     const { cls } = choice;
     const whole = cameWith.get(product.sourceId);
@@ -486,6 +486,7 @@ function planInScope(source: ImportSource, opts: PlanImportOptions): IfcImportPl
       openingsIn,
     };
     let result;
+    let convertedClass = cls.id;
     try {
       result = choice.rule.convert(product, ctx);
     } catch (err) {
@@ -497,10 +498,14 @@ function planInScope(source: ImportSource, opts: PlanImportOptions): IfcImportPl
       const fallbacks = fallbackRulesByEntity.get(product.entity);
       if (fallbacks) {
         for (const fb of fallbacks) {
-          if (fb.canFallback && !fb.canFallback(product, primaryReason, source)) continue;
           try {
+            if (fb.canFallback && !fb.canFallback(product, primaryReason, source)) continue;
             const fbRes = fb.convert(product, ctx);
             if (fbRes.ok) {
+              const own = fbRes.records[fbRes.records.length - 1];
+              if (own && "classId" in own && typeof own.classId === "string" && registry.getClass(own.classId)) {
+                convertedClass = own.classId;
+              }
               result = fbRes;
               break;
             }
@@ -516,7 +521,7 @@ function planInScope(source: ImportSource, opts: PlanImportOptions): IfcImportPl
       continue;
     }
     for (const part of result.madeOf ?? []) cameWith.set(part, product.sourceId);
-    const made = namedClass(result.records, cls.id, product, registry, planned);
+    const made = namedClass(result.records, convertedClass, product, registry, planned);
     for (const r of made.records) push(r);
     const own = made.records[made.records.length - 1];
     if (own) converted.set(product.sourceId, own.id);
