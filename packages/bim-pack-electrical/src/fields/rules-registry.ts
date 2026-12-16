@@ -71,7 +71,7 @@ function projectRules(model: Model, id: string): ProjectRules | null {
   if (known && known.chain.length === chain.length && known.chain.every((e, i) => e === chain[i])) return known;
   let rules: ElectricalRules;
   try {
-    rules = electricalRulesForProfile(entry.edition, entry.profile, { project: chain.slice(1).map((e) => e.profile), ...(entry.facts ? { facts: entry.facts } : {}) });
+    rules = electricalRulesForProfile(entry.edition, entry.profile, { project: chain.slice(1).map((e) => e.profile), ...(entry.facts ? { savedFacts: entry.facts } : {}) });
   } catch (error) {
     if (!(error instanceof DemandProfileError)) throw error;
     // A saved profile that can't be used prints that on the schedule, with connected loads only, never a silent other answer.
@@ -166,4 +166,10 @@ export function electricalEngineForNode(id: string | null | undefined, model: Mo
   if (!ruleTable().byId.has(profile) && !demandProfileEntryOf(model.elements, profile)) return unused(`${mark} names demand profile ${profile}, which is not registered or saved in this model, so it is not used.`);
   if (!reason) return unused(`${mark} names demand profile ${profile} without a reason, so it is not used. Give the reason on ${mark} (${NODE_DEMAND_REASON_KEY}).`);
   return { engine: electricalEngineFor(profile, model), override: { profile, reason, node: mark, used: true, says: `Set on ${mark}: ${reason}` } };
+}
+
+/** The engine a node's own profile calls for, or null when the node names none that holds. */
+export function nodeOverrideEngine(model: Model, nodeId: string): ElectricalLoadEngine | null {
+  const own = electricalEngineForNode(null, model, nodeId);
+  return own.override?.used ? own.engine : null;
 }

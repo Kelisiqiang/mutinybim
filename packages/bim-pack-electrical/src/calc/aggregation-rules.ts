@@ -1,6 +1,6 @@
 import { ELECTRICAL_LOAD_CLASSES, type ConductorSet } from "@permitzip/bim-kernel";
 import { INVENTORY_LARGEST_COUNT } from "../connections/inventory";
-import { type AmpacityAnswer, type DemandInput, type DemandLine, type DemandResult, type ElectricalRules, type MinimumConductors } from "../connections/rules";
+import { type AmpacityAnswer, type DemandInput, type DemandLine, type DemandResult, type ElectricalRules, type MinimumConductors, parseNodeDemandFacts } from "../connections/rules";
 import { NEC_EDITIONS, NEC_LIGHTING_OCCUPANCIES, DemandProfileError, ampsFromVa, assertDemandProfile, createDemandProfileRegistry, demandFormulaNeedsIndividualLoads, demandUnitOf, necDemandProfile, necDemandProfileId, continuousClassRule, evaluateDemandProfile, necDwellingOptionalProfile, necEdition, q, type DemandProfile, type DemandProfileRegistry, type DemandRule, type StoredDemandProfile, type NecEdition, type NecEditionYear, CONDUCTOR_SIZES, parseConductorSize, sizeLabel, type LightingOccupancy } from "@permitzip/bim-calc";
 import { demandLoad, type DemandInput as CalcDemandInput } from "./demand";
 import { motorFullLoad } from "./motor";
@@ -165,6 +165,8 @@ function inventoryLimit(profile: DemandProfile, rule: DemandRule): string | null
 export interface ProfileRulesOptions extends NecRulesOptions {
   /** Facts about the project the profile reads (`floor_area_m2`, `small_appliance_circuits`); absent: the profile's own fallbacks. */
   readonly facts?: Readonly<Record<string, number>>;
+  /** Facts saved with the profile's record. The node's own facts (`electrical.demand_facts`) win over these; `facts` wins over both. */
+  readonly savedFacts?: Readonly<Record<string, number>>;
 }
 
 /**
@@ -199,12 +201,27 @@ export function profileElectricalRules(edition: NecEdition | NecEditionYear, pro
     id: profile.id,
     label: `${profile.label}${profile.verification.status === "unverified" ? " (UNVERIFIED)" : ""}`,
     placeholder: false,
-    demand: (input) => profileDemand(nec, profile, input, options.facts),
+    demand: (input) => profileDemand(nec, profile, input, options),
     continuousByDefault: (loadClass) => continuous.has(loadClass),
   };
 }
 
-function profileDemand(nec: NecEdition, profile: DemandProfile, input: DemandInput, facts: Readonly<Record<string, number>> | undefined): DemandResult {
+function profileDemand(nec: NecEdition, profile: DemandProfile, input: DemandInput, options: Pick<ProfileRulesOptions, "facts" | "savedFacts">): DemandResult {
+  // Nearest wins: what the caller gave, then what the node says about itself, then what was saved with the profile.
+  const declared = new Set((profile.facts ?? []).map((f) => f.name));
+  const own = input.nodeFacts ? parseNodeDemandFacts(input.nodeFacts) : null;
+  const ownNotes: string[] = [];
+  const ownFacts: Record<string, number> = {};
+  if (own) {
+    for (const problem of own.problems) ownNotes.push(`${input.node}'s demand facts: ${problem}, so it is not used.`);
+    for (const [name, value] of Object.entries(own.facts)) {
+      if (declared.has(name)) ownFacts[name] = value;
+      else ownNotes.push(`${input.node} gives ${name}, which ${profile.label} doesn't read.`);
+    }
+  }
+  const merged = { ...options.savedFacts, ...ownFacts, ...options.facts };
+  const facts = Object.keys(merged).length > 0 ? merged : undefined;
+  const fromNode = new Set(Object.keys(ownFacts).filter((name) => !(options.facts && name in options.facts)));
   const loads = input.loads.filter((l) => l.va > 0 && l.quantity >= 1).map((l) => ({ class: l.loadClass, value: l.va, quantity: l.quantity, continuous: l.continuous, label: l.label.slice(0, 120) }));
   // A profile can supply fixed or fact-derived loads without any modelled devices.
   const out = evaluateDemandProfile(profile, { loads, ...(facts ? { facts } : {}) });
@@ -220,7 +237,7 @@ function profileDemand(nec: NecEdition, profile: DemandProfile, input: DemandInp
     sizingVa: out.sizing,
     largestMotor: motor && adder && adder.kind === "largest_adder" && adder.factor > 0 ? { label: motor.basis, va: motor.demand / adder.factor, adderVa: motor.demand } : null,
     minimumDeviceA: out.sizing > 0 ? nextStandardRating(nec, sizingA) : null,
-    notes: [...out.facts.map((f) => `${f.label}: ${f.value} ${f.unit}${f.given ? "" : " (the profile's default)"}.`), ...out.notes],
+    notes: [...out.facts.map((f) => `${f.label}: ${f.value} ${f.unit}${f.given ? (fromNode.has(f.name) ? ` (set on ${input.node})` : "") : " (the profile's default)"}.`), ...ownNotes, ...out.notes],
   };
 }
 

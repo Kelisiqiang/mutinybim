@@ -21,6 +21,7 @@ import { electricalSourcesFor } from "./connections/sources";
 import { DESIGN_LIMIT_DEFAULT_POINT } from "@permitzip/bim-kernel/policy";
 import { ELECTRICAL_DESIGN_LIMIT_DEFAULTS } from "./design-limits";
 import { electricalEngineFor, DEMAND_RULE_SET_POINT, NODE_DEMAND_PROFILE_KEY, NODE_DEMAND_REASON_KEY } from "./fields/rules-registry";
+import { NODE_DEMAND_FACTS_KEY } from "./connections/rules";
 import { DISTRIBUTION_FORM_ROWS } from "./schedules/distribution-forms";
 import { electricalAdapter, freePositionGroups } from "./connections/adapter";
 import { existingCircuitRefusal } from "./connections/panel";
@@ -87,6 +88,15 @@ export const ELECTRICAL_NODE_DEMAND_PARAMETER_SET: PackParameterSet = {
       maxLength: 240,
       group: "Electrical",
       description: "Why this equipment departs from the schedule's demand rules. Printed on its schedule.",
+    },
+    {
+      key: NODE_DEMAND_FACTS_KEY,
+      label: "Demand facts",
+      classes: ["mep.electrical_equipment"],
+      valueType: "text",
+      maxLength: 400,
+      group: "Electrical",
+      description: "What this equipment gives for the facts a demand profile reads, each in the unit the profile declares: floor_area=120; small_appliance_circuits=2; laundry_circuits=1. They win over the facts saved with the profile.",
     },
   ],
 };

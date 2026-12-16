@@ -471,3 +471,106 @@ describe("a panel that names its own demand profile", () => {
     expect(after.totals).toEqual(before.totals);
   });
 });
+
+describe("a panel that gives its own demand facts", () => {
+  type Out = { refused?: string; rules: { id: string }; demand: { demandVa: number; connectedVa: number; notes: string[] } };
+  const read = (b: Building, input: unknown) => ELECTRICAL_SCRIPT_READS.find((entry) => entry.id === "electrical.loads")!.run(b.head, input) as Out;
+  const set = (b: Building, values: Record<string, string | null>) => withUpgradePolicy(() => true, () => b.ok({ type: "set_element_values", elementIds: ["h1"], values } as never));
+  const BY_AREA = {
+    type: "demand_profile",
+    name: "project.by-area",
+    description: "",
+    edition: "2023",
+    facts: { floor_area: 100 },
+    profile: {
+      schema: 2,
+      id: "project.by-area",
+      label: "Demand by floor area",
+      version: "1",
+      verification: { status: "firm", note: "Made up for the test. Not a code value." },
+      loadUnit: { kind: "power_apparent", unit: "VA" },
+      continuous: { factor: 1.25, classes: [] },
+      facts: [{ name: "floor_area", label: "Floor area served", kind: "area", unit: "m2" }],
+      lines: [{ key: "all", label: "All loads", classes: ["lighting", "receptacle", "kitchen", "motor", "hvac", "heating", "cooling", "other"], rule: { kind: "formula", expression: "{fact.floor_area} * 10 VA/m2" }, cite: [{ source: "design_criteria", code: "Test criteria", edition: null, clause: "made up", detail: "10 VA per square metre" }] }],
+      unlisted: { rule: "refuse", key: "unlisted", label: "Unlisted", cite: [{ source: "design_criteria", code: "Test criteria", edition: null, clause: "made up", detail: "every class is on a line" }] },
+    },
+  };
+
+  it("nearest wins: the read's facts, then the panel's, then the ones saved with the profile", () => {
+    const b = referenceBuilding();
+    b.ok({ type: "save_catalog_entry", entry: BY_AREA } as never);
+    const saved = read(b, { panel: "H1", profile: "project.by-area" });
+    expect(saved.demand.demandVa).toBeCloseTo(1000, 6);
+
+    set(b, { "electrical.demand_facts": "floor_area = 250" });
+    const own = read(b, { panel: "H1", profile: "project.by-area" });
+    expect(own.demand.demandVa).toBeCloseTo(2500, 6);
+    expect(own.demand.notes).toContain("Floor area served: 250 m2 (set on H1).");
+
+    const given = read(b, { panel: "H1", profile: "project.by-area", facts: { floor_area: 40 } });
+    expect(given.demand.demandVa).toBeCloseTo(400, 6);
+    expect(given.demand.notes).toContain("Floor area served: 40 m2.");
+
+    // The schedule, through the same engine, follows the panel's facts too.
+    const printed = evaluateFormSchedule(b.head, { kind: "panel", elementId: "h1", template: builtinFormTemplate("panel"), rules: "project.by-area" });
+    expect(printed.totals.find((t) => t.label === "TOTAL DEMAND LOAD")!.value).toContain("2.50 kVA");
+  });
+
+  it("says what it can't read, and what the profile doesn't read, and uses neither", () => {
+    const b = referenceBuilding();
+    b.ok({ type: "save_catalog_entry", entry: BY_AREA } as never);
+    set(b, { "electrical.demand_facts": "floor_area=250; bedrooms=3; about 12; floor_area=9" });
+    const out = read(b, { panel: "H1", profile: "project.by-area" });
+    expect(out.demand.demandVa).toBeCloseTo(2500, 6);
+    expect(out.demand.notes).toEqual(expect.arrayContaining(["H1 gives bedrooms, which Demand by floor area doesn't read.", "H1's demand facts: \"about 12\" is not name=number, so it is not used.", "H1's demand facts: floor_area is given twice, so it is not used."]));
+    // Rules that read no facts are unchanged by them.
+    const standard = read(b, { panel: "H1", nec_edition: "2023" });
+    set(b, { "electrical.demand_facts": null });
+    expect(read(b, { panel: "H1", nec_edition: "2023" }).demand.demandVa).toBeCloseTo(standard.demand.demandVa, 6);
+  });
+
+  it("feeds the registered optional dwelling method from the panel", () => {
+    const b = referenceBuilding();
+    const without = read(b, { panel: "H1", nec_edition: "2023", method: "dwelling_optional" });
+    set(b, { "electrical.demand_facts": "floor_area=200; small_appliance_circuits=2; laundry_circuits=1" });
+    const withFacts = read(b, { panel: "H1", nec_edition: "2023", method: "dwelling_optional" });
+    expect(withFacts.rules.id).toBe("nec-2023-dwelling-optional");
+    expect(withFacts.demand.notes.join(" ")).toContain("(set on H1)");
+    expect(withFacts.demand.connectedVa).not.toBeCloseTo(without.demand.connectedVa, 3);
+  });
+});
+
+describe("the distribution check follows a panel's own profile", () => {
+  const check = (b: Building, input: unknown) => ELECTRICAL_SCRIPT_READS.find((entry) => entry.id === "electrical.check")!.run(b.head, input) as { items: { says: string }[] };
+  it("unless the read asks for one method throughout", () => {
+    const b = referenceBuilding();
+    const decided = [{ source: "design_criteria", code: "Test criteria", edition: null, clause: "made up", detail: "forty times the connected load, to overload the panel in a test" }];
+    b.ok({
+      type: "save_catalog_entry",
+      entry: {
+        type: "demand_profile",
+        name: "project.heavy",
+        description: "",
+        edition: "2023",
+        profile: {
+          schema: 2,
+          id: "project.heavy",
+          label: "Heavy",
+          version: "1",
+          verification: { status: "firm", note: "Made up for the test. Not a code value." },
+          loadUnit: { kind: "power_apparent", unit: "VA" },
+          continuous: { factor: 1.25, classes: [] },
+          lines: [{ key: "all", label: "All loads", classes: ["lighting", "receptacle", "kitchen", "motor", "hvac", "heating", "cooling", "other"], rule: { kind: "formula", expression: "{total} * 40" }, cite: decided }],
+          unlisted: { rule: "refuse", key: "unlisted", label: "Unlisted", cite: decided },
+        },
+      },
+    } as never);
+    const before = check(b, { nec_edition: "2023" }).items.map((i) => i.says);
+    withUpgradePolicy(() => true, () => b.ok({ type: "set_element_values", elementIds: ["h1"], values: { "electrical.demand_profile": "project.heavy", "electrical.demand_profile_reason": "test" } } as never));
+    const after = check(b, { nec_edition: "2023" }).items.map((i) => i.says);
+    expect(after).not.toEqual(before);
+    expect(after.some((says) => says.startsWith("H1 is overloaded"))).toBe(true);
+    expect(before.some((says) => says.startsWith("H1 is overloaded"))).toBe(false);
+    expect(check(b, { nec_edition: "2023", method: "standard" }).items.map((i) => i.says)).toEqual(before);
+  });
+});

@@ -71,9 +71,8 @@ function rulesForChoice(model: Pick<ModelState, "elements">, nec: NecEdition, ch
     const saved = demandProfileEntries(model).map((r) => r.entry);
     if (typeof choice.profile !== "string") return electricalRulesForProfile(nec, choice.profile as unknown as StoredDemandProfile, { ...given, project: saved.map((e) => e.profile) });
     const entry = savedProfile(model, choice.profile);
-    // Facts given with the read win over the ones saved with the profile.
-    const facts = { ...entry.facts, ...choice.facts };
-    return electricalRulesForProfile(nec, entry.profile, { ...(Object.keys(facts).length > 0 ? { facts } : {}), project: saved.filter((e) => e !== entry).map((e) => e.profile) });
+    // Facts given with the read win over the panel's own, which win over the ones saved with the profile.
+    return electricalRulesForProfile(nec, entry.profile, { ...given, ...(entry.facts ? { savedFacts: entry.facts } : {}), project: saved.filter((e) => e !== entry).map((e) => e.profile) });
   }
   if (!given.facts) return necRulesFor(nec, choice);
   if (choice.method !== "dwelling_optional") throw new DemandProfileError("The standard method reads no facts. Use method \"dwelling_optional\", or give a profile that declares the facts it reads.");
@@ -303,7 +302,9 @@ function checkRead(model: ModelState, input: unknown) {
   if (!parsed.success) return issuesIn(parsed.error);
   const r = resolveModelElectricalRules(model, parsed.data.nec_edition, demandChoice(parsed.data));
   if ("refused" in r) return r;
-  const items = refusable(() => electricalCheck(new ElectricalLoadEngine(r.rules), model));
+  // With no method asked for, each panel that names its own profile (with a reason) is checked under it.
+  const asked = parsed.data.occupancy || parsed.data.method || parsed.data.profile;
+  const items = refusable(() => electricalCheck(new ElectricalLoadEngine(r.rules), model, { followNodes: !asked }));
   if ("refused" in items) return items;
   return {
     items: items.map((i) => ({ severity: i.severity, says: i.message, elementIds: i.elementIds })),

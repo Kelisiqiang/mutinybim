@@ -4,7 +4,7 @@ import { linkConstruction } from "../catalog/feeder-types";
 import { acrossFeeder, demandLoads, EMPTY_INVENTORY, inventoryMonoid, memberInventory, scaleInventory, type Inventory } from "./inventory";
 import { electricalLoadOf, type MemberLoad } from "./loads";
 import { estimatesAt, type EstimateShare, type NodeEstimates } from "./estimates";
-import type { DemandResult, ElectricalRules } from "./rules";
+import { NODE_DEMAND_FACTS_KEY, type DemandResult, type ElectricalRules } from "./rules";
 import { equipmentNameplate } from "./equipment";
 import { fedFromTextMismatch } from "./fed-from";
 import { PHASE_UNBALANCE_LIMIT, phaseUnbalance } from "./balance";
@@ -56,6 +56,8 @@ export interface NodeLoads {
   readonly links: readonly LinkLoad[];
   /** Loads that name this node as their source and are not on a circuit (absent: none). Counted in `inventory`. */
   readonly estimates?: NodeEstimates;
+  /** The node's own demand facts as written on it (absent: none). */
+  readonly facts?: string;
 }
 
 interface CacheEntry {
@@ -150,7 +152,7 @@ export class ElectricalLoadEngine {
   demand(loads: NodeLoads): DemandResult {
     const known = this.demands.get(loads);
     if (known) return known;
-    const result = this.rules.demand({ node: loads.info.name, system: loads.info.system, loads: demandLoads(loads.inventory) });
+    const result = this.rules.demand({ node: loads.info.name, system: loads.info.system, loads: demandLoads(loads.inventory), ...(loads.facts ? { nodeFacts: loads.facts } : {}) });
     this.demands.set(loads, result);
     this.stats.demands += 1;
     return result;
@@ -193,7 +195,9 @@ export class ElectricalLoadEngine {
       }
       const estimates = estimatesAt(elements, nodeId, hotConductors(info.system), deps);
       const linked = combineNode(undefined, links.map((l) => l.inventory), inventoryMonoid);
-      const value: NodeLoads = estimates && estimates.va > 0 ? { nodeId: part.id, info, inventory: inventoryMonoid.add(linked, estimates.inventory), links, estimates } : { nodeId: part.id, info, inventory: linked, links };
+      const written = part.values[NODE_DEMAND_FACTS_KEY];
+      const facts = typeof written === "string" && written.trim() !== "" ? { facts: written } : {};
+      const value: NodeLoads = estimates && estimates.va > 0 ? { nodeId: part.id, info, inventory: inventoryMonoid.add(linked, estimates.inventory), links, estimates, ...facts } : { nodeId: part.id, info, inventory: linked, links, ...facts };
       this.cache.set(nodeId, { deps, children, servedBy, value });
       this.checked.add(nodeId);
       this.stats.computed += 1;

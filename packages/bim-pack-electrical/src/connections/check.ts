@@ -1,3 +1,4 @@
+import { nodeOverrideEngine } from "../fields/rules-registry";
 import { pushTo, elementValues, type ElementId, type ModelState, connectionTypeOf, linkServing } from "@permitzip/bim-kernel";
 import type { ElectricalLoadEngine, FindingKind } from "./engine";
 import { distributionOf, electricalConnectorIds, electricalName } from "./systems";
@@ -80,10 +81,16 @@ export function uncircuitedLoads(model: Pick<ModelState, "elements">): { readonl
   return scan(model).open;
 }
 
-export function electricalCheck(engine: ElectricalLoadEngine, model: Pick<ModelState, "elements">): CheckItem[] {
+/**
+ * Every node's findings under the engine's rules. A node that names its own
+ * demand profile with a reason is checked under that profile instead, unless
+ * `followNodes` is false (the caller asked for one method throughout).
+ */
+export function electricalCheck(engine: ElectricalLoadEngine, model: Pick<ModelState, "elements">, options: { readonly followNodes?: boolean } = {}): CheckItem[] {
   const items: CheckItem[] = [];
   for (const nodeId of engine.distribution(model)) {
-    const report = engine.report(model, nodeId);
+    const own = options.followNodes === false ? null : nodeOverrideEngine(model, nodeId);
+    const report = (own ?? engine).report(model, nodeId);
     if (!report) continue;
     for (const f of report.findings) items.push({ kind: f.kind, severity: f.severity, message: f.message, elementIds: f.elementIds, panelId: nodeId });
   }

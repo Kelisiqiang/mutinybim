@@ -26,6 +26,28 @@ export interface DemandInput {
   readonly system: VoltageSystem;
   /** The raw inventory of everything below the node, never the demands of the panels it feeds. */
   readonly loads: readonly DemandLoad[];
+  /** What the node itself says about the facts a demand profile reads (`NODE_DEMAND_FACTS_KEY`), as written: "floor_area=120; laundry_circuits=1". Rules that read no facts ignore it. */
+  readonly nodeFacts?: string;
+}
+
+/** The value on a panel, switchboard or transformer that gives its own facts for a demand profile, each in the unit the profile declares. */
+export const NODE_DEMAND_FACTS_KEY = "electrical.demand_facts";
+
+/** `name=value` pairs split on semicolons, commas or new lines. What can't be read is returned in words, never guessed. */
+export function parseNodeDemandFacts(text: string): { readonly facts: Readonly<Record<string, number>>; readonly problems: readonly string[] } {
+  const facts: Record<string, number> = {};
+  const problems: string[] = [];
+  for (const piece of text.split(/[;,\n]/)) {
+    const part = piece.trim();
+    if (part === "") continue;
+    const at = part.indexOf("=");
+    const name = at > 0 ? part.slice(0, at).trim() : "";
+    const value = at > 0 ? Number(part.slice(at + 1).trim()) : Number.NaN;
+    if (!/^[a-z][a-z0-9_]*$/.test(name) || !Number.isFinite(value) || part.slice(at + 1).trim() === "") problems.push(`"${part}" is not name=number`);
+    else if (name in facts) problems.push(`${name} is given twice`);
+    else facts[name] = value;
+  }
+  return { facts, problems };
 }
 
 export interface DemandLine {
