@@ -224,6 +224,15 @@ class RouteBuilder {
     return created;
   }
 
+  /** Both types of junction depend on the existing service. Track its version for commit-time validation. */
+  private checkRunSystem(run: RunSegment | RunFitting, system: MepSystem, name: string, action: "continue" | "branch"): void {
+    if (run.systemId === system.id) return;
+    const other = this.reader.find(run.systemId);
+    if (other?.kind !== "mep_system" || run.domain !== this.cmd.domain || other.systemKind === system.systemKind || !serviceBranchesFrom(system.systemKind, other.systemKind)) {
+      refuse("profile_incompatible", `${name} is on ${other?.kind === "mep_system" ? other.name : "another system"}; ${action} it on that system`, [run.id]);
+    }
+  }
+
   /** `towards`: where the route goes from (or comes into) this end when no plan point says so (the other end's connector). */
   anchor(ep: RouteEndpoint, level: Level, system: MepSystem, which: "start" | "end", towards: Vec2 | null = null): Anchor {
     const size = this.cmd.size;
@@ -248,13 +257,7 @@ class RouteBuilder {
         const el = this.reader.get(asElementId(ep.elementId));
         if (el.kind !== "run_segment" && el.kind !== "run_fitting") refuse("wrong_kind", `${ep.elementId} isn't a duct or pipe run`, [el.id]);
         const name = runLabel(this.working, el);
-        if (el.systemId !== system.id) {
-          const other = this.working[el.systemId];
-          // Another system's open end takes this run only when an add-on allows this run's service to leave that one (`SERVICE_BRANCH_POINT`).
-          if (other?.kind !== "mep_system" || el.domain !== this.cmd.domain || other.systemKind === system.systemKind || !serviceBranchesFrom(system.systemKind, other.systemKind)) {
-            refuse("profile_incompatible", `${name} is on ${other?.kind === "mep_system" ? other.name : "another system"}; continue it on that system`, [el.id]);
-          }
-        }
+        this.checkRunSystem(el, system, name, "continue");
         const info = this.inFrame(portInfo(this.working, { elementId: el.id, port: ep.port }), el.levelId, level);
         if (!info) refuse("element_not_found", `${name} has no end called ${ep.port}`, [el.id]);
         if (info.link) refuse("already_exists", `That end of ${name} is already connected`, [el.id]);
@@ -267,13 +270,7 @@ class RouteBuilder {
           const own = this.working[host.levelId];
           refuse("invalid_value", `${name} is on ${own?.kind === "level" ? own.name : "another level"}; a branch leaves its trunk on the trunk's level, so route the branch on that level (it may still drop to a connector on this one)`, [host.id]);
         }
-        if (host.systemId !== system.id) {
-          const other = this.working[host.systemId];
-          // Another system's run takes this branch only when an add-on allows this run's service to leave that one (`SERVICE_BRANCH_POINT`).
-          if (other?.kind !== "mep_system" || host.domain !== this.cmd.domain || other.systemKind === system.systemKind || !serviceBranchesFrom(system.systemKind, other.systemKind)) {
-            refuse("profile_incompatible", `${name} is on ${other?.kind === "mep_system" ? other.name : "another system"}; branch it on that system`, [host.id]);
-          }
-        }
+        this.checkRunSystem(host, system, name, "branch");
         const pts = this.cmd.points;
         const onTrunk = (which === "start" ? pts[0] : pts[pts.length - 1]) ?? (ep.face ? towards ?? undefined : undefined);
         const next = (which === "start" ? pts[1] : pts[pts.length - 2]) ?? towards ?? undefined;
