@@ -178,6 +178,15 @@ describe("an air admittance valve joins the trap arm it vents (#1112)", () => {
       expect(vent.proposals).toEqual([expect.objectContaining({ segmentId: "aav-s1", role: "branch_vent", proposedIn: 1.25, carries: expect.stringMatching(/^2 DFU vented/) })]);
     });
 
+    it("does not report a path to open air when the only vent ends at the valve", () => {
+      expect(riser(m, VENT.id)).toEqual(["AAV-1", "  TO DRAIN"]);
+      const result = builtinCalcRegistry().run({ calc: "plumbing.size_system", inputs: { system_id: VENT.id }, model: m, state: "VA" });
+      if (!result.ok) throw new Error(result.reason);
+      const detail = result.run.steps.find((step) => step.label === "Vented")?.detail;
+      expect(detail).toMatch(/2 DFU.*developed length/i);
+      expect(detail).not.toMatch(/to (the )?open air|through (the )?roof/i);
+    });
+
     it("the vent riser starts at the valve and ends on the drain; the sanitary riser is unchanged", () => {
       expect(ventSourceSymbol(m)).toMatchObject({ closed: true });
       expect(riser(m, "vent-1")).toEqual(["AAV-1", "  TO DRAIN"]);

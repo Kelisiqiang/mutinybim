@@ -19,7 +19,7 @@ const { NOT_IN_LIBRARY, STORM_MIN_SLOPE_IN_PER_FT, TABLE_1106_2_1, TABLE_1106_3,
  * connections lie beyond it from the open air. What it vents is their
  * drainage fixture units; the drain it serves is where their drains come
  * together in the sanitary system; its developed length runs from the
- * farthest of those connections to the open air.
+ * farthest of those connections to the chosen sizing endpoint.
  * - A vertical vent serving a stack (a stack vent or vent stack): Table
  *   906.1 by the stack's size, the units vented and the developed length;
  *   never less than half the stack or 1-1/4 in. (906.1).
@@ -289,7 +289,7 @@ export function sizeVentSystem(model: ModelState, system: MepSystem, ipc: IpcEdi
       for (const id of pointIdsOn.get(n) ?? []) nodes.add(id);
     }
     for (const n of nodes) covered.add(n);
-    // The open air: the highest open pipe end (no link, no load point), or a terminal fitting with no drain connection (a vent through the roof).
+    // Size from the highest open pipe end or terminal without a drain connection. A valve need not open to the outdoors.
     let root: { node: Node; z: number } | null = null;
     for (const n of nodes) {
       const seg = segOf(model, n);
@@ -452,7 +452,7 @@ export function sizeVentSystem(model: ModelState, system: MepSystem, ipc: IpcEdi
     }
   }
   if (noTerminal) findings.push({ code: "no_vent_terminal", severity: "warning", elementId: system.id, message: `${system.name} has a piece with no open end to the air (a vent through the roof); its developed length is counted from its highest pipe. Run it through the roof or to a vent stack.` });
-  steps.push({ label: "Vented", detail: `${round(totalVented, 2)} DFU; longest developed length ${round(longest, 1)} ft (from the farthest vent connection to the open air, 906.3)`, cite: [ipcCite(ipc, "vent_length")] });
+  steps.push({ label: "Vented", detail: `${round(totalVented, 2)} DFU. The longest developed length is ${round(longest, 1)} ft from the farthest vent connection to the sizing endpoint (906.3).`, cite: [ipcCite(ipc, "vent_length")] });
   if (anyStack) steps.push({ label: "Stack vents and vent stacks", detail: "Table 906.1 by the stack's size, the units vented and the developed length; at least half the stack and 1-1/4 in.", cite: [ipcCite(ipc, "vent_stack")] });
   steps.push({ label: "Other vents", detail: `Half the drain Table 710.1(2) requires for the units vented, 1-1/4 in. at least, one size up over ${VENT_UPSIZE_OVER_FT} ft`, cite: [ipcCite(ipc, "vent_branch"), ipcCite(ipc, "branch_stack")] });
   changeFindings(proposals, findings);
