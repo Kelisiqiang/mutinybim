@@ -161,3 +161,66 @@ describe("an air admittance valve joins the trap arm it vents (#1112)", () => {
     });
   });
 });
+
+describe("a stack vent continues from the open top of a drainage stack (#1112)", () => {
+  /** A water closet branch (4 DFU) into a 3 in. sanitary stack that stops open 9 ft up. */
+  function stack(): ModelState {
+    let m: ModelState = { modelId: "stack-vent-1112", revision: 0 as ModelState["revision"], elements: {}, connections: [], settings: DEFAULT_SETTINGS };
+    m = commit(m, { type: "create_level", levelId: "lvl-1", name: "Level 1", elevationMm: 0 });
+    m = commit(m, { type: "save_connection_type", entry: { designator: "WC", trade: "plumbing", description: "Water closet", quantities: { dfu: 4 } } });
+    m = commit(m, { type: "route_run", idPrefix: "stk", levelId: "lvl-1", domain: "pipe", size: PVC(3), elevationMm: -1 * FT, system: SAN, flow: "against_points", points: [{ x: -10 * FT, y: 0 }, { x: 0, y: 0, elevationMm: 9 * FT }] });
+    m = commit(m, { type: "route_run", idPrefix: "wc", levelId: "lvl-1", domain: "pipe", size: PVC(3), elevationMm: 1 * FT, system: SAN, points: [{ x: 6 * FT, y: 0 }, { x: 0, y: 0 }], to: { kind: "run_branch", segmentId: "stk-s2" } });
+    m = commit(m, { type: "create_load_point", points: [{ hostId: "wc-s1", port: "start", connectionType: "WC", mark: "WC-1" }] });
+    return m;
+  }
+  const stackVent = (inches: number, system: typeof SAN | typeof VENT = VENT): Command => ({
+    type: "route_run", idPrefix: "sv", levelId: "lvl-1", domain: "pipe", size: PVC(inches), elevationMm: 14 * FT, system,
+    from: { kind: "run_end", elementId: "stk-s2", port: "end" }, points: [{ x: 0, y: 0, elevationMm: 14 * FT }],
+  });
+
+  it("before: the top of the stack is an open end", () => {
+    expect(openOn(stack(), "stk-s2")).toEqual(["end"]);
+  });
+
+  it("a full-size vent run on the vent system continues straight from the stack's open top", () => {
+    const before = stack();
+    const m = commit(before, stackVent(3));
+    expect(m.elements["sv-s1"]).toMatchObject({ kind: "run_segment", systemId: "vent-1", links: { start: { elementId: "stk-s2", port: "end" } } });
+    expect(m.elements["stk-s2"]).toMatchObject({ systemId: "san-1", links: { end: { elementId: "sv-s1", port: "start" } } });
+    expect(validateModel(m)).toEqual([]);
+    expect(openOn(m, "stk-s2")).toEqual([]);
+    // The joint is the boundary between the two systems: the drain's walk stops there, a vent reader crosses it.
+    expect(runNeighbours(m.elements, "stk-s2")).not.toContain("sv-s1");
+    expect(runNeighbours(m.elements, "sv-s1")).not.toContain("stk-s2");
+    expect(runNeighbours(m.elements, "sv-s1", { acrossSystems: true })).toContain("stk-s2");
+    // DFU is not carried into the vent, and drain sizing is what it was.
+    expect(sizing(m, "san-1").proposals).toEqual(sizing(before, "san-1").proposals);
+    expect(sizing(m, "san-1").totalLoad).toBe(4);
+    const vent = sizing(m, "vent-1");
+    expect(vent.totalLoad).toBe(4);
+    expect(vent.proposals.map((p) => p.segmentId)).toEqual(["sv-s1"]);
+  });
+
+  it("a smaller vent leaves the stack through a reducer on the vent system", () => {
+    const m = commit(stack(), stackVent(2));
+    const reducer = m.elements["sv-f1"];
+    expect(reducer).toMatchObject({ kind: "run_fitting", fittingType: "transition", systemId: "vent-1" });
+    expect(m.elements["stk-s2"]).toMatchObject({ links: { end: { elementId: "sv-f1" } } });
+    expect(validateModel(m)).toEqual([]);
+    expect(runNeighbours(m.elements, "stk-s2")).not.toContain("sv-f1");
+    expect(sizing(m, "vent-1").totalLoad).toBe(4);
+  });
+
+  it("still refuses a drain continuing from a vent's open end", () => {
+    let m = stack();
+    m = commit(m, { type: "route_run", idPrefix: "vh", levelId: "lvl-1", domain: "pipe", size: PVC(2), elevationMm: 8 * FT, system: VENT, points: [{ x: 20 * FT, y: 5 * FT }, { x: 30 * FT, y: 5 * FT }] });
+    const r = run(m, { type: "route_run", idPrefix: "d2", levelId: "lvl-1", domain: "pipe", size: PVC(2), elevationMm: 8 * FT, system: SAN, from: { kind: "run_end", elementId: "vh-s1", port: "end" }, points: [{ x: 30 * FT, y: 5 * FT }, { x: 36 * FT, y: 5 * FT }] });
+    expect(r).toMatchObject({ ok: false, error: { code: "profile_incompatible", message: expect.stringMatching(/is on Vent; continue it on that system/) } });
+  });
+
+  it("still refuses cold water continuing from the stack's open top", () => {
+    const m = stack();
+    const r = run(m, { ...stackVent(3), size: { shape: "pipe", nominalMm: 3 * IN, material: "pvc" }, system: { id: "cw-1", kind: "domestic_cold_water" } } as Command);
+    expect(r).toMatchObject({ ok: false, error: { code: "profile_incompatible", message: expect.stringMatching(/is on Sanitary; continue it on that system/) } });
+  });
+});
