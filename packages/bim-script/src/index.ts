@@ -32,6 +32,7 @@ export * from "./runner";
 export * from "./conformance";
 export * from "./schemas";
 export * from "./kit-parts";
+export * from "./kit-acoustics";
 export * from "./kit-routes";
 export * from "./kit-building";
 export type { MaterialFlowZone, MaterialFlowRoute, MaterialFlowEquipment, MaterialFlowFootprints, MaterialFlowSpec, MaterialFlowReport } from "./kit-material-flow";
