@@ -226,7 +226,21 @@ export const STRUCTURAL_FIELD_PROVIDER: FieldProvider = {
       READS_TYPE,
     ),
 
-    // Pad footing thickness
+    {
+      path: "footing_kind",
+      label: "Footing kind",
+      classes: ["struct.footing"],
+      valueType: "text",
+      writer: locked("The footing class determines its kind."),
+      group: "Identity",
+      read: (el) => {
+        if (el.kind !== "component") return null;
+        if (el.classId === "struct.pile_cap") return "Pile cap";
+        if (el.classId === "struct.footing_pad") return "Pad";
+        return "Unspecified";
+      },
+    },
+    // Pad footing and pile cap thickness
     mmLength(
       "thickness",
       "Thickness",

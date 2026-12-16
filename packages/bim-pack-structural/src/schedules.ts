@@ -2,7 +2,7 @@ import type { LibraryRow, ScheduleColumnDef, ScheduleDefinitionV2 } from "@permi
 
 /**
  * Structural schedule templates (`kernel.library_rows`), contributed by the
- * Structural add-on: Column Schedule, Beam Framing Schedule, and Pad Footing
+ * Structural add-on: Column Schedule, Beam Framing Schedule, and Footing
  * Schedule. Each reads live geometry, AISC section metadata, and service-level
  * gravity load path totals (`struct.gravity_load`) directly from the model.
  */
@@ -58,10 +58,11 @@ export const BEAM_SCHEDULE = list(
 );
 
 export const FOOTING_SCHEDULE = list(
-  "PAD FOOTING SCHEDULE",
+  "FOOTING AND PILE CAP SCHEDULE",
   ["struct.footing"],
   [
     field("mark", "MARK"),
+    field("footing_kind", "KIND"),
     field("width", "WIDTH"),
     field("depth", "LENGTH"),
     field("thickness", "THICKNESS"),
@@ -73,11 +74,11 @@ export const FOOTING_SCHEDULE = list(
   "mark",
 );
 
-const template = (key: string, definition: ScheduleDefinitionV2, description: string): LibraryRow => ({
+const template = (key: string, definition: ScheduleDefinitionV2, description: string, revision = 1): LibraryRow => ({
   section: "scheduleTemplates",
   item: {
     id: `struct:schedule_template:${key}`,
-    revision: 1,
+    revision,
     key,
     name: definition.name,
     discipline: "structure",
@@ -89,5 +90,5 @@ const template = (key: string, definition: ScheduleDefinitionV2, description: st
 export const STRUCTURAL_SCHEDULE_TEMPLATES: readonly LibraryRow[] = [
   template("column_schedule", COLUMN_SCHEDULE, "Every structural column with its mark, AISC section, grade, base/top levels, height, and live gravity load."),
   template("beam_schedule", BEAM_SCHEDULE, "Every structural beam with its mark, AISC section, grade, level, span, depth, maximum moment, end reaction, live-load and total-load elastic deflection, and their calculated L/Δ ratios."),
-  template("footing_schedule", FOOTING_SCHEDULE, "Every pad footing with its mark, plan dimensions, thickness, and service-level dead, live, equipment, and total gravity loads."),
+  template("footing_schedule", FOOTING_SCHEDULE, "Every footing, including pile caps, with its mark, kind, plan dimensions, thickness, and service-level dead, live, equipment, and total gravity loads.", 2),
 ];

@@ -77,6 +77,15 @@ describe("piles and pile caps", () => {
     expect(index.classesOf(el("p-2").id)).toContain("struct.pile");
   });
 
+  it("does not infer a pad from the footing category alone", () => {
+    const cap = el("pc-1");
+    if (cap.kind !== "component") throw new Error("Expected a footing");
+    const field = STRUCTURAL_FIELD_PROVIDER.fields?.find((f) => f.path === "footing_kind");
+    const ctx = { elements: model.elements };
+    expect(field?.read?.(cap, ctx)).toBe("Pile cap");
+    expect(field?.read?.({ ...cap, classId: "struct.footing" }, ctx)).toBe("Unspecified");
+  });
+
   it("draws the cap outline and both explicit and category-only shafts on foundation plans", () => {
     const ctx = planGraphicsContext(model, { levelId: "L1", scale: 48, discipline: "structure", detail: "medium", drawing: "view" });
     const cap = planGraphicsOf(el("pc-1"), ctx);
