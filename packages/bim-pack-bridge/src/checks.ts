@@ -1,6 +1,6 @@
 import { lengthText, unitSystemOf } from "@permitzip/bim-kernel";
 import { qty, to } from "@permitzip/bim-units";
-import { sweptDiskBends, type BimElement, type RuleContext, type RuleDef } from "@permitzip/bim-pack/runtime";
+import { sweptDiskArcs, sweptDiskBends, type BimElement, type RuleContext, type RuleDef } from "@permitzip/bim-pack/runtime";
 import {
   decodeBridgeBearing,
   decodeBridgeDeckSegment,
@@ -167,6 +167,15 @@ const tendonMinRadiusRule: RuleDef = {
     const t = rec.bridgeTendon;
     const minReq = minimumTendonRadiusMm(t);
     for (const path of t.paths) {
+      const tight = sweptDiskArcs(path).find(arc => arc.radiusMm < minReq - 1e-6);
+      if (tight) {
+        const p = path.pointsMm[tight.start]!;
+        emitPoint(
+          ctx, el, BRIDGE_LINT.tendonMinRadius, "error", p.x, p.y, p.z,
+          `Tendon ${t.mark} arc radius ${lengthText(tight.radiusMm, units)} is below minimum bend radius ${lengthText(minReq, units, { round: "up" })}.`,
+        );
+        continue;
+      }
       if (path.filletRadiusMm === undefined) continue;
       // A short leg can limit the actual bend even when the requested radius is large.
       const { verts, filletAt } = sweptDiskBends(path);
@@ -208,8 +217,12 @@ const tendonCurvatureRule: RuleDef = {
     for (const path of t.paths) {
       if (path.filletRadiusMm !== undefined) continue;
       const pts = path.pointsMm;
-      // Only estimate curvature from three stations for paths without explicit fillets.
+      // Skip interior display stations of arcs already checked at their actual radius.
+      const arcs = sweptDiskArcs(path);
+      let next = 0;
       for (let i = 1; i < pts.length - 1; i++) {
+        while (next < arcs.length && arcs[next]!.end <= i) next++;
+        if (next < arcs.length && arcs[next]!.start < i) continue;
         const a = pts[i - 1]!;
         const b = pts[i]!;
         const c = pts[i + 1]!;
