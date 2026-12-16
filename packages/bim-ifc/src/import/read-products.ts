@@ -437,8 +437,9 @@ export function readIfcSource(text: string, opts: IfcReadOptions): ImportSource 
       const whole = file.entities.get(at);
       if (!whole || storeyIds.has(at) || !isPhysicalEntity(whole.type)) continue;
       if (geo.hasBody(whole.args[6])) return true;
-      // A product without an occurrence shape is drawn from its type's representation maps below.
-      if (whole.args[6]?.kind !== "ref" && refs(typeOf.get(at)?.args[6]).some((m) => geo.isBody(file.entities.get(m)?.args[1]))) return true;
+      // Match readShape's representation selection. An axis alone still falls back to the type below.
+      const maps = typeOf.get(at)?.args[6];
+      if (maps && !geo.hasShapeItems(whole.args[6]) && refs(maps).some((m) => geo.isBody(file.entities.get(m)?.args[1]))) return true;
     }
     return false;
   };

@@ -262,10 +262,17 @@ describe("importIfc: the box is the last resort", () => {
     }
   });
 
-  it.each([true, false])("checks the parent type for a body before boxing a layer (mapped=%s)", (mapped) => {
+  it.each([
+    { mapped: true, axisOnly: false },
+    { mapped: false, axisOnly: false },
+    { mapped: true, axisOnly: true },
+    { mapped: false, axisOnly: true },
+  ])("checks the parent type before boxing a layer (mapped=$mapped, axisOnly=$axisOnly)", ({ mapped, axisOnly }) => {
     const t = IfcText.start();
     t.storey("Level 1", 0);
-    const wall = t.product("Level 1", "IFCWALL", "Wall", [0, 0, 0], null, ".STANDARD.");
+    // A reference to an Axis is not an occurrence solid. The Body still comes from the type.
+    const axis = axisOnly ? t.body([t.add("IFCPOLYLINE", `(#${t.pt(-2000, 0)},#${t.pt(2000, 0)})`)], "Axis", "Curve2D") : null;
+    const wall = t.product("Level 1", "IFCWALL", "Wall", [0, 0, 0], axis, ".STANDARD.");
     const rep = t.add("IFCSHAPEREPRESENTATION", `$,'Body','SweptSolid',(#${t.extrude(t.rect(4000, 300), 3000)})`);
     const map = t.add("IFCREPRESENTATIONMAP", `#${t.axis3([0, 0, 0])},#${rep}`);
     const type = t.add("IFCWALLTYPE", `${t.guid()},$,'Wall type',$,$,$,${mapped ? `(#${map})` : "$"},$,$,.STANDARD.`);
