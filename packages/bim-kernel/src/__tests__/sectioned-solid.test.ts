@@ -1,4 +1,4 @@
-import { sweepSectionAlongAlignment, tessellateSectionedSolid, type SectionedStation } from "../math/sectioned-solid";
+import { closedTriangleMeshVolumeM3, sweepSectionAlongAlignment, tessellateSectionedSolid, type SectionedStation } from "../math/sectioned-solid";
 import type { Alignment3dSpec } from "../math/alignment-3d";
 
 describe("Multi-loop variable-section loft & alignment sweep solids", () => {
@@ -80,4 +80,14 @@ describe("Multi-loop variable-section loft & alignment sweep solids", () => {
     expect(mesh!.volumeM3).toBeGreaterThan(500);
     expect(mesh!.volumeM3).toBeLessThan(610);
   });
+});
+
+it.each([0, 30000, 450000000])("measures only complete solids at offset %i mm, including repeated cap vertices", offset => {
+  const points = [0, 0, 0, 1000, 0, 0, 0, 2000, 0, 0, 0, 3000, 0, 0, 0].map(v => v + offset);
+  const faces = [4, 2, 1, 0, 1, 3, 1, 2, 3, 2, 0, 3];
+  expect(closedTriangleMeshVolumeM3(points, faces)).toBeCloseTo(1, 10);
+  expect(closedTriangleMeshVolumeM3(points, faces.slice(3))).toBeUndefined();
+  expect(closedTriangleMeshVolumeM3(points, [...faces, 0, 2, 1, 0, 1, 2])).toBeUndefined();
+  expect(closedTriangleMeshVolumeM3(points, [0, 1, 2, ...faces.slice(3)])).toBeUndefined();
+  expect(closedTriangleMeshVolumeM3(points, [404, ...faces.slice(1)])).toBeUndefined();
 });

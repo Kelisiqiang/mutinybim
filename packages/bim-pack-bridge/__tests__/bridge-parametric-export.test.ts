@@ -302,3 +302,38 @@ it("exports an authored single strand in project area units", () => {
     expect(tendon.properties.IfcTendon?.CrossSectionArea).toBeCloseTo(64 * Math.PI, 5);
   });
 });
+
+it("uses the original arc for the mass of a curved IFC tendon", () => {
+  withPackSet(PackSet.create([BRIDGE_PACK]), () => {
+    const file = `ISO-10303-21;
+HEADER;
+FILE_DESCRIPTION((''),'2;1');
+FILE_NAME('quarter-turn.ifc','2026-12-16T00:00:00',('QC'),('QC'),'QC','QC','');
+FILE_SCHEMA(('IFC4X3_ADD2'));
+ENDSEC;
+DATA;
+#1=IFCSIUNIT(*,.PLANEANGLEUNIT.,$,.RADIAN.);
+#2=IFCSIUNIT(*,.LENGTHUNIT.,.MILLI.,.METRE.);
+#3=IFCUNITASSIGNMENT((#2,#1,#10));
+#10=IFCSIUNIT(*,.AREAUNIT.,.MILLI.,.SQUARE_METRE.);
+#4=IFCCARTESIANPOINT((0.,0.,0.));
+#5=IFCAXIS2PLACEMENT3D(#4,$,$);
+#6=IFCGEOMETRICREPRESENTATIONCONTEXT($,'Model',3,1.E-5,#5,$);
+#7=IFCPROJECT('0000000000000000000001',$,'QC',$,$,$,$,(#6),#3);
+#8=IFCLOCALPLACEMENT($,#5);
+#9=IFCBUILDINGSTOREY('0000000000000000000004',$,'Level 1',$,$,#8,$,$,.ELEMENT.,0.);
+#20=IFCCIRCLE(#5,1004.);
+#21=IFCTRIMMEDCURVE(#20,(IFCPARAMETERVALUE(0.)),(IFCPARAMETERVALUE(1.5707963267948966)),.T.,.PARAMETER.);
+#22=IFCSWEPTDISKSOLID(#21,8.,$,$,$);
+#23=IFCSHAPEREPRESENTATION(#6,'Body','AdvancedSweptSolid',(#22));
+#24=IFCPRODUCTDEFINITIONSHAPE($,$,(#23));
+#25=IFCTENDON('0000000000000000000008',$,'T',$,$,#8,#24,'T','Y1860S7',$,16.,1000.,$,$,$,$,$);
+#26=IFCRELCONTAINEDINSPATIALSTRUCTURE('0000000000000000000009',$,$,$,(#25),#9);
+ENDSEC;
+END-ISO-10303-21;`;
+    const result = importIfc(file, { model: makeBaseModel(), sourceId: "pt", label: "PT", referenceId: "r", sourceKey: "pt", disciplines: ["structural", "civil"] });
+    const tendon = result.records.map(decodeBridgeTendon).find(Boolean)!.bridgeTendon;
+    expect(tendon.steelAreaMm2).toBe(1000);
+    expect(computeTendonSteelMassKg(tendon)).toBe(Math.round(1004 * Math.PI / 2 * 1000 * 7.85e-6 * 100) / 100);
+  });
+});

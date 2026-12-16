@@ -1,7 +1,8 @@
 /** @jest-environment node */
-import { readStep } from "@permitzip/bim-ifc";
+import { importIfc, readStep } from "@permitzip/bim-ifc";
 import { BRIDGE_DEMO_SCENARIOS, bridgeDemoText, runBridgeDemo } from "../examples/viaduct-demo";
-import { BRIDGE_LINT } from "../src";
+import { PackSet, withPackSet } from "@permitzip/bim-pack";
+import { BRIDGE_LINT, BRIDGE_PACK, buildBridgeSummary } from "../src";
 
 describe("curved viaduct CLI demo", () => {
   const report = runBridgeDemo();
@@ -25,6 +26,33 @@ describe("curved viaduct CLI demo", () => {
     const s = step as (typeof report.steps)[number];
     expect(s.found.map((f) => f.rule)).toEqual([rule]);
     expect(s.found[0]!.message).toContain(s.expectedToken);
+  });
+
+  it("retains the concrete subtotal of the composite deck and both extruded abutments on IFC read-back", () => {
+    withPackSet(PackSet.create([BRIDGE_PACK]), () => {
+      const base = report.baselineModel;
+      const levels = Object.fromEntries(Object.entries(base.elements).filter(([, el]) => el.kind === "level"));
+      const read = (text: string) => {
+        const plan = importIfc(text, {
+          model: { ...base, elements: levels, connections: [] }, sourceId: "demo", label: "demo",
+          referenceId: "ref-demo", sourceKey: "demo", disciplines: ["structural", "civil"],
+        });
+        return buildBridgeSummary(Object.fromEntries(plan.records.map((r) => [r.id, r])));
+      };
+      expect(read(report.ifcText)).toMatchObject({
+        deckSegmentCount: 3, substructureCount: 4,
+        superstructureConcreteM3: report.summary.superstructureConcreteM3,
+        substructureConcreteM3: report.summary.substructureConcreteM3,
+        totalConcreteM3: report.summary.totalConcreteM3,
+      });
+      // Invalid subtotals fall back to the same geometry-only result as an absent property.
+      const replaceSubtotal = (value: string) => report.ifcText.replace("IFCREAL(240.)", value);
+      const gross = read(replaceSubtotal("$")).superstructureConcreteM3;
+      expect(gross).toBeGreaterThan(report.summary.superstructureConcreteM3);
+      for (const bad of ["IFCREAL(-1.)", "IFCREAL(0.)", "IFCREAL(9999.)", "IFCLABEL('240')"]) {
+        expect(read(replaceSubtotal(bad)).superstructureConcreteM3).toBe(gross);
+      }
+    });
   });
 
   it("exports valid IFC 4.3 IfcBridge STEP text and formats the plain-text summary", () => {

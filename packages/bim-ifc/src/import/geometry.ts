@@ -1,4 +1,4 @@
-import { MESH_GEOMETRY, OUTLINE_WITH_HOLES, sweptDiskBoundsMm, type ImportExtrusion, type ImportMesh, type ImportPoint, type ImportSweptDisk } from "@permitzip/bim-kernel";
+import { MESH_GEOMETRY, OUTLINE_WITH_HOLES, sweptDiskArcs, sweptDiskBoundsMm, type ImportExtrusion, type ImportMesh, type ImportPoint, type ImportSweptDisk, type SweptDiskArc } from "@permitzip/bim-kernel";
 import type { ReadEntity, StepFile, StepToken } from "../read";
 import { notchedPrismFromFaces, type NotchedPrismFace } from "./notched-prism";
 import { cappedPrism, clipTopCut, withTopCut } from "./top-cuts";
@@ -105,6 +105,20 @@ function diskSense(token: StepToken | undefined): boolean | null {
 
 function diskGap(a: ImportPoint, b: ImportPoint): number {
   return Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+}
+
+interface DiskCurve {
+  readonly points: ImportPoint[];
+  readonly closed: boolean;
+  readonly arcs?: readonly SweptDiskArc[];
+}
+
+/** A circle and its swept cross-section remain circular only under a similarity transform. */
+function diskScale({ x, y, z }: Frame): number | null {
+  const xx = dot(x, x);
+  const tolerance = xx * 1e-9;
+  if (!(xx > 0 && Number.isFinite(xx)) || ![dot(y, y) - xx, dot(z, z) - xx, dot(x, y), dot(y, z), dot(z, x)].every((n) => Math.abs(n) <= tolerance)) return null;
+  return Math.sqrt(xx);
 }
 
 interface DiskTrim {
@@ -381,7 +395,7 @@ export class GeometryReader {
     return box.length > 0 ? box : reps.filter((r) => !["axis", "footprint", "annotation", "plan"].includes(id(r)));
   }
 
-  private item(t: StepToken, frame: Frame, out: ShapeReading, depth: number, opts: ReadShapeOptions): void {
+  private item(t: StepToken, frame: Frame, out: ShapeReading, depth: number, opts: ReadShapeOptions, uniformDiskMap = true): void {
     const e = this.entity(t);
     if (!e || depth > 8) return;
     switch (e.type) {
@@ -426,7 +440,12 @@ export class GeometryReader {
       }
       case "IFCSWEPTDISKSOLID":
       case "IFCSWEPTDISKSOLIDPOLYGONAL": {
-        const frameScale = Math.hypot(frame.x.x, frame.x.y, frame.x.z) || 1;
+        const frameScale = uniformDiskMap ? diskScale(frame) : null;
+        if (!frameScale) {
+          out.incompleteDisks = true;
+          out.unread ??= "a swept disk under a nonuniform or degenerate transform";
+          return;
+        }
         const rawRadius = this.num(e.args[1]);
         const radiusMm = rawRadius !== null && rawRadius > 0 ? rawRadius * this.scale * frameScale : 0;
         const rawInner = this.num(e.args[2]);
@@ -454,14 +473,20 @@ export class GeometryReader {
           ...(innerRadiusMm !== undefined ? { innerRadiusMm } : {}),
           ...(filletRadiusMm !== undefined ? { filletRadiusMm } : {}),
           ...(curve.closed ? { closed: true } : {}),
+          ...(curve.arcs?.length ? { arcs: curve.arcs } : {}),
         };
+        if (disk.arcs && (filletRadiusMm !== undefined || sweptDiskArcs(disk).length !== disk.arcs.length)) {
+          out.incompleteDisks = true;
+          out.unread ??= "a swept disk whose circular directrix couldn't be verified";
+          return;
+        }
         out.sweptDisks.push(disk);
         return;
       }
       case "IFCBOOLEANCLIPPINGRESULT":
       case "IFCBOOLEANRESULT": {
         const first: ShapeReading = { extrusions: [], sweptDisks: [], meshes: [], meshWorldCorners: [], points: [], unread: null };
-        this.item(e.args[1] ?? { kind: "null" }, frame, first, depth + 1, opts);
+        this.item(e.args[1] ?? { kind: "null" }, frame, first, depth + 1, opts, uniformDiskMap);
         // Revit often writes a cut whose plane lies on the wall's face: it removes nothing, so the wall reads as uncut.
         const cuts = !this.removesNothing(e, frame, first);
         // A plane cutting the top off one upright extrusion: kept on it, for a wall to take as its top.
@@ -486,7 +511,13 @@ export class GeometryReader {
         const placed = compose(compose(frame, target), origin);
         const rep = this.entity(map.args[1]);
         const items = rep?.args[3]?.kind === "list" ? rep.args[3].items : [];
-        for (const item of items) this.item(item, placed, out, depth + 1, opts);
+        // operator() reads the common scale only. A second or third factor can turn a disk into an ellipse.
+        const op = this.entity(e.args[1]);
+        const nonuniform = op?.type === "IFCCARTESIANTRANSFORMATIONOPERATOR3DNONUNIFORM" ? 5
+          : op?.type === "IFCCARTESIANTRANSFORMATIONOPERATOR2DNONUNIFORM" ? 4 : null;
+        const uniform = uniformDiskMap && (!op || nonuniform === null ||
+          op.args.slice(nonuniform).every((k) => k.kind === "null" || this.num(k) === (this.num(op.args[3]) ?? 1)));
+        for (const item of items) this.item(item, placed, out, depth + 1, opts, uniform);
         return;
       }
       case "IFCBOUNDINGBOX": {
@@ -1114,7 +1145,7 @@ export class GeometryReader {
   }
 
   /** Each IfcPolyline segment spans one parameter unit, irrespective of its length. */
-  private polyline3d(curve: ReadEntity, frame: Frame, start: number | null = 0, end?: number | null) {
+  private polyline3d(curve: ReadEntity, frame: Frame, start: number | null = 0, end?: number | null): DiskCurve | null {
     const items = curve.args[0]?.kind === "list" ? curve.args[0].items : [];
     const last = items.length - 1;
     const stop = end === undefined ? last : end;
@@ -1152,13 +1183,9 @@ export class GeometryReader {
    * supports `IFCPOLYLINE`, `IFCINDEXEDPOLYCURVE` (both `IFCLINEINDEX` and 3-point `IFCARCINDEX`),
    * `IFCCOMPOSITECURVE`, and `IFCTRIMMEDCURVE` on a circle, line or numerically trimmed polyline.
    */
-  private readCurve3d(t: StepToken | undefined, frame: Frame, depth: number): { readonly points: ImportPoint[]; readonly closed: boolean } | null {
+  private readCurve3d(t: StepToken | undefined, frame: Frame, depth: number): DiskCurve | null {
     const curve = this.entity(t);
     if (!curve || depth > 8) return null;
-    const appendPoint = (into: ImportPoint[], p: ImportPoint) => {
-      const prev = into[into.length - 1];
-      if (!prev || Math.hypot(p.x - prev.x, p.y - prev.y, p.z - prev.z) > 1e-3) into.push(p);
-    };
     switch (curve.type) {
       case "IFCPOLYLINE":
         return this.polyline3d(curve, frame);
@@ -1176,6 +1203,7 @@ export class GeometryReader {
         if (stored.length < 2) return null;
         const segments = curve.args[1];
         const pts: ImportPoint[] = [];
+        const arcs: SweptDiskArc[] = [];
         if (!segments || segments.kind === "null") {
           for (const p of stored) {
             if (pts.length && diskGap(pts.at(-1)!, p) <= 1e-3) return null;
@@ -1188,26 +1216,34 @@ export class GeometryReader {
             // An omitted index or disconnected run would add a chord or lose part of the bar.
             const ids = indexedRun(seg, stored.length);
             if (!ids || (previous !== undefined && ids[0] !== previous)) return null;
-            // Shared endpoints across runs are expected. Inside a run coincident stations are invalid.
+            // Adjacent arc controls can be closer than the straight segment tolerance on a short trim.
+            const circular = seg.kind === "typed" && seg.type === "IFCARCINDEX";
             for (let i = 1; i < ids.length; i++) {
-              if (diskGap(stored[ids[i - 1]! - 1]!, stored[ids[i]! - 1]!) <= 1e-3) return null;
+              if (diskGap(stored[ids[i - 1]! - 1]!, stored[ids[i]! - 1]!) <= (circular ? 0 : 1e-3)) return null;
             }
             previous = ids.at(-1);
-            if (seg.kind === "typed" && seg.type === "IFCARCINDEX") {
-              const arcPts = sampleArc3Points(stored[ids[0]! - 1]!, stored[ids[1]! - 1]!, stored[ids[2]! - 1]!, 24);
-              for (const p of arcPts) appendPoint(pts, p);
+            // Only the shared endpoint is repeated. Even a short arc needs all its equally spaced stations.
+            if (!pts.length) pts.push(stored[ids[0]! - 1]!);
+            if (circular) {
+              const arc = sampleArc3Points(stored[ids[0]! - 1]!, stored[ids[1]! - 1]!, stored[ids[2]! - 1]!, 24);
+              if (!arc) return null;
+              const start = pts.length - 1;
+              pts.push(...arc.points.slice(1));
+              if (arc.sweepRad) arcs.push({ start, end: pts.length - 1, sweepRad: arc.sweepRad });
             } else {
-              for (const id of ids) appendPoint(pts, stored[id - 1]!);
+              for (let i = 1; i < ids.length; i++) pts.push(stored[ids[i]! - 1]!);
             }
           }
         }
         if (pts.length < 2) return null;
-        const closed = pts.length >= 4 && Math.hypot(pts[0]!.x - pts[pts.length - 1]!.x, pts[0]!.y - pts[pts.length - 1]!.y, pts[0]!.z - pts[pts.length - 1]!.z) <= CURVE_CLOSE_MM;
-        return { points: closed ? pts.slice(0, -1) : pts, closed };
+        // A short arc's two endpoints can lie within the normal polyline seam tolerance.
+        const closed = pts.length >= 4 && diskGap(pts[0]!, pts.at(-1)!) <= (arcs.length ? 0 : CURVE_CLOSE_MM);
+        return { points: closed ? pts.slice(0, -1) : pts, closed, arcs };
       }
       case "IFCCOMPOSITECURVE": {
         const segRefs = curve.args[0]?.kind === "list" ? curve.args[0].items : [];
         const pts: ImportPoint[] = [];
+        const arcs: SweptDiskArc[] = [];
         let openEnd = false;
         for (const ref of segRefs) {
           const seg = this.entity(ref);
@@ -1224,16 +1260,25 @@ export class GeometryReader {
           // Filtering inside a short arc can discard its actual endpoint.
           if (pts.length && diskGap(pts.at(-1)!, ordered[0]!) > CURVE_CLOSE_MM) return null;
           if (!pts.length) pts.push(ordered[0]!);
+          const start = pts.length - 1;
           for (let i = 1; i < ordered.length; i++) pts.push(ordered[i]!);
+          const end = pts.length - 1;
+          if (sub.arcs) {
+            for (const arc of sameSense ? sub.arcs : [...sub.arcs].reverse()) {
+              arcs.push(sameSense
+                ? { start: start + arc.start, end: start + arc.end, sweepRad: arc.sweepRad }
+                : { start: end - arc.end, end: end - arc.start, sweepRad: arc.sweepRad });
+            }
+          }
           // IfcCompositeCurve.ClosedCurve uses the last segment's transition.
           openEnd = transition === "DISCONTINUOUS";
           // A lone open segment has no joins. Its endpoints can be closer than the
           // composite seam tolerance without forming a loop (e.g. a short circular trim).
-          if (segRefs.length === 1 && !sub.closed) return pts.length >= 2 ? { points: pts, closed: false } : null;
+          if (segRefs.length === 1 && !sub.closed) return { points: pts, closed: false, arcs };
         }
         if (pts.length < 2) return null;
         const closed = !openEnd && pts.length >= 4 && Math.hypot(pts[0]!.x - pts[pts.length - 1]!.x, pts[0]!.y - pts[pts.length - 1]!.y, pts[0]!.z - pts[pts.length - 1]!.z) <= CURVE_CLOSE_MM;
-        return { points: closed ? pts.slice(0, -1) : pts, closed };
+        return { points: closed ? pts.slice(0, -1) : pts, closed, arcs };
       }
       case "IFCTRIMMEDCURVE": {
         const basis = this.entity(curve.args[0]);
@@ -1290,7 +1335,7 @@ export class GeometryReader {
             const ang = a1 + dirSign * (delta * i) / steps;
             pts.push(apply(local, { x: Math.cos(ang) * r, y: Math.sin(ang) * r, z: 0 }));
           }
-          return { points: pts, closed };
+          return { points: pts, closed, arcs: [{ start: 0, end: steps, sweepRad: delta }] };
         }
         if (basis.type === "IFCPOLYLINE" && !trim1.point && !trim2.point && trim1.param !== undefined && trim2.param !== undefined) {
           if (sense) return this.polyline3d(basis, frame, trim1.param, trim2.param);
@@ -1308,21 +1353,22 @@ export class GeometryReader {
 }
 
 /** Sample a 3-point circular arc in 3D from `a` through `mid` to `b`. Falls back to `[a, mid, b]` if collinear. */
-function sampleArc3Points(a: ImportPoint, mid: ImportPoint, b: ImportPoint, segments: number): ImportPoint[] {
+function sampleArc3Points(a: ImportPoint, mid: ImportPoint, b: ImportPoint, segments: number): { points: ImportPoint[]; sweepRad?: number } | null {
   const u = { x: mid.x - a.x, y: mid.y - a.y, z: mid.z - a.z };
   const v = { x: b.x - a.x, y: b.y - a.y, z: b.z - a.z };
   const n = cross(u, v);
   const n2 = dot(n, n);
-  if (n2 < 1e-8) return [a, mid, b];
   const u2 = dot(u, u);
   const v2 = dot(v, v);
+  if (!v2) return null;
+  if (n2 <= Number.EPSILON * u2 * v2) return { points: [a, mid, b] };
   // Circumcenter of triangle (a, mid, b) in 3D: a + (u2*(v×n) + v2*(n×u)) / (2*n2)
   const term1 = mul(cross(v, n), u2);
   const term2 = mul(cross(n, u), v2);
   const center = add(a, mul(add(term1, term2), 1 / (2 * n2)));
   const rVec = { x: a.x - center.x, y: a.y - center.y, z: a.z - center.z };
   const r = Math.hypot(rVec.x, rVec.y, rVec.z);
-  if (!(r > 1e-4)) return [a, mid, b];
+  if (!(r > 0 && Number.isFinite(r))) return null;
   const e1 = mul(rVec, 1 / r);
   const normal = norm(n);
   const e2 = norm(cross(normal, e1));
@@ -1336,13 +1382,15 @@ function sampleArc3Points(a: ImportPoint, mid: ImportPoint, b: ImportPoint, segm
   const aEnd = angOf(b);
   // Choose arc direction from 0 to aEnd that passes through aMid.
   const ccwSweep = aMid <= aEnd ? aEnd : -(Math.PI * 2 - aEnd);
-  const steps = Math.max(2, segments);
-  const out: ImportPoint[] = [];
-  for (let i = 0; i <= steps; i++) {
+  if (!ccwSweep) return null;
+  const steps = Math.max(3, segments);
+  const out: ImportPoint[] = [a];
+  for (let i = 1; i < steps; i++) {
     const ang = (ccwSweep * i) / steps;
     out.push(add(center, add(mul(e1, Math.cos(ang) * r), mul(e2, Math.sin(ang) * r))));
   }
-  return out;
+  out.push(b);
+  return { points: out, sweepRad: Math.abs(ccwSweep) };
 }
 
 function hasArcs(segments: readonly StepToken[] | null): boolean {
