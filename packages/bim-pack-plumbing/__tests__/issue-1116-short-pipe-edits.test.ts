@@ -1,6 +1,6 @@
 /** @jest-environment node */
 import { dragLimit, straightPiece, validateModel } from "@permitzip/bim-kernel";
-import { K15Model, PVC, SA, SAN } from "../../bim-kernel/__tests__/k15-fixtures";
+import { COPPER, CW, K15Model, PVC, SA, SAN } from "../../bim-kernel/__tests__/k15-fixtures";
 
 // A vertical drop keeps the requested length independent of the drain's pitch.
 function drop(lengthMm: number) {
@@ -83,5 +83,50 @@ describe("#1116 short pipe edits", () => {
     const cmd = { ...shorten(0, "duct-s1"), delta: { x: -210, y: 0, z: 0 } };
     expect(dragLimit(m.head, cmd).accepted?.x).toBeCloseTo(-150, 1);
     m.ok(split(150, "duct-s1"));
+  });
+});
+
+describe("#1116, corner trims share the size floor with routing", () => {
+  const pipe = { type: "route_run" as const, domain: "pipe" as const, levelId: "lvl-1", elevationMm: 600, size: COPPER(1.5), system: CW };
+  const corner = { type: "trim_extend_runs" as const, mode: "corner" as const, primaryId: "a-s1", targetIds: ["b-s1"], keepSide: "start" as const, idPrefix: "corner" };
+
+  it.each([[90, 500], [500, 90]])("matches a directly routed %s × %s mm elbow and restores the open ends on undo", (x, y) => {
+    const direct = new K15Model();
+    direct.ok({ ...pipe, idPrefix: "r", points: [{ x: 0, y: 0 }, { x, y: 0 }, { x, y }] });
+    const m = new K15Model();
+    m.ok({ ...pipe, idPrefix: "a", points: [{ x: 0, y: 0 }, { x: x + 200, y: 0 }] });
+    m.ok({ ...pipe, idPrefix: "b", points: [{ x, y: 20 }, { x, y }] });
+    const a = m.seg("a-s1");
+    const b = m.seg("b-s1");
+    const edit = m.ok(corner);
+    for (const [id, ref] of [["a-s1", "r-s1"], ["b-s1", "r-s2"]] as const) {
+      const expected = straightPiece(direct.head.elements, direct.seg(ref));
+      expect(straightPiece(m.head.elements, m.seg(id))).toEqual(expected);
+    }
+    expect(validateModel(m.head)).toEqual([]);
+    m.ok({ type: "undo", revision: edit.revision });
+    expect(m.seg(a.id)).toMatchObject({ start: a.start, end: a.end, links: a.links });
+    expect(m.seg(b.id)).toMatchObject({ start: b.start, end: b.end, links: b.links });
+  });
+
+  it("refuses to move a connected end and leaves its elbow in place", () => {
+    const m = new K15Model();
+    m.ok({ ...pipe, idPrefix: "a", points: [{ x: 0, y: 0 }, { x: 500, y: 0 }, { x: 500, y: -500 }] });
+    m.ok({ ...pipe, idPrefix: "b", points: [{ x: 90, y: 20 }, { x: 90, y: 500 }] });
+    const before = m.seg("a-s1");
+    expect(before.links.end).toBeDefined();
+    expect(m.submit(corner)).toMatchObject({ ok: false, error: { code: "already_exists" } });
+    expect(m.seg("a-s1")).toBe(before);
+    expect(validateModel(m.head)).toEqual([]);
+  });
+
+  it("keeps the pipe diameter floor and the model minimum for duct", () => {
+    const duct = { ...pipe, domain: "duct" as const, system: SA, size: { shape: "round" as const, diameter: 100 } };
+    for (const [base, x] of [[pipe, 40], [duct, 90]] as const) {
+      const m = new K15Model();
+      m.ok({ ...base, idPrefix: "a", points: [{ x: 0, y: 0 }, { x: 500, y: 0 }] });
+      m.ok({ ...base, idPrefix: "b", points: [{ x, y: 400 }, { x, y: 2000 }] });
+      expect(m.submit(corner)).toMatchObject({ ok: false, error: { code: "min_straight_length" } });
+    }
   });
 });
