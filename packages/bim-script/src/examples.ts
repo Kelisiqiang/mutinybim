@@ -36,6 +36,9 @@ const ABOUT: readonly Omit<KitExample, "source">[] = [
     topics: ["pipe", "offset", "routing", "elbow", "refusal"] },
   { name: "door-schedule-category", title: "Door schedule category", builds: "Create a door schedule with the mark and fire rating fields. An optional control refuses the unsupported door category without staging an edit.",
     topics: ["door schedule", "schedule category", "fire rating", "classes", "refusal"] },
+  { name: "acoustic-treatment", title: "Acoustic treatment and panel cut list",
+    builds: "Place three wall panels and a ceiling cloud, change one air gap, swap a reflector for an absorber and compare the native schedule to the cut list.",
+    topics: ["acoustics", "acoustic treatment", "absorber", "reflector", "ceiling cloud", "mounting", "cut list"] },
   { name: "inverse-trig-part-formulas", title: "Inverse trig part formulas",
     builds: "Two formula-driven angle markers share y = 1 and the same asin/acos inputs; x = 1 and x = -1 show the two atan2 quadrants. Their schedule reads evaluated atan2, asin, acos and atan parameters.",
     topics: ["parts", "formula", "inverse trig", "asin", "acos", "atan", "atan2", "angle"] },
@@ -229,6 +232,13 @@ const ABOUT: readonly Omit<KitExample, "source">[] = [
     title: "Structural load path",
     builds: "A two-beam steel frame (two W16x26 beams on four W10x33 columns and pad footings, under an office floor deck), then reads it back with ctx.read(\"struct.load_path\") and reports each beam's end reactions and deflection and each footing's load.",
     topics: ["structural", "load path", "reactions", "beam", "column", "footing", "check beam deflection", "gravity load", "struct.load_path", "S-301", "column loads", "unsupported beam ends", "add-on read"],
+  },
+  {
+    name: "draco-coffee-table",
+    title: "Draco coffee table",
+    builds: "Inspect the shared coffee table on Showcase A-101 or attach a replacement GLB while retaining its fallback geometry and plan symbol.",
+    fixture: "showcase",
+    topics: ["coffee table", "draco", "glb", "visual asset", "rendering", "furniture", "showcase"],
   },
   {
     name: "undo-delete-keeps-phase",
