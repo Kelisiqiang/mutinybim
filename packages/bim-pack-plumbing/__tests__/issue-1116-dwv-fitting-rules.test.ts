@@ -309,6 +309,81 @@ describe("#1116 (3) resizing a trunk with hosted branch fittings close to its en
     expect(m.head.elements["wc"]).toBe(part);
   });
 
+  describe("the slide plan moves as little as it can", () => {
+    const span = (id: string, s: number) => ({ id: id as RunFitting["id"], s, half: 100, name: id });
+    const moves = (plan: ReturnType<typeof hostedSlidePlan>) => (plan.ok ? plan.slides.map((x) => [x.id, x.toS]) : "no room");
+
+    it("moves one fitting, not two, when one move clears the overlap", () => {
+      // 300 and 450 overlap by 50; 650 is clear. Sliding the first back 50 is the only move needed.
+      expect(moves(hostedSlidePlan({ spans: [span("a", 300), span("b", 450), span("c", 650)], lo: 0, hi: 1000 }))).toEqual([["a", 250]]);
+      // The mirror: only the last moves.
+      expect(moves(hostedSlidePlan({ spans: [span("a", 350), span("b", 550), span("c", 700)], lo: 0, hi: 1000 }))).toEqual([["c", 750]]);
+    });
+
+    it("leaves a fixed branch where it is when the others can make the room", () => {
+      const layout = { spans: [span("a", 300), span("b", 450), span("c", 650)], lo: 0, hi: 1000 };
+      expect(moves(hostedSlidePlan(layout, new Set(["c"])))).toEqual([["a", 250]]);
+      // The first is fixed: the second moves on, and the third only as far as that pushes it.
+      expect(moves(hostedSlidePlan(layout, new Set(["a"])))).toEqual([["b", 500], ["c", 700]]);
+      const mirror = { spans: [span("a", 350), span("b", 550), span("c", 700)], lo: 0, hi: 1000 };
+      expect(moves(hostedSlidePlan(mirror, new Set(["a"])))).toEqual([["c", 750]]);
+      expect(moves(hostedSlidePlan(mirror, new Set(["c"])))).toEqual([["a", 300], ["b", 500]]);
+    });
+
+    it("keeps every result clear and in order, moves nothing that fits, and says when there is no room", () => {
+      const layout = { spans: [span("a", 50), span("b", 180), span("c", 960)], lo: 0, hi: 1000 };
+      const plan = hostedSlidePlan(layout);
+      if (!plan.ok) throw new Error("expected a plan");
+      const at = layout.spans.map((sp) => plan.slides.find((x) => x.id === sp.id)?.toS ?? sp.s);
+      expect(at[0]! - 100).toBeGreaterThanOrEqual(0);
+      expect(at[1]! - at[0]!).toBeGreaterThanOrEqual(200);
+      expect(at[2]! - at[1]!).toBeGreaterThanOrEqual(200);
+      expect(at[2]! + 100).toBeLessThanOrEqual(1000);
+      expect(moves(hostedSlidePlan({ spans: [span("a", 100), span("b", 300), span("c", 900)], lo: 0, hi: 1000 }))).toEqual([]);
+      expect(hostedSlidePlan({ spans: [span("a", 100), span("b", 300)], lo: 0, hi: 350 })).toEqual({ ok: false, needMm: 400, haveMm: 350 });
+    });
+  });
+
+  it("slideHosted slides the free branch and leaves the one on a fixture where it is; undo puts it all back", () => {
+    const WC = builtinPartType("builtin:water-closet-floor@1");
+    if (!WC) throw new Error("starter library");
+    const m = new Model("resize-fixed-and-free");
+    m.ok({ type: "place_part", partId: "wc", typeId: WC.id, partType: WC.definition, levelId: "lvl-1", position: { x: 2000 + 150, y: 2 * FT }, offsetMm: 0, mark: "WC-1" });
+    m.ok({ type: "route_run", idPrefix: "main", levelId: "lvl-1", domain: "pipe", size: pvc(4), system: SAN, elevationMm: -2 * FT, points: [{ x: 0, y: 0 }, { x: 4000, y: 0 }, { x: 4000, y: -3000 }] });
+    // Nearer the start: the closet's 3" waste, straight in, which can't slide. 260 mm on: a 2" branch that ends open and can.
+    m.ok({ type: "route_run", idPrefix: "wcb", levelId: "lvl-1", domain: "pipe", size: pvc(3), system: SAN, elevationMm: -2 * FT, points: [{ x: 2000, y: 2 * FT }, { x: 2000, y: 0 }], from: { kind: "part", partId: "wc", connectorId: "waste" }, to: { kind: "run_branch", segmentId: "main-s1" } });
+    m.ok({ type: "route_run", idPrefix: "br", levelId: "lvl-1", domain: "pipe", size: pvc(2), system: SAN, from: { kind: "run_branch", segmentId: "main-s1" }, points: [{ x: 2260, y: 0 }, { x: 2260, y: -1500 }, { x: 1000, y: -1500 }] });
+    expect(validateModel(m.head)).toEqual([]);
+    const fixedId = takeoff(m, "wcb");
+    const freeId = takeoff(m, "br");
+    const shape = () => canonicalJson(["wc", fixedId, freeId, "main-s1", "br-s1", "br-s2", "wcb-s1"].map((id) => {
+      const el = m.head.elements[id];
+      if (el?.kind === "run_segment") return [el.start, el.end, el.size, el.links];
+      if (el?.kind === "run_fitting") return [el.host, el.position, el.ports];
+      return el?.kind === "part" ? el.position : null;
+    }));
+    const before = shape();
+    const fixedS = m.fit(fixedId).host?.s ?? 0;
+    const freeS = m.fit(freeId).host?.s ?? 0;
+
+    const cs = m.ok({ type: "resize_stretch", idPrefix: "rz", segmentIds: ["main-s1", "main-s2"], size: pvc(8), slideHosted: true });
+    expect(m.fit(fixedId).host?.s).toBe(fixedS);
+    expect(m.fit(freeId).host?.s ?? 0).toBeGreaterThan(freeS);
+    // Clear of each other by their real lengths, and still joined to their branches.
+    const layout = hostedPipeLayout(m.head.elements, m.seg("main-s1"));
+    const [a, b] = layout.spans;
+    expect(layout.spans.map((sp) => sp.id)).toEqual([fixedId, freeId]);
+    expect(b!.s - b!.half).toBeCloseTo(a!.s + a!.half, 2);
+    const leg = m.seg("br-s1");
+    expect(leg.links.start).toEqual({ elementId: freeId, port: m.fit(freeId).ports[0]!.id });
+    expect(leg.start).toEqual(m.fit(freeId).ports[0]!.position);
+    expect(validateModel(m.head)).toEqual([]);
+
+    m.ok({ type: "undo", revision: cs.revision });
+    expect(shape()).toBe(before);
+    expect(validateModel(m.head)).toEqual([]);
+  });
+
   it("slideHosted refuses when the pipe is too short for its fittings at the new size", () => {
     const m = new Model("resize-no-room");
     m.ok({ type: "route_run", idPrefix: "main", levelId: "lvl-1", domain: "pipe", size: pvc(3), system: SAN, elevationMm: 1000, slopeInPerFt: 0.25, points: [{ x: 0, y: 0 }, { x: 1000, y: 0 }, { x: 1000, y: 3000 }] });

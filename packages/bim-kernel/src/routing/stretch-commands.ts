@@ -271,6 +271,35 @@ function insertTransition(ctx: Ctx, seg: RunSegment, end: "start" | "end", outsi
   return f;
 }
 
+/**
+ * The hosted fittings on `host` whose branch can't follow a slide along it (it
+ * runs straight to a fixture, which stays where it is). Each is tried a short
+ * way toward either end on a scratch copy; nothing is written or read into the edit.
+ */
+function branchesThatCannotSlide(ctx: Ctx, host: RunSegment): ReadonlySet<string> {
+  const stuck = new Set<string>();
+  for (const id of host.branches) {
+    const f = ctx.working[id];
+    if (f?.kind !== "run_fitting" || !f.host) continue;
+    for (const step of [-10, 10]) {
+      const written: Record<string, BimElement> = {};
+      const scratch = new Proxy(written, {
+        get: (own, key) => (typeof key === "string" && key in own ? own[key] : Reflect.get(ctx.working, key)),
+        set: (own, key, value: BimElement) => {
+          if (typeof key === "string") own[key] = value;
+          return true;
+        },
+      });
+      try {
+        new RunPropagator(new TrackedReader(ctx.model), scratch, new Set()).slide(f, f.host.s + step);
+      } catch (err) {
+        if (err instanceof KernelError && err.code === "anchored_would_move") stuck.add(f.id);
+      }
+    }
+  }
+  return stuck;
+}
+
 function resizeStretch(model: ModelState, cmd: Extract<StretchCommand, { type: "resize_stretch" }>): ExecuteResult {
   const ctx = newCtx(model, cmd.idPrefix);
   const size = cmd.size;
@@ -457,7 +486,10 @@ function resizeStretch(model: ModelState, cmd: Extract<StretchCommand, { type: "
     // Refusals name the pipe as the person still sees it, at its old size.
     const was = model.elements[host.id];
     const oldName = was?.kind === "run_segment" ? runLabel(model.elements, was) : hostName;
-    const plan = hostedSlidePlan(hostedPipeLayout(ctx.working, fresh));
+    const layout = hostedPipeLayout(ctx.working, fresh);
+    let plan = hostedSlidePlan(layout);
+    // Something has to move: keep the branches that can't follow where they are when the others can make the room.
+    if (plan.ok && plan.slides.length > 0) plan = hostedSlidePlan(layout, branchesThatCannotSlide(ctx, fresh));
     if (!plan.ok) {
       if (!cmd.slideHosted) continue;
       refuse("outside_host", `The ${oldName} can't be ${sizeLabel(size)}: at that size its ${plural(fresh.branches.length, "hosted fitting")} need ${lengthText(plan.needMm, units, { round: "up" })} of straight pipe and it has ${lengthText(plan.haveMm, units)} between its end fittings. Make the pipe longer, or move a branch off it first`, [fresh.id, ...fresh.branches]);

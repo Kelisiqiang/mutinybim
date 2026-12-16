@@ -85,37 +85,74 @@ export function hostedPipeLayout(elements: Elements, seg: RunSegment): HostedPip
   return { spans, lo: piece.cutStart, hi: total - piece.cutEnd };
 }
 
+/** A weight that keeps an item where it is unless nothing else can give. */
+const FIXED_WEIGHT = 1e6;
+
+/** The lower weighted median: the place a block of items shares at the least total movement. */
+function weightedMedian(values: readonly number[], weights: readonly number[]): number {
+  const order = values.map((_, i) => i).sort((i, j) => (values[i] ?? 0) - (values[j] ?? 0));
+  const half = weights.reduce((sum, w) => sum + w, 0) / 2;
+  let run = 0;
+  for (const i of order) {
+    run += weights[i] ?? 0;
+    if (run >= half - 1e-9) return values[i] ?? 0;
+  }
+  return values[order[order.length - 1] ?? 0] ?? 0;
+}
+
 /**
- * The least each hosted item has to slide so all of them clear the end
- * fittings and each other, keeping their order: items are pushed off the
- * start first, then back off the end. An item that already fits stays put.
- * One pass each way over a host's own items; no model reads.
+ * The slides that clear every hosted item of the end fittings and of its
+ * neighbours with the least total movement, keeping their order. An item
+ * that already fits stays put, and so does one in `fixed` (a branch that
+ * can't follow, because it runs straight to a fixture) whenever the others
+ * can make the room instead; when they can't, its slide is still returned
+ * and the caller's move is what refuses.
+ *
+ * Measured from where each item would sit packed against its neighbour, the
+ * stations only have to stay in order: an order-keeping fit to the least
+ * total distance (pooling neighbours out of order onto their median), then
+ * held inside the straight pipe. A host's own items only; no model reads.
  */
-export function hostedSlidePlan(layout: HostedPipeLayout): HostedSlidePlan {
+export function hostedSlidePlan(layout: HostedPipeLayout, fixed: ReadonlySet<string> = new Set()): HostedSlidePlan {
   const { spans, lo, hi } = layout;
   const needMm = spans.reduce((sum, s) => sum + 2 * s.half, 0);
   if (needMm > hi - lo + SPAN_TOL) return { ok: false, needMm, haveMm: Math.max(0, hi - lo) };
-  const at = spans.map((s) => s.s);
-  let edge = lo;
-  for (let i = 0; i < spans.length; i++) {
-    const span = spans[i];
-    if (!span) continue;
-    if ((at[i] ?? 0) - span.half < edge - SPAN_TOL) at[i] = edge + span.half;
-    edge = (at[i] ?? 0) + span.half;
-  }
-  edge = hi;
-  for (let i = spans.length - 1; i >= 0; i--) {
-    const span = spans[i];
-    if (!span) continue;
-    if ((at[i] ?? 0) + span.half > edge + SPAN_TOL) at[i] = edge - span.half;
-    edge = (at[i] ?? 0) - span.half;
-  }
-  const slides: HostedPipeSlide[] = [];
+  if (spans.length === 0) return { ok: true, slides: [] };
+  // offset[i]: the least distance from the first item's centre to item i's.
+  const offset: number[] = [];
   spans.forEach((span, i) => {
-    const toS = Math.round((at[i] ?? span.s) * 1000) / 1000;
-    if (Math.abs(toS - span.s) < 1e-3) return;
-    slides.push({ id: span.id, name: span.name, fromS: span.s, toS, byMm: toS - span.s });
+    const prev = spans[i - 1];
+    offset.push(i === 0 || !prev ? 0 : (offset[i - 1] ?? 0) + prev.half + span.half);
   });
+  interface Block { values: number[]; weights: number[]; at: number }
+  const blocks: Block[] = [];
+  spans.forEach((span, i) => {
+    let block: Block = { values: [span.s - (offset[i] ?? 0)], weights: [fixed.has(span.id) ? FIXED_WEIGHT : 1], at: span.s - (offset[i] ?? 0) };
+    for (let prev = blocks[blocks.length - 1]; prev && prev.at > block.at + 1e-9; prev = blocks[blocks.length - 1]) {
+      blocks.pop();
+      const values = [...prev.values, ...block.values];
+      const weights = [...prev.weights, ...block.weights];
+      block = { values, weights, at: weightedMedian(values, weights) };
+    }
+    blocks.push(block);
+  });
+  const first = spans[0];
+  const last = spans[spans.length - 1];
+  const least = lo + (first?.half ?? 0);
+  const most = hi - (last?.half ?? 0) - (offset[spans.length - 1] ?? 0);
+  const slides: HostedPipeSlide[] = [];
+  let i = 0;
+  for (const block of blocks) {
+    const at = Math.min(Math.max(block.at, least), Math.max(least, most));
+    for (let k = 0; k < block.values.length; k++, i++) {
+      const span = spans[i];
+      if (!span) continue;
+      const toS = Math.round((at + (offset[i] ?? 0)) * 1000) / 1000;
+      // Within the tolerance the checks allow, it stays.
+      if (Math.abs(toS - span.s) <= SPAN_TOL) continue;
+      slides.push({ id: span.id, name: span.name, fromS: span.s, toS, byMm: toS - span.s });
+    }
+  }
   return { ok: true, slides };
 }
 
