@@ -20,6 +20,12 @@ const optionsOf =(hits: readonly ReferenceHit[], name: string) => {
 describe("reference-finds-options", () => {
   beforeAll(() => installFirstPartyAddOns());
 
+  it.each(["E-204", "HP-1", "hospital lighting"])("finds the Showcase demand comparison from %s", (query) => {
+    const read = searchReference(query, 3).find((hit) => hit.name === "ctx.read");
+    expect(summaryOf(read)).toContain('ctx.read("electrical.loads", { panel: "HP-1", nec_edition: "2023" })');
+    expect(summaryOf(read)).toContain('occupancy: "hospital"');
+  });
+
   it('"cap" finds the capEnd option on routes.along and route_run, and says which option matched', () => {
     const hits = searchReference("cap");
     // The cap recipe (it points at routes.along's capEnd) may lead; routes.along comes next.

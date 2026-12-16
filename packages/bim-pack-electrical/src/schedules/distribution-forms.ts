@@ -113,9 +113,11 @@ function summaryOf(model: Pick<ModelState, "elements">, def: FormScheduleDefinit
   const report = engine.report(model, nodeId);
   const s = def.template.summary;
   if (!report) return { summary: null, totals: [], footer: "" };
+  // A profile can add allowances or replace modeled loads. Keep connected and phase totals physical.
+  const separateBasis = kva(report.demand.connectedVa) !== kva(report.connectedVa);
   const summary = s?.loadClasses
     ? {
-        headings: ["LOAD CLASS", "CONNECTED (kVA)", "DEMAND FACTOR", "DEMAND (kVA)"],
+        headings: ["LOAD CLASS", separateBasis ? "BASIS (kVA)" : "CONNECTED (kVA)", "DEMAND FACTOR", "DEMAND (kVA)"],
         // An adder (largest motor +25%) has demand but no connected load of its own.
         rows: report.demand.lines.map((l) => [l.label.toUpperCase(), l.connectedVa > 0 ? kva(l.connectedVa) : "", l.connectedVa > 0 ? `${Math.round(l.factor * 1000) / 10}%` : "", kva(l.demandVa)]),
       }
@@ -124,6 +126,7 @@ function summaryOf(model: Pick<ModelState, "elements">, def: FormScheduleDefinit
   if (s?.phaseTotals) for (const p of report.perPhase) totals.push({ label: `PHASE ${p.phase}`, value: `${kva(p.va)} kVA   ${amps(p.amps)}` });
   if (s?.totals) {
     totals.push({ label: "TOTAL CONNECTED LOAD", value: `${kva(report.connectedVa)} kVA   ${amps(report.connectedA)}` });
+    if (separateBasis) totals.push({ label: "PROFILE BASIS", value: `${kva(report.demand.connectedVa)} kVA` });
     totals.push({ label: "TOTAL DEMAND LOAD", value: `${kva(report.demand.demandVa)} kVA   ${amps(report.demandA)}` });
     if (report.capacity.limitedBy) totals.push({ label: "AVAILABLE CAPACITY", value: `${amps(report.capacity.limitedBy.amps)} (${report.capacity.limitedBy.description})` });
     totals.push({ label: "SPARES / SPACES", value: `${spareCount} / ${spaceCount}` });
