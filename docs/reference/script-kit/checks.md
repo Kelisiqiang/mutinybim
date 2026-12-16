@@ -8,6 +8,8 @@ Every example below is a complete script that passes the kit's checks; the kit's
 
 - [`checks.stairArrival`](#checksstairarrival): Read a native stair by ID.
 - [`checks.clashes`](#checksclashes): Configurable coordination & clash check on the working model and attached linked IFC obstacles (enabled by default; pass includeLinked: false to skip linked models): filter by clash types (hard, self, soft, clearance, dedicated_space, ceiling, placement, connectors, junctions), minSeverity, level, ids, tolerances and maxFindings.
+- [`checks.rules`](#checksrules): List every check (lint) rule as it applies to this model: id, version, pack, source (kernel or add-on), title, default severity, the severity in force, whether it runs in the ruleset, which stored layers changed it (setBy: firm, project) and each declared parameter with its type, default, unit, range, description and the value in force.
+- [`checks.configureRules`](#checksconfigurerules): Stage a change to the check (lint) rule settings kept in the model: turn a rule off or on (enabled), set its severity (error, warning, info) and set its declared parameters, for the project (default) or the firm ({ layer: "firm" }).
 - [`checks.clashReport`](#checksclashreport): Structured clash and clearance report with severity/rule totals, linked-model coverage (include_linked, linked_models, and finding linked refs; includeLinked: false disables linked IFC checks), and configurable verbosity (detail: 'summary' | 'compact' | 'full').
 - [`checks.openEnds`](#checksopenends): Unified inventory of open duct/pipe run ends and unconnected placed-part connectors (duct, pipe, electrical), omitting ports marked `open_as_designed` / `capped` / `future` or hooded intakes unless `includeIntentional: true`.
 - [`checks.routingZones`](#checksroutingzones): Evaluates active layered (`addon -> firm -> project`) and ad-hoc spatial containment & routing-zone rules (`wall_cavity`, `ceiling_plenum`, `under_slab`, `shaft`, `service_space`, `disallowedWallTags`, `exemptSpacePatterns`) via an O(N) 2D spatial grid.
@@ -108,6 +110,105 @@ export default defineScript({
     routes.along(ctx, { level: "L1", domain: "duct", size: routes.rect(units.in(20), units.in(12)), system: { id: "ra-1", kind: "return_air" }, height: units.ft(9), points: [{ x: units.ft(15), y: units.ft(2) }, { x: units.ft(15), y: units.ft(18) }] });
     const found = checks.clashes(ctx, { types: ["hard", "clearance", "dedicated_space"], minSeverity: "error" });
     ctx.label(found.length > 0 ? `Ducts routed; ${found.length} hard clash to resolve: ${found[0]?.message ?? ""}` : "Ducts routed, no clashes");
+  },
+});
+```
+
+</details>
+
+## checks.rules
+
+List every check (lint) rule as it applies to this model: id, version, pack, source (kernel or add-on), title, default severity, the severity in force, whether it runs in the ruleset, which stored layers changed it (setBy: firm, project) and each declared parameter with its type, default, unit, range, description and the value in force. Filter with { ruleset, pack, ids, changedOnly }. Read only; the settings are kept in the model (lint_settings catalog records), so every check of the model starts from the same rules. To stop one finding rather than a whole rule, accept that finding with a reason instead.
+
+```ts
+rules(ctx: ScriptContext, spec?: RulesListSpec): readonly RuleListing[]
+```
+
+Topics: lint rules, list rules, rule list, check rules, rule severity, rule parameters, default rule set, rule settings, lint settings, which rules run, disabled rules, firm standard, project standard
+
+<details><summary>Example script</summary>
+
+```ts
+import { defineScript, units, routes, parts, building, equipment, documents, markups, drafting, checks, electrical, plumbing, mechanical, civil, rendering, branches } from "@permitzip/bim-script";
+export default defineScript({
+  kind: "layout",
+  reads: { levels: true },
+  parameters: {},
+  run(ctx) {
+    const all = checks.rules(ctx);
+    const withParameters = all.filter((r) => r.parameters.length > 0);
+    ctx.report("Check rules", { total: all.length, changed: checks.rules(ctx, { changedOnly: true }).map((r) => r.id), withParameters: withParameters.map((r) => ({ id: r.id, parameters: r.parameters.map((p) => ({ name: p.name, default: p.default, value: p.value, unit: p.unit })) })) });
+  },
+});
+```
+
+</details>
+
+## checks.configureRules
+
+Stage a change to the check (lint) rule settings kept in the model: turn a rule off or on (enabled), set its severity (error, warning, info) and set its declared parameters, for the project (default) or the firm ({ layer: "firm" }). Layers merge firm, then project, then the session's own settings; the later one wins rule by rule and part by part. Pass null for a rule to remove that layer's setting, null for a parameter to fall back to the layer below, and replace: true to make these the layer's only settings. It is one save_catalog_entry edit: nothing is saved until the person approves the bim_run_script preview with bim_apply_output, it is one undo, and a branch keeps its own until it merges. Whoever may edit the model may change them. Refuses a rule this model doesn't run and a parameter the rule doesn't declare. A stored 'on' undoes a lower layer's 'off'; it never adds a rule to a ruleset that leaves it out.
+
+```ts
+configureRules(ctx: ScriptContext, spec: ConfigureRulesSpec): ConfigureRulesResult
+```
+
+Topics: configure rules, lint settings, rule settings, rule severity, disable rule, turn off rule, enable rule, rule parameters, rule overrides, rule_overrides, lint_settings, project standard, firm standard, project lint, stored lint settings, change severity
+
+<details><summary>Example script</summary>
+
+```ts
+// SPDX-License-Identifier: Apache-2.0
+/**
+ * Check rule settings kept with the model: list the rules, then set one for the project.
+ * Two rooms print their labels on the same spot, which the documents check reports as a
+ * warning. The project decides that is an error on its sheets, and loosens one tolerance.
+ * The change is one staged edit: nothing is saved until the person approves the preview.
+ */
+import { building, checks, defineScript, documents, units } from "@permitzip/bim-script";
+
+const RULE = "labels-collide-on-sheet";
+
+const square = (x: number, y: number, w: number) => [
+  { x: units.ft(x), y: units.ft(y) }, { x: units.ft(x + w), y: units.ft(y) },
+  { x: units.ft(x + w), y: units.ft(y + w) }, { x: units.ft(x), y: units.ft(y + w) },
+];
+
+export default defineScript({
+  kind: "layout",
+  reads: { all: true },
+  parameters: {},
+  run(ctx) {
+    ctx.label("Set a check rule's severity and a parameter for this project");
+    ctx.note({ publicNote: "Label collisions become errors on this project, and the equipment drift check allows 2%. Both are kept in the model, so every check of it agrees." });
+    const level = building.level(ctx, { name: "Level 1", elevation: units.ft(0) });
+    building.space(ctx, { level, number: "101", name: "Office", outline: square(2, 2, 12) });
+    building.space(ctx, { level, number: "102", name: "Storage", outline: square(6, 6, 4) });
+    const plan = documents.planView(ctx, { level, name: "Level 1 - Rule Settings Plan", scale: 48 });
+    const sheet = documents.sheet(ctx, { number: "G-993", name: "CHECK RULE SETTINGS SAMPLE", discipline: "general" });
+    documents.place(ctx, sheet, plan, { x: units.mm(300), y: units.mm(250) });
+
+    const severities = () => [...new Set(checks.clashes(ctx, { ruleset: "documents", maxFindings: 100 }).filter((f) => f.rule === RULE).map((f) => f.severity))];
+    const before = severities();
+
+    const set = checks.configureRules(ctx, {
+      layer: "project",
+      rules: {
+        [RULE]: { severity: "error" },
+        "equipment-requirements-drift": { params: { numericRelativeTolerance: 0.02 } },
+      },
+      note: "Sample project standard",
+    });
+
+    ctx.report("Label collisions before and after the project's setting", { before, after: severities() });
+    ctx.report("Rules the project changed", set.rules.map((r) => ({
+      id: r.id,
+      pack: r.pack,
+      defaultSeverity: r.defaultSeverity,
+      severity: r.severity,
+      setBy: r.setBy,
+      parameters: r.parameters.filter((p) => p.overridden).map((p) => ({ name: p.name, default: p.default, value: p.value, unit: p.unit })),
+    })));
+    ctx.report("Rules with stored settings", checks.rules(ctx, { changedOnly: true }).map((r) => r.id));
   },
 });
 ```

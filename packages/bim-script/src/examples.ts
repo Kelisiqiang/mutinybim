@@ -67,7 +67,7 @@ const ABOUT: readonly Omit<KitExample, "source">[] = [
   },
   {
     name: "check-rule-settings",
-    title: "Set a check rule's severity and a parameter for the project",
+    title: "Check rule settings",
     builds: "Two rooms whose labels print on the same spot, then a project setting that makes that check an error and loosens one tolerance. Lists the changed rules with their defaults and the values in force. The setting is one staged edit kept in the model.",
     topics: ["lint", "checks", "rules", "rule settings", "severity", "parameters", "project standard", "firm standard", "configure rules"],
   },
