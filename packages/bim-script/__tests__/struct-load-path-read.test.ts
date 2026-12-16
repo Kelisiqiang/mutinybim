@@ -10,7 +10,7 @@
  */
 import { DEFAULT_SETTINGS, ELEMENTS_CREATE_FEATURE, WALLS_TOP_CONSTRAINT_FEATURE, executeCommand, withUpgradePolicy, type BimElement, type ModelState, type Revision } from "@permitzip/bim-kernel";
 import { installFirstPartyAddOns } from "@permitzip/bim-first-party";
-import { LOAD_PATH_READ_KINDS, STRUCTURAL_FIELD_PROVIDER, structuralLoadPath, type LoadPathResult } from "@permitzip/bim-pack-structural";
+import { LOAD_PATH_READ_KINDS, STEEL_BEAM_PLAN_GRAPHICS, STRUCTURAL_FIELD_PROVIDER, structuralLoadPath, type LoadPathResult } from "@permitzip/bim-pack-structural";
 import { SERVER_FEATURES } from "@permitzip/bim-sync";
 import { building, defineScript, runScript, searchReference, sliceModel, units, type ScriptOutput } from "../src";
 
@@ -165,16 +165,27 @@ describe("struct.load_path: the load path read from a script (#79)", () => {
     const beam = elements["b-1"];
     if (beam?.kind !== "beam") throw new Error("missing beam");
     elements[beam.id] = { ...beam, sectionName: "W16x26" };
+    const planTags = () => STEEL_BEAM_PLAN_GRAPHICS.planGraphics(elements[beam.id]!, {
+      elements, scale: 48, levelId: "L2", detail: "fine", drawing: "sheet", lookingUp: false,
+      discipline: "structure", connectedTo: () => null,
+    })?.flatMap(g => g.form === "tag_place" ? [g.text] : []);
+    expect(planTags()).toEqual(["W16×26"]);
     const id = where === "member" ? beam.id : "type-bm-w16x26";
     const source = elements[id];
     if (!source) throw new Error("missing section source");
     elements[id] = { ...source, values: { ...("values" in source ? source.values : {}), "struct.section": 42 } } as BimElement;
+    expect(planTags()).toEqual([]);
     const lp = reported(await readLoadPath({ ...typed, elements }, { kinds: KINDS }));
     const result = lp?.beams.find((b) => b.id === beam.id);
     expect(result).toBeDefined();
     expect(result?.maxDeflection).toBeUndefined();
     expect(lp?.problems).toEqual(expect.arrayContaining([expect.stringContaining("own weight isn't counted")]));
     if (where === "member") expect(lp?.beams.find((b) => b.id === "b-2")?.maxDeflection).toBeGreaterThan(0);
+    // Blank values still allow the legacy name. An explicit unknown name remains visible.
+    elements[id] = { ...source, values: { "struct.section": " " } } as BimElement;
+    expect(planTags()).toEqual(["W16×26"]);
+    elements[id] = { ...source, values: { "struct.section": "Unknown profile" } } as BimElement;
+    expect(planTags()).toEqual(["Unknown profile"]);
   });
 
   it("refuses, in words, when the script's reads don't bring every kind the walk adds up", async () => {
