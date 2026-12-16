@@ -1,4 +1,4 @@
-import { feetText, runHeightMm, slopeText, loadOf, runNeighbours, linksOf, partNode, type RunGraphNode, segmentLength3, elementsOfKind, slopeInPerFt, pipeDims, nominalSizeText, systemRules, partLabelOf, drainSystemKinds, paramValue, resolveFitting } from "@permitzip/bim-kernel";
+import { feetText, resolveConnectors, runHeightMm, slopeText, loadOf, runNeighbours, linksOf, partNode, type RunGraphNode, segmentLength3, elementsOfKind, slopeInPerFt, pipeDims, nominalSizeText, systemRules, partLabelOf, drainSystemKinds, paramValue, resolveFitting } from "@permitzip/bim-kernel";
 import { gasNetwork, pressureLabel, type GasRegulator, type RegulatorRole } from "../routing/pipe/gas-zones";
 import { GAS_FUEL_LABEL, type GasFuel } from "../routing/pipe/gas-fuel";
 import { pipeSystemReportOf, type PipeSystemReport } from "../routing/pipe/hydraulics";
@@ -538,6 +538,17 @@ function rootNode(elements: Elements, system: MepSystem, report: PipeSystemRepor
     }
   }
   if (best) return best.n;
+  // No open end on piping the report doesn't calculate: it counts from the highest one-connector terminal it ends on (an air admittance valve, a roof cap).
+  let terminal: { n: Node; z: number } | null = null;
+  for (const n of nodes) {
+    if (report.kind !== "not_calculated" || !n.includes("#")) continue;
+    const part = elements[idOf(n)];
+    const type = part?.kind === "part" ? elements[part.typeId] : undefined;
+    if (part?.kind !== "part" || type?.kind !== "part_type" || resolveConnectors(type.definition, part.values).filter((c) => c.domain === "pipe").length !== 1) continue;
+    const z = runHeightMm(elements, part.levelId, part.offsetMm ?? 0);
+    if (!terminal || z > terminal.z + 0.5) terminal = { n, z };
+  }
+  if (terminal) return terminal.n;
   return system.entryId && nodes.includes(system.entryId) ? system.entryId : (nodes.find((n) => !n.includes("#")) ?? null);
 }
 
@@ -784,6 +795,15 @@ function plumbingTree(elements: Elements, system: MepSystem, hidden: ReadonlySet
       if (el.kind === "run_fitting") {
         const f: RunFitting = el;
         piece.ids.push(f.id);
+        // A takeoff on another system's run (a vent leaving the drain it relieves) ends this system's line on that system.
+        const hostSeg = f.host ? elements[f.host.segmentId] : undefined;
+        const onSystem = hostSeg?.kind === "run_segment" && hostSeg.systemId !== f.systemId ? elements[hostSeg.systemId] : undefined;
+        if (kids.length === 0 && onSystem?.kind === "mep_system") {
+          // Short words: a terminal's label wraps in a narrow box.
+          const word = drainSystemKinds().has(onSystem.systemKind) ? "TO DRAIN" : `TO ${onSystem.name.toUpperCase()}`;
+          if (!hidden.has(f.id)) stations.push(node(uniqueId(f.id), f.id, "terminal", word, [{ text: word }], f.levelId, abs3(elements, f.levelId, f.position), edgeOf(close()), []));
+          return stations;
+        }
         if (f.fittingType === "cap" || kids.length === 0) {
           if (!hidden.has(f.id)) stations.push(node(uniqueId(f.id), f.id, "terminal", f.fittingType === "cap" ? "CAP" : "OPEN END", [{ text: f.fittingType === "cap" ? "CAP" : "OPEN END" }], f.levelId, abs3(elements, f.levelId, f.position), edgeOf(close()), []));
           return stations;

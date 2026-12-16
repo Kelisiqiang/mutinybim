@@ -1,9 +1,12 @@
-import { elementsOfKind, isVerticalLeg, loadPointQuantities, loadPointTotals, mergePipeDesign, nominalInOf, runNeighbours, slopeInPerFt, specOfSize, type ElementId, type MepSystem, type ModelState, type RunSegment, runEndOf } from "@permitzip/bim-kernel";
+import { elementsOfKind, isVerticalLeg, loadPointQuantities, loadPointTotals, mergePipeDesign, nominalInOf, runNeighbours as systemRunNeighbours, slopeInPerFt, specOfSize, type ElementId, type MepSystem, type ModelState, type RunSegment, runEndOf } from "@permitzip/bim-kernel";
 import { pipeLoadWalk, pipeNodeId, type PipeLoadWalk, type PipeWarning } from "../../routing/pipe/hydraulics";
 import { nominalLabel, methodCite, ipcCite, type IpcEdition, round, ipcTables } from "@permitzip/bim-calc";
 import type { CalcStep, Citation } from "@permitzip/bim-calc";
 import { absZ, changeFindings, labelOf, lengthFt, MM_PER_FT, proposalOf, segOf } from "./sizing-common";
 import type { PipeSizeProposal, PipeSizingFinding, PipeSizingRole, PipeSystemSizing, SizingOutcome, systemSizingMode } from "./system-sizing";
+
+/** Vents are read with the drains they relieve: a vent takeoff on a drain is followed onto that drain. */
+const runNeighbours = (elements: Parameters<typeof systemRunNeighbours>[0], node: string): string[] => systemRunNeighbours(elements, node, { acrossSystems: true });
 
 const { NOT_IN_LIBRARY, STORM_MIN_SLOPE_IN_PER_FT, TABLE_1106_2_1, TABLE_1106_3, TABLE_1106_3_SLOPES, TABLE_710_1_2, TABLE_906_1, TABLE_906_1_VENT_IN, VENT_MIN_IN, VENT_UPSIZE_OVER_FT } = ipcTables;
 

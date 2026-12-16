@@ -7,7 +7,7 @@ import {
   paramValue,
   resolveConnectors,
   runLabel,
-  runNeighbours,
+  runNeighbours as systemRunNeighbours,
   serviceOf,
   sub3,
   type BimElement,
@@ -21,6 +21,9 @@ import {
 import { isCleanoutFitting, isCleanoutPart } from "../drainage/cleanouts";
 import { projectPlumbingSettings } from "../routing/pipe/plumbing-catalog";
 import { resolvePlumbingCodeRulesFromEntry, type ResolvedPlumbingCodeRules } from "../routing/pipe/plumbing-settings";
+
+/** Vents are read with the drains they relieve: a vent takeoff on a drain is followed onto that drain. */
+const runNeighbours = (elements: Parameters<typeof systemRunNeighbours>[0], node: string): string[] => systemRunNeighbours(elements, node, { acrossSystems: true });
 
 /**
  * Full IPC / configurable venting checks alongside wet venting (`wet-vent.ts`, IPC 912):
