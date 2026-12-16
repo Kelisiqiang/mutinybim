@@ -1,6 +1,6 @@
 import { fineLengthText, unitSystemOf, type RunPoint } from "@permitzip/bim-kernel";
 import { qty, to } from "@permitzip/bim-units";
-import { sampleSweptDiskCenterline, sweptDiskBends, type BimElement, type RuleContext, type RuleDef, type SweptDiskPath } from "@permitzip/bim-pack/runtime";
+import { sampleSweptDiskCenterline, sweptDiskArcs, sweptDiskBends, type BimElement, type RuleContext, type RuleDef, type SweptDiskPath } from "@permitzip/bim-pack/runtime";
 import { concretePointCover, regionSignedDepthMm, type ConcreteStructureSpec } from "./concrete";
 import {
   constructionJointsForHost,
@@ -400,25 +400,32 @@ export const RC_MIN_BEND_RADIUS_RULE: RuleDef = {
     // Short legs can limit even a default bend. Check the same centreline
     // used for cutting lengths and IFC, converting to the inside radius.
     for (const path of rebarPathsOf(dec)) {
-      const bends = sweptDiskBends(path);
-      if (!bends.filleted) continue;
       const diameter = path.radiusMm * 2;
       const minR = minMandrelRadiusMm(diameter);
-      for (let i = 0; i < bends.verts.length; i++) {
-        const bend = bends.filletAt(i);
-        if (!bend) continue;
-        const inside = bend.effRadius - path.radiusMm;
-        if (inside >= minR - 0.1) continue;
+      const check = (radius: number, at: RunPoint) => {
+        const inside = radius - path.radiusMm;
+        if (inside >= minR - 0.1) return false;
         emitAt(
           ctx,
           el,
           RC_LINT.minBendRadius,
           "error",
           [el.id],
-          bend.tIn,
+          at,
           `Bar mark ${dec.spec.barMark} (B${diameter}) internal bend radius ${fineLengthText(inside, unitSystemOf(ctx.model))} is below the minimum mandrel radius ${fineLengthText(minR, unitSystemOf(ctx.model))} (BS 8666 / EN 1992-1-1 Table 8.1N).`,
         );
-        return;
+        return true;
+      };
+      const arcs = sweptDiskArcs(path);
+      if (arcs.length) {
+        for (const arc of arcs) if (check(arc.radiusMm, path.pointsMm[arc.start]!)) return;
+        continue;
+      }
+      const bends = sweptDiskBends(path);
+      if (!bends.filleted) continue;
+      for (let i = 0; i < bends.verts.length; i++) {
+        const bend = bends.filletAt(i);
+        if (bend && check(bend.effRadius, bend.tIn)) return;
       }
     }
   },
@@ -426,6 +433,23 @@ export const RC_MIN_BEND_RADIUS_RULE: RuleDef = {
 
 /** Only continuous straight runs between bend tangents provide straight splice overlap. */
 function lapRuns(path: SweptDiskPath) {
+  const arcs = sweptDiskArcs(path);
+  if (!arcs.length) return polygonalRuns(path);
+  // Exclude the display chords of each verified arc. Join any straight
+  // tail to the leading stations across a closed path's virtual seam.
+  const parts: RunPoint[][] = [];
+  let from = 0;
+  for (const arc of arcs) {
+    parts.push(path.pointsMm.slice(from, arc.start + 1));
+    from = arc.end;
+  }
+  const tail = path.pointsMm.slice(from);
+  if (path.closed) parts[0] = tail.concat(parts[0]!);
+  else parts.push(tail);
+  return parts.flatMap(pointsMm => pointsMm.length < 2 ? [] : polygonalRuns({ pointsMm, radiusMm: path.radiusMm }));
+}
+
+function polygonalRuns(path: SweptDiskPath) {
   const { verts, closed, filletAt } = sweptDiskBends(path);
   const bends = verts.map((_, i) => filletAt(i));
   const runs: Array<{ start: RunPoint; end: RunPoint; unit: RunPoint; lengthMm: number }> = [];
