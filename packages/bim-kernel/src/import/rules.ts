@@ -1619,7 +1619,12 @@ const part: ImportRuleDef = {
     if (p.typeId) {
       // The first met of a file type keeps the type's plain id; a product of that type whose box or connectors sit differently gets a variant of its own.
       type = ctx.shared<PartTypeElement>(`part_type:${p.typeId}`, typeOf(p.typeId, "type"));
-      if (typeof type !== "string" && !hasShape(type, centre, size, connectors)) type = ctx.shared<PartTypeElement>(`part_type:${p.typeId}:${boxKey}`, typeOf(p.typeId, `type-${shortHash(boxKey)}`));
+      if (typeof type !== "string") {
+        // A file type can leave PredefinedType to its occurrences. Equal boxes can still be different kinds.
+        const source = type.definition.source;
+        const differentKind = kept && (source.kind !== "ifc" || source.entity !== kept.entity || source.predefinedType !== kept.predefinedType);
+        if (differentKind || !hasShape(type, centre, size, connectors)) type = ctx.shared<PartTypeElement>(`part_type:${p.typeId}:${boxKey}`, typeOf(p.typeId, `type-${shortHash(boxKey)}`));
+      }
     } else type = ctx.shared<PartTypeElement>(`part_type:${category}:${typeName}:${boxKey}${parameters.key ? `:${parameters.key}` : ""}`, typeOf(p.sourceId, "type"));
     if (typeof type === "string") return fail(type);
     if (kept) countUnclassedBox(ctx.joinedTo, said ? `${kept.entity} ${said}` : kept.entity, seat.why !== null);

@@ -38,25 +38,26 @@ function closedVolume(faces: readonly (readonly (readonly ImportPoint[])[])[]): 
   const origin = faces[0]?.[0]?.[0];
   if (!origin) return null;
   const key = (p: ImportPoint): string => `${Math.round(p.x * CORNERS_PER_MM)},${Math.round(p.y * CORNERS_PER_MM)},${Math.round(p.z * CORNERS_PER_MM)}`;
-  // How many more times an edge runs one way than the other: none left over when the faces close.
-  const open = new Map<string, number>();
+  // Keep paired edges, too. Removing them would let repeated faces count the same volume twice.
+  const directions = new Map<string, number>();
   let six = 0;
   for (const loops of faces) {
     for (const loop of loops) {
       const keys = loop.map(key);
-      keys.forEach((k, i) => {
+      for (const [i, k] of keys.entries()) {
         const next = keys[(i + 1) % keys.length] as string;
-        if (k === next) return;
-        const [edge, way] = k < next ? [`${k}|${next}`, 1] : [`${next}|${k}`, -1];
-        const left = (open.get(edge) ?? 0) + way;
-        if (left === 0) open.delete(edge);
-        else open.set(edge, left);
-      });
+        if (k === next) continue;
+        const [edge, way] = k < next ? [`${k}|${next}`, 1] : [`${next}|${k}`, 2];
+        const seen = directions.get(edge) ?? 0;
+        if (seen & way) return null;
+        directions.set(edge, seen | way);
+      }
       const a = less(loop[0] as ImportPoint, origin);
       for (let i = 1; i + 1 < loop.length; i++) six += dot(a, cross(less(loop[i] as ImportPoint, origin), less(loop[i + 1] as ImportPoint, origin)));
     }
   }
-  return open.size === 0 ? Math.abs(six) / 6 : null;
+  for (const seen of directions.values()) if (seen !== 3) return null;
+  return Math.abs(six) / 6;
 }
 
 export class SolidMeter {
@@ -146,8 +147,8 @@ export class SolidMeter {
         break;
       case "IFCARBITRARYCLOSEDPROFILEDEF":
       case "IFCARBITRARYPROFILEDEFWITHVOIDS": {
-        const outer = this.geo.curvePoints(this.geo.entity(profile.args[2]));
-        const voids = profile.type === "IFCARBITRARYPROFILEDEFWITHVOIDS" ? listOf(profile.args[3]).map((c) => this.geo.curvePoints(this.geo.entity(c))) : [];
+        const outer = this.geo.closedCurvePoints(this.geo.entity(profile.args[2]));
+        const voids = profile.type === "IFCARBITRARYPROFILEDEFWITHVOIDS" ? listOf(profile.args[3]).map((c) => this.geo.closedCurvePoints(this.geo.entity(c))) : [];
         if (!outer || voids.some((v) => !v)) return null;
         area = outlineArea(outer) - voids.reduce((sum, v) => sum + outlineArea(v ?? []), 0);
         break;
@@ -162,7 +163,9 @@ export class SolidMeter {
   private shell(ref: StepToken | undefined): number | null {
     const faces: ImportPoint[][][] = [];
     let corners = 0;
-    for (const f of listOf(this.geo.entity(ref)?.args[0])) {
+    const shell = this.geo.entity(ref);
+    if (shell?.type !== "IFCCLOSEDSHELL" && shell?.type !== "IFCCONNECTEDFACESET") return null;
+    for (const f of listOf(shell.args[0])) {
       const loops: ImportPoint[][] = [];
       for (const b of listOf(this.geo.entity(f)?.args[0])) {
         const bound = this.geo.entity(b);
@@ -178,11 +181,14 @@ export class SolidMeter {
   }
 
   private faceSet(e: ReadEntity): number | null {
+    const triangles = e.type === "IFCTRIANGULATEDFACESET";
+    // Closed is optional. Only an omitted value or true permits a topology check.
+    const closed = e.args[triangles ? 2 : 1];
+    if (closed?.kind !== "null" && !(closed?.kind === "enum" && closed.value.toUpperCase() === "T")) return null;
     const coords = listOf(this.geo.entity(e.args[0])?.args[0]).map((c) => {
       const [x, y, z] = listOf(c).map((v) => this.geo.num(v));
       return typeof x === "number" && typeof y === "number" && typeof z === "number" ? { x: x * this.scale, y: y * this.scale, z: z * this.scale } : null;
     });
-    const triangles = e.type === "IFCTRIANGULATEDFACESET";
     const index = e.args[triangles ? 4 : 3];
     const through = index?.kind === "list" ? index.items.map((i) => this.geo.num(i)) : null;
     let corners = 0;

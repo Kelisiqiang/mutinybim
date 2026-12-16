@@ -363,7 +363,6 @@ export function readIfcSource(text: string, opts: IfcReadOptions): ImportSource 
   const legacyOpenings = file.schemas.some((name) => name.toUpperCase().startsWith("IFC2X3"));
   const scale = lengthScale(file);
   const geo = new GeometryReader(file, scale);
-  const solids = new SolidMeter(geo, scale);
   const host = hostFrame(opts.placement);
   const byType = new Map<string, ReadEntity[]>();
   for (const e of file.entities.values()) {
@@ -974,6 +973,7 @@ export function readIfcSource(text: string, opts: IfcReadOptions): ImportSource 
     ];
   };
 
+  const solids = new SolidMeter(geo, scale);
   const products: ImportProduct[] = [];
   const unreadable: ImportSource["unreadable"][number][] = [];
   const unreadableObjects: ImportUnreadableObject[] | undefined = opts.collectObjectEvidence ? [] : undefined;
@@ -1101,8 +1101,8 @@ export function readIfcSource(text: string, opts: IfcReadOptions): ImportSource 
       ...(typeof storedRun?.spec === "string" ? { spec: storedRun.spec } : {}),
     } : undefined;
     const physical = isPhysicalEntity(entity) && !wholes.has(e.id) && !drawnByWhole(e.id);
-    // How much solid its shape holds, for a rule that would stand a box in for it.
-    const solidMm3 = !physical ? null : e.args[6]?.kind === "ref" ? solids.ofShape(e.args[6]) : type ? solids.ofMaps(refs(type.args[6]).map((m) => file.entities.get(m))) : null;
+    // A separate IfcRelVoidsElement removes material beyond what measuring the body can tell us.
+    const solidMm3 = !physical || openings > 0 ? null : e.args[6]?.kind === "ref" ? solids.ofShape(e.args[6]) : type ? solids.ofMaps(refs(type.args[6]).map((m) => file.entities.get(m))) : null;
     products.push({
       sourceId,
       entity,

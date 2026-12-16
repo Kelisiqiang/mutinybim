@@ -302,15 +302,22 @@ export class GeometryReader {
       const members = curve.args[0]?.kind === "list" ? curve.args[0].items : [];
       curve = members.length === 1 ? this.entity(members[0]) : null;
     }
+    const pts = this.closedCurvePoints(curve);
+    if (!pts) return null;
+    const inside = (v: number, lo: number, size: number) => v >= lo - FOOTPRINT_IN_BOX_MM && v <= lo + size + FOOTPRINT_IN_BOX_MM;
+    if (!pts.every((p) => inside(p.x, corner.x, dx) && inside(p.y, corner.y, dy))) return null;
+    return { base: pts.map((p) => apply(frame, { x: p.x, y: p.y, z: corner.z })), along: rotate(frame, { x: 0, y: 0, z: dz }) };
+  }
+
+  /** A measurable boundary must actually close, including an indexed curve's last segment. */
+  closedCurvePoints(curve: ReadEntity | null): { x: number; y: number }[] | null {
     const read = this.curvePoints(curve);
     // An indexed curve's explicit segments that end where they start close it; `curvePoints` leaves that last point off.
     const pts = read && read.length > 0 && segmentsClose(curve) ? [...read, read[0] as { x: number; y: number }] : read;
     const first = pts?.[0];
     const last = pts?.[pts.length - 1];
     if (!pts || !first || !last || Math.hypot(first.x - last.x, first.y - last.y) > MESH_PRISM_MM || pts.length < 4) return null;
-    const inside = (v: number, lo: number, size: number) => v >= lo - FOOTPRINT_IN_BOX_MM && v <= lo + size + FOOTPRINT_IN_BOX_MM;
-    if (!pts.every((p) => inside(p.x, corner.x, dx) && inside(p.y, corner.y, dy))) return null;
-    return { base: pts.map((p) => apply(frame, { x: p.x, y: p.y, z: corner.z })), along: rotate(frame, { x: 0, y: 0, z: dz }) };
+    return pts;
   }
 
   /** One IfcShapeRepresentation's items under `frame`, into `out`. */

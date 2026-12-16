@@ -63,6 +63,19 @@ describe("importIfc: a physical product no class takes comes in as a box of its 
     expect(plan.report.notes[0]).toBe(`1 object no class here takes came in as generic models, each a plain box of its size and not its real shape (1 ${entity}${predefinedType ? ` ${predefinedType}` : ""})`);
   });
 
+  it("retains each occurrence's predefined type when the file type leaves it unset", () => {
+    const t = IfcText.start();
+    t.storey("Level 1", 0);
+    const body = t.body([t.extrude(t.rect(50, 150), 3000)]);
+    const a = t.product("Level 1", "IFCMEMBER", "First", [0, 0, 0], body, ".MULLION.");
+    const b = t.product("Level 1", "IFCMEMBER", "Second", [1500, 0, 0], body, ".STRINGER.");
+    t.type("IFCMEMBERTYPE", "Shared size", [a, b]);
+    const plan = importIfc(t.text(), opts);
+    const types = ofKind(plan.records, "part_type");
+    const sources = ofKind(plan.records, "part").map((p) => types.find((v) => v.id === p.typeId)?.definition.source);
+    expect(sources).toMatchObject([{ entity: "IfcMember", predefinedType: "MULLION" }, { entity: "IfcMember", predefinedType: "STRINGER" }]);
+  });
+
   it("names it by its type, and products of one type share one box type", () => {
     const t = IfcText.start();
     t.storey("Level 1", 0);
@@ -188,6 +201,20 @@ describe("importIfc: the box is the last resort", () => {
     expect(types.map((x) => x.definition.source)).toEqual([expect.objectContaining({ entity: "IfcRampFlight" })]);
   });
 
+  it("does not substitute boxes for an incomplete roof aggregate or its refused slabs", () => {
+    const t = IfcText.start();
+    t.storey("Level 1", 0);
+    const roof = t.product("Level 1", "IFCROOF", "Roof", [0, 0, 0], null, ".GABLE_ROOF.");
+    const slope = t.body([t.extrude(t.rect(4000, 2000), 100, t.axis3([0, 0, 0], [0, 1, 4]))]);
+    const left = t.product("Level 1", "IFCSLAB", "Sloping slab", [0, 0, 3000], slope, ".ROOF.");
+    const right = t.product("Level 1", "IFCSLAB", "Missing shape", [0, 2000, 3000], null, ".ROOF.");
+    t.add("IFCRELAGGREGATES", `${t.guid()},$,$,$,#${roof},(#${left},#${right})`);
+    const plan = importIfc(t.text(), opts);
+    expect(plan.report.converted).toBe(0);
+    expect(plan.report.stayLinked).toBeGreaterThanOrEqual(2);
+    expect(plan.report.classes.find((c) => c.classId === "gen.generic_model")).toBeUndefined();
+  });
+
   it("a part its whole already draws isn't drawn again as a box", () => {
     const t = IfcText.start();
     t.storey("Level 1", 0);
@@ -227,11 +254,46 @@ const block = (t: IfcText, shell: string, { without = 0, turned = false } = {}) 
   return t.add(shell, `(${faces.map((f) => `#${f}`).join(",")})`);
 };
 
+/** The same closed block in either tessellated encoding. */
+function faceSet(t: IfcText, triangles: boolean, closed: string, duplicate = false): number {
+  const coords = t.add("IFCCARTESIANPOINTLIST3D", "((0.,0.,0.),(200.,0.,0.),(200.,100.,0.),(0.,100.,0.),(0.,0.,3000.),(200.,0.,3000.),(200.,100.,3000.),(0.,100.,3000.))");
+  const sides = "(1,3,2),(1,4,3),(5,6,7),(5,7,8),(1,2,6),(1,6,5),(2,3,7),(2,7,6),(3,4,8),(3,8,7),(4,1,5),(4,5,8)";
+  if (triangles) return t.add("IFCTRIANGULATEDFACESET", `#${coords},$,${closed},(${sides}${duplicate ? "," + sides : ""}),$`);
+  const faces = ["(1,4,3,2)", "(5,6,7,8)", "(1,2,6,5)", "(2,3,7,6)", "(3,4,8,7)", "(4,1,5,8)"];
+  const ids = faces.map((face) => `#${t.add("IFCINDEXEDPOLYGONALFACE", face)}`);
+  return t.add("IFCPOLYGONALFACESET", `#${coords},${closed},(${ids.join(",")}),$`);
+}
+
 describe("importIfc: a box only stands in for what fills at least half of it", () => {
   const UNFAIR = "it fills less than half of the box around it, so a box would misstate it";
   const UNSURE = "how much of the box around it is solid couldn't be read, so a box might misstate it";
 
+  it("does not use gross volume when a separate opening cuts a plate", () => {
+    const t = IfcText.start();
+    t.storey("Level 1", 0);
+    const body = t.body([t.extrude(t.rect(1000, 1000), 100)]);
+    const cut = t.product("Level 1", "IFCPLATE", "Cut", [0, 0, 0], body, ".SHEET.");
+    t.product("Level 1", "IFCPLATE", "Control", [2000, 0, 0], body, ".SHEET.");
+    // A centred 900 x 900 mm through-opening leaves just 19% of the gross plate.
+    const hole = t.body([t.extrude(t.rect(900, 900), 100)]);
+    const placement = t.place(t.storeyPlacements.get("Level 1") ?? null, t.axis3([0, 0, 0]));
+    const opening = t.add("IFCOPENINGELEMENT", `${t.guid()},$,'Void',$,$,#${placement},#${hole},$,.OPENING.`);
+    t.add("IFCRELVOIDSELEMENT", `${t.guid()},$,$,$,#${cut},#${opening}`);
+    const plan = importIfc(t.text(), opts);
+    expect(ofKind(plan.records, "part").map((p) => p.position.x)).toEqual([2000]);
+    expect(plan.report.classes.find((c) => c.classId === "gen.generic_model")?.linked).toEqual([{ reason: UNSURE, count: 1 }]);
+  });
+
   it.each<[string, (t: IfcText) => readonly number[], string]>([
+    ["a triangulated set marked open", (t) => [faceSet(t, true, ".F.")], UNSURE],
+    ["a polygonal set marked open", (t) => [faceSet(t, false, ".F.")], UNSURE],
+    ["an invalid Closed flag", (t) => [faceSet(t, true, ".UNKNOWN.")], UNSURE],
+    ["a mesh whose faces are repeated", (t) => [faceSet(t, true, ".T.", true)], UNSURE],
+    ["a shell marked open", (t) => [t.add("IFCSHELLBASEDSURFACEMODEL", `(#${block(t, "IFCOPENSHELL")})`)], UNSURE],
+    ["an unclosed profile", (t) => {
+      const curve = t.add("IFCPOLYLINE", `(#${t.pt(0, 0)},#${t.pt(200, 0)},#${t.pt(200, 100)},#${t.pt(0, 100)})`);
+      return [t.extrude(t.add("IFCARBITRARYCLOSEDPROFILEDEF", `.AREA.,$,#${curve}`), 3000)];
+    }, UNSURE],
     ["a brace leaning 45 degrees", (t) => [t.extrude(t.rect(100, 100), 6000, t.axis3([0, 0, 0], [1, 0, 1], [0, 1, 0]))], UNFAIR],
     ["an L-shaped floor", (t) => [t.extrude(t.polygon([[0, 0], [10000, 0], [10000, 1000], [1000, 1000], [1000, 10000], [0, 10000]]), 20)], UNFAIR],
     ["a hollow tube", (t) => [t.extrude(t.add("IFCCIRCLEHOLLOWPROFILEDEF", ".AREA.,$,$,50.,3."), 3000)], UNFAIR],
@@ -249,10 +311,17 @@ describe("importIfc: a box only stands in for what fills at least half of it", (
   });
 
   it.each<[string, (t: IfcText) => readonly number[]]>([
+    ["an indexed profile closed by its final segment", (t) => {
+      const coords = t.add("IFCCARTESIANPOINTLIST2D", "((0.,0.),(200.,0.),(200.,100.),(0.,100.))");
+      const curve = t.add("IFCINDEXEDPOLYCURVE", `#${coords},(IFCLINEINDEX((1,2,3,4,1))),.F.`);
+      return [t.extrude(t.add("IFCARBITRARYCLOSEDPROFILEDEF", `.AREA.,$,#${curve}`), 3000)];
+    }],
     ["a closed mesh", (t) => [t.add("IFCFACETEDBREP", `#${block(t, "IFCCLOSEDSHELL")}`)]],
     ["a mesh with a face written backwards and flagged so", (t) => [t.add("IFCFACETEDBREP", `#${block(t, "IFCCLOSEDSHELL", { turned: true })}`)]],
     ["a closed set of faces", (t) => [t.add("IFCFACEBASEDSURFACEMODEL", `(#${block(t, "IFCCONNECTEDFACESET")})`)]],
-    ["a triangulated mesh", (t) => [t.add("IFCTRIANGULATEDFACESET", `#${t.add("IFCCARTESIANPOINTLIST3D", "((0.,0.,0.),(200.,0.,0.),(200.,100.,0.),(0.,100.,0.),(0.,0.,3000.),(200.,0.,3000.),(200.,100.,3000.),(0.,100.,3000.))")},$,.T.,((1,3,2),(1,4,3),(5,6,7),(5,7,8),(1,2,6),(1,6,5),(2,3,7),(2,7,6),(3,4,8),(3,8,7),(4,1,5),(4,5,8)),$`)]],
+    ["a triangulated mesh", (t) => [faceSet(t, true, ".T.")]],
+    ["a triangulated mesh without a Closed flag", (t) => [faceSet(t, true, "$")]],
+    ["a polygonal mesh without a Closed flag", (t) => [faceSet(t, false, "$")]],
     ["a mapped shape at twice its size", (t) => {
       const map = t.add("IFCREPRESENTATIONMAP", `#${t.axis3([0, 0, 0])},#${t.add("IFCSHAPEREPRESENTATION", `$,'Body','SweptSolid',(#${t.extrude(t.rect(100, 50), 1500)})`)}`);
       return [t.add("IFCMAPPEDITEM", `#${map},#${t.add("IFCCARTESIANTRANSFORMATIONOPERATOR3D", `$,$,#${t.pt(0, 0, 0)},2.,$`)}`)];
