@@ -22,6 +22,20 @@ DATA;
 `;
 
 describe("IFC mesh & BRep import preservation", () => {
+  it.each(["#11,#14", "#14,#11"])("distinguishes a partial mesh from a complete mesh (%s)", (items) => {
+    const file = readStep(`${HEADER}
+#10=IFCCARTESIANPOINTLIST3D(((0.,0.,0.),(2.,0.,0.),(0.,3.,1.)),$);
+#11=IFCTRIANGULATEDFACESET(#10,$,.F.,((1,2,3)),$);
+#12=IFCSHAPEREPRESENTATION(#2,'Body','Tessellation',(${items}));
+#13=IFCPRODUCTDEFINITIONSHAPE($,$,(#12));
+#14=IFCTRIANGULATEDFACESET(#10,$,.F.,((1,2,404)),$);
+ENDSEC;
+END-ISO-10303-21;`);
+    const shape = new GeometryReader(file, 1000).readShape({ kind: "ref", id: 13 }, IDENTITY);
+    expect(shape.meshes).toHaveLength(1);
+    expect(shape.unread).toMatch(/incomplete/i);
+  });
+
   it("reads IfcTriangulatedFaceSet and IfcTriangulatedIrregularNetwork with exact world-mm vertices and indices", () => {
     const step = `${HEADER}
 #10=IFCCARTESIANPOINTLIST3D(((0.,0.,0.),(2.,0.,0.),(2.,3.,0.),(0.,3.,1.)));

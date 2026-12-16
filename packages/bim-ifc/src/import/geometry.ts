@@ -378,9 +378,13 @@ export class GeometryReader {
   readRepresentation(rep: StepToken | undefined, frame: Frame, out: ShapeReading, opts: ReadShapeOptions = {}): void {
     const r = this.entity(rep);
     const items = r?.args[3]?.kind === "list" ? r.args[3].items : [];
+    // A readable mesh is a fallback representation, not a reason to mask an
+    // incomplete sibling. Keep a more specific refusal in either item order.
+    if (out.unread === MESH_GEOMETRY) out.unread = null;
     if (!items.length) this.incompleteBody(out);
     for (const item of items) this.item(item, frame, out, 0, opts);
     if (out.incompleteDisks) out.sweptDisks.length = 0;
+    if (out.meshes.length) out.unread ??= MESH_GEOMETRY;
   }
 
   /** Representations to read: the Body ones (else Box, else every one). */
@@ -540,13 +544,13 @@ export class GeometryReader {
       case "IFCTRIANGULATEDIRREGULARNETWORK": {
         const mesh = readTriangulatedFaceSet(this.file, e, this.scale, frame, out.meshWorldCorners);
         if (mesh) out.meshes.push(mesh);
-        out.unread ??= MESH_GEOMETRY;
+        if (!mesh) out.unread ??= "an incomplete mesh";
         return;
       }
       case "IFCPOLYGONALFACESET": {
         const mesh = readPolygonalFaceSet(this.file, e, this.scale, frame, out.meshWorldCorners);
         if (mesh) out.meshes.push(mesh);
-        out.unread ??= MESH_GEOMETRY;
+        if (!mesh) out.unread ??= "an incomplete mesh";
         return;
       }
       case "IFCFACETEDBREP": {
@@ -568,7 +572,7 @@ export class GeometryReader {
         const mesh = readFacetedBrep(this.file, e, this.scale, frame, out.meshWorldCorners);
         if (mesh) out.meshes.push(mesh);
         else this.brepPoints(e.args[0], frame, out);
-        out.unread ??= MESH_GEOMETRY;
+        if (!mesh) out.unread ??= "an incomplete mesh";
         return;
       }
       // Sets of faces, open or closed (Revit writes many door and window families this way): their corners, like a brep's.
@@ -586,14 +590,13 @@ export class GeometryReader {
         const mesh = readShellBasedSurfaceModel(this.file, e, this.scale, frame, out.meshWorldCorners);
         if (mesh) out.meshes.push(mesh);
         else for (const set of sets) this.brepPoints(set, frame, out);
-        out.unread ??= MESH_GEOMETRY;
+        if (!mesh) out.unread ??= "an incomplete mesh";
         return;
       }
       case "IFCSECTIONEDSOLIDHORIZONTAL": {
         const mesh = readSectionedSolidHorizontal(this, e, frame, out.meshWorldCorners);
         if (mesh) {
           out.meshes.push(mesh);
-          out.unread ??= MESH_GEOMETRY;
         } else {
           out.unread ??= "a sectionedsolidhorizontal shape";
         }
@@ -604,7 +607,6 @@ export class GeometryReader {
         const mesh = readDirectrixSweptAreaSolid(this, e, frame, out.meshWorldCorners);
         if (mesh) {
           out.meshes.push(mesh);
-          out.unread ??= MESH_GEOMETRY;
         } else {
           out.unread ??= `a ${e.type.replace(/^IFC/, "").toLowerCase()} shape`;
         }
