@@ -325,7 +325,7 @@ function DoorFlips({ model, el, submit, editBlocked, notify }: { readonly model:
       ) : null}
       <FieldDescription>{editBlocked ?? hingeWhy ?? 'Hinge: the jamb it hangs on. Swing: the side of the wall it opens to.'}</FieldDescription>
       {singleSwing && glazing.value === true ? (
-        <GlazingDividerFields key={JSON.stringify([el.id, el.width, el.height, dividers.from, dividers.value])} el={el} source={dividers} submit={submit} blocked={editBlocked !== null} />
+        <GlazingDividerFields key={JSON.stringify([el.id, el.width, el.height, dividers.from, dividers.value])} el={el} source={dividers} units={unitSystemOf(model)} submit={submit} blocked={editBlocked !== null} />
       ) : null}
     </Field>
   )

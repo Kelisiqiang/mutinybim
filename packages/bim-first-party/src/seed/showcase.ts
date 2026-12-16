@@ -954,7 +954,7 @@ function buildShowcase(modelId: string): ModelState {
     ...opening("d-101", "L1", "w-l1-s-west", "door", 9 * FT, 6 * FT, 7.5 * FT, "D101", { "architecture.door_operation": "DOUBLE_DOOR_SINGLE_SWING", "host.side": -1, "architecture.thermal_transmittance": 2.95, "architecture.shgc": 0.34 }),
       ...opening("d-102", "L1", "w-l1-core", "door", 6 * FT, 3 * FT, 7 * FT, "D102", {
         "architecture.glazed_leaf": true, "architecture.door_operation": "SINGLE_SWING_LEFT", "architecture.door_handing": "LHR", "host.side": -1,
-        [GLAZING_DIVIDERS_KEY]: encodeGlazingDividers({ horizontal: [0.4], vertical: [0.5] }, Math.round(3 * FT), Math.round(7 * FT)),
+        [GLAZING_DIVIDERS_KEY]: encodeGlazingDividers({ horizontal: [0.4], vertical: [0.5] }, Math.round(3 * FT), Math.round(7 * FT), unitSystemOf(m)),
       }),
     ...opening("d-103", "L1", "w-l1-core", "door", 25 * FT, 3 * FT, 7 * FT, "D103", { "architecture.door_operation": "SINGLE_SWING_LEFT", "host.side": -1 }),
     ...opening("d-104", "L1", "w-l1-studio-div", "door", 10.5 * FT, 3.5 * FT, 8 * FT, "D104", { "architecture.door_operation": "SINGLE_SWING_RIGHT", "host.side": -1 }),

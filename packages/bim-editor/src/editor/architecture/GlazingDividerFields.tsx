@@ -1,13 +1,13 @@
 'use client'
 
-import type { ElementValueSource, Opening } from '@permitzip/bim-kernel'
+import type { ElementValueSource, Opening, UnitSystem } from '@permitzip/bim-kernel'
 import { encodeGlazingDividers, GLAZING_DIVIDERS_KEY, readGlazingDividers } from '@permitzip/bim-pack-architecture'
 import { Alert, Button, Field, FieldHint, Input, Label } from '@permitzip/bim-ui'
 import { useState, type KeyboardEvent, type ReactNode } from 'react'
 import type { SubmitCommand } from '../views-sheets/types'
 
 /** Edit both axes together so a rejected layout never changes either one. */
-export function GlazingDividerFields({ el, source, submit, blocked }: { el: Opening; source: ElementValueSource; submit: SubmitCommand; blocked: boolean }): ReactNode {
+export function GlazingDividerFields({ el, source, units, submit, blocked }: { el: Opening; source: ElementValueSource; units: UnitSystem; submit: SubmitCommand; blocked: boolean }): ReactNode {
   const layout = readGlazingDividers(source.value, el.width, el.height)
   const shown = { horizontal: layout?.horizontal?.join(', ') ?? '', vertical: layout?.vertical?.join(', ') ?? '' }
   const [draft, setDraft] = useState(shown)
@@ -29,7 +29,7 @@ export function GlazingDividerFields({ el, source, submit, blocked }: { el: Open
     const positions = (text: string) => text.trim() ? text.split(',').map(Number) : []
     let value: string
     try {
-      value = encodeGlazingDividers({ horizontal: positions(draft.horizontal), vertical: positions(draft.vertical) }, el.width, el.height)
+      value = encodeGlazingDividers({ horizontal: positions(draft.horizontal), vertical: positions(draft.vertical) }, el.width, el.height, units)
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
       return

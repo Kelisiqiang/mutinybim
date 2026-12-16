@@ -24,7 +24,11 @@ describe("building.door, building.flipDoor, and building.window script ergonomic
     installFirstPartyAddOns();
   });
 
-  it("creates, reads and resets divided glazing without changing the door or its type", async () => {
+  it.each([
+    ["imperial", `0'-0 13/16"`, `0'-1 3/16"`],
+    ["metric", "20 mm", "30 mm"],
+  ] as const)("creates, reads and resets divided glazing in %s without changing the door or its type", async (unitSystem, clearance, width) => {
+    const spacing = `at least ${clearance} of glass beside each ${width} divider`;
     const script = defineScript({
       kind: "layout",
       reads: { levels: true, kinds: ["wall", "opening", "element_type"] },
@@ -40,11 +44,11 @@ describe("building.door, building.flipDoor, and building.window script ergonomic
         expect(() => building.door(ctx, { ...spec, glazingDividers: layout })).toThrow(/glazed/i);
         expect(() => building.door(ctx, { ...spec, glazedLeaf: true, operation: "double", glazingDividers: layout })).toThrow(/single swing/);
         expect(() => building.door(ctx, { ...spec, values: { "architecture.glazing_dividers": "bad" } })).toThrow(/glazingDividers/);
-        expect(() => building.door(ctx, { ...spec, glazedLeaf: true, glazingDividers: { vertical: [0.5, 0.51] } })).toThrow(/divider|pane/i);
+        expect(() => building.door(ctx, { ...spec, glazedLeaf: true, glazingDividers: { vertical: [0.5, 0.51] } })).toThrow(spacing);
         const door = building.door(ctx, { ...spec, glazedLeaf: true, glazingDividers: layout });
         building.flipDoor(ctx, door, "hinge");
         expect(building.glazingDividers(ctx, door)).toEqual(layout);
-        expect(() => building.setGlazingDividers(ctx, door, { horizontal: [0.999] })).toThrow(/divider|pane/i);
+        expect(() => building.setGlazingDividers(ctx, door, { horizontal: [0.999] })).toThrow(spacing);
         expect(building.glazingDividers(ctx, door)).toEqual(layout);
 
         ctx.edit({ type: "create_element_type", typeId: "glazed", name: "Glazed door", forKinds: ["opening"],
@@ -69,7 +73,7 @@ describe("building.door, building.flipDoor, and building.window script ergonomic
         expect(building.glazingDividers(ctx, cleared)).toEqual({});
       },
     });
-    const empty: ModelState = { modelId: "divided", revision: 0 as Revision, elements: {}, connections: [], settings: DEFAULT_SETTINGS };
+    const empty: ModelState = { modelId: "divided", revision: 0 as Revision, elements: {}, connections: [], settings: { ...DEFAULT_SETTINGS, unitSystem } };
     const out = await runScript(script, {
       slice: sliceModel(empty, script.manifest.reads, [], [ELEMENTS_CORE_FEATURE, ELEMENTS_CREATE_FEATURE, ELEMENT_TYPES_FEATURE]),
       values: {}, scriptHash: "sha256:divided",

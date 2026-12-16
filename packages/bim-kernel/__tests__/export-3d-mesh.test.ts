@@ -390,6 +390,30 @@ describe("3D mesh export targets (glb, obj, stl)", () => {
     expect(fine.triangleCount).toBeGreaterThan(coarse.triangleCount);
     expect(fine.centered).toBe(false);
 
+    // The round duct runs along +x. Both caps must cover the full regular
+    // polygon, with opposite winding and no loss of circumferential detail.
+    for (const [scene, sides] of [[fine, 32], [coarse, 12]] as const) {
+      const duct = scene.nodes.find((node) => node.kind === "run_segment")!;
+      const { positions, indices } = duct;
+      expect(indices.length / 3).toBe(2 * sides + 2 * (sides - 2));
+      const area = sides * 150 ** 2 * Math.sin(2 * Math.PI / sides) / 2;
+      for (const [x, sign] of [[1000, -1], [4000, 1]] as const) {
+        let sum = 0, count = 0;
+        for (let i = 0; i < indices.length; i += 3) {
+          const a = 3 * indices[i]!, b = 3 * indices[i + 1]!, c = 3 * indices[i + 2]!;
+          if (positions[a] !== x || positions[b] !== x || positions[c] !== x) continue;
+          const dy = (j: number) => positions[j + 1]! - positions[a + 1]!;
+          const dz = (j: number) => positions[j + 2]! - positions[a + 2]!;
+          const signed = (dy(b) * dz(c) - dy(c) * dz(b)) / 2;
+          expect(signed * sign).toBeGreaterThan(0);
+          sum += signed;
+          count++;
+        }
+        expect(count).toBe(sides - 2);
+        expect(sum / area).toBeCloseTo(sign, 5);
+      }
+    }
+
     // Slab with hole should have more triangles than a plain 12-triangle box (4 outer + 4 inner walls + bridged caps)
     const slabNode = fine.nodes.find((n) => n.id === "slab-1");
     expect(slabNode).toBeDefined();

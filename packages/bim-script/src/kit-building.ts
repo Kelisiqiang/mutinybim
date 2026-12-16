@@ -563,7 +563,7 @@ function resolveDoorSpecValues(ctx: ScriptContext, spec: DoorSpec): { readonly v
       const height = spec.height ? mm(spec.height, "Height") : type?.size?.heightMm ?? 2134;
       if (width === undefined) throw new Error("Give the door's width or use a sized door type.");
       if (spec.glazingDividers === undefined) checkInheritedDividers(inherited, width, height);
-      else extra[GLAZING_DIVIDERS_KEY] = encodeGlazingDividers(spec.glazingDividers, width, height);
+      else extra[GLAZING_DIVIDERS_KEY] = encodeGlazingDividers(spec.glazingDividers, width, height, onWorking(ctx, "building.door", unitSystemOf));
     }
   }
   const swingUpper = spec.swing ? spec.swing.toUpperCase() : undefined;
@@ -1679,7 +1679,7 @@ export const building = {
   setGlazingDividers(ctx: ScriptContext, doorId: string, layout: GlazingDividers | null): void {
     const { width, height, source } = glazedDoor(ctx, doorId);
     if (layout === null) checkInheritedDividers(source.typeValue, width, height);
-    const value = layout === null ? null : encodeGlazingDividers(layout, width, height);
+    const value = layout === null ? null : encodeGlazingDividers(layout, width, height, onWorking(ctx, "building.setGlazingDividers", unitSystemOf));
     ctx.edit({ type: "set_element_values", elementIds: [doorId], values: { [GLAZING_DIVIDERS_KEY]: value } });
   },
   /** Flip an existing door's hinge/hand (`"hinge"`), swing face (`"swing"`), or both (`"both"`). */

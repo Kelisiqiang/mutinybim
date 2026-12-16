@@ -500,10 +500,11 @@ function appendLoft(builder: MeshBuilder, r0: Ring, r1: Ring, radialSegments: nu
     const normal = reverse ? cross3(b, a) : cross3(a, b);
     if (Math.hypot(normal.x, normal.y, normal.z) < 1e-9) return;
     const vertex = builder.capVertex(unit3(normal));
-    const middle = vertex(center);
+    // These rings are convex. A fan from the rim closes the same cap with
+    // n - 2 triangles and keeps its flat normals separate from the sides.
     const ids = rim.map(vertex);
     if (reverse) ids.reverse();
-    for (let i = 0; i < n; i++) builder.addTriangle(middle, ids[i]!, ids[(i+1) % n]!);
+    for (let i = 1; i + 1 < n; i++) builder.addTriangle(ids[0]!, ids[i]!, ids[i + 1]!);
   };
   if (cap0) cap(r0.center, ring0, true);
   if (cap1) cap(r1.center, ring1, false);

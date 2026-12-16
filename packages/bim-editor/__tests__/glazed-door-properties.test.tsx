@@ -44,6 +44,20 @@ it('overrides a glazed door type, restores it and hides the switch for other ope
   expect(screen.queryByLabelText('Vertical dividers')).toBeNull()
 })
 
+it.each([
+  ['imperial', `0'-0 13/16"`, `0'-1 3/16"`],
+  ['metric', '20 mm', '30 mm'],
+] as const)('shows pane clearance and divider width in %s units', (unitSystem, clearance, width) => {
+  const { m, ui, panel } = glazedDoor()
+  if (unitSystem === 'metric') m.ok({ type: 'set_model_unit_system', unitSystem, expected: 'imperial' })
+  ui.rerender(panel())
+  const before = m.head
+  fireEvent.change(screen.getByLabelText('Vertical dividers'), { target: { value: '0.42, 0.43' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Apply dividers' }))
+  expect(screen.getByRole('alert')).toHaveTextContent(`at least ${clearance} of glass beside each ${width} divider`)
+  expect(m.head).toBe(before)
+})
+
 it('checks both axes together and can override, clear and restore inherited dividers', () => {
   const { m, ui, panel } = glazedDoor('{"horizontal":[0.5]}')
   const horizontal = () => screen.getByLabelText('Horizontal dividers')
