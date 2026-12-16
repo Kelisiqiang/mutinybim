@@ -15,6 +15,8 @@
  * The approval rule is not touched here: the control at the end pins that a
  * preview of more than 50 changes still asks every time.
  */
+import { DEFAULT_DECISION_IMPACT_LIMIT } from "@permitzip/bim-kernel";
+import { compactDecisionImpacts } from "../src/scripts/governance-summary";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { installFirstPartyAddOns } from "@permitzip/bim-first-party";
@@ -262,6 +264,16 @@ export default defineScript({
         await env.close();
       }
     }, 120_000);
+  });
+
+  it("does not claim an exact total when the kernel can have cut off the list", () => {
+    const row = { kind: "determination" as const, subjectId: "rpz-1", key: "demo", title: "Demo", status: "active", superseded: false };
+    const rows = Array.from({ length: DEFAULT_DECISION_IMPACT_LIMIT }, (_, i) => ({ ...row, id: "d-" + i }));
+    const bounded = compactDecisionImpacts(rows);
+    expect(bounded).toMatchObject({ returned: rows.length, may_be_truncated: true, not_superseded: rows.length });
+    expect(bounded).not.toHaveProperty("total");
+    expect(bounded.not_superseded_ids).toEqual(rows.map((r) => r.id));
+    expect(compactDecisionImpacts(rows.slice(1))).toMatchObject({ total: rows.length - 1 });
   });
 
   it("the approval rule is unchanged: more than 50 changes in one result asks every time", () => {

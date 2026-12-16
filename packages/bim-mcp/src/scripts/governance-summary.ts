@@ -1,3 +1,4 @@
+import { DEFAULT_DECISION_IMPACT_LIMIT } from "@permitzip/bim-kernel";
 import type { ScriptDecisionImpact, ScriptImpactReport } from "@permitzip/bim-script";
 
 /**
@@ -15,7 +16,10 @@ import type { ScriptDecisionImpact, ScriptImpactReport } from "@permitzip/bim-sc
  * a decision blocks is still refused with each decision named in full.
  */
 export interface CompactDecisionImpacts {
-  readonly total: number;
+  /** The kernel bounds its report before the preview receives it. */
+  readonly total?: number;
+  readonly returned?: number;
+  readonly may_be_truncated?: true;
   /** Impacted and not superseded by this script: review or supersede them. */
   readonly not_superseded: number;
   readonly superseded: number;
@@ -27,14 +31,16 @@ export interface CompactDecisionImpacts {
 
 /** How to read each impacted decision whole. No tool argument: the script API already has the read. */
 export const GOVERNANCE_FULL_WITH =
-  'For each decision\'s title, status and note, read them in a script with "determination" in reads.kinds: ctx.decisions.query({ elementIds: subject_ids }), or ctx.decisions.why(id) for one.';
+  'Counts cover listed decisions only. Before applying, read a few decision ids at a time with reads.ids and ctx.model.get(id). For subject summaries include determination, rule and requirement_state in reads.kinds and use ctx.decisions.query({ elementIds: subject_ids }).';
 
 /** Impacted decisions by count and id. Every id is listed: the kernel already bounds how many decisions one change reports. */
 export function compactDecisionImpacts(impacts: readonly ScriptDecisionImpact[]): CompactDecisionImpacts {
   const open = impacts.filter((d) => !d.superseded).map((d) => d.id);
   const superseded = impacts.filter((d) => d.superseded).map((d) => d.id);
   return {
-    total: impacts.length,
+    ...(impacts.length >= DEFAULT_DECISION_IMPACT_LIMIT
+      ? { returned: impacts.length, may_be_truncated: true as const }
+      : { total: impacts.length }),
     not_superseded: open.length,
     superseded: superseded.length,
     not_superseded_ids: open,
