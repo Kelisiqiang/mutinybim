@@ -701,58 +701,40 @@ function makeSignalingImportRule(classId: string, category: SignalingAssetCatego
   };
 }
 
-const railwayLevels = new WeakMap<object, ReadonlySet<string>>();
-
-// A declined building cable is still a building cable when the file also contains a railway.
-const canInferWire: NonNullable<ImportRuleDef["canFallback"]> = (product, _reason, { storeys }) => {
-  if (product.storeyId === null || (product.predefinedType && product.predefinedType !== "NOTDEFINED")) return false;
-  if (!product.geometry.sweptDisks?.length) return false;
-  let ids = railwayLevels.get(storeys);
-  if (!ids) {
-    ids = new Set(storeys.filter((s) => s.facilityKind === "IFCRAILWAY" || s.facilityKind === "IFCRAILWAYPART").map((s) => s.sourceId));
-    railwayLevels.set(storeys, ids);
-  }
-  return ids.has(product.storeyId);
-};
-
-function makeOleWireImportRule(classId: string, label: string, fallbackForEntities?: readonly string[]): ImportRuleDef {
+// Railway containment alone cannot distinguish a contact wire from a conduit or a feeder.
+function makeOleWireImportRule(classId: string, label: string): ImportRuleDef {
   return {
     id: classId,
     label,
     forKinds: [RAIL_KIND.oleWire],
-    ...(fallbackForEntities
-      ? {
-          fallbackForEntities,
-          canFallback: canInferWire,
-        }
-      : {}),
     convert(product: ImportProduct, ctx: ImportRuleContext) {
-      const box = boundsCenterAndSize(product);
-      const mesh = mergeImportMeshes(product.geometry.meshes);
-      const paths: SweptDiskPath[] = (product.geometry.sweptDisks ?? []).map((sd) => ({
+      if (product.ambiguousPredefinedType) return { ok: false, reason: "its wire classification is ambiguous" };
+      // A bounding box or tessellation cannot establish a cable's run length.
+      if (!product.geometry.sweptDisks?.length || product.geometry.unread || product.geometry.meshes?.length || product.geometry.extrusions.length) {
+        return { ok: false, reason: "it has no complete wire path to measure" };
+      }
+      const paths: SweptDiskPath[] = product.geometry.sweptDisks.map((sd) => ({
         radiusMm: sd.radiusMm,
         pointsMm: sd.pointsMm,
         ...(sd.filletRadiusMm !== undefined ? { filletRadiusMm: sd.filletRadiusMm } : {}),
         ...(sd.closed ? { closed: true } : {}),
       }));
-      if (!box && !mesh && paths.length === 0) return { ok: false, reason: "it has no readable OLE wire geometry or bounds" };
       const level = ctx.level(product);
       if (!level) return { ok: false, reason: "it isn't on a storey this model has a level for" };
       const runs = importedWireRuns(paths);
       // Without alignment stations, estimate the span in plan. Sag adds wire, not station length.
-      const spanMm = runs.length ? runs.reduce((max, path) => {
+      const spanMm = runs.reduce((max, path) => {
         const plan = path.pointsMm.map(({ x, y }) => ({ x, y, z: 0 }));
         return Math.max(max, sweptDiskPathLengthMm({ ...path, pointsMm: plan }));
-      }, 0) : box ? Math.max(box.w, box.d) : 0;
-      const lenM = runs.length ? oleWireLengthM(runs) : Math.round(spanMm / 10) / 100;
+      }, 0);
+      const lenM = oleWireLengthM(runs);
       const rec: RailOleWireRecord = {
         id: asElementId(ctx.idFor(product.sourceId)),
         kind: RAIL_KIND.oleWire,
         version: 1,
         authoredRev: {},
         levelId: level.id,
-        // Direct contact and catenary imports share a kind. A fallback instead receives the declined class.
-        classId: ctx.cls.recognize?.elementKinds?.includes(RAIL_KIND.oleWire) ? ctx.cls.id : classId,
+        classId: ctx.cls.id,
         values: {
           [RAIL_PARAM.wireLengthM]: lenM,
         },
@@ -766,7 +748,6 @@ function makeOleWireImportRule(classId: string, label: string, fallbackForEntiti
           mastSpacingMm: 50_000,
           wireLengthM: lenM,
           paths,
-          ...(mesh ? { mesh } : {}),
         },
       };
       return { ok: true, records: [rec as unknown as BimElement] };
@@ -777,7 +758,7 @@ function makeOleWireImportRule(classId: string, label: string, fallbackForEntiti
 export const RAIL_IFC_IMPORT_RULES: readonly ImportRuleDef[] = [
   makeTrackImportRule(RAIL_CLASS.trackCorridor, "Railway rails"),
   makeTrackImportRule(RAIL_CLASS.trackElement, "Railway track elements"),
-  makeOleWireImportRule(RAIL_CLASS.oleContactWire, "OLE contact wires", ["IfcCableSegment", "IfcCableCarrierSegment"]),
+  makeOleWireImportRule(RAIL_CLASS.oleContactWire, "OLE contact wires"),
   makeOleWireImportRule(RAIL_CLASS.oleCatenaryWire, "OLE catenary wires"),
   {
     id: RAIL_CLASS.turnout,

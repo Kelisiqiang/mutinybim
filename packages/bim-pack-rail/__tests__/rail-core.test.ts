@@ -31,12 +31,8 @@ function exec(model: ModelState, cmd: Record<string, unknown>): ModelState {
   return res.model;
 }
 
-describe("@permitzip/bim-pack-rail standalone pack", () => {
-  const packSet = PackSet.create([BRIDGE_PACK, RAIL_PACK]);
-
-  it.each(["IFCRAILWAY", "IFCRAILWAYPART"])("infers wires only for untyped paths on their own %s level", (facility) => {
-    withPackSet(packSet, () => {
-      const text = `ISO-10303-21;
+function mixedWiresIfc(facility: string): string {
+  return `ISO-10303-21;
 HEADER;
 FILE_DESCRIPTION(('ViewDefinition [ReferenceView]'),'2;1');
 FILE_NAME('mixed.ifc','2026-12-11T09:00:00',(''),(''),'','','');
@@ -68,24 +64,69 @@ DATA;
 #41=IFCRELCONTAINEDINSPATIALSTRUCTURE('0000000000000000000041',$,$,$,(#31,#33),#11);
 ENDSEC;
 END-ISO-10303-21;`;
+}
+
+describe("@permitzip/bim-pack-rail standalone pack", () => {
+  const packSet = PackSet.create([BRIDGE_PACK, RAIL_PACK]);
+
+  it.each(["IFCRAILWAY", "IFCRAILWAYPART"])("counts only proven wires in a building mixed with a %s level", (facility) => {
+    withPackSet(packSet, () => {
+      const text = mixedWiresIfc(facility);
       const result = importIfc(text, {
         model: makeBaseModel(), sourceId: "mixed", label: "mixed", referenceId: "ref-mixed",
         sourceKey: "mixed", disciplines: ["civil", "electrical", "structural"],
       });
-      expect(result.report).toMatchObject({ converted: 3, stayLinked: 3 });
+      expect(result.report).toMatchObject({ converted: 2, stayLinked: 4 });
       const wires = result.records.filter((r) => "railWire" in r);
-      expect(wires).toHaveLength(3);
+      expect(wires).toHaveLength(2);
+      const summary = buildRailSummary(Object.fromEntries(result.records.map((r) => [r.id, r])));
+      expect(summary).toMatchObject({ oleWireSpanCount: 2, totalOleWireLengthM: 20 });
       for (const [name, classId] of [
-        ["Rail path", RAIL_CLASS.oleContactWire],
         ["Messenger", RAIL_CLASS.oleCatenaryWire],
         ["Contact", RAIL_CLASS.oleContactWire],
       ]) {
         expect(wires).toContainEqual(expect.objectContaining({ classId, railWire: expect.objectContaining({ name, wireLengthM: 10 }) }));
       }
       expect(result.report.classes.filter((row) => row.converted)).toEqual(expect.arrayContaining([
-        expect.objectContaining({ classId: RAIL_CLASS.oleContactWire, converted: 2 }),
+        expect.objectContaining({ classId: RAIL_CLASS.oleContactWire, converted: 1 }),
         expect.objectContaining({ classId: RAIL_CLASS.oleCatenaryWire, converted: 1 }),
       ]));
+    });
+  });
+
+  it.each([
+    ["CONTACTWIRESEGMENT", "CABLESEGMENT", 0],
+    ["CABLESEGMENT", "CONTACTWIRESEGMENT", 0],
+    ["USERDEFINED", "CONTACTWIRESEGMENT", 0],
+    ["NOTDEFINED", "CONTACTWIRESEGMENT", 10],
+    ["CONTACTWIRESEGMENT", "CONTACTWIRESEGMENT", 10],
+  ] as const)("checks cable occurrence %s against type %s before counting wire", (occurrence, assigned, length) => {
+    withPackSet(packSet, () => {
+      const text = mixedWiresIfc("IFCRAILWAY")
+        .replace(".CONTACTWIRESEGMENT.", `.${occurrence}.`)
+        .replace("ENDSEC;\nEND-ISO", `#50=IFCCABLESEGMENTTYPE('0000000000000000000050',$,'Cable',$,$,$,$,$,$,.${assigned}.);
+#51=IFCRELDEFINESBYTYPE('0000000000000000000051',$,$,$,(#35),#50);
+ENDSEC;\nEND-ISO`);
+      const result = importIfc(text, {
+        model: makeBaseModel(), sourceId: "mixed", label: "mixed", referenceId: "ref-mixed",
+        sourceKey: "mixed", disciplines: ["civil", "electrical", "structural"],
+      });
+      const summary = buildRailSummary(Object.fromEntries(result.records.map((r) => [r.id, r])));
+      // The explicitly typed messenger always accounts for 10 m.
+      expect(summary.totalOleWireLengthM).toBe(10 + length);
+    });
+  });
+
+  it("keeps a bounding box linked instead of measuring it as wire", () => {
+    withPackSet(packSet, () => {
+      const text = mixedWiresIfc("IFCRAILWAYPART")
+        .replace("IFCSWEPTDISKSOLID(#21,0.005,$,$,$)", "IFCBOUNDINGBOX(#6,10.,1.,1.)")
+        .replace("'Body','AdvancedSweptSolid'", "'Box','BoundingBox'");
+      const result = importIfc(text, {
+        model: makeBaseModel(), sourceId: "mixed", label: "mixed", referenceId: "ref-mixed",
+        sourceKey: "mixed", disciplines: ["civil", "electrical", "structural"],
+      });
+      expect(result.records.some((r) => "railWire" in r)).toBe(false);
     });
   });
 
