@@ -7,7 +7,8 @@
  * are registered under stable ids, and a read can ask for them.
  */
 import { NEC_EDITIONS, NEC_LIGHTING_OCCUPANCIES, evaluateDemandProfile, type DemandRule, necDemandProfile, necDwellingOptionalProfile, necEdition } from "@permitzip/bim-calc";
-import { ELECTRICAL_SCRIPT_READS, ElectricalLoadEngine, demandLoad, necElectricalRules, necRuleSets, necRulesFor, profileElectricalRules, resolveModelElectricalRules, type LoadClass } from "@permitzip/bim-pack-electrical";
+import { ELECTRICAL_SCRIPT_READS, ElectricalLoadEngine, registeredElectricalRules, demandLoad, necElectricalRules, necRuleSets, necRulesFor, profileElectricalRules, resolveModelElectricalRules, type LoadClass } from "@permitzip/bim-pack-electrical";
+import { builtinFormTemplate, commandSchema, evaluateFormSchedule } from "@permitzip/bim-kernel";
 import { Building, distributionType, loadType, referenceBuilding } from "../../bim-kernel/__tests__/fixtures/electrical-building";
 
 type Load = { class: LoadClass; va: number; quantity: number; label: string; continuous?: boolean };
@@ -275,5 +276,88 @@ describe("profile selection across direct and script callers", () => {
     expect(answer.connectedVa).toBe(3_300 + 4_500);
     expect(answer.notes.some((n) => n.includes("not yet checked"))).toBe(true);
     expect(profileElectricalRules("2023", necDemandProfile(necEdition("2023"))).demand(input).minimumDeviceA).toBeNull();
+  });
+});
+
+describe("a demand profile saved in the project", () => {
+  const read = (b: Building, id: string, input: unknown) => ELECTRICAL_SCRIPT_READS.find((entry) => entry.id === id)!.run(b.head, input) as { refused?: string; rules: { id: string; label: string }; demand: { connectedVa: number; demandVa: number; lines: { key: string; demandVa: number; cite: string[] }[] }; codeNote?: string };
+  const derived = (factor = 0.5) => ({
+    type: "demand_profile",
+    name: "project.h1",
+    description: "Bench circuits, metered",
+    edition: "2023",
+    profile: { id: "project.h1", label: "H1 lab demand", version: "1", base: "nec-2023", overrides: [{ line: "lighting", rule: { kind: "factor", factor }, reason: "Metered diversity on the bench circuits", by: "A. Engineer, PE" }] },
+  });
+  const save = (b: Building, entry: unknown) => b.ok({ type: "save_catalog_entry", entry } as never);
+  const schedule = (b: Building, rules: string) => evaluateFormSchedule(b.head, { kind: "panel", elementId: "h1", template: builtinFormTemplate("panel"), rules });
+
+  it("is read by name, lists in the picker and prints on the panel schedule", () => {
+    const b = referenceBuilding();
+    const standard = read(b, "electrical.loads", { panel: "H1", nec_edition: "2023" });
+    save(b, derived());
+    expect(registeredElectricalRules(b.head)).toContainEqual({ id: "project.h1", label: "H1 lab demand" });
+    expect(registeredElectricalRules().some((r) => r.id === "project.h1")).toBe(false);
+
+    const byName = read(b, "electrical.loads", { panel: "H1", nec_edition: "2023", profile: "project.h1" });
+    expect(byName.rules).toMatchObject({ id: "project.h1", label: "H1 lab demand" });
+    expect(byName.demand.connectedVa).toBe(standard.demand.connectedVa);
+    const line = byName.demand.lines.find((l) => l.key === "lighting")!;
+    expect(line.demandVa).toBeCloseTo(standard.demand.lines.find((l) => l.key === "lighting")!.demandVa * 0.5, 6);
+    expect(line.cite.join(" ")).toContain("Metered diversity on the bench circuits");
+
+    // The model records no electrical code: the edition saved with the profile is used, and the read says so.
+    const noEdition = read(b, "electrical.loads", { panel: "H1", profile: "project.h1" });
+    expect(noEdition.demand.demandVa).toBeCloseTo(byName.demand.demandVa, 6);
+    expect(noEdition.codeNote).toContain("saved with the profile project.h1");
+
+    expect(schedule(b, "project.h1").footer).toBe("Demand: H1 lab demand");
+    expect(schedule(b, "nec-2023").footer).toBe("Demand: NEC 2023 Article 220");
+    expect((read(b, "electrical.catalog", { kind: "demand_profiles" }) as unknown as { demand_profiles: { name: string; rules: string }[] }).demand_profiles).toEqual([expect.objectContaining({ name: "project.h1", rules: "H1 lab demand" })]);
+  });
+
+  it("follows the saved record: saving it again changes every schedule that names it", () => {
+    const b = referenceBuilding();
+    save(b, derived(0.5));
+    const before = read(b, "electrical.loads", { panel: "H1", nec_edition: "2023", profile: "project.h1" }).demand.demandVa;
+    save(b, derived(1));
+    const after = read(b, "electrical.loads", { panel: "H1", nec_edition: "2023", profile: "project.h1" }).demand.demandVa;
+    expect(after).toBeGreaterThan(before);
+    expect(after).toBeCloseTo(read(b, "electrical.loads", { panel: "H1", nec_edition: "2023" }).demand.demandVa, 6);
+  });
+
+  it("derives from another saved profile, and gives a profile sent with a read the saved ones to start from", () => {
+    const b = referenceBuilding();
+    save(b, derived(0.5));
+    save(b, { type: "demand_profile", name: "project.h1-night", description: "", edition: "2023", profile: { id: "project.h1-night", label: "H1 night shift", version: "1", base: "project.h1", overrides: [{ line: "kitchen", rule: { kind: "factor", factor: 0.5 }, reason: "The kitchen is closed at night", by: "A. Engineer, PE" }] } });
+    const night = read(b, "electrical.loads", { panel: "H1", nec_edition: "2023", profile: "project.h1-night" });
+    const day = read(b, "electrical.loads", { panel: "H1", nec_edition: "2023", profile: "project.h1" });
+    expect(night.demand.demandVa).toBeLessThan(day.demand.demandVa);
+    expect(schedule(b, "project.h1-night").footer).toBe("Demand: H1 night shift");
+    const sent = read(b, "electrical.loads", { panel: "H1", nec_edition: "2023", profile: { id: "trial", label: "Trial", version: "1", base: "project.h1", overrides: [] } });
+    expect(sent.demand.demandVa).toBeCloseTo(day.demand.demandVa, 6);
+  });
+
+  it("refuses in words: an unknown name, a record that is not a profile, and a profile whose base is gone", () => {
+    const b = referenceBuilding();
+    expect(read(b, "electrical.loads", { panel: "H1", nec_edition: "2023", profile: "nope" })).toMatchObject({ refused: expect.stringContaining('No demand profile "nope" is saved in this model. Saved here: none yet') });
+    // The command's own schema is the writer's check (the fixture commits past it).
+    const problems = (entry: unknown) => { const r = commandSchema.safeParse({ type: "save_catalog_entry", entry }); return r.success ? "" : r.error.issues.map((i) => i.message).join("; "); };
+    expect(problems(derived())).toBe("");
+    expect(problems({ ...derived(), name: "other" })).toContain("name must be the profile's id");
+    expect(problems({ type: "demand_profile", name: "w", description: "", edition: "2023", profile: { schema: 2, id: "w", label: "W", version: "1" } })).not.toBe("");
+    expect(problems({ ...derived(), edition: "1999" })).not.toBe("");
+    save(b, { ...derived(), profile: { ...derived().profile, base: "nec-1999" } });
+    expect(read(b, "electrical.loads", { panel: "H1", nec_edition: "2023", profile: "project.h1" })).toMatchObject({ refused: expect.stringContaining("nec-1999") });
+    // The schedule says what is wrong and falls back to connected loads, never to another method.
+    const footer = schedule(b, "project.h1").footer;
+    expect(footer).toContain("H1 lab demand can't be used");
+    expect(footer).toContain("Connected loads only");
+  });
+
+  it("a registered rule set keeps its id: a record named like one doesn't replace it", () => {
+    const b = referenceBuilding();
+    save(b, { ...derived(), name: "nec-2023-hospital", profile: { ...derived().profile, id: "nec-2023-hospital" } });
+    expect(schedule(b, "nec-2023-hospital").footer).toBe("Demand: NEC 2023 Article 220 (hospital lighting)");
+    expect(registeredElectricalRules(b.head).filter((r) => r.id === "nec-2023-hospital")).toHaveLength(1);
   });
 });

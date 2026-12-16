@@ -5,6 +5,7 @@ import { isCircuitableLoad, memberName, panelSchedule } from "../connections/pan
 import { distributionOf, hotConductors, PHASE_NAMES, type DistributionInfo } from "../connections/systems";
 import { feederTypeField } from "../fields/electrical-resolver";
 import { feederTypeRows } from "../fields/feeder-types";
+import { CONNECTED_LOAD_ONLY } from "../connections/rules";
 import { electricalEngineFor } from "../fields/rules-registry";
 import { CONNECTION_TYPES_TEMPLATE, EQUIPMENT_CONNECTIONS_TEMPLATE, FEEDER_TEMPLATE, LIGHTING_CONTROLS_TEMPLATE, PANEL_TEMPLATE, SWITCHBOARD_TEMPLATE } from "./distribution-templates";
 import { PHOTOMETRIC_FORM_ROWS } from "../photometrics/schedules";
@@ -108,7 +109,7 @@ function circuitDescription(elements: Elements, link: ServiceLink, fallbackToMem
 // ------------------------------------------------------------------ distribution (panel, switchboard)
 
 function summaryOf(model: Pick<ModelState, "elements">, def: FormScheduleDefinition, nodeId: string, spareCount: number, spaceCount: number) {
-  const engine = electricalEngineFor(def.rules);
+  const engine = electricalEngineFor(def.rules, model);
   const report = engine.report(model, nodeId);
   const s = def.template.summary;
   if (!report) return { summary: null, totals: [], footer: "" };
@@ -127,7 +128,8 @@ function summaryOf(model: Pick<ModelState, "elements">, def: FormScheduleDefinit
     if (report.capacity.limitedBy) totals.push({ label: "AVAILABLE CAPACITY", value: `${amps(report.capacity.limitedBy.amps)} (${report.capacity.limitedBy.description})` });
     totals.push({ label: "SPARES / SPACES", value: `${spareCount} / ${spaceCount}` });
   }
-  const footer = report.rules.placeholder ? "Connected loads only: no code edition chosen for demand factors" : `Demand: ${report.rules.label}`;
+  // A saved profile that can't be used keeps its own words (what is wrong with it), not the general no-edition line.
+  const footer = !report.rules.placeholder ? `Demand: ${report.rules.label}` : report.rules.id === CONNECTED_LOAD_ONLY.id ? "Connected loads only: no code edition chosen for demand factors" : report.rules.label;
   return { summary, totals, footer };
 }
 
@@ -142,7 +144,7 @@ function evaluateDistribution(model: Pick<ModelState, "elements">, def: FormSche
   if (!info) return empty(def, formScheduleKindLabel(def.kind).toUpperCase(), `${part.mark || "This part"} is not a panel, switchboard or transformer any more, so it has no schedule.`);
   const title = titleOf(model, def, id, opts);
   const header = headerOf(model, def, id, opts);
-  const loads = electricalEngineFor(def.rules).loads(model, id);
+  const loads = electricalEngineFor(def.rules, model).loads(model, id);
   // The engine hands back the same node loads while nothing on the panel's circuits changed, so neither did its body.
   const known = bodies.get(def);
   const body = known && loads && known.loads === loads ? known.body : distributionBody(model, def, id, info, loads);

@@ -88,7 +88,7 @@ export function formScheduleReport(model: ModelState, def: FormScheduleDefinitio
   return {
     kind: def.kind,
     template: def.template.name,
-    rules: electricalRulesById(def.rules).label,
+    rules: electricalRulesById(def.rules, model).label,
     title: form.title,
     header: form.header,
     headings: form.grid.headings,

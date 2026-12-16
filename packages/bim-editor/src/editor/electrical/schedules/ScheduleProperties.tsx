@@ -97,13 +97,13 @@ export function ScheduleProperties({
         )}
         <Field>
           <FieldLabel htmlFor="sp-rules">Demand figures</FieldLabel>
-          <Select value={ruleChoiceOf(def.rules)} disabled={!canEdit} onValueChange={(v) => send(withRules(def, ruleChoices().find((r) => r.value === v)?.value ?? 'none'), `${view.name}: ${ruleChoices().find((r) => r.value === v)?.label ?? 'connected loads only'}`)}>
+          <Select value={ruleChoiceOf(def.rules, model)} disabled={!canEdit} onValueChange={(v) => send(withRules(def, ruleChoices(model).find((r) => r.value === v)?.value ?? 'none'), `${view.name}: ${ruleChoices(model).find((r) => r.value === v)?.label ?? 'connected loads only'}`)}>
             <SelectTrigger id="sp-rules" size="sm" data-testid="schedule-props-rules">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
               <SelectGroup>
-                {ruleChoices().map((r) => (
+                {ruleChoices(model).map((r) => (
                   <SelectItem key={r.value} value={r.value}>
                     {r.label}
                   </SelectItem>

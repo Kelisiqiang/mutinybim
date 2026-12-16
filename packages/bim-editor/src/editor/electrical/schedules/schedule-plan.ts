@@ -47,15 +47,16 @@ const NO_RULES: RuleChoiceRow = { value: 'none', label: 'Connected loads only' }
 /**
  * What a schedule can compute demand under: connected loads only, then every
  * demand rule set the add-ons in force register (each NEC edition, its
- * lighting occupancies, and any profile a pack contributes). Read from the
- * registry, so the menu never lags what a schedule can store.
+ * lighting occupancies, and any profile a pack contributes), then the demand
+ * profiles saved in the model. Read from the registry and the model, so the
+ * menu never lags what a schedule can store.
  */
-export function ruleChoices(): readonly RuleChoiceRow[] {
-  return [NO_RULES, ...registeredElectricalRules().map((r) => ({ value: r.id, label: r.label }))]
+export function ruleChoices(model?: Pick<ModelState, 'elements'>): readonly RuleChoiceRow[] {
+  return [NO_RULES, ...registeredElectricalRules(model).map((r) => ({ value: r.id, label: r.label }))]
 }
 
-export function ruleChoiceOf(rules: string | undefined): RuleChoice {
-  return ruleChoices().find((r) => r.value === rules)?.value ?? 'none'
+export function ruleChoiceOf(rules: string | undefined, model?: Pick<ModelState, 'elements'>): RuleChoice {
+  return ruleChoices(model).find((r) => r.value === rules)?.value ?? 'none'
 }
 
 /** The definition with `rules` set, or dropped for connected loads only. */

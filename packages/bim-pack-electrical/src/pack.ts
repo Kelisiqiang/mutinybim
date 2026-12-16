@@ -12,7 +12,7 @@
 import { ELECTRICAL_COMPONENTS, ELECTRICAL_PLAN_SYMBOLS } from "./annotation/electrical-symbols";
 import { TAG_STYLE_PRESET_POINT, BLOCK_DEPENDENCY_POINT, BLOCK_HOP_POINT, SERVICE_HOP, type BlockDependencyDef, type BlockHopDef, catalogElementId, linkServing, loadAnchorOf, loadIndexOf, FORM_SCHEDULE_POINT, type BimElement, type ElementId, type PartInstance, SYMBOL_POINT, symbolOfComponent, COMMAND_POINT, type PackCommandDef, refuse, POSITION_POLICY_POINT, NETWORK_ADAPTER_POINT, CATALOG_ENTRY_POINT, CONNECTION_FIELD_POINT, DIAGRAM_LAYOUT_POINT, VIEW_GRAPHICS_POINT, LOAD_SECTION_POINT, type NetworkAdapterItem, DIAGRAM_GRAPH_POINT, type DiagramGraphDef, FIELD_PROVIDER_POINT, type FieldProviderRow, FIELD_RESOLVER_POINT, DEDICATED_SPACE_RULE, DERIVED_ZONE_RULE_POINT, type DerivedZoneRuleDef, BUILTIN_LIBRARY_VERSION, PART_TYPE_POINT, type BuiltinPartTypeRow } from "@permitzip/bim-kernel";
 import { distributionOf, electricalConnectorIds } from "./connections/systems";
-import { ELECTRICAL_CATALOG_ROWS, ELECTRICAL_CONNECTION_FIELDS, feederTypeScheduleRecords } from "./catalog";
+import { ELECTRICAL_CATALOG_ROWS, ELECTRICAL_CONNECTION_FIELDS, demandProfileEntries, feederTypeScheduleRecords } from "./catalog";
 import { ONE_LINE_LAYOUT_ROW } from "./diagrams/one-line-layout";
 import { CONTROLS_DIAGRAM_GRAPH, CONTROLS_DIAGRAM_LAYOUT_ROW } from "./diagrams/controls-diagram";
 import { CIRCUIT_GRAPHICS_ROW } from "./annotation/circuit-graphics";
@@ -156,7 +156,7 @@ const SERVICE_HOP_ROW: BlockHopDef = {
     const elements = model.elements;
     if (subjectId === undefined) {
       // Distribution lists sources first, then by name: the first one is a service nothing feeds.
-      const first = electricalEngineFor(opts.rules).distribution(model)[0];
+      const first = electricalEngineFor(opts.rules, model).distribution(model)[0];
       return first ?? null;
     }
     const subject = elements[subjectId];
@@ -219,6 +219,8 @@ const DISTRIBUTION_DEPS: BlockDependencyDef = {
     const part = partOf(elements, id);
     if (!part || !distributionOf(elements, part)) return false;
     distributionDeps(elements, id, out);
+    // A schedule can calculate under a demand profile saved in the project; there are few, so every one is a dependency.
+    for (const record of demandProfileEntries({ elements })) out.add(catalogElementId("demand_profile", record.entry.name));
     return true;
   },
 };

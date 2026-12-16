@@ -12,7 +12,7 @@
  * - Renders all 12 Arch D construction sheets cleanly via `buildSheetSceneFor`
  * - Leaves the legacy `createDemoModel("f-a-demo")` mechanical fixture untouched
  */
-import { buildSheetSceneFor, projectIssueVariant, sheetProof, buildViewScene, calloutHead, ceilingGridCellCenter, checkDetailView, clipSegment, columnVerticalSpan, documentIndex, elementValues, hostVoidsOf, evaluateDiagram, orphanedFittingReason, paperTextWidth, planAutoPartMarks, resolveElementMaterial, resolveSymbol, resolveViewProps, sceneToSvg, scheduleV2Paper, tagLines, TILE_2FT_MM, TILE_4FT_MM, unitSystemOf, validateModel, visiblePlanParts, visibleViewLevelElements } from "@permitzip/bim-kernel";
+import { buildSheetSceneFor, builtinFormTemplate, evaluateFormSchedule, projectIssueVariant, sheetProof, buildViewScene, calloutHead, ceilingGridCellCenter, checkDetailView, clipSegment, columnVerticalSpan, documentIndex, elementValues, hostVoidsOf, evaluateDiagram, orphanedFittingReason, paperTextWidth, planAutoPartMarks, resolveElementMaterial, resolveSymbol, resolveViewProps, sceneToSvg, scheduleV2Paper, tagLines, TILE_2FT_MM, TILE_4FT_MM, unitSystemOf, validateModel, visiblePlanParts, visibleViewLevelElements } from "@permitzip/bim-kernel";
 import { asRailing, asStair, railingCompliance, railingSpec, stairGeometry, stairLayout } from "@permitzip/bim-pack-architecture";
 import { activeLintRules, DEFAULT_LINT_CONFIG, LintEngine } from "@permitzip/bim-lint";
 import { decodeFeatureLineRecord } from "@permitzip/bim-pack-civil";
@@ -531,6 +531,16 @@ describe("createShowcaseDemoModel", () => {
     expect(hospital.rules.id).toBe("nec-2023-hospital");
     expect(hospital.demand.connectedVa).toBe(standard.demand.connectedVa);
     expect(hospital.demand.demandVa).toBeLessThan(standard.demand.demandVa);
+    // The third schedule names a profile saved in the project; its override and reason travel with the model.
+    expect(rulesOf("view-sched-hp1-demand-project")).toMatchObject({ elementId: "hp-1", rules: "showcase.hp1-lighting-controls" });
+    const project = ELECTRICAL_SCRIPT_READS.find((entry) => entry.id === "electrical.loads")!.run(model, { panel: "HP-1", profile: "showcase.hp1-lighting-controls" }) as typeof standard & { demand: { lines: { key: string; cite: string[] }[] } };
+    expect(project.rules.id).toBe("showcase.hp1-lighting-controls");
+    expect(project.demand.connectedVa).toBe(standard.demand.connectedVa);
+    expect(project.demand.demandVa).toBeLessThan(standard.demand.demandVa);
+    expect(project.demand.demandVa).toBeGreaterThan(hospital.demand.demandVa);
+    expect(project.demand.lines.find((l) => l.key === "lighting")!.cite.join(" ")).toContain("not a code value");
+    const printed = evaluateFormSchedule(model, { kind: "panel", elementId: "hp-1", template: builtinFormTemplate("panel"), rules: "showcase.hp1-lighting-controls" });
+    expect(printed.footer).toBe("Demand: Showcase project profile: lighting controls");
     const scene = buildSheetSceneFor(model, "sheet-e204", { projectName: "MutinyBIM Showcase" });
     expect(scene.textBlocks?.length ?? 0).toBeGreaterThanOrEqual(1);
   });

@@ -2,6 +2,8 @@ import { z } from "zod";
 import { DemandProfileError, NEC_EDITIONS, NEC_LIGHTING_OCCUPANCIES, PERMITZIP_DESIGN_CRITERIA, necDwellingOptionalProfile, resolveNecEdition, type LightingOccupancy, type StoredDemandProfile, type NecEdition, type ProjectElectricalAdoption } from "@permitzip/bim-calc";
 import { CONDUIT_TYPES, QUANTITIES, QUANTITY_KEYS, bagSummary, connectionTypeSummary, connectionTypes, readActiveCodeAdoptions, type ModelState } from "@permitzip/bim-kernel";
 import { circuitTemplateOf, circuitTemplates } from "./catalog/circuit-templates";
+import { demandProfileEntries, demandProfileEntryOf, type DemandProfileEntry } from "./catalog/demand-profiles";
+import { electricalRulesById } from "./fields/rules-registry";
 import { feederTypeText, feederTypes } from "./catalog/feeder-types";
 import { NEC_DEMAND_METHODS, demandChoiceProblem, electricalRulesForProfile, necElectricalRules, necRulesFor, profileElectricalRules, type NecDemandMethod } from "./calc/aggregation-rules";
 import { proposeFeederType } from "./calc/feeder-type";
@@ -49,27 +51,40 @@ const edition = z.enum(NEC_EDITIONS).optional().describe("NEC edition for demand
 const occupancy = z.enum(NEC_LIGHTING_OCCUPANCIES as [LightingOccupancy, ...LightingOccupancy[]]).optional().describe("Occupancy for the general lighting demand table; absent: all other occupancies (100%).");
 const method = z.enum(NEC_DEMAND_METHODS).optional().describe("standard (default): Article 220 Part III by load class. dwelling_optional: the optional method for one dwelling unit (unverified until licensed review; every result says so).");
 
-const profile = z.record(z.string(), z.unknown()).optional().describe("A demand profile to calculate under instead of a registered method: a whole profile (schema 2: loadUnit VA, lines, citations), or one derived from a registered profile ({ id, label, version, base: \"nec-2023\", overrides: [{ line, rule, reason }] }). Checked before use; refused in words when it can't be evaluated. See bim_script_reference({ topic: \"demand profiles\" }).");
+const profile = z.union([z.string().min(1).max(80), z.record(z.string(), z.unknown())]).optional().describe("A demand profile to calculate under instead of a registered method: the name of one saved in the model (a demand_profile catalog record), or the profile itself: a whole profile (schema 2: loadUnit VA, lines, citations), or one derived from a registered profile ({ id, label, version, base: \"nec-2023\", overrides: [{ line, rule, reason }] }). Checked before use; refused in words when it can't be evaluated. See bim_script_reference({ topic: \"demand profiles\" }).");
 const facts = z.record(z.string().regex(/^[A-Za-z][A-Za-z0-9_]*$/), z.number().nonnegative()).optional().describe("Facts about the node that the profile declares, each in the profile's unit for it: { floor_area: 250, small_appliance_circuits: 3 }. Only with a profile, or with method dwelling_optional.");
 
 /** Which rule set of the resolved edition a read runs under: a registered one by occupancy and method, or a profile given with the read. */
 export interface ElectricalDemandChoice {
   readonly occupancy?: LightingOccupancy;
   readonly method?: NecDemandMethod;
-  readonly profile?: Readonly<Record<string, unknown>>;
+  /** A saved profile's name, or the profile itself. */
+  readonly profile?: string | Readonly<Record<string, unknown>>;
   readonly facts?: Readonly<Record<string, number>>;
 }
 
 /** The rules a choice means under one edition. Throws `DemandProfileError` in plain words. */
-function rulesForChoice(nec: NecEdition, choice: ElectricalDemandChoice): ReturnType<typeof necElectricalRules> {
+function rulesForChoice(model: Pick<ModelState, "elements">, nec: NecEdition, choice: ElectricalDemandChoice): ReturnType<typeof necElectricalRules> {
   const given = choice.facts && Object.keys(choice.facts).length > 0 ? { facts: choice.facts } : {};
   if (choice.profile) {
     if (choice.method || choice.occupancy) throw new DemandProfileError("Give a profile, or a method and occupancy, not both: the profile already says how each class is counted.");
-    return electricalRulesForProfile(nec, choice.profile as unknown as StoredDemandProfile, given);
+    const saved = demandProfileEntries(model).map((r) => r.entry);
+    if (typeof choice.profile !== "string") return electricalRulesForProfile(nec, choice.profile as unknown as StoredDemandProfile, { ...given, project: saved.map((e) => e.profile) });
+    const entry = savedProfile(model, choice.profile);
+    // Facts given with the read win over the ones saved with the profile.
+    const facts = { ...entry.facts, ...choice.facts };
+    return electricalRulesForProfile(nec, entry.profile, { ...(Object.keys(facts).length > 0 ? { facts } : {}), project: saved.filter((e) => e !== entry).map((e) => e.profile) });
   }
   if (!given.facts) return necRulesFor(nec, choice);
   if (choice.method !== "dwelling_optional") throw new DemandProfileError("The standard method reads no facts. Use method \"dwelling_optional\", or give a profile that declares the facts it reads.");
   return profileElectricalRules(nec, necDwellingOptionalProfile(nec), given);
+}
+
+/** A demand profile saved in the model, by name; refused in words, with the names there are. */
+function savedProfile(model: Pick<ModelState, "elements">, name: string): DemandProfileEntry {
+  const entry = demandProfileEntryOf(model.elements, name);
+  if (entry) return entry;
+  throw new DemandProfileError(`No demand profile "${name}" is saved in this model. Saved here: ${demandProfileEntries(model).map((r) => r.entry.name).join(", ") || "none yet"}. Save one with a demand_profile catalog record, or give the profile itself.`);
 }
 
 export type ElectricalCodeSource = "explicit" | "code_of_record" | "jurisdiction" | "connected_only";
@@ -144,13 +159,13 @@ function resolveRules(model: Pick<ModelState, "elements">, nec: (typeof NEC_EDIT
           ? `Explicit nec_edition ${resolved.edition.edition} differs from model code_of_record.electrical (NEC ${recorded.edition.edition}).`
           : `Explicit nec_edition ${resolved.edition.edition} differs from model jurisdiction adoption (NEC ${recorded.edition.edition}).`
         : null;
-    return { rules: rulesForChoice(resolved.edition, choice), edition: resolved.edition, source: "explicit", note };
+    return { rules: rulesForChoice(model, resolved.edition, choice), edition: resolved.edition, source: "explicit", note };
   }
 
   if (record.adoption) {
     const fromAdoption = resolveNecEdition({ projectAdoption: record.adoption });
     if (fromAdoption.ok) {
-      return { rules: rulesForChoice(fromAdoption.edition, choice), edition: fromAdoption.edition, source: "code_of_record", note: null };
+      return { rules: rulesForChoice(model, fromAdoption.edition, choice), edition: fromAdoption.edition, source: "code_of_record", note: null };
     }
     // If code_of_record.electrical names an unsupported NEC edition (e.g. NEC 2017), surface the exact refusal.
     if (fromAdoption.reason.includes("This project's electrical code is")) {
@@ -161,17 +176,24 @@ function resolveRules(model: Pick<ModelState, "elements">, nec: (typeof NEC_EDIT
   if (record.jurisdiction) {
     const fromJurisdiction = resolveNecEdition({ jurisdiction: record.jurisdiction });
     if (fromJurisdiction.ok) {
-      return { rules: rulesForChoice(fromJurisdiction.edition, choice), edition: fromJurisdiction.edition, source: "jurisdiction", note: null };
+      return { rules: rulesForChoice(model, fromJurisdiction.edition, choice), edition: fromJurisdiction.edition, source: "jurisdiction", note: null };
     }
   }
 
+  if (typeof choice.profile === "string") {
+    // A saved profile records the edition its conductor and device tables come from.
+    const entry = savedProfile(model, choice.profile);
+    const own = resolveNecEdition({ necEdition: entry.edition });
+    if (!own.ok) return { refused: own.reason };
+    return { rules: rulesForChoice(model, own.edition, choice), edition: own.edition, source: "explicit", note: `NEC ${own.edition.edition} is the edition saved with the profile ${entry.name}; the model records no electrical code.` };
+  }
   if (choice.profile || choice.facts) return { refused: "A demand profile needs an NEC edition for conductors and device ratings, and this model records none. Pass nec_edition, or record the project's electrical code." };
   return { rules: CONNECTED_LOAD_ONLY, edition: null, source: "connected_only", note: null };
 }
 
 const LOADS_INPUT = z.object({ panel: z.string().min(1).max(200), nec_edition: edition, occupancy, method, profile, facts });
 const CHECK_INPUT = z.object({ nec_edition: edition, occupancy, method, profile, facts });
-const CATALOG_INPUT = z.object({ kind: z.enum(["all", "connection_types", "feeder_types", "templates"]).optional() });
+const CATALOG_INPUT = z.object({ kind: z.enum(["all", "connection_types", "feeder_types", "templates", "demand_profiles"]).optional() });
 const REBALANCE_INPUT = z.object({ panel: z.string().min(1).max(200), keep_circuits: z.array(z.string().min(1)).max(200).optional(), max_moves: z.number().int().min(1).max(84).optional() });
 const TEMPLATE_INPUT = z.object({
   template: z.string().min(1).max(200),
@@ -192,11 +214,12 @@ const FEEDER_INPUT = z.object({
 const issuesIn = (error: z.ZodError) => ({ refused: `Those inputs don't fit: ${error.issues.map((i) => `${i.path.join(".") || "input"} ${i.message}`).join("; ")}` });
 
 /** The connection types, feeder types and room templates the model holds. */
-export function electricalCatalog(model: ModelState, kind: "all" | "connection_types" | "feeder_types" | "templates" = "all") {
+export function electricalCatalog(model: ModelState, kind: "all" | "connection_types" | "feeder_types" | "templates" | "demand_profiles" = "all") {
   return {
     ...(kind === "all" || kind === "connection_types" ? { connection_types: connectionTypes(model).map((r) => ({ ...r.entry, summary: connectionTypeSummary(r.entry), ...(r.entry.quantities ? { loads: bagSummary(r.entry.quantities) } : {}) })), quantity_units: Object.fromEntries(QUANTITY_KEYS.map((k) => [k, QUANTITIES[k].unit])) } : {}),
     ...(kind === "all" || kind === "feeder_types" ? { feeder_types: feederTypes(model).map((r) => ({ ...r.entry, schedule: feederTypeText(r.entry) })) } : {}),
     ...(kind === "all" || kind === "templates" ? { room_templates: circuitTemplates(model).map((r) => r.entry) } : {}),
+    ...(kind === "all" || kind === "demand_profiles" ? { demand_profiles: demandProfileEntries(model).map((r) => ({ ...r.entry, rules: electricalRulesById(r.entry.name, model).label })) } : {}),
   };
 }
 
@@ -227,7 +250,7 @@ export function feederProposal(model: ModelState, nec: NecEdition, panelId: stri
   return { for: info.name, loadBasis, entry: sized.entry, schedule: feederTypeText(sized.entry), steps: sized.run.steps.map((st) => `${st.label}: ${st.detail}`), issues: sized.run.issues.map((i) => i.message) };
 }
 
-const demandChoice = (data: { readonly occupancy?: LightingOccupancy | undefined; readonly method?: NecDemandMethod | undefined; readonly profile?: Record<string, unknown> | undefined; readonly facts?: Record<string, number> | undefined }): ElectricalDemandChoice => ({
+const demandChoice = (data: { readonly occupancy?: LightingOccupancy | undefined; readonly method?: NecDemandMethod | undefined; readonly profile?: string | Record<string, unknown> | undefined; readonly facts?: Record<string, number> | undefined }): ElectricalDemandChoice => ({
   ...(data.occupancy ? { occupancy: data.occupancy } : {}),
   ...(data.method ? { method: data.method } : {}),
   ...(data.profile ? { profile: data.profile } : {}),

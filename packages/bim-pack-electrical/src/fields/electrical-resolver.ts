@@ -439,7 +439,7 @@ function linkSystem(elements: Elements, link: ServiceLink): VoltageSystem | null
 }
 
 function linkLoadVa(elements: Elements, link: ServiceLink, opts: FieldOptions): number | null {
-  const loads = electricalEngineFor(opts.rules).loads({ elements }, link.source.elementId);
+  const loads = electricalEngineFor(opts.rules, { elements }).loads({ elements }, link.source.elementId);
   const l = loads?.links.find((x) => x.linkId === link.id);
   return l ? l.inventory.va : null;
 }
@@ -556,7 +556,7 @@ function computedDistributionField(elements: Elements, part: PartInstance, info:
     default:
       break;
   }
-  const engine = electricalEngineFor(opts.rules);
+  const engine = electricalEngineFor(opts.rules, { elements });
   const report = engine.report({ elements }, part.id);
   if (!report) return null;
   switch (field) {

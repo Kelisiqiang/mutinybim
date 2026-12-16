@@ -22,7 +22,7 @@ Panels, circuits, feeders and their loads; dedicated equipment space; electrical
 | Block hops | 1 |
 | Built-in part types | 46 |
 | Calculations | 11 |
-| Catalog record types | 4 |
+| Catalog record types | 5 |
 | Commands | 1 |
 | Connection fields | 3 |
 | Demand rule sets | 12 |

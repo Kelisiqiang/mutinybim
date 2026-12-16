@@ -115,13 +115,13 @@ function FormScheduleFields({ model, kind, onReady, nec, templates, initialPanel
       )}
       <Field>
         <FieldLabel htmlFor="bm-schedule-rules">Demand figures</FieldLabel>
-        <Select value={rule} onValueChange={(v) => setRule(ruleChoices().find((r) => r.value === v)?.value ?? 'none')}>
+        <Select value={rule} onValueChange={(v) => setRule(ruleChoices(model).find((r) => r.value === v)?.value ?? 'none')}>
           <SelectTrigger id="bm-schedule-rules" data-testid="schedule-rules-select">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
             <SelectGroup>
-              {ruleChoices().map((r) => (
+              {ruleChoices(model).map((r) => (
                 <SelectItem key={r.value} value={r.value}>
                   {r.label}
                 </SelectItem>
