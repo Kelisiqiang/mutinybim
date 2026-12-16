@@ -85,73 +85,92 @@ export function hostedPipeLayout(elements: Elements, seg: RunSegment): HostedPip
   return { spans, lo: piece.cutStart, hi: total - piece.cutEnd };
 }
 
-/** A weight that keeps an item where it is unless nothing else can give. */
-const FIXED_WEIGHT = 1e6;
+/**
+ * L1 isotonic regression. For each prefix the max-heap holds the breakpoints
+ * of its minimum travel cost as the right bound varies. Adding |x - target|
+ * inserts the target twice and removes the maximum (one replacement and
+ * one insertion). Backtrack through the prefix optima to keep them ordered.
+ * O(n log n) time and O(n) space, including a long run of crowded fittings.
+ */
+function lowerOptimum(targets: number[], lo: number, hi: number): number[] {
+  const heap: number[] = [];
+  const at = targets.map((target) => {
+    const x = Math.max(lo, Math.min(target, hi));
+    if (heap.length && heap[0]! > x) {
+      let i = 0;
+      while (2 * i + 1 < heap.length) {
+        let child = 2 * i + 1;
+        if (child + 1 < heap.length && heap[child + 1]! > heap[child]!) child++;
+        if (heap[child]! <= x) break;
+        heap[i] = heap[child]!;
+        i = child;
+      }
+      heap[i] = x;
+    }
+    let i = heap.length;
+    while (i > 0) {
+      const parent = (i - 1) >> 1;
+      if (heap[parent]! >= x) break;
+      heap[i] = heap[parent]!;
+      i = parent;
+    }
+    heap[i] = x;
+    return heap[0]!;
+  });
+  for (let i = at.length - 2; i >= 0; i--) at[i] = Math.min(at[i]!, at[i + 1]!);
+  return at;
+}
 
-/** The lower weighted median: the place a block of items shares at the least total movement. */
-function weightedMedian(values: readonly number[], weights: readonly number[]): number {
-  const order = values.map((_, i) => i).sort((i, j) => (values[i] ?? 0) - (values[j] ?? 0));
-  const half = weights.reduce((sum, w) => sum + w, 0) / 2;
-  let run = 0;
-  for (const i of order) {
-    run += weights[i] ?? 0;
-    if (run >= half - 1e-9) return values[i] ?? 0;
-  }
-  return values[order[order.length - 1] ?? 0] ?? 0;
+/** A flat optimum can spread the same travel over several branches. Break ties
+ * between the two extreme solutions in favour of leaving more fittings alone. */
+function leastTravel(targets: number[], lo: number, hi: number): number[] {
+  const lower = lowerOptimum(targets, lo, hi);
+  const moves = (at: number[]) => at.filter((s, i) => Math.abs(s - targets[i]!) >= 1e-3).length;
+  const count = moves(lower);
+  if (count < 2) return lower;
+  const upper = lowerOptimum(targets.map((s) => -s).reverse(), -hi, -lo).reverse().map((s) => -s);
+  return moves(upper) < count ? upper : lower;
 }
 
 /**
- * The slides that clear every hosted item of the end fittings and of its
- * neighbours with the least total movement, keeping their order. An item
- * that already fits stays put, and so does one in `fixed` (a branch that
- * can't follow, because it runs straight to a fixture) whenever the others
- * can make the room instead; when they can't, its slide is still returned
- * and the caller's move is what refuses.
- *
- * Measured from where each item would sit packed against its neighbour, the
- * stations only have to stay in order: an order-keeping fit to the least
- * total distance (pooling neighbours out of order onto their median), then
- * held inside the straight pipe. A host's own items only; no model reads.
+ * Minimise total slide distance without changing order or moving fixed
+ * branches. Fixed fittings split the host into independent intervals. In
+ * each, subtract the space taken by the fittings themselves: the remaining
+ * gaps from the start must be nondecreasing for the bodies to clear.
  */
-export function hostedSlidePlan(layout: HostedPipeLayout, fixed: ReadonlySet<string> = new Set()): HostedSlidePlan {
-  const { spans, lo, hi } = layout;
-  const needMm = spans.reduce((sum, s) => sum + 2 * s.half, 0);
-  if (needMm > hi - lo + SPAN_TOL) return { ok: false, needMm, haveMm: Math.max(0, hi - lo) };
-  if (spans.length === 0) return { ok: true, slides: [] };
-  // offset[i]: the least distance from the first item's centre to item i's.
-  const offset: number[] = [];
-  spans.forEach((span, i) => {
-    const prev = spans[i - 1];
-    offset.push(i === 0 || !prev ? 0 : (offset[i - 1] ?? 0) + prev.half + span.half);
-  });
-  interface Block { values: number[]; weights: number[]; at: number }
-  const blocks: Block[] = [];
-  spans.forEach((span, i) => {
-    let block: Block = { values: [span.s - (offset[i] ?? 0)], weights: [fixed.has(span.id) ? FIXED_WEIGHT : 1], at: span.s - (offset[i] ?? 0) };
-    for (let prev = blocks[blocks.length - 1]; prev && prev.at > block.at + 1e-9; prev = blocks[blocks.length - 1]) {
-      blocks.pop();
-      const values = [...prev.values, ...block.values];
-      const weights = [...prev.weights, ...block.weights];
-      block = { values, weights, at: weightedMedian(values, weights) };
-    }
-    blocks.push(block);
-  });
-  const first = spans[0];
-  const last = spans[spans.length - 1];
-  const least = lo + (first?.half ?? 0);
-  const most = hi - (last?.half ?? 0) - (offset[spans.length - 1] ?? 0);
+export function hostedSlidePlan(layout: HostedPipeLayout, fixed?: ReadonlySet<string>): HostedSlidePlan {
   const slides: HostedPipeSlide[] = [];
-  let i = 0;
-  for (const block of blocks) {
-    const at = Math.min(Math.max(block.at, least), Math.max(least, most));
-    for (let k = 0; k < block.values.length; k++, i++) {
-      const span = spans[i];
-      if (!span) continue;
-      const toS = Math.round((at + (offset[i] ?? 0)) * 1000) / 1000;
-      // Within the tolerance the checks allow, it stays.
-      if (Math.abs(toS - span.s) <= SPAN_TOL) continue;
-      slides.push({ id: span.id, name: span.name, fromS: span.s, toS, byMm: toS - span.s });
+  const { spans } = layout;
+  let lo = layout.lo;
+  let first = 0;
+  for (let end = 0; end <= spans.length; end++) {
+    const anchor = spans[end];
+    if (anchor && !fixed?.has(anchor.id)) continue;
+    const hi = anchor ? anchor.s - anchor.half : layout.hi;
+    const free = spans.slice(first, end);
+    let edge = lo;
+    let fits = true;
+    const centres = free.map((span) => {
+      if (span.s - span.half < edge - SPAN_TOL) fits = false;
+      edge = span.s + span.half;
+      return span.s;
+    });
+    if (!fits || edge > hi + SPAN_TOL) {
+      let needMm = 0;
+      const offsets = free.map((span) => {
+        needMm += 2 * span.half;
+        return needMm - span.half;
+      });
+      if (needMm > hi - lo + SPAN_TOL) return { ok: false, needMm, haveMm: Math.max(0, hi - lo) };
+      const at = leastTravel(centres.map((s, i) => s - offsets[i]!), lo, hi - needMm);
+      free.forEach((span, i) => {
+        const toS = Math.round((at[i]! + offsets[i]!) * 1000) / 1000;
+        if (Math.abs(toS - span.s) < 1e-3) return;
+        slides.push({ id: span.id, name: span.name, fromS: span.s, toS, byMm: toS - span.s });
+      });
     }
+    first = end + 1;
+    if (anchor) lo = anchor.s + anchor.half;
   }
   return { ok: true, slides };
 }

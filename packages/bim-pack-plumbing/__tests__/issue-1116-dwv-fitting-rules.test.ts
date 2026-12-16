@@ -301,12 +301,14 @@ describe("#1116 (3) resizing a trunk with hosted branch fittings close to its en
     m.ok({ type: "route_run", idPrefix: "main", levelId: "lvl-1", domain: "pipe", size: pvc(4), system: SAN, elevationMm: -2 * FT, points: [{ x: 0, y: 0 }, { x: 3000, y: 0 }, { x: 3000, y: -3000 }] });
     m.ok({ type: "route_run", idPrefix: "wcb", levelId: "lvl-1", domain: "pipe", size: pvc(3), system: SAN, elevationMm: -2 * FT, points: [{ x: 2450, y: 2 * FT }, { x: 2450, y: 0 }], from: { kind: "part", partId: "wc", connectorId: "waste" }, to: { kind: "run_branch", segmentId: "main-s1" } });
     const branchId = m.seg("main-s1").branches[0] ?? "";
+    const original = canonicalJson(m.head);
     const part = m.head.elements["wc"];
     const r = m.refused({ type: "resize_stretch", idPrefix: "rz", segmentIds: ["main-s1", "main-s2"], size: pvc(8), slideHosted: true });
     expect(r.code).toBe("anchored_would_move");
     expect(r.message).toMatch(new RegExp(`\\(${branchId}\\) would have to slide .* toward the start of the pipe .*its branch can't follow\\. WC-1.* stays where it is`));
     expect(r.elementIds).toEqual(expect.arrayContaining(["main-s1", branchId, "wc"]));
     expect(m.head.elements["wc"]).toBe(part);
+    expect(canonicalJson(m.head)).toBe(original);
   });
 
   describe("the slide plan moves as little as it can", () => {
@@ -318,6 +320,15 @@ describe("#1116 (3) resizing a trunk with hosted branch fittings close to its en
       expect(moves(hostedSlidePlan({ spans: [span("a", 300), span("b", 450), span("c", 650)], lo: 0, hi: 1000 }))).toEqual([["a", 250]]);
       // The mirror: only the last moves.
       expect(moves(hostedSlidePlan({ spans: [span("a", 350), span("b", 550), span("c", 700)], lo: 0, hi: 1000 }))).toEqual([["c", 750]]);
+    });
+
+    it("checks tolerances across each gap, not each individual slide", () => {
+      // These two 0.4 mm corrections are each below the check's 0.5 mm
+      // tolerance. Omitting both would leave 0.8 mm of overlap.
+      const spans = [span("a", 100.4), span("b", 299.6)];
+      expect(moves(hostedSlidePlan({ spans, lo: 0, hi: 400 }))).toEqual([["a", 100], ["b", 300]]);
+      const clear = [span("a", 100.2), span("b", 299.8)];
+      expect(moves(hostedSlidePlan({ spans: clear, lo: 0, hi: 400 }))).toEqual([]);
     });
 
     it("leaves a fixed branch where it is when the others can make the room", () => {
@@ -392,5 +403,73 @@ describe("#1116 (3) resizing a trunk with hosted branch fittings close to its en
     const r = m.refused({ type: "resize_stretch", idPrefix: "rz", segmentIds: ["main-s1", "main-s2"], size: pvc(8), slideHosted: true });
     expect(r.code).toBe("outside_host");
     expect(r.message).toMatch(/its 2 hosted fittings need .* of straight pipe and it has .* between its end fittings/);
+  });
+  it.each([
+    { mirror: false, fixed: 2 },
+    { mirror: true, fixed: 2 },
+    { mirror: false, fixed: 0 },
+    { mirror: true, fixed: 0 },
+  ])("respects a fixed branch at index $fixed (mirrored: $mirror), keeps connections and undoes the entire resize", ({ mirror, fixed }) => {
+    const wc = builtinPartType("builtin:water-closet-floor@1");
+    if (!wc) throw new Error("starter library");
+    const m = new Model("resized-between-branches");
+    const stations = [460, 755, 1100].map((x) => mirror ? 2000 - x : x);
+    const elevationMm = -2 * FT;
+    const base = { type: "route_run" as const, levelId: "lvl-1", domain: "pipe" as const, size: pvc(3), system: SAN, elevationMm };
+    m.ok({ ...base, idPrefix: "main", size: pvc(4), points: [{ x: 0, y: 0 }, { x: 2000, y: 0 }] });
+    const trunk = { kind: "run_branch" as const, segmentId: "main-s1" };
+    stations.forEach((x, i) => {
+      const idPrefix = "b" + i;
+      if (i === fixed) {
+        m.ok({ type: "place_part", partId: "wc", typeId: wc.id, partType: wc.definition, levelId: "lvl-1", position: { x: x + 150, y: 2 * FT }, offsetMm: 0, mark: "WC-1" });
+        m.ok({ ...base, idPrefix, points: [{ x, y: 2 * FT }, { x, y: 0 }], from: { kind: "part", partId: "wc", connectorId: "waste" }, to: trunk });
+      } else {
+        m.ok({ ...base, idPrefix, points: [{ x, y: 0 }, { x, y: -1500 }], from: trunk });
+      }
+    });
+    const before = m.head;
+    const layout = () => hostedPipeLayout(m.head.elements, m.seg("main-s1"));
+    const original = layout();
+    const command = { type: "resize_stretch" as const, idPrefix: "rz", segmentIds: ["main-s1"], size: pvc(8) };
+    const unchanged = canonicalJson(before);
+    const hint = m.refused(command);
+    expect(canonicalJson(m.head)).toBe(unchanged);
+    const ids = stations.map((_, i) => takeoff(m, "b" + i));
+    const change = m.ok({ ...command, slideHosted: true });
+    // The expanded combination fittings need 344.8 mm centre to centre.
+    // If #0 is fixed, both neighbours must shift instead of the single shorter move.
+    const after = layout();
+    expect(after.spans.map((s) => s.id)).toEqual(original.spans.map((s) => s.id));
+    for (const [i, span] of after.spans.entries()) {
+      const prior = after.spans[i - 1];
+      expect(span.s - span.half).toBeGreaterThanOrEqual((prior ? prior.s + prior.half : after.lo) - 0.001);
+      expect(span.s + span.half).toBeLessThanOrEqual(after.hi + 0.001);
+    }
+    ids.forEach((id, i) => {
+      const f = m.fit(id);
+      const shouldMove = fixed === 0 ? i !== 0 : i === 0;
+      expect(f.host?.s !== original.spans.find((s) => s.id === id)?.s).toBe(shouldMove);
+      expect(hint.elementIds.includes(id)).toBe(shouldMove);
+      expect(f.ports[0]?.link?.elementId).toBe("b" + i + (i === fixed ? "-s2" : "-s1"));
+      if (i !== fixed) expect(m.seg("b" + i + "-s1").start).toEqual(f.ports[0]?.position);
+    });
+    expect(m.head.elements["wc"]).toEqual(before.elements["wc"]);
+    expect(validateModel(m.head)).toEqual([]);
+    m.ok({ type: "undo", revision: change.revision });
+    expect(layout()).toEqual(original);
+    expect(m.seg("main-s1").size).toEqual(pvc(4));
+    // Undo advances version metadata, but every point, connector and station is restored.
+    for (const el of Object.values(before.elements)) {
+      if (el.kind === "run_segment") {
+        expect(m.seg(el.id)).toMatchObject({ start: el.start, end: el.end, size: el.size, links: el.links, branches: el.branches });
+      } else if (el.kind === "run_fitting") {
+        const restored = m.fit(el.id);
+        expect(restored.position).toEqual(el.position);
+        expect(restored.host).toEqual(el.host);
+        expect(restored.ports).toEqual(el.ports);
+      }
+    }
+    expect(m.head.connections).toEqual(before.connections);
+    expect(validateModel(m.head)).toEqual([]);
   });
 });

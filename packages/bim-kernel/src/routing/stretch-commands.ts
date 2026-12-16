@@ -271,35 +271,6 @@ function insertTransition(ctx: Ctx, seg: RunSegment, end: "start" | "end", outsi
   return f;
 }
 
-/**
- * The hosted fittings on `host` whose branch can't follow a slide along it (it
- * runs straight to a fixture, which stays where it is). Each is tried a short
- * way toward either end on a scratch copy; nothing is written or read into the edit.
- */
-function branchesThatCannotSlide(ctx: Ctx, host: RunSegment): ReadonlySet<string> {
-  const stuck = new Set<string>();
-  for (const id of host.branches) {
-    const f = ctx.working[id];
-    if (f?.kind !== "run_fitting" || !f.host) continue;
-    for (const step of [-10, 10]) {
-      const written: Record<string, BimElement> = {};
-      const scratch = new Proxy(written, {
-        get: (own, key) => (typeof key === "string" && key in own ? own[key] : Reflect.get(ctx.working, key)),
-        set: (own, key, value: BimElement) => {
-          if (typeof key === "string") own[key] = value;
-          return true;
-        },
-      });
-      try {
-        new RunPropagator(new TrackedReader(ctx.model), scratch, new Set()).slide(f, f.host.s + step);
-      } catch (err) {
-        if (err instanceof KernelError && err.code === "anchored_would_move") stuck.add(f.id);
-      }
-    }
-  }
-  return stuck;
-}
-
 function resizeStretch(model: ModelState, cmd: Extract<StretchCommand, { type: "resize_stretch" }>): ExecuteResult {
   const ctx = newCtx(model, cmd.idPrefix);
   const size = cmd.size;
@@ -487,9 +458,7 @@ function resizeStretch(model: ModelState, cmd: Extract<StretchCommand, { type: "
     const was = model.elements[host.id];
     const oldName = was?.kind === "run_segment" ? runLabel(model.elements, was) : hostName;
     const layout = hostedPipeLayout(ctx.working, fresh);
-    let plan = hostedSlidePlan(layout);
-    // Something has to move: keep the branches that can't follow where they are when the others can make the room.
-    if (plan.ok && plan.slides.length > 0) plan = hostedSlidePlan(layout, branchesThatCannotSlide(ctx, fresh));
+    const plan = hostedSlidePlan(layout);
     if (!plan.ok) {
       if (!cmd.slideHosted) continue;
       refuse("outside_host", `The ${oldName} can't be ${sizeLabel(size)}: at that size its ${plural(fresh.branches.length, "hosted fitting")} need ${lengthText(plan.needMm, units, { round: "up" })} of straight pipe and it has ${lengthText(plan.haveMm, units)} between its end fittings. Make the pipe longer, or move a branch off it first`, [fresh.id, ...fresh.branches]);
@@ -499,21 +468,43 @@ function resizeStretch(model: ModelState, cmd: Extract<StretchCommand, { type: "
       // Fittings that were already too close before this edit are an open issue on the model, not this resize's to refuse.
       const before = was?.kind === "run_segment" ? hostedSlidePlan(hostedPipeLayout(model.elements, was)) : null;
       if (before && (!before.ok || before.slides.length > 0)) continue;
-      const each = plan.slides.map((sl) => `the ${sl.name} (${sl.id}) ${hostedSlideWords(sl, units)}`);
-      refuse("outside_host", `The ${oldName} can't be ${sizeLabel(size)} with its fittings where they are: at that size ${plan.slides.length === 1 ? "one runs" : "they run"} into the next fitting. Slide ${each.join("; ")}. Or resize with slideHosted: true to slide ${plan.slides.length === 1 ? "it" : "them"} for you`, [fresh.id, ...plan.slides.map((sl) => sl.id)]);
     }
-    // Toward the start: slide the nearest the start first; toward the end: the nearest the end first, so none passes through its neighbour.
-    const order = [...plan.slides.filter((sl) => sl.byMm < 0), ...plan.slides.filter((sl) => sl.byMm > 0).reverse()];
-    for (const sl of order) {
-      const f = current(ctx, sl.id);
-      if (f.kind !== "run_fitting") continue;
-      try {
-        // Its own propagator: the branch already followed the trunk's new width above.
-        new RunPropagator(ctx.reader, ctx.working, ctx.touched).slide(f, sl.toS);
-      } catch (err) {
-        if (!(err instanceof KernelError)) throw err;
-        refuse(err.code, `The ${oldName} can't be ${sizeLabel(size)}: the ${sl.name} (${sl.id}) would have to slide ${hostedSlideWords(sl, units).replace(/^at least /, "")}, and its branch can't follow. ${err.message}. Reroute that branch, or resize a shorter stretch`, [fresh.id, sl.id, ...(err.elementIds ?? [])]);
+    // Let the same propagation used by slide_branch discover fixed branches.
+    // A refused trial leaves no edits. Each retry pins one more fitting, so
+    // advice and the opt-in edit both use the same feasible arrangement.
+    const fixed = new Set<ElementId>();
+    let slides = plan.slides;
+    retry: for (;;) {
+      const trial = draftElements(ctx.working);
+      const touched = new Set<ElementId>();
+      // Move outward first so no fitting passes through its neighbour.
+      const order = [...slides.filter((sl) => sl.byMm < 0), ...slides.filter((sl) => sl.byMm > 0).reverse()];
+      for (const sl of order) {
+        const f = trial[sl.id];
+        if (f?.kind !== "run_fitting") continue;
+        try {
+          new RunPropagator(ctx.reader, trial, touched).slide(f, sl.toS);
+        } catch (err) {
+          if (!(err instanceof KernelError)) throw err;
+          if (err.code === "anchored_would_move") {
+            fixed.add(sl.id);
+            const alternative = hostedSlidePlan(layout, fixed);
+            if (alternative.ok) {
+              slides = alternative.slides;
+              continue retry;
+            }
+          }
+          refuse(err.code, `The ${oldName} can't be ${sizeLabel(size)}: the ${sl.name} (${sl.id}) would have to slide ${hostedSlideWords(sl, units).replace(/^at least /, "")}, and its branch can't follow. ${err.message}. Reroute that branch, or resize a shorter stretch`, [fresh.id, sl.id, ...(err.elementIds ?? [])]);
+        }
       }
+      if (!cmd.slideHosted) {
+        const each = slides.map((sl) => `the ${sl.name} (${sl.id}) ${hostedSlideWords(sl, units)}`);
+        refuse("outside_host", `The ${oldName} can't be ${sizeLabel(size)} with its fittings where they are: at that size ${slides.length === 1 ? "one runs" : "they run"} into the next fitting. Slide ${each.join("; ")}. Or resize with slideHosted: true to slide ${slides.length === 1 ? "it" : "them"} for you`, [fresh.id, ...slides.map((sl) => sl.id)]);
+      }
+      for (const id of touched) put(ctx, trial[id]!);
+      break;
+    }
+    for (const sl of slides) {
       authored.push({ elementId: sl.id, field: "s", value: sl.toS });
       slid.push(`Slid the ${sl.name} (${sl.id}) ${lengthText(Math.abs(sl.byMm), units)} toward the ${sl.byMm < 0 ? "start" : "end"} of the ${hostName}`);
     }
