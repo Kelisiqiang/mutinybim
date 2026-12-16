@@ -42,6 +42,8 @@ export interface PlanImportOptions {
   readonly sourceKey: string;
   /** Exact source-group GlobalIds whose stated system slope criteria were independently reviewed for this import. */
   readonly reviewedPipeSlopeGroups?: readonly string[];
+  /** Part disciplines that the destination peers cannot store, with the reason to report. */
+  readonly blockedPartDisciplines?: ReadonlyMap<string, string>;
   /** Override the classes (tests); default: the model's set's registry. */
   readonly registry?: Registry;
   /** Override the rules (tests); default: the model's set's `kernel.ifc_import_rule` rows. */
@@ -422,6 +424,13 @@ function planInScope(source: ImportSource, opts: PlanImportOptions): IfcImportPl
 
   for (const { product, choice } of chosen) {
     const { cls } = choice;
+    // A part rule can reserve a shared type. Refuse before that happens if no instance could land.
+    const blocked = choice.rule.id === "kernel.part" && opts.blockedPartDisciplines?.get(cls.discipline);
+    if (blocked) {
+      stay(cls.id, cls.id, cls.label, blocked);
+      linkedEvidence(product, blocked);
+      continue;
+    }
     const ctx: ImportRuleContext = {
       cls,
       fields: choice.fields,
