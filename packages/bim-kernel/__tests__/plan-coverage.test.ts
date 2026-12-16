@@ -88,3 +88,17 @@ it("keeps an unevenly split micrometre strip at the exact inclusive area boundar
   expect(gap(4000.004)).toMatchObject({ uncoveredArea: measure("area", 2, "mm2") });
   expect(gap(4000.0021)).toMatchObject({ uncoveredArea: { value: expect.closeTo(1.05e-6, 12) } });
 });
+
+it("ignores unrelated sweep lines through a tapered gap but keeps a real interruption", () => {
+  const target = { outline: [{ x: 0, y: 0 }, { x: 4000.001, y: 0 }, { x: 4000, y: 2000 }, { x: 0, y: 2000 }] };
+  const finish = rectangle(0, 0, 4000, 2000);
+  const gap = measure("area", 1, "mm2");
+  const redundant = rectangle(1000, 1000, 1000, 1000);
+  expect(planAreaCoverage(target, [], [finish, redundant])).toMatchObject({
+    uncoveredArea: gap, regions: [{ area: gap }],
+  });
+  const bridge = rectangle(3995, 500, 10, 1000);
+  expect(planAreaCoverage(target, [], [finish, bridge])).toMatchObject({
+    uncoveredArea: { value: expect.closeTo(0.5e-6, 12) }, regions: [expect.anything(), expect.anything()],
+  });
+});

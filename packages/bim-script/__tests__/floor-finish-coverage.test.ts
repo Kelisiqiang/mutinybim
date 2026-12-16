@@ -93,6 +93,20 @@ it.each([[0, 1], [0.002, 1], [0, 20], [0.002, 20]] as const)("keeps 1 mm² inclu
   expect(await check({ target: { zone: larger }, finishIds: ["full"] })).toMatchObject({ status: "fail" });
 });
 
+it("keeps a triangular 1 mm² gap inclusive when another finish only overlaps covered material", async () => {
+  const wedge = (right: number) => ({ zone: { levelId: "L1", outline: points([
+    { x: 0, y: 0 }, { x: right, y: 0 }, { x: 4000, y: 2000 }, { x: 0, y: 2000 },
+  ]) } });
+  for (const finishIds of [["full"], ["full", "infill"]]) {
+    expect(await check({ target: wedge(4000.001), finishIds })).toMatchObject({
+      status: "pass", uncoveredArea: units.of("area", 1, "mm2"),
+    });
+    expect(await check({ target: wedge(4000.00101), finishIds })).toMatchObject({
+      status: "fail", uncoveredArea: { value: expect.closeTo(1.01e-6, 12) },
+    });
+  }
+});
+
 it("takes a closed zone on a specific plane, including non-rectangular boundaries", async () => {
   const zone = { levelId: "L1", outline: points(outline.slice(0, 3)), offset: units.mm(20) };
   expect(await check({ target: { zone }, finishIds: ["raised"] })).toMatchObject({
