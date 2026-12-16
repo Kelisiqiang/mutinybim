@@ -440,6 +440,7 @@ const PLUMB_DWV_HIDE = {
   opening_tags: { visible: false },
   "mep.mechanical_equipment": { visible: false },
   "mep.electrical_equipment": { visible: false },
+  [`service:${UTILITY_SERVICE.water}`]: { visible: false },
   "service:domestic_cold_water": { visible: false },
   "service:domestic_hot_water": { visible: false },
   "service:domestic_hot_water_return": { visible: false },
@@ -4370,6 +4371,13 @@ function buildShowcase(modelId: string): ModelState {
       crop: { min: pt(-1 * FT, 11.5 * FT), max: pt(22 * FT, D_ALL + 1.5 * FT) },
       props: { level: "Level 1", scale: 48, viewBottomMm: Math.round(-6 * FT), viewDepthMm: 0, viewTemplateId: "vt-plumb-dwv" },
     },
+    // P-102 at 1:96. Keep both fixture marks clear and lead the storm label west of the paired stacks.
+    { type: "add_drawing_item", itemId: "tag-dwv-restroom", ownerId: "view-plumb-dwv-l1", shape: "tag", points: [pt(9.3 * FT, 26 * FT)], tag: { elementId: "sp-102", template: "name_number", leader: false } },
+    { type: "add_drawing_item", itemId: "tag-dwv-reception", ownerId: "view-plumb-dwv-l1", shape: "tag", points: [pt(26 * FT, 7 * FT)], tag: { elementId: "sp-103", template: "name_number", leader: false } },
+    {
+      type: "add_drawing_item", itemId: "tag-dwv-storm", ownerId: "view-plumb-dwv-l1", shape: "tag", points: [pt(-6 * FT, 11.5 * FT)],
+      tag: { elementId: findSeg(m, "storm-rd1", (s) => s.start.z > H1 / 2 && s.end.z < H1 / 2), template: "pipe_size", leader: true, mask: true },
+    },
     { type: "add_drawing_item", itemId: "tag-san-outfall", ownerId: "view-plumb-dwv-l1", shape: "tag", points: [pt(-7 * FT, 25 * FT)], tag: { elementId: sanSeg(), template: "fields", fields: ["pipe.flow"], leader: true, anchorT: 0.92, mask: true } },
     // Live callout box on Overall Sanitary & Vent Plan pointing to Enlarged Sanitary & Vent Wet Core
     { type: "add_drawing_item", itemId: "co-dwv-l1", ownerId: "view-plumb-dwv-l1", shape: "callout", points: [pt(-0.5 * FT, 12.0 * FT), pt(21.5 * FT, D_ALL + 1 * FT), pt(25.0 * FT, D_ALL + 2.5 * FT)], callout: { viewId: "view-plumb-dwv-enlarged", showLabel: false } },
@@ -4400,7 +4408,7 @@ function buildShowcase(modelId: string): ModelState {
     { type: "place_viewport", viewportId: "vp-dwv-enlarged", sheetId: "sheet-p102", viewId: "view-plumb-dwv-enlarged", center: { x: 145, y: 270 } },
     { type: "place_viewport", viewportId: "vp-dwv-l2", sheetId: "sheet-p102", viewId: "view-plumb-dwv-l2", center: { x: 145, y: 450 } },
     { type: "place_viewport", viewportId: "vp-riser-dwv", sheetId: "sheet-p102", viewId: "view-plumb-riser-dwv", center: { x: 560, y: 145 } },
-    { type: "place_viewport", viewportId: "vp-plumb-iso", sheetId: "sheet-p102", viewId: "view-plumb-iso", center: { x: 530, y: 440 } },
+    { type: "place_viewport", viewportId: "vp-plumb-iso", sheetId: "sheet-p102", viewId: "view-plumb-iso", center: { x: 530, y: 425 } },
     {
       type: "add_field_block",
       itemId: "calc-outfall-audit",

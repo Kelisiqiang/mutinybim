@@ -1,0 +1,21 @@
+/** @jest-environment node */
+import { buildSheetSceneFor, buildViewScene, sheetProof } from "@permitzip/bim-kernel";
+import { createShowcaseDemoModel } from "../src/seed";
+
+it("prints P-102 room, fixture and stack labels once without collisions and keeps potable water off the DWV plans", () => {
+  const model = createShowcaseDemoModel("showcase-dwv-labels");
+  const labels = (viewId: string) => buildViewScene(model, viewId).scene.primitives.flatMap((p) => p.kind === "text" ? [p.text] : []);
+  const overall = labels("view-plumb-dwv-l1");
+  for (const text of ["RESTROOM", "102", "RECEPTION & BREAK", "103", "WC-2", "KS-1", '3" PVC SAN UP/DN', '4" cast iron ST UP/DN']) {
+    expect(overall.filter((s) => s === text)).toEqual([text]);
+  }
+  for (const plan of [overall, labels("view-plumb-dwv-enlarged")]) {
+    expect(plan).not.toContain('4" Ductile iron pipe (DIP)');
+  }
+  const sheet = buildSheetSceneFor(model, "sheet-p102", { projectName: "Showcase" });
+  const scales = sheet.primitives.flatMap((p) => p.kind === "text" && p.text === "SCALE: NONE" ? [p.at.y] : []);
+  expect(scales).toHaveLength(2);
+  // The riser and isometric captions must clear the half-inch sheet border.
+  expect(Math.max(...scales)).toBeLessThan(sheet.paper.y - 12.7);
+  expect(sheetProof(model, "sheet-p102").findings.filter((f) => f.kind === "collision")).toEqual([]);
+});
