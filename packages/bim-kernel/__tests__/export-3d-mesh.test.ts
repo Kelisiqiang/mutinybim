@@ -174,8 +174,12 @@ describe("3D mesh export targets (glb, obj, stl)", () => {
     const model = buildModel();
     const original = Object.values(model.elements).find((element) => element.kind === "run_segment");
     if (original?.kind !== "run_segment") throw new Error("Missing swept duct fixture");
-    const native = [original, { ...original, size: { shape: "rect", width: 400, height: 200 } as const,
-      end: { ...original.end, z: original.end.z + 3000 } }];
+    const native = [
+      original,
+      { ...original, size: { shape: "rect", width: 400, height: 200 } as const, end: { ...original.end, z: original.end.z + 3000 } },
+      // Several consecutive rim samples lie on the same straight edge.
+      { ...original, size: { shape: "oval", width: 1400, height: 200 } as const },
+    ];
     const move = ({ x, y, z }: { x: number; y: number; z: number }) => ({ x: 9000 - y, y: -4000 + x, z: 500 + z });
     const inverse = ([x, y, z]: Point): Point => [y + 4000, 9000 - x, z - 500];
     for (const run of native) {
