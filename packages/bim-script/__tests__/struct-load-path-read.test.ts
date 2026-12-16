@@ -159,6 +159,24 @@ describe("struct.load_path: the load path read from a script (#79)", () => {
     await expect(readLoadPath(typed, { kinds: UNTYPED })).rejects.toThrow('Add "part_type", "element_type" to reads.kinds (or read all).');
   });
 
+  it.each(["member", "type"])("does not substitute a legacy section for malformed data on the %s", async (where) => {
+    const typed = await typedFrame();
+    const elements = { ...typed.elements } as Record<string, BimElement>;
+    const beam = elements["b-1"];
+    if (beam?.kind !== "beam") throw new Error("missing beam");
+    elements[beam.id] = { ...beam, sectionName: "W16x26" };
+    const id = where === "member" ? beam.id : "type-bm-w16x26";
+    const source = elements[id];
+    if (!source) throw new Error("missing section source");
+    elements[id] = { ...source, values: { ...("values" in source ? source.values : {}), "struct.section": 42 } } as BimElement;
+    const lp = reported(await readLoadPath({ ...typed, elements }, { kinds: KINDS }));
+    const result = lp?.beams.find((b) => b.id === beam.id);
+    expect(result).toBeDefined();
+    expect(result?.maxDeflection).toBeUndefined();
+    expect(lp?.problems).toEqual(expect.arrayContaining([expect.stringContaining("own weight isn't counted")]));
+    if (where === "member") expect(lp?.beams.find((b) => b.id === "b-2")?.maxDeflection).toBeGreaterThan(0);
+  });
+
   it("refuses, in words, when the script's reads don't bring every kind the walk adds up", async () => {
     const refused = readLoadPath(model, { kinds: ["beam"], levels: true });
     await expect(refused).rejects.toThrow(/the load path adds up every beam/);
