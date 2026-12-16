@@ -2488,7 +2488,7 @@ export class ModelSession {
     const delta = { x: before.x + dir.x * step, y: before.y + dir.y * step, z: before.z + dir.z * step }
     const command = this.nudgeCommand(this.previewViewOf(view), ids, delta)
     if (typeof command === 'string') return command
-    const res = kernel.executeCommand(this.previewViewOf(view), command)
+    const res = this.decideLikeServer(kernel, this.previewViewOf(view), command)
     if (!res.ok) return `${res.error.message}.`
     if (this.nudge) clearTimeout(this.nudge.timer)
     this.nudge = { ids: [...ids], delta, command, timer: setTimeout(() => this.flushNudge(), NUDGE_SETTLE_MS) }
