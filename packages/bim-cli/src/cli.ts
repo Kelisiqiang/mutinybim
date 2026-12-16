@@ -280,13 +280,17 @@ async function cmdRun(io: MutinyIo, p: Parsed, out: Out): Promise<number> {
   const { source, values, apply } = await readScript(io, p);
   const file = p.named.get("model") ?? "";
   const model = await readModel(io, file);
-  const run = await runScriptThroughCoreTools(model, source, { repoRoot: io.repoRoot, apply, values });
+  const run = await runScriptThroughCoreTools(model, source, { repoRoot: io.repoRoot, apply, values, acceptReports: true });
   // apply_with and next tell an agent which tool to call; here --apply is that step.
   const { apply_with: _applyWith, next: _next, ...preview } = run.preview ?? {};
   if (!run.ok) {
     const stage = { bim_check_output: "The check found problems", bim_run_script: "The script didn't preview", bim_apply_output: "The apply didn't save" }[run.stage];
     out({ status: "failed", stage: run.stage, checked: run.checked, preview: run.preview ? preview : null, applied: run.applied, file, nothing_changed: true }, `${stage}; ${file} is unchanged.\n  ${stageMessage(run)}`);
     return 1;
+  }
+  if (preview.status === "reported") {
+    out({ ...preview, file, nothing_changed: true }, `${JSON.stringify(preview.report, null, 2)}\nNothing was saved.`);
+    return 0;
   }
   const head = `${String(preview.label ?? "The script")}: ${plural(Number(preview.steps ?? 0), "edit")}${changesText(preview.changes)}${quantitiesText(preview.checks)}`;
   if (!apply) {
