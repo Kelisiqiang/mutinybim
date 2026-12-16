@@ -8,8 +8,8 @@ import { sizePipeSystem } from "../calc/plumbing/system-sizing";
  * finds on one drawn sanitary system, on the sheet beside its plan. Fixture
  * units at the outfall, the drains sized, the typical unit load points on the
  * system, the smallest drain needed below a water closet (3 in.: a drawn
- * fixture or a typical load point alike), and the drains that are smaller
- * than needed or beyond the sizing table at their slope. The block passes
+ * fixture or a typical load point alike), and the drains that are level,
+ * smaller than needed or beyond the sizing table at their slope. The block passes
  * when none is.
  *
  * Each drain is read at the table column its drawn slope meets (the kernel's
@@ -41,9 +41,10 @@ export function sanitarySizingSpec(model: Pick<ModelState, "elements">, request:
     const at = lp.templateKey ? runEndOf(lp) : null;
     return at !== null && at !== undefined && segments.has(at.elementId) && loadPointSystemKind(model.elements, lp) === "sanitary";
   });
-  const belowCloset = sizing.proposals.filter((p) => /water closet/.test(p.governs));
+  const belowCloset = sizing.proposals.filter((p) => p.belowWaterCloset);
   const smallestBelowCloset = belowCloset.length > 0 ? Math.min(...belowCloset.map((p) => p.proposedIn)) : 0;
   const undersized = sizing.findings.filter((f) => f.code === "undersized_pipe");
+  const level = sizing.findings.filter((f) => f.code === "level_drain" && f.severity === "error");
   const beyond = sizing.findings.filter((f) => f.code === "no_size_fits" && f.severity === "error");
   const names = (ids: readonly (string | null)[]) => ids.filter((id): id is string => id !== null).slice(0, 4).join(", ");
 
@@ -55,21 +56,22 @@ export function sanitarySizingSpec(model: Pick<ModelState, "elements">, request:
       label: "Typical unit load points on this system",
       unit: "ea",
       bind: { from: "typed", value: typical.length },
-      basis: typical.length > 0 ? typical.map((lp) => `${lp.mark || lp.id} (${lp.templateKey})`).slice(0, 4).join(", ") : "None: every load is a drawn fixture",
+      basis: typical.length > 0 ? typical.map((lp) => `${lp.mark || lp.id} (${lp.templateKey})`).slice(0, 4).join(", ") : "None connected",
     },
     {
       key: "min_below_wc",
       label: "Smallest drain needed below a water closet",
       unit: "in",
       bind: { from: "typed", value: smallestBelowCloset },
-      basis: belowCloset.length > 0 ? `${belowCloset.length} drains carry one: ${nominalLabel(smallestBelowCloset)} in. least` : "No water closet on this system",
+      basis: belowCloset.length > 0 ? `${belowCloset.length} drains carry one: ${nominalLabel(smallestBelowCloset)} in. least` : "No sized drain carries a water closet",
     },
     { key: "undersized", label: "Drains smaller than needed", unit: "ea", bind: { from: "typed", value: undersized.length }, basis: undersized.length > 0 ? names(undersized.map((f) => f.elementId)) : "None" },
+    { key: "level_drains", label: "Level drains without fall", unit: "ea", bind: { from: "typed", value: level.length }, basis: level.length > 0 ? names(level.map((f) => f.elementId)) : "None" },
     { key: "beyond_table", label: "Drains beyond the sizing table at their slope", unit: "ea", bind: { from: "typed", value: beyond.length }, basis: beyond.length > 0 ? names(beyond.map((f) => f.elementId)) : "None" },
   ];
 
   const citations: CalcSheetCitation[] = [
-    { section: "Tables 710.1(1) and 710.1(2); 704.2", note: "A drawn slope reads the table column it meets. 3 in. least below a water closet, drawn or in a typical unit." },
+    { section: "Tables 710.1(1) and 710.1(2); 704.1 and 704.2", note: "A drawn slope reads the table column it meets. 3 in. least below a water closet, drawn or in a typical unit." },
   ];
 
   return {
@@ -78,7 +80,7 @@ export function sanitarySizingSpec(model: Pick<ModelState, "elements">, request:
     inputs,
     lookups: [],
     steps: [
-      { key: "passes", label: "Sanitary sizing passes (1=yes, 0=no)", formula: "{undersized} + {beyond_table} <= 0", unit: "1" },
+      { key: "passes", label: "Sanitary sizing passes (1=yes, 0=no)", formula: "{undersized} + {level_drains} + {beyond_table} <= 0", unit: "1" },
     ],
     checks: [],
     citations,

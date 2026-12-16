@@ -4427,6 +4427,7 @@ function buildShowcase(modelId: string): ModelState {
         template: "Sanitary Drain Sizing (IPC 710.1)",
         subjectId: "sys-san",
         title: "SANITARY DRAIN SIZING",
+        graphics: { cellPaddingMm: 0.9 },
         calc: { template: SANITARY_SIZING_TEMPLATE_ID },
       },
     },

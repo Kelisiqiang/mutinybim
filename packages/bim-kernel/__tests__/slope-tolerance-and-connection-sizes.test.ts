@@ -46,6 +46,11 @@ describe("connection sizes", () => {
     expect([undefined, null, "", "DN50", "see spec", "0", '1/0"'].map(connectionSizeIn)).toEqual([null, null, null, null, null, null, null]);
   });
 
+  it("an invalid mixed fraction cannot set the waste connection minimum", () => {
+    expect(['4-1/0"', "3 1/00", "2--1/2"].map(connectionSizeIn)).toEqual([null, null, null]);
+    expect(largestConnectionSizes({ w: '4-1/0"' }, { w: '2"' })).toEqual({ w: '2"' });
+  });
+
   it("several connections together keep the largest of each kind; sizes never add", () => {
     expect(largestConnectionSizes({ w: '3"', cw: '1/2"' }, { w: '1-1/4"', cw: '3/4"', hw: '1/2"' })).toEqual({ w: '3"', cw: '3/4"', hw: '1/2"' });
     expect(largestConnectionSizes(undefined, { w: '2"' })).toEqual({ w: '2"' });

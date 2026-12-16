@@ -107,6 +107,8 @@ export interface PipeSizeProposal {
   readonly carries: string;
   /** Why this size: friction, velocity, minimum size, table, or "a pipe draining into it". */
   readonly governs: string;
+  /** Drainage: a water closet drains through this segment, whether or not its minimum governs. */
+  readonly belowWaterCloset?: boolean;
   /** Water: at the proposed size. */
   readonly frictionPsiPer100Ft?: number;
   readonly velocityFps?: number;
@@ -789,7 +791,7 @@ function sizeDrainage(model: ModelState, system: MepSystem, ipc: IpcEdition, mod
       }
       const raised = inches > own.inches + 1e-9;
       inches = listed;
-      proposals.push(proposalOf(seg, labelOf(model, seg), own.role, inches, own.carries, raised ? "a larger pipe drains into it (704.2)" : own.governs));
+      proposals.push(proposalOf(seg, labelOf(model, seg), own.role, inches, own.carries, raised ? "a larger pipe drains into it (704.2)" : own.governs, { belowWaterCloset: closetBelow.get(n) === true }));
     }
   }
   cites.push(methodCite("Direction of flow", "a drain is never reduced in size in the direction of flow", "IPC 704.2"));

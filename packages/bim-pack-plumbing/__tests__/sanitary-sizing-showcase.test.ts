@@ -66,6 +66,18 @@ describe("Showcase sanitary system", () => {
     expect(evaluated.values).toMatchObject({ dfu: 22, typical_units: 0, min_below_wc: 3, undersized: 0, beyond_table: 0, passes: 1 });
   });
 
+  it("a level drain fails the sheet even when every pipe is large enough", () => {
+    const segment = elementsOfKind(model.elements, "run_segment").find((s) => s.systemId === "sys-san" && slopeInPerFt(s) > 0.2499 && slopeInPerFt(s) < 0.25);
+    if (!segment) throw new Error("Showcase has no sloped header");
+    const level = { ...segment, end: { ...segment.end, z: segment.start.z } };
+    const changed = { ...model, elements: { ...model.elements, [segment.id]: level } };
+    const spec = sanitarySizingSpec(changed, { subjectId: asElementId("sys-san") });
+    if ("refused" in spec) throw new Error(spec.refused);
+    const evaluated = evaluateCalcSheet(changed, spec, { tables: { table: () => null }, limits: {} });
+    if ("refused" in evaluated) throw new Error(evaluated.refused);
+    expect(evaluated.values).toMatchObject({ undersized: 0, beyond_table: 0, level_drains: 1, passes: 0 });
+  });
+
   it("control: the block refuses a system that isn't sanitary", () => {
     const water = elementsOfKind(model.elements, "mep_system").find((s) => s.systemKind === "domestic_cold_water");
     if (!water) throw new Error("Showcase has no cold water system");

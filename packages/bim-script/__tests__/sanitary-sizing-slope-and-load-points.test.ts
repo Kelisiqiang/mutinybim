@@ -14,7 +14,8 @@
  */
 import { installFirstPartyAddOns } from "@permitzip/bim-first-party";
 import { SERVER_FEATURES } from "@permitzip/bim-sync";
-import { DEFAULT_SETTINGS, elementsOfKind, executeCommand, isVerticalLeg, slopeInPerFt, withUpgradePolicy, type ModelState, type Revision, type RunSegment } from "@permitzip/bim-kernel";
+import { placeCalcSheet } from "@permitzip/bim-kernel/calc-sheets";
+import { asElementId, DEFAULT_SETTINGS, elementsOfKind, executeCommand, isVerticalLeg, slopeInPerFt, withUpgradePolicy, type ModelState, type Revision, type RunSegment } from "@permitzip/bim-kernel";
 import { building, defineScript, equipment, plumbing, routes, runScript, sliceModel, units, type ScriptContext, type ScriptDefinition, type ScriptOutput } from "@permitzip/bim-script";
 
 installFirstPartyAddOns();
@@ -222,6 +223,15 @@ describe("a stack below typical bath groups is held at 3 in. (#1114)", () => {
     const sized = reported<Sized>(output, "san");
     expect(sized.proposals.filter((p) => p.proposedIn < 3)).toEqual([]);
     expect(sizesOf(sized, model).stack.every((p) => p.proposedIn === 3)).toBe(true);
+  });
+
+  it("the sheet counts drains below a closet even when its larger connection governs", async () => {
+    const { output, model } = await exec((ctx) => riser(ctx, { key: "WC-4", name: "Typical group", items: [{ label: "Water closet waste", service: "sanitary", values: { dfu: 3, sizes: { w: '4"' } } }] }));
+    const sized = reported<Sized>(output, "san");
+    expect(sized.proposals.some((p) => p.proposedIn === 4 && p.governs?.includes("waste connection"))).toBe(true);
+    const sheet = placeCalcSheet(model, "sanitary_sizing", { subjectId: asElementId(SAN.id) }, { tables: { table: () => null }, limits: {} });
+    if ("refused" in sheet) throw new Error(sheet.refused);
+    expect(sheet.evaluation.values).toMatchObject({ dfu: 6, typical_units: 2, min_below_wc: 4, passes: 0 });
   });
 
   it("control: a lavatory-only template is still sized by its fixture units, under 3 in.", async () => {

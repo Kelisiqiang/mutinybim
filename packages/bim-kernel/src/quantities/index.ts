@@ -79,13 +79,10 @@ export const CONNECTION_SIZE_LABELS: Readonly<Record<ConnectionSizeKey, string>>
 export function connectionSizeIn(text: string | undefined | null): number | null {
   const t = (text ?? "").trim().toLowerCase().replace(/\s*(?:"|''|\u201d|\u2033|in\.?|inch(?:es)?)$/u, "").trim();
   if (t === "") return null;
-  const mixed = /^(\d+)(?:[-\s]+(\d+)\/(\d+))?$/.exec(t);
-  const fraction = /^(\d+)\/(\d+)$/.exec(t);
-  const decimal = /^\d*\.\d+$/.exec(t);
+  const fraction = /^(?:(\d+)(?:\s*-\s*|\s+))?(\d+)\/(\d+)$/.exec(t);
   let inches: number | null = null;
-  if (mixed) inches = Number(mixed[1]) + (mixed[2] && mixed[3] && Number(mixed[3]) > 0 ? Number(mixed[2]) / Number(mixed[3]) : 0);
-  else if (fraction && Number(fraction[2]) > 0) inches = Number(fraction[1]) / Number(fraction[2]);
-  else if (decimal) inches = Number(t);
+  if (fraction && Number(fraction[3]) > 0) inches = Number(fraction[1] ?? 0) + Number(fraction[2]) / Number(fraction[3]);
+  else if (/^(?:\d+|\d*\.\d+)$/.test(t)) inches = Number(t);
   return inches !== null && Number.isFinite(inches) && inches > 0 ? inches : null;
 }
 
