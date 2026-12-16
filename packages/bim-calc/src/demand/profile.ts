@@ -663,6 +663,9 @@ function checkProfile(profile: DemandProfile): Checked {
   for (const line of profile.lines) {
     key(line.key);
     needCite(line.key, line.cite);
+    if ((line.kind === "noncoincident" || line.kind === "largest_adder") && "rule" in line) {
+      bad(`${line.key} cannot take a class rule. A ${line.kind} line has its own calculation.`);
+    }
     if (line.kind === "largest_adder") {
       if (!sameMeasure) bad(`${line.key}: a share of the largest unit is a load in ${symbol(profile.loadUnit.unit)}, but this profile's calculated load is in ${symbol(outUnit)}`);
       if (!factorOk(line.factor)) bad(`${line.key}: the factor must be between 0 and 1`);

@@ -165,7 +165,7 @@ function resolveRules(model: Pick<ModelState, "elements">, nec: (typeof NEC_EDIT
     }
   }
 
-  if (choice.profile || choice.facts) return { refused: "A demand profile needs an NEC edition for conductors and device ratings, and this model records none. Pass nec_edition, or record the project's electrical code." };
+  if (choice.profile || choice.facts || choice.method || choice.occupancy) return { refused: "A demand profile needs an NEC edition for conductors and device ratings, and this model records none. Pass nec_edition, or record the project's electrical code." };
   return { rules: CONNECTED_LOAD_ONLY, edition: null, source: "connected_only", note: null };
 }
 

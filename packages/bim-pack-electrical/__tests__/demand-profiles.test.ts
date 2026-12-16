@@ -178,6 +178,21 @@ describe("profile selection across direct and script callers", () => {
     }
   });
 
+  it.each(["electrical.loads", "electrical.check", "electrical.feeder_proposal"])("%s refuses a class rule on a noncoincident line", (id) => {
+    const base = necDwellingOptionalProfile(necEdition("2023"));
+    const lines = base.lines.map((line) => line.kind === "noncoincident" ? { ...line, rule: { kind: "full" } } : line);
+    expect(read(id, { panel: "H1", nec_edition: "2023", profile: { ...base, lines } })).toMatchObject({
+      refused: expect.stringContaining("heating_cooling cannot take a class rule"),
+    });
+  });
+
+  it.each([{ occupancy: "hospital" }, { method: "dwelling_optional" }])("refuses to silently discard an explicit choice without an edition (%j)", (choice) => {
+    for (const id of ["electrical.loads", "electrical.check", "electrical.feeder_proposal"]) {
+      expect(read(id, { panel: "H1", ...choice })).toMatchObject({ refused: expect.stringContaining("needs an NEC edition") });
+    }
+    expect(resolveModelElectricalRules(building, undefined)).toMatchObject({ source: "connected_only" });
+  });
+
   it("identifies the selected unverified rules even on the feeder proposal", () => {
     expect(read("electrical.feeder_proposal", optional)).toMatchObject({
       rules: { id: "nec-2023-dwelling-optional", label: expect.stringContaining("UNVERIFIED") },

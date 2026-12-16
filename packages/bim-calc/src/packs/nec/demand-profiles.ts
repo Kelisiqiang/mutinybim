@@ -118,8 +118,8 @@ export function necDwellingOptionalProfileId(nec: NecEdition): string {
  * change the counts). Heating and air conditioning take the larger of
  * cooling at 100%, or heat-pump compressors (class hvac) at 100% plus
  * electric heat (class heating) at 65%. The 40% selection for four or more
- * separately controlled heating units and thermal storage are not modelled:
- * use an override for those.
+ * separately controlled heating units and thermal storage are not modelled.
+ * These need a separate profile. A line override cannot replace the sets.
  */
 export function necDwellingOptionalProfile(nec: NecEdition): DemandProfile {
   const general = clauseCite(nec, "220.82(B)", "general loads: first 10 kVA at 100%, remainder at 40%");
