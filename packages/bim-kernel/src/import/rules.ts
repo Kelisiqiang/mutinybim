@@ -232,13 +232,26 @@ function straightWall(ctx: ImportRuleContext, p: ImportProduct, level: Level, fr
 function openingSpan(geometry: ImportProduct["geometry"], start: Vec2, ux: number, uy: number): { from: number; to: number; top: number } | null {
   const b = geometry.bounds;
   if (!b) return null;
-  const outline = verticalPrism(geometry)?.outline ?? [b.min, b.max, { x: b.min.x, y: b.max.y }, { x: b.max.x, y: b.min.y }];
   let from = Infinity;
   let to = -Infinity;
-  for (const { x, y } of outline) {
+  const include = (x: number, y: number) => {
     const at = (x - start.x) * ux + (y - start.y) * uy;
     from = Math.min(from, at);
     to = Math.max(to, at);
+  };
+  // A frame or pair of leaves can have several solids. Project both ends of each extrusion.
+  if (!geometry.unread && geometry.extrusions.length && geometry.extrusions.every((s) => !s.outerBound && s.base.length >= 3)) {
+    for (const { base, along } of geometry.extrusions) {
+      for (const p of base) {
+        include(p.x, p.y);
+        include(p.x + along.x, p.y + along.y);
+      }
+    }
+  } else {
+    include(b.min.x, b.min.y);
+    include(b.max.x, b.max.y);
+    include(b.min.x, b.max.y);
+    include(b.max.x, b.min.y);
   }
   return { from, to, top: b.max.z };
 }
