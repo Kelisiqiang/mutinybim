@@ -117,7 +117,7 @@ A pipe size: nominal diameter and material.
 pipe(nominal: Measure, material: PipeMaterial): RunSize
 ```
 
-Topics: pipe, piping, size, water
+Topics: pipe size, pipe, piping, size, water
 
 <details><summary>Example script</summary>
 
@@ -306,7 +306,7 @@ A duct, pipe or conduit run through the points in order; the kernel places elbow
 along(ctx: ScriptContext, spec: RouteSpec): RouteHandle
 ```
 
-Topics: route, duct, pipe, run, slope, drain, sanitary, gravity, pumped, force main, sump pump, lifted discharge, passthrough, conduit, rise, 60 degree, 22.5 degree, offset, cap, end cap, close the end
+Topics: draw a pipe, route, duct, pipe, run, slope, drain, sanitary, gravity, pumped, force main, sump pump, lifted discharge, passthrough, conduit, rise, 60 degree, 22.5 degree, offset, cap, end cap, close the end
 
 <details><summary>Example script</summary>
 
