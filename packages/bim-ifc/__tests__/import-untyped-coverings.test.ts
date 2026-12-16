@@ -35,7 +35,7 @@ describe("importIfc: a covering with no predefined type", () => {
     expect(ofKind(plan.records, "ceiling")).toEqual([]);
     expect(plan.report.classes.find((c) => c.label === "Ceilings")).toBeUndefined();
     expect(plan.report.classes.find((c) => c.classId === "gen.generic_model")).toMatchObject({ converted: 1, linked: [] });
-    expect(ofKind(plan.records, "part_type").map((t) => t.definition.source)).toEqual([{ kind: "ifc", entity: "IfcCovering", typeName: "wandtegelwerk", boundingBoxGeometry: true }]);
+    expect(ofKind(plan.records, "part_type").map((t) => t.definition.source)).toEqual([{ kind: "ifc", entity: "IfcCovering", exportClass: { occurrence: predefined === "$" ? null : "NOTDEFINED", type: "NOTDEFINED" }, typeName: "wandtegelwerk", boundingBoxGeometry: true }]);
   });
 
   it("is a ceiling when its type says CEILING", () => {

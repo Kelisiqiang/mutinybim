@@ -1586,15 +1586,18 @@ const part: ImportRuleDef = {
     const size = { x: length(seat.box.max.x - seat.box.min.x), y: length(seat.box.max.y - seat.box.min.y), z: length(seat.box.max.z - seat.box.min.z) };
     if (size.x < 1 || size.y < 1 || size.z < 1) return fail("it has no size");
     if (unclassed && (!seat.own || !matchesPartBox(p.geometry, seat.origin, seat.rotationDeg, size))) return fail(BOX_UNSURE);
+    if (unclassed && (!p.partExportClass || ctx.cls.source !== "builtin" || category !== "generic")) {
+      return fail("a generic model cannot preserve its classification on export");
+    }
     const centre = unclassed ? { x: 0, y: 0, z: size.z / 2 } : { x: steady((seat.box.min.x + seat.box.max.x) / 2), y: steady((seat.box.min.y + seat.box.max.y) / 2), z: steady((seat.box.min.z + seat.box.max.z) / 2) };
     const typeName = typeNameOf(p, nameOf(p));
     // No class is homed on it: it keeps what the file says it is on its type, and its material where this model has it.
     const said = p.predefinedType && !/^(NOTDEFINED|USERDEFINED)?$/i.test(p.predefinedType) ? p.predefinedType.toUpperCase().slice(0, 80) : null;
-    const kept = unclassed ? { entity: p.entity, ...(said ? { predefinedType: said } : {}) } : null;
+    const kept = unclassed && p.partExportClass ? { entity: p.entity, exportClass: p.partExportClass, ...(said ? { predefinedType: said } : {}) } : null;
     const ports = partConnectors(ctx, p, seat);
     const { connectors } = ports;
     // A part type's box and connectors hang off its own point, so products share one only while theirs sit the same way from theirs.
-    const boxKey = `${size.x}x${size.y}x${size.z}@${centre.x},${centre.y},${centre.z}${connectors.length > 0 ? `#${connectorsKey(connectors)}` : ""}${kept ? `!${kept.entity}:${said ?? ""}` : ""}`;
+    const boxKey = `${size.x}x${size.y}x${size.z}@${centre.x},${centre.y},${centre.z}${connectors.length > 0 ? `#${connectorsKey(connectors)}` : ""}${kept ? `!${kept.entity}:${kept.exportClass.occurrence ?? ""}:${kept.exportClass.type}` : ""}`;
     const parameters = typeParameters(ctx, p, category, typeName);
     const typeOf = (source: string, suffix: string) => (): PartTypeElement => {
       const definition: PartTypeDefinition = {
@@ -1608,7 +1611,7 @@ const part: ImportRuleDef = {
         geometry: [{ kind: "box", center: [centre.x, centre.y, centre.z], size: [size.x, size.y, size.z] }],
         symbol: [{ kind: "rect", center: [centre.x, centre.y], size: [size.x, size.y] }],
         tagFields: ["mark"],
-        source: { kind: "ifc", entity: p.entity, ...(kept?.predefinedType ? { predefinedType: kept.predefinedType } : {}), typeName, boundingBoxGeometry: true },
+        source: { kind: "ifc", ...(kept ?? { entity: p.entity }), typeName, boundingBoxGeometry: true },
       };
       return { id: ctx.idFor(source, suffix), kind: "part_type", version: 0, authoredRev: {}, definition };
     };
@@ -1619,7 +1622,8 @@ const part: ImportRuleDef = {
       if (typeof type !== "string") {
         // A file type can leave PredefinedType to its occurrences. Equal boxes can still be different kinds.
         const source = type.definition.source;
-        const differentKind = kept && (source.kind !== "ifc" || source.entity !== kept.entity || source.predefinedType !== kept.predefinedType);
+        const differentKind = kept && (source.kind !== "ifc" || source.entity !== kept.entity
+          || source.exportClass?.occurrence !== kept.exportClass.occurrence || source.exportClass.type !== kept.exportClass.type);
         if (differentKind || !hasShape(type, centre, size, connectors)) type = ctx.shared<PartTypeElement>(`part_type:${p.typeId}:${boxKey}`, typeOf(p.typeId, `type-${shortHash(boxKey)}`));
       }
     } else type = ctx.shared<PartTypeElement>(`part_type:${category}:${typeName}:${boxKey}${parameters.key ? `:${parameters.key}` : ""}`, typeOf(p.sourceId, "type"));

@@ -1,5 +1,6 @@
 import type { Measure, Quantity, UnitFor } from "@permitzip/bim-units";
 import type { BimElement, ElementId, ParamValue, Vec2 } from "../types";
+import type { PartExportClass } from "../parts";
 import type { VerticalJustification } from "../placement/geometric";
 import type { PipeDesign } from "../routing/pipe/design";
 
@@ -192,6 +193,8 @@ export interface ImportProduct {
    * the unclassed (`ObjectClassIfc.takesUnclassed`), when its solid matches a box. Absent: not known to be one.
    */
   readonly physical?: boolean;
+  /** Present only when a generic part can be written back under its original entity and classifications. */
+  readonly partExportClass?: PartExportClass;
   readonly predefinedType: string | null;
   readonly objectType: string | null;
   readonly name: string | null;

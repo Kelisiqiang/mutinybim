@@ -415,6 +415,13 @@ export const connectorSchema = z.object({
 });
 export type PartConnector = z.infer<typeof connectorSchema>;
 
+/** A checked class mapping keeps the occurrence and type classifications separate, including an unset occurrence. */
+const partExportClassSchema = z.object({
+  occurrence: z.string().min(1).max(80).nullable(),
+  type: z.string().min(1).max(80),
+});
+export type PartExportClass = z.infer<typeof partExportClassSchema>;
+
 export const partSourceSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("builtin"), libraryVersion: z.string().min(1).max(40) }),
   z.object({
@@ -443,9 +450,17 @@ export const partSourceSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("script"), key: z.string().min(1).max(120).optional(), version: z.string().min(1).max(40).optional() }),
   /**
    * Brought in from a linked IFC model (import/): the entity and type name it was, as a box of its extent, and its
-   * predefined type when the file says one and no class here took it (`ObjectClassIfc.takesUnclassed`).
+   * effective predefined type when the file says one. Only a checked exact generic import opts into
+   * retaining the class on export. Other imports and old files carry provenance alone.
    */
-  z.object({ kind: z.literal("ifc"), entity: z.string().min(1).max(80), predefinedType: z.string().min(1).max(80).optional(), typeName: z.string().min(1).max(200), boundingBoxGeometry: z.literal(true) }),
+  z.object({
+    kind: z.literal("ifc"),
+    entity: z.string().min(1).max(80),
+    predefinedType: z.string().min(1).max(80).optional(),
+    exportClass: partExportClassSchema.optional(),
+    typeName: z.string().min(1).max(200),
+    boundingBoxGeometry: z.literal(true),
+  }),
 ]);
 
 /** Default mounting/hosting behavior declared by a part type (discipline-neutral). */

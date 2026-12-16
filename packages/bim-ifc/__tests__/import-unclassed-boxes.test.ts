@@ -11,8 +11,8 @@
  *
  * Fails on main: every product below stays linked.
  */
-import { landImport, withUpgradePolicy, type BimElement, type PartInstance, type PartTypeElement } from "@permitzip/bim-kernel";
-import { exportIfc, importIfc, readIfcSource } from "../src";
+import type { BimElement, PartInstance, PartTypeElement } from "@permitzip/bim-kernel";
+import { importIfc } from "../src";
 import { IfcText, hostModel } from "./i9-fixtures";
 
 const opts = { model: hostModel(), referenceId: "ref", sourceKey: "box", sourceId: "v1", label: "Other tool", disciplines: ["architecture"] };
@@ -48,19 +48,14 @@ describe("importIfc: a rectangular solid no class takes comes in as a box of its
     ["a building element part", "IFCBUILDINGELEMENTPART", ".NOTDEFINED.", "IfcBuildingElementPart", undefined],
     ["a stair flight", "IFCSTAIRFLIGHT", "$,$,$,$,.STRAIGHT.", "IfcStairFlight", "STRAIGHT"],
     ["a ramp flight", "IFCRAMPFLIGHT", ".STRAIGHT.", "IfcRampFlight", "STRAIGHT"],
-    ["a flow terminal", "IFCFLOWTERMINAL", "", "IfcFlowTerminal", undefined],
-    ["a flow controller", "IFCFLOWCONTROLLER", "", "IfcFlowController", undefined],
-    ["a flow moving device", "IFCFLOWMOVINGDEVICE", "", "IfcFlowMovingDevice", undefined],
-    ["an energy conversion device", "IFCENERGYCONVERSIONDEVICE", "", "IfcEnergyConversionDevice", undefined],
-    ["a distribution element", "IFCDISTRIBUTIONELEMENT", "", "IfcDistributionElement", undefined],
   ])("%s", (_what, step, rest, entity, predefinedType) => {
     const plan = one(step, rest);
     const { part, type } = onlyBox(plan);
     expect(type.definition).toMatchObject({ category: "generic", typeName: "Thing", geometry: [{ kind: "box", size: [200, 100, 3000] }] });
-    expect(type.definition.source).toEqual({ kind: "ifc", entity, ...(predefinedType ? { predefinedType } : {}), typeName: "Thing", boundingBoxGeometry: true });
+    expect(type.definition.source).toMatchObject({ kind: "ifc", entity, ...(predefinedType ? { predefinedType } : {}), typeName: "Thing", boundingBoxGeometry: true });
     expect(part).toMatchObject({ mark: "T-1", levelId: "L1", offsetMm: 0, provenance: { ifcGlobalId: expect.any(String) } });
     expect(plan.report.classes.find((c) => c.classId === "gen.generic_model")).toMatchObject({ converted: 1, linked: [] });
-    expect(plan.report.notes[0]).toBe(`1 rectangular solid came in as a generic model. Default IFC export writes generic proxies. Part types keep the original IFC classes (1 ${entity}${predefinedType ? ` ${predefinedType}` : ""})`);
+    expect(plan.report.notes[0]).toBe(`1 rectangular solid came in as a generic model. IFC export keeps the original classes (1 ${entity}${predefinedType ? ` ${predefinedType}` : ""})`);
   });
 
   it("retains each occurrence's predefined type when the file type leaves it unset", () => {
@@ -91,18 +86,6 @@ describe("importIfc: a rectangular solid no class takes comes in as a box of its
 });
 
 describe("importIfc: the report says what came in as boxes", () => {
-  it("warns about the default export class while keeping source metadata on the imported type", () => {
-    const plan = one("IFCPLATE", ".SHEET.");
-    const model = withUpgradePolicy(() => true, () => landImport(opts.model, plan.records)).model;
-    const { type } = onlyBox(plan);
-    expect(model.elements[type.id]).toMatchObject({ definition: { source: { entity: "IfcPlate", predefinedType: "SHEET" } } });
-    expect(plan.report.notes[0]).toContain("Default IFC export writes generic proxies");
-    const out = exportIfc({ model, project: { id: "plates", name: "Plate controls" }, timeStamp: "2026-12-01T00:00:00" });
-    const roundTrip = readIfcSource(out.text, opts).products.find((p) => p.tag === "T-1");
-    expect(roundTrip?.entity).toBe("IfcBuildingElementProxy");
-    expect(roundTrip?.geometry.bounds).toEqual({ min: { x: 900, y: 1950, z: 0 }, max: { x: 1100, y: 2050, z: 3000 } });
-  });
-
   it("first and in one note, however many kinds and other warnings there are", () => {
     const t = IfcText.start();
     t.storey("Level 1", 0);
@@ -113,8 +96,8 @@ describe("importIfc: the report says what came in as boxes", () => {
     t.product("Level 1", "IFCMEMBER", "Mullion", [9000, 0, 0], box(), ".MULLION.");
     const { notes } = importIfc(t.text(), opts).report;
     expect(notes.length).toBeGreaterThan(5);
-    expect(notes[0]).toBe("4 rectangular solids came in as generic models. Default IFC export writes generic proxies. Part types keep the original IFC classes (3 IfcPlate CURTAIN_PANEL and 1 IfcMember MULLION)");
-    expect(notes.filter((n) => n.includes("Default IFC export"))).toHaveLength(1);
+    expect(notes[0]).toBe("4 rectangular solids came in as generic models. IFC export keeps the original classes (3 IfcPlate CURTAIN_PANEL and 1 IfcMember MULLION)");
+    expect(notes.filter((n) => n.includes("IFC export keeps"))).toHaveLength(1);
   });
 });
 

@@ -25,6 +25,7 @@ function member(sourceId: string, geometry: ImportProduct["geometry"]): ImportPr
     sourceId,
     entity: "IfcMember",
     physical: true,
+    partExportClass: { occurrence: "MULLION", type: "MULLION" },
     predefinedType: "MULLION",
     objectType: null,
     name: "Mullion",
@@ -79,6 +80,15 @@ describe("importing a product no class takes, with no size that can be read", ()
     const { records, report } = plan([member("m-1", geometry)]);
     expect(records.filter((r) => r.kind === "part" || r.kind === "part_type")).toEqual([]);
     expect(report.classes.find((c) => c.classId === "gen.generic_model")?.linked).toEqual([{ reason: "the importer could not verify a matching rectangular solid", count: 1 }]);
+  });
+
+  it("does not reserve a type when the reader cannot promise to export the class", () => {
+    const product = member("m-1", box);
+    const { partExportClass, ...uncertain } = product;
+    expect(partExportClass).toBeDefined();
+    const { records, report } = plan([uncertain]);
+    expect(records.filter((r) => r.kind === "part" || r.kind === "part_type")).toEqual([]);
+    expect(report.classes.find((c) => c.classId === "gen.generic_model")?.linked).toEqual([{ reason: "a generic model cannot preserve its classification on export", count: 1 }]);
   });
 
   it("the rest of the file still comes in", () => {
