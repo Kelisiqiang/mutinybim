@@ -7,7 +7,9 @@
  * waits for the person, a declined apply lands nothing, and after an approved
  * apply a fresh client's check runs with the setting, whatever its reads name.
  */
-import { resolve } from "node:path";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { ElicitRequestSchema } from "@modelcontextprotocol/sdk/types.js";
@@ -16,6 +18,7 @@ import { LINT_SETTINGS_FIRM_ID, LINT_SETTINGS_PROJECT_ID, type ModelState } from
 import { KIT_EXAMPLE_SOURCES } from "@permitzip/bim-script";
 import { CORE_TOOLS, LOCAL_SCHEMAS, createBimToolServer } from "@permitzip/bim-mcp";
 import { LOCAL_RUNS_WHERE, createLocalHost, startInMemoryModelServer, starterModel, type LocalModelServer } from "@permitzip/bim-mcp/local";
+import { localToolPacks } from "@permitzip/bim-mcp-packs";
 import { runExample } from "../src/examples";
 
 const REPO_ROOT = resolve(__dirname, "../../..");
@@ -200,6 +203,29 @@ describe("check rule settings through the core tools (#1128)", () => {
       ],
     });
     await client.close();
+  });
+
+  it("the opt-in bim_lint_configure tool carries a thread's own rule_overrides, where it used to drop the key", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "rule-settings-"));
+    const host = createLocalHost({ server: models, repoRoot: REPO_ROOT, approve: "auto" });
+    const server = createBimToolServer({ host, schemas: LOCAL_SCHEMAS, packs: [localToolPacks(host, dir)], families: "all" });
+    const client = new Client({ name: "rule-settings-legacy", version: "1.0.0" });
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    await Promise.all([server.connect(b), client.connect(a)]);
+    try {
+      const target = { project_id: "00000000-0000-4000-8000-000000000001", model_id: "rules-demo" };
+      const saved = bodyOf(await client.callTool({ name: "bim_lint_configure", arguments: { ...target, rule_overrides: { "clash-hard": { enabled: false }, "clash-soft": { severity: "info" } } } }));
+      expect(saved).toMatchObject({ status: "saved", settings: { rule_overrides: { "clash-hard": { enabled: false }, "clash-soft": { severity: "info" } } } });
+      // A later call that names other settings keeps them.
+      const kept = bodyOf(await client.callTool({ name: "bim_lint_configure", arguments: { ...target, tolerance_in: 1 } }));
+      expect(kept).toMatchObject({ settings: { tolerance_in: 1, rule_overrides: { "clash-hard": { enabled: false } } } });
+      const refused = await client.callTool({ name: "bim_lint_configure", arguments: { ...target, rule_overrides: { "clash-hard": { severity: "fatal" } } } });
+      expect(JSON.stringify(refused)).toMatch(/rule_overrides/);
+      expect(bodyOf(refused).status).not.toBe("saved");
+    } finally {
+      await client.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it("the example runs through the core tools: the project's setting turns the collision warnings into errors", async () => {

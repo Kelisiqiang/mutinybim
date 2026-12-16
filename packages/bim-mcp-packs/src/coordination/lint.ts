@@ -1,7 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { lintConfigSchema, LintDeadline, RULESETS, SNAPSHOT_MODES, blockFinding, type Finding, type LintConfig, type LintEngine } from "@permitzip/bim-lint";
-import { elementsOfKind, type ModelState } from "@permitzip/bim-kernel";
+import { checkRuleOverridesSchema, elementsOfKind, type ModelState } from "@permitzip/bim-kernel";
 import { summarizeModel } from "@permitzip/bim-sync";
 import { withPinnedPacks } from "@permitzip/bim-editor/contracts/building-model/installed-packs";
 import { acceptanceReasonProblem } from "./acceptance-reason";
@@ -53,6 +53,7 @@ const settingsInput = {
   max_findings: z.number().int().min(1).max(8).optional(),
   snapshot: z.enum(SNAPSHOT_MODES).optional(),
   disabled_rules: z.array(z.string().min(1).max(60)).max(40).optional(),
+  rule_overrides: checkRuleOverridesSchema.optional().describe("This thread's own per-rule settings: { <rule id>: { enabled?, severity?, params? } }. Replaces the thread's earlier ones. The model's firm and project settings sit under them."),
 };
 
 /**
