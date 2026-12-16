@@ -9,14 +9,14 @@
  * 2. A `bim_run_script` preview repeated every impacted decision in full, twice
  *    (`decision_impacts` and `governance_notices`), on every call. It now
  *    carries their counts and ids; a script reads them whole on request
- *    (`ctx.decisions.query`). No tool argument is added: the core tool schema
+ *    (`ctx.model.get`). No tool argument is added: the core tool schema
  *    is at its size cap.
  *
  * The approval rule is not touched here: the control at the end pins that a
  * preview of more than 50 changes still asks every time.
  */
-import { DEFAULT_DECISION_IMPACT_LIMIT } from "@permitzip/bim-kernel";
-import { compactDecisionImpacts } from "../src/scripts/governance-summary";
+import { DEFAULT_DECISION_IMPACT_LIMIT, executeCommand, withUpgradePolicy } from "@permitzip/bim-kernel";
+import { compactDecisionImpacts, compactGovernance } from "../src/scripts/governance-summary";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { installFirstPartyAddOns } from "@permitzip/bim-first-party";
@@ -75,9 +75,9 @@ describe("agent ergonomics on a large model (#1117)", () => {
   const seed = createShowcaseDemoModel();
 
   /** Showcase ships with strict provenance on (a decision blocks the edit); `advisory` turns it off, as a new model has it: decisions then advise in the preview. */
-  async function open(provenance: "strict" | "advisory" = "strict") {
+  async function open(provenance: "strict" | "advisory" = "strict", snapshot = seed) {
     const models = startInMemoryModelServer();
-    const showcase = provenance === "strict" ? seed : { ...seed, settings: { ...seed.settings, strictProvenance: false } };
+    const showcase = provenance === "strict" ? snapshot : { ...snapshot, settings: { ...snapshot.settings, strictProvenance: false } };
     await models.seed(showcase);
     const host = createLocalHost({ server: models, repoRoot: process.cwd(), approve: "auto" });
     const server = createBimToolServer({ host, schemas: LOCAL_SCHEMAS, runsWhere: LOCAL_RUNS_WHERE });
@@ -212,6 +212,61 @@ export default defineScript({
       }
     }, 120_000);
 
+    it("reads a rule beyond the manifest id limit from a capped preview before applying", async () => {
+      let model = seed;
+      const ruleId = "a".repeat(196);
+      // The stored rule id gains five characters. Other rules fill the list
+      // past the preview limit and sort after this one.
+      for (let i = 0; i <= DEFAULT_DECISION_IMPACT_LIMIT; i++) {
+        const result = withUpgradePolicy(() => true, () => executeCommand(model, {
+          type: "add_local_rule",
+          rule: {
+            ruleId: i === 0 ? ruleId : "z-" + i,
+            title: "Check access", summary: "Keep service access clear.", discipline: "general",
+            citation: { instrument: "Synthetic", edition: "2026", section: "1" },
+            appliesAt: { anchors: [{ kind: "element", id: "rpz-1" }] },
+            reads: [], produces: [], verification: { status: "verified" },
+            publicNote: "Check the access panel.", privateNote: "Internal review only.",
+          },
+        }));
+        if (!result.ok) throw new Error(result.error.message);
+        model = result.model;
+      }
+      const env = await open("advisory", model);
+      try {
+        const preview = await call(env.client, "bim_run_script", {
+          model_id: env.modelId, script: { reads: { levels: true, kinds: KINDS }, source: editRpz },
+        });
+        expect(preview.body.status).toBe("previewed");
+        const { decisions, full_with } = preview.body.governance as { decisions: { not_superseded_ids: string[] }; full_with: string };
+        expect(decisions).toMatchObject({ returned: DEFAULT_DECISION_IMPACT_LIMIT, may_be_truncated: true });
+        expect(decisions).not.toHaveProperty("total");
+        const ids = ["det-rpz-selection", "rule:" + ruleId];
+        expect(decisions.not_superseded_ids).toEqual(expect.arrayContaining(ids));
+        expect(full_with).toContain('reads.kinds to ["rule"]');
+        const reads = { kinds: ["rule"], ids: [ids[0]] };
+        const source = `import { defineScript } from "@permitzip/bim-script";
+export default defineScript({
+  kind: "layout", reads: ${JSON.stringify(reads)}, parameters: {},
+  run(ctx) {
+    ctx.report("records", ${JSON.stringify(ids)}.map(id => ctx.model.get(id)));
+  },
+});`;
+        const detail = await call(env.client, "bim_run_script", { model_id: env.modelId, script: { reads, source } });
+        expect(detail.body).toMatchObject({
+          status: "reported",
+          report: [{ label: "records", value: [
+            { id: ids[0], kind: "determination" },
+            { id: ids[1], kind: "rule", rule: { publicNote: "Check the access panel." } },
+          ] }],
+        });
+        expect(detail.text).not.toContain("Internal review only.");
+        expect(detail.body.apply_with).toBeUndefined();
+      } finally {
+        await env.close();
+      }
+    }, 120_000);
+
     it("a decision superseded in the same script is counted and named as superseded", async () => {
       const env = await open();
       try {
@@ -277,6 +332,14 @@ export default defineScript({
         await env.close();
       }
     }, 120_000);
+  });
+
+  it("keeps exact 200-character ids and avoids silently trimming a stored rule id", () => {
+    const guidance = (id: string) => compactGovernance({ decisionImpacts: [
+      { id, kind: "rule", subjectId: "rpz-1", key: id.slice(5), title: "Access", status: "verified", superseded: false },
+    ] }).governance?.full_with;
+    expect(guidance("rule:" + "a".repeat(195))).toContain("a few decision ids at a time with reads.ids");
+    expect(guidance("rule:access ")).toContain('reads.kinds to ["rule"]');
   });
 
   it("does not claim an exact total when the kernel can have cut off the list", () => {

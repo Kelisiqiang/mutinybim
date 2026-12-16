@@ -1,4 +1,5 @@
 import { DEFAULT_DECISION_IMPACT_LIMIT } from "@permitzip/bim-kernel";
+import { scriptReadsSchema } from "@permitzip/bim-library";
 import type { ScriptDecisionImpact, ScriptImpactReport } from "@permitzip/bim-script";
 
 /**
@@ -6,7 +7,7 @@ import type { ScriptDecisionImpact, ScriptImpactReport } from "@permitzip/bim-sc
  * the script supersedes them. Repeating records and notices for every
  * impact used to dominate the response on large models (#1117).
  *
- * Read an individual record with reads.ids and ctx.model.get(id).
+ * Use ctx.model.get(id) with reads.ids, or read the kind if the exact id cannot fit.
  * ctx.decisions.query summarizes the decisions for a set of subjects.
  * Changes, checks, clashes, stale detail views and strict provenance
  * refusals all keep their existing response formats.
@@ -48,5 +49,15 @@ export function compactDecisionImpacts(impacts: readonly ScriptDecisionImpact[])
 /** The `governance` block of a preview; nothing when the change reaches no earlier decision. */
 export function compactGovernance(report: Pick<ScriptImpactReport, "decisionImpacts">): { readonly governance?: { readonly decisions: CompactDecisionImpacts; readonly full_with: string } } {
   if (report.decisionImpacts.length === 0) return {};
-  return { governance: { decisions: compactDecisionImpacts(report.decisionImpacts), full_with: GOVERNANCE_FULL_WITH } };
+  // Local rules gain a "rule:" prefix in storage. A listed id can therefore
+  // exceed the reads.ids limit, or change when the manifest trims it.
+  const byKind = new Set<ScriptDecisionImpact["kind"]>();
+  for (const { id, kind } of report.decisionImpacts) {
+    const parsed = scriptReadsSchema.safeParse({ ids: [id] });
+    if (!parsed.success || parsed.data.ids?.[0] !== id) byKind.add(kind);
+  }
+  const full_with = byKind.size === 0
+    ? GOVERNANCE_FULL_WITH
+    : `Counts cover listed decisions only. Some ids cannot be passed unchanged in reads.ids. Before applying, set reads.kinds to ${JSON.stringify([...byKind])}, put only ids that fit unchanged in reads.ids and call ctx.model.get(id) with each exact listed id.`;
+  return { governance: { decisions: compactDecisionImpacts(report.decisionImpacts), full_with } };
 }
