@@ -238,6 +238,7 @@ Contract version: **1.14.0**
 - `type ClassSolidsFace`
 - `type ClassSolidsRow`
 - `type ClearanceRule`
+- `closedTriangleMeshVolumeM3`
 - `CODE_EDITION_POINT`
 - `type CodeEdition`
 - `type CodeFamilyDef`
