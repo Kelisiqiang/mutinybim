@@ -69,6 +69,23 @@ END-ISO-10303-21;`;
 describe("@permitzip/bim-pack-rail standalone pack", () => {
   const packSet = PackSet.create([BRIDGE_PACK, RAIL_PACK]);
 
+  it("uses circular length for a vertical wire and its horizontal extent for the station span", () => {
+    withPackSet(packSet, () => {
+      const text = mixedWiresIfc("IFCRAILWAY")
+        .replace("#20=IFCCARTESIANPOINT((10.,0.,0.));", "#20=IFCCARTESIANPOINTLIST3D(((10.,0.,0.),(0.,0.,10.),(-10.,0.,0.)));")
+        .replace("#21=IFCPOLYLINE((#6,#20));", "#21=IFCINDEXEDPOLYCURVE(#20,(IFCARCINDEX((1,2,3))),.F.);");
+      const result = importIfc(text, {
+        model: makeBaseModel(), sourceId: "arc", label: "circular", referenceId: "ref-arc",
+        sourceKey: "arc", disciplines: ["civil", "electrical", "structural"],
+      });
+      const wires = result.records.filter(r => "railWire" in r);
+      expect(wires).toHaveLength(2);
+      for (const wire of wires) {
+        expect(wire).toMatchObject({ railWire: { wireLengthM: 31.42, endDistanceMm: 20000 } });
+      }
+    });
+  });
+
   it.each(["IFCRAILWAY", "IFCRAILWAYPART"])("counts only proven wires in a building mixed with a %s level", (facility) => {
     withPackSet(packSet, () => {
       const text = mixedWiresIfc(facility);

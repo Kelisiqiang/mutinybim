@@ -713,12 +713,7 @@ function makeOleWireImportRule(classId: string, label: string): ImportRuleDef {
       if (!product.geometry.sweptDisks?.length || product.geometry.unread || product.geometry.meshes?.length || product.geometry.extrusions.length) {
         return { ok: false, reason: "it has no complete wire path to measure" };
       }
-      const paths: SweptDiskPath[] = product.geometry.sweptDisks.map((sd) => ({
-        radiusMm: sd.radiusMm,
-        pointsMm: sd.pointsMm,
-        ...(sd.filletRadiusMm !== undefined ? { filletRadiusMm: sd.filletRadiusMm } : {}),
-        ...(sd.closed ? { closed: true } : {}),
-      }));
+      const paths: readonly SweptDiskPath[] = product.geometry.sweptDisks;
       const level = ctx.level(product);
       if (!level) return { ok: false, reason: "it isn't on a storey this model has a level for" };
       const runs = importedWireRuns(paths);
