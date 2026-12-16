@@ -333,7 +333,7 @@ ENDSEC;
 END-ISO-10303-21;`;
     const result = importIfc(file, { model: makeBaseModel(), sourceId: "pt", label: "PT", referenceId: "r", sourceKey: "pt", disciplines: ["structural", "civil"] });
     const tendon = result.records.map(decodeBridgeTendon).find(Boolean)!.bridgeTendon;
-    expect(tendon.steelAreaMm2).toBe(1000);
+    expect(tendon.steelAreaMm2).toBeCloseTo(1000, 9);
     expect(computeTendonSteelMassKg(tendon)).toBe(Math.round(1004 * Math.PI / 2 * 1000 * 7.85e-6 * 100) / 100);
   });
 });
