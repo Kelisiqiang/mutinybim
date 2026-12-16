@@ -689,6 +689,16 @@ function plumbingTree(elements: Elements, system: MepSystem, hidden: ReadonlySet
     return out;
   };
 
+  // A connected end on a different system terminates the walk, even though it is not open.
+  // Keep the destination short enough for a narrow terminal box.
+  const destination = (id: string | null | undefined): string | null => {
+    const run = id ? elements[id] : undefined;
+    if ((run?.kind !== "run_segment" && run?.kind !== "run_fitting") || run.systemId === system.id) return null;
+    const other = elements[run.systemId];
+    if (other?.kind !== "mep_system") return null;
+    return drainSystemKinds().has(other.systemKind) ? "TO DRAIN" : `TO ${other.name.toUpperCase()}`;
+  };
+
   const terminalOfPart = (n: Node, piece: Piece): DiagramNode => {
     const partId = idOf(n);
     const part = elements[partId];
@@ -751,9 +761,10 @@ function plumbingTree(elements: Elements, system: MepSystem, hidden: ReadonlySet
         const startLink = adj.endLink(seg, "start");
         const endLink = adj.endLink(seg, "end");
         const far = farPos === null ? null : (placed.find((p) => Math.abs(p.pos - farPos) < 0.5 && (startLink === idOf(p.k) || endLink === idOf(p.k)))?.k ?? null);
-        // Straight through to the far end when there is one; an open far end finishes the line there.
-        const openFar = farPos !== null && (farEnd === "start" ? startLink : endLink) === null;
-        const next = far ?? (openFar ? null : heaviest(kids));
+        // A side branch must not displace the terminal at the far end.
+        const farLink = farEnd === "start" ? startLink : endLink;
+        const terminal = farPos === null ? null : farLink === null ? "OPEN END" : destination(farLink);
+        const next = far ?? (terminal ? null : heaviest(kids));
         let lastPos = e;
         const advance = (pos: number) => {
           piece.lengthMm += Math.abs(pos - lastPos);
@@ -780,11 +791,9 @@ function plumbingTree(elements: Elements, system: MepSystem, hidden: ReadonlySet
         }
         if (farPos !== null) advance(farPos);
         if (next === null) {
-          // The far end: open (a fixture's or the service's end), else the line stops where the walk met itself.
-          const end = farEnd;
-          if (openFar) {
-            const id = `${seg.id}:${end}`;
-            if (!hidden.has(id)) stations.push(node(uniqueId(id), seg.id, "terminal", "OPEN END", [{ text: "OPEN END" }], seg.levelId, abs3(elements, seg.levelId, seg[end]), edgeOf(close()), []));
+          if (terminal) {
+            const id = `${seg.id}:${farEnd}`;
+            if (!hidden.has(id)) stations.push(node(uniqueId(id), seg.id, "terminal", terminal, [{ text: terminal }], seg.levelId, abs3(elements, seg.levelId, seg[farEnd]), edgeOf(close()), []));
           }
           return stations;
         }
@@ -795,17 +804,10 @@ function plumbingTree(elements: Elements, system: MepSystem, hidden: ReadonlySet
       if (el.kind === "run_fitting") {
         const f: RunFitting = el;
         piece.ids.push(f.id);
-        // A takeoff on another system's run (a vent leaving the drain it relieves) ends this system's line on that system.
-        const hostSeg = f.host ? elements[f.host.segmentId] : undefined;
-        const onSystem = hostSeg?.kind === "run_segment" && hostSeg.systemId !== f.systemId ? elements[hostSeg.systemId] : undefined;
-        if (kids.length === 0 && onSystem?.kind === "mep_system") {
-          // Short words: a terminal's label wraps in a narrow box.
-          const word = drainSystemKinds().has(onSystem.systemKind) ? "TO DRAIN" : `TO ${onSystem.name.toUpperCase()}`;
-          if (!hidden.has(f.id)) stations.push(node(uniqueId(f.id), f.id, "terminal", word, [{ text: word }], f.levelId, abs3(elements, f.levelId, f.position), edgeOf(close()), []));
-          return stations;
-        }
         if (f.fittingType === "cap" || kids.length === 0) {
-          if (!hidden.has(f.id)) stations.push(node(uniqueId(f.id), f.id, "terminal", f.fittingType === "cap" ? "CAP" : "OPEN END", [{ text: f.fittingType === "cap" ? "CAP" : "OPEN END" }], f.levelId, abs3(elements, f.levelId, f.position), edgeOf(close()), []));
+          // A takeoff crosses at its host, a reducer at one of its ports.
+          const word = f.fittingType === "cap" ? "CAP" : destination(f.host?.segmentId) ?? f.ports.map((p) => destination(p.link?.elementId)).find(Boolean) ?? "OPEN END";
+          if (!hidden.has(f.id)) stations.push(node(uniqueId(f.id), f.id, "terminal", word, [{ text: word }], f.levelId, abs3(elements, f.levelId, f.position), edgeOf(close()), []));
           return stations;
         }
         if (f.fittingType === "transition" && cur !== root) {

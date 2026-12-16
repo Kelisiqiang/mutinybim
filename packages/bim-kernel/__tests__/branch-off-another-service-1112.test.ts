@@ -8,7 +8,7 @@
  * is the relief system's fitting hosted on the main, and the run graph treats
  * it as the boundary between the two systems.
  */
-import { SERVICE_BRANCH_POINT, SERVICE_POINT, activeServiceRegistry, runNeighbours, serviceBranchesFrom, serviceById, validateModel } from "../src";
+import { SERVICE_BRANCH_POINT, SERVICE_POINT, activeServiceRegistry, readSetStillValid, runNeighbours, serviceBranchesFrom, serviceById, validateModel } from "../src";
 import { PACK_CONTRACT_VERSION, PackSet, contribute, definePack, withPackSet } from "../src/packs";
 import { COPPER, FT, K15Model } from "./k15-fixtures";
 
@@ -67,6 +67,32 @@ describe("a branch onto another service's run (#1112)", () => {
     });
   });
 
+  it("tracks the main's system when that service authorizes the takeoff", () => {
+    withPackSet(PackSet.create([ADDON]), () => {
+      const m = main();
+      const before = m.head;
+      const system = m.el(MAIN.id);
+      const change = m.ok(offMain(RELIEF, "rl"));
+      expect(readSetStillValid(before, change.readSet)).toBe(true);
+      const changed = { ...before, elements: { ...before.elements, [MAIN.id]: { ...system, version: system.version + 1 } } };
+      expect(readSetStillValid(changed, change.readSet)).toBe(false);
+    });
+  });
+
+  it("undo removes only the hosted relief branch and restores the main", () => {
+    withPackSet(PackSet.create([ADDON]), () => {
+      const m = main();
+      m.ok({ ...offMain(MAIN, "br"), points: [{ x: 20 * FT, y: 0 }, { x: 20 * FT, y: 6 * FT }] });
+      const ids = Object.keys(m.head.elements).sort();
+      const change = m.ok(offMain(RELIEF, "rl"));
+      m.ok({ type: "undo", revision: change.revision });
+      expect(Object.keys(m.head.elements).sort()).toEqual(ids);
+      expect(m.seg("main-s1").branches).toEqual(["br-f1"]);
+      expect(runNeighbours(m.head.elements, "main-s1", { acrossSystems: true })).toEqual(["br-f1"]);
+      expect(validateModel(m.head)).toEqual([]);
+    });
+  });
+
   it("a same-system branch still joins the walk both ways", () => {
     withPackSet(PackSet.create([ADDON]), () => {
       const m = main();
@@ -95,7 +121,8 @@ describe("a branch onto another service's run (#1112)", () => {
   it("a relief run continues from the open end of the main, and that joint is the same boundary", () => {
     withPackSet(PackSet.create([ADDON]), () => {
       const m = main();
-      m.ok({ type: "route_run", idPrefix: "rl", levelId: "lvl-1", domain: "pipe", size: COPPER(2), elevationMm: 10 * FT, system: RELIEF, from: { kind: "run_end", elementId: "main-s1", port: "end" }, points: [{ x: 30 * FT, y: 0 }, { x: 40 * FT, y: 0 }] });
+      const change = m.ok({ type: "route_run", idPrefix: "rl", levelId: "lvl-1", domain: "pipe", size: COPPER(2), elevationMm: 10 * FT, system: RELIEF, from: { kind: "run_end", elementId: "main-s1", port: "end" }, points: [{ x: 30 * FT, y: 0 }, { x: 40 * FT, y: 0 }] });
+      expect(change.readSet[MAIN.id]).toBe(m.el(MAIN.id).version);
       expect(m.head.elements["rl-s1"]).toMatchObject({ systemId: "sys-relief", links: { start: { elementId: "main-s1", port: "end" } } });
       expect(m.head.elements["main-s1"]).toMatchObject({ systemId: "sys-main", links: { end: { elementId: "rl-s1", port: "start" } } });
       expect(validateModel(m.head)).toEqual([]);
