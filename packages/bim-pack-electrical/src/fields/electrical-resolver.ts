@@ -15,7 +15,7 @@ import {
   type VoltageSystem,
 } from "../connections/systems";
 import { feederTypeByMark, type FeederTypeRow } from "./feeder-types";
-import { electricalEngineFor } from "./rules-registry";
+import { electricalEngineFor, electricalEngineForNode } from "./rules-registry";
 
 /**
  * Field paths: the one place that says what a value printed on a drawing reads
@@ -556,7 +556,7 @@ function computedDistributionField(elements: Elements, part: PartInstance, info:
     default:
       break;
   }
-  const engine = electricalEngineFor(opts.rules, { elements });
+  const { engine } = electricalEngineForNode(opts.rules, { elements }, part.id);
   const report = engine.report({ elements }, part.id);
   if (!report) return null;
   switch (field) {

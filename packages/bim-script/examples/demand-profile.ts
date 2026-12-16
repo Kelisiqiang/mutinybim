@@ -15,6 +15,8 @@
  * Then it saves the derived profile in the project (a `demand_profile`
  * catalog record) and prints the panel schedule under it: the record's name
  * is what the schedule stores, and a read can ask for it by that name.
+ * Last, the panel itself names the saved profile with a reason, so every
+ * schedule, tag and read of that panel uses it and prints the reason.
  *
  * The figures in the two project profiles are made up for the example.
  * They are firm decisions, not code values, and each says so in its
@@ -102,8 +104,13 @@ export default defineScript({
     const saved = ctx.read<Loads>("electrical.loads", { panel: "LP-1", profile: LAB_BENCHES.id });
     documents.formSchedule(ctx, { kind: "panel", element: panel.id, name: "Panel LP-1: lab bench demand", rules: LAB_BENCHES.id });
 
+    // The panel names the profile as its own, with the reason. A read that asks for no method now follows the panel,
+    // and the schedule prints "Set on LP-1: <reason>". Without a reason the profile is not used and the schedule says so.
+    ctx.edit({ type: "set_element_values", elementIds: [panel.id], values: { "electrical.demand_profile": LAB_BENCHES.id, "electrical.demand_profile_reason": "Bench circuits are metered together" } });
+    const onPanel = ctx.read<Loads>("electrical.loads", { panel: "LP-1", nec_edition: NEC });
+
     const row = (r: Loads) => ({ rules: r.rules.label, connectedVa: Math.round(r.connectedVa), demandVa: Math.round(r.demand.demandVa), lines: r.demand.lines.map((l) => `${l.key}: ${Math.round(l.demandVa)} VA (${l.basis}) [${l.cite[0] ?? "no citation"}]`), notes: r.demand.notes });
-    ctx.report("Panel LP-1 under three demand profiles", { standard: row(standard), derived: row(derived), byArea: row(byArea), savedByName: row(saved) });
+    ctx.report("Panel LP-1 under three demand profiles", { standard: row(standard), derived: row(derived), byArea: row(byArea), savedByName: row(saved), setOnPanel: row(onPanel) });
     ctx.label(`LP-1 ${Math.round(standard.connectedVa)} VA connected: ${Math.round(standard.demand.demandVa)} VA standard, ${Math.round(derived.demand.demandVa)} VA lab benches, ${Math.round(byArea.demand.demandVa)} VA by area`);
   },
 });

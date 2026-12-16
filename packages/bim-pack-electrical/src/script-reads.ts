@@ -3,7 +3,7 @@ import { DemandProfileError, NEC_EDITIONS, NEC_LIGHTING_OCCUPANCIES, PERMITZIP_D
 import { CONDUIT_TYPES, QUANTITIES, QUANTITY_KEYS, bagSummary, connectionTypeSummary, connectionTypes, readActiveCodeAdoptions, type ModelState } from "@permitzip/bim-kernel";
 import { circuitTemplateOf, circuitTemplates } from "./catalog/circuit-templates";
 import { demandProfileEntries, demandProfileEntryOf, type DemandProfileEntry } from "./catalog/demand-profiles";
-import { electricalRulesById } from "./fields/rules-registry";
+import { electricalEngineForNode, electricalRulesById, type NodeDemandOverride } from "./fields/rules-registry";
 import { feederTypeText, feederTypes } from "./catalog/feeder-types";
 import { NEC_DEMAND_METHODS, demandChoiceProblem, electricalRulesForProfile, necElectricalRules, necRulesFor, profileElectricalRules, type NecDemandMethod } from "./calc/aggregation-rules";
 import { proposeFeederType } from "./calc/feeder-type";
@@ -274,15 +274,28 @@ function loadsRead(model: ModelState, input: unknown) {
   if (!panelId) return noPanel(model.elements, parsed.data.panel);
   const r = resolveModelElectricalRules(model, parsed.data.nec_edition, demandChoice(parsed.data));
   if ("refused" in r) return r;
-  const report = refusable(() => new ElectricalLoadEngine(r.rules).report(model, panelId));
+  const own = nodeChoice(model, panelId, parsed.data);
+  const rules = own?.used ? electricalRulesById(own.profile, model) : r.rules;
+  const report = refusable(() => new ElectricalLoadEngine(rules).report(model, panelId));
   if (report && "refused" in report) return report;
   if (!report) return { refused: `${parsed.data.panel} has no load report.` };
-  if (!r.note) return report;
+  const notes = [...(own ? [own.says] : []), ...(r.note ? [r.note] : [])];
+  if (notes.length === 0) return report;
   return {
     ...report,
-    demand: { ...report.demand, notes: [...report.demand.notes, r.note] },
-    codeNote: r.note,
+    demand: { ...report.demand, notes: [...report.demand.notes, ...notes] },
+    ...(own ? { override: { profile: own.profile, reason: own.reason, used: own.used } } : {}),
+    ...(r.note ? { codeNote: r.note } : {}),
   };
+}
+
+/**
+ * What the panel says about its own demand profile, when the read asks for no method of its own. A read that names
+ * an occupancy, a method or a profile is the caller's explicit choice and is worked as asked.
+ */
+function nodeChoice(model: Pick<ModelState, "elements">, panelId: string, asked: { readonly occupancy?: unknown; readonly method?: unknown; readonly profile?: unknown }): NodeDemandOverride | null {
+  if (asked.occupancy || asked.method || asked.profile) return null;
+  return electricalEngineForNode(null, model, panelId).override;
 }
 
 function checkRead(model: ModelState, input: unknown) {
@@ -345,11 +358,14 @@ function feederRead(model: ModelState, input: unknown) {
   }
   const { length_ft, material, conduit } = parsed.data;
   const underEdition = r.edition;
-  const out = refusable(() => feederProposal(model, underEdition, panelId, { rules: r.rules, ...(length_ft ? { lengthFt: length_ft } : {}), ...(material ? { material } : {}), ...(conduit ? { conduit } : {}) }));
+  const own = nodeChoice(model, panelId, parsed.data);
+  const rules = own?.used ? electricalRulesById(own.profile, model) : r.rules;
+  const out = refusable(() => feederProposal(model, underEdition, panelId, { rules, ...(length_ft ? { lengthFt: length_ft } : {}), ...(material ? { material } : {}), ...(conduit ? { conduit } : {}) }));
   if ("refused" in out) return out;
   return {
     ...out,
-    rules: { id: r.rules.id, label: r.rules.label, placeholder: r.rules.placeholder },
+    rules: { id: rules.id, label: rules.label, placeholder: rules.placeholder },
+    ...(own ? { override: { profile: own.profile, reason: own.reason, used: own.used, says: own.says } } : {}),
     ...(r.note ? { note: r.note } : {}),
   };
 }

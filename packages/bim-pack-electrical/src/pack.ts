@@ -20,7 +20,7 @@ import { ELECTRICAL_LOAD_SECTION } from "./facets";
 import { electricalSourcesFor } from "./connections/sources";
 import { DESIGN_LIMIT_DEFAULT_POINT } from "@permitzip/bim-kernel/policy";
 import { ELECTRICAL_DESIGN_LIMIT_DEFAULTS } from "./design-limits";
-import { electricalEngineFor, DEMAND_RULE_SET_POINT } from "./fields/rules-registry";
+import { electricalEngineFor, DEMAND_RULE_SET_POINT, NODE_DEMAND_PROFILE_KEY, NODE_DEMAND_REASON_KEY } from "./fields/rules-registry";
 import { DISTRIBUTION_FORM_ROWS } from "./schedules/distribution-forms";
 import { electricalAdapter, freePositionGroups } from "./connections/adapter";
 import { existingCircuitRefusal } from "./connections/panel";
@@ -64,6 +64,32 @@ const DISCONNECT_PARAM_CLASSES = [
   "mep.lighting_fixture",
   "gen.generic_model",
 ] as const;
+
+/** A panel, switchboard or transformer can name the demand profile it is calculated under, with the reason (#1098). */
+export const ELECTRICAL_NODE_DEMAND_PARAMETER_SET: PackParameterSet = {
+  id: "electrical.node_demand",
+  label: "Electrical demand profile",
+  parameters: [
+    {
+      key: NODE_DEMAND_PROFILE_KEY,
+      label: "Demand profile",
+      classes: ["mep.electrical_equipment"],
+      valueType: "text",
+      maxLength: 80,
+      group: "Electrical",
+      description: "The demand rules this equipment's own calculated load is worked under: a registered rule set (nec-2023-hospital) or a demand profile saved in the model. Used only with a reason. Equipment upstream keeps its own rules.",
+    },
+    {
+      key: NODE_DEMAND_REASON_KEY,
+      label: "Demand profile reason",
+      classes: ["mep.electrical_equipment"],
+      valueType: "text",
+      maxLength: 240,
+      group: "Electrical",
+      description: "Why this equipment departs from the schedule's demand rules. Printed on its schedule.",
+    },
+  ],
+};
 
 export const ELECTRICAL_DISCONNECT_PARAMETER_SET: PackParameterSet = {
   id: "electrical.disconnect",
@@ -248,7 +274,7 @@ const PART_TYPES: readonly BuiltinPartTypeRow[] = [
 export const ELECTRICAL_CONTRIBUTIONS: readonly ErasedContribution[] = [
   contribute(DISCIPLINE_POINT, ELECTRICAL_DISCIPLINES),
   contribute(CLASS_POINT, ELECTRICAL_CLASSES),
-  contribute(PARAMETER_SET_POINT, [ELECTRICAL_PHOTOMETRICS_PARAMETER_SET, ELECTRICAL_DISCONNECT_PARAMETER_SET, ELECTRICAL_CONTROL_ZONE_PARAMETER_SET]),
+  contribute(PARAMETER_SET_POINT, [ELECTRICAL_PHOTOMETRICS_PARAMETER_SET, ELECTRICAL_DISCONNECT_PARAMETER_SET, ELECTRICAL_CONTROL_ZONE_PARAMETER_SET, ELECTRICAL_NODE_DEMAND_PARAMETER_SET]),
   contribute(COMMAND_POINT, [SERVICE_LAYOUT_COMMAND]),
   contribute(NETWORK_ADAPTER_POINT, [ADAPTER]),
   contribute(DERIVED_ZONE_RULE_POINT, [DEDICATED_SPACE]),

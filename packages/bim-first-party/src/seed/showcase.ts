@@ -4145,6 +4145,25 @@ function buildShowcase(modelId: string): ModelState {
         },
       },
     },
+    // A panel can name its own profile, with the reason. LP-1's schedule on E-101 prints it. The figure changes nothing today
+    // (LP-1's receptacles are under 10 kVA); it is here to show the mechanism, and says it is not a code value.
+    {
+      type: "save_catalog_entry",
+      entry: {
+        type: "demand_profile",
+        name: "showcase.lp1-receptacles",
+        description: "Showcase example of a profile a panel names for itself. Not a code value.",
+        edition: "2023",
+        profile: {
+          id: "showcase.lp1-receptacles",
+          label: "Showcase project profile: receptacles at 100%",
+          version: "1",
+          base: "nec-2023",
+          overrides: [{ line: "receptacle", rule: { kind: "full" }, reason: "Showcase example: every receptacle counted at 100%, a made-up project decision, not a code value", by: "MutinyBIM Showcase" }],
+        },
+      },
+    },
+    { type: "set_element_values", elementIds: ["lp-1"], values: { "electrical.demand_profile": "showcase.lp1-receptacles", "electrical.demand_profile_reason": "Showcase example: studio bench receptacles run together" } },
     { type: "create_view", viewId: "view-sched-hp1-demand-project", name: "Panel HP-1 Demand: Project Profile", viewType: "schedule", props: { discipline: "electrical", formSchedule: { kind: "panel", elementId: "hp-1", template: builtinFormTemplate("panel"), rules: "showcase.hp1-lighting-controls" } } },
     { type: "create_sheet", sheetId: "sheet-e204", number: "E-204", name: "DEMAND PROFILES: PANEL HP-1 COMPARED", discipline: "electrical", group: "Electrical", sortOrder: 507 },
     { type: "place_viewport", viewportId: "vp-sched-hp1-demand-standard", sheetId: "sheet-e204", viewId: "view-sched-hp1-demand-standard", center: { x: 225, y: 250 } },
@@ -4162,6 +4181,7 @@ function buildShowcase(modelId: string): ModelState {
         { runs: [{ text: "Left: the NEC 2023 standard method. Right: the same method with the hospital lighting demand steps, so only the lighting line and the total change. Below: a profile saved in this project (the standard method with the lighting line changed, and the reason kept with it). A schedule's Demand figures setting lists every registered rule set and every profile saved in the project." }] },
         { runs: [{ text: "SHOWCASE EXERCISE: A PROJECT PROFILE", bold: true }] },
         { runs: [{ text: "Run the demand-profile example, or read HP-1 with ctx.read(\"electrical.loads\", { panel: \"HP-1\", nec_edition: \"2023\", profile }). Give a profile derived from nec-2023 with one line changed and a reason; the reason prints as that line's citation. Nothing is saved by the read. To keep one, save it as a demand_profile catalog record: its name is what a schedule stores." }] },
+        { runs: [{ text: "A panel can also name its own profile with a reason (Properties, Electrical: Demand profile and Demand profile reason). Panel LP-1 does: its schedule on E-101 prints the profile and the reason. Without a reason the profile is not used, and the schedule says so." }] },
         { runs: [{ text: "The figures in a project profile are the engineer's decision, not code values. A profile whose values are not yet checked against its source says UNVERIFIED on every schedule that uses it." }] },
       ],
     },

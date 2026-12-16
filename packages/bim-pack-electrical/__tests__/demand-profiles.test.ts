@@ -9,7 +9,7 @@
 import { installFirstPartyAddOns } from "@permitzip/bim-first-party";
 import { NEC_EDITIONS, NEC_LIGHTING_OCCUPANCIES, evaluateDemandProfile, type DemandRule, necDemandProfile, necDwellingOptionalProfile, necEdition } from "@permitzip/bim-calc";
 import { ELECTRICAL_SCRIPT_READS, ElectricalLoadEngine, registeredElectricalRules, demandLoad, necElectricalRules, necRuleSets, necRulesFor, profileElectricalRules, resolveModelElectricalRules, type LoadClass } from "@permitzip/bim-pack-electrical";
-import { builtinFormTemplate, commandSchema, evaluateFormSchedule } from "@permitzip/bim-kernel";
+import { builtinFormTemplate, commandSchema, evaluateFormSchedule, withUpgradePolicy } from "@permitzip/bim-kernel";
 import { Building, distributionType, loadType, referenceBuilding } from "../../bim-kernel/__tests__/fixtures/electrical-building";
 
 type Load = { class: LoadClass; va: number; quantity: number; label: string; continuous?: boolean };
@@ -393,5 +393,81 @@ describe("a demand profile saved in the project", () => {
     save(b, { ...derived(), name: "nec-2023-hospital", profile: { ...derived().profile, id: "nec-2023-hospital" } });
     expect(schedule(b, "nec-2023-hospital").footer).toBe("Demand: NEC 2023 Article 220 (hospital lighting)");
     expect(registeredElectricalRules(b.head).filter((r) => r.id === "nec-2023-hospital")).toHaveLength(1);
+  });
+});
+
+describe("a panel that names its own demand profile", () => {
+  type Out = { refused?: string; rules: { id: string; label: string }; demand: { demandVa: number; notes: string[] }; override?: { profile: string; reason: string | null; used: boolean } };
+  const read = (b: Building, id: string, input: unknown) => ELECTRICAL_SCRIPT_READS.find((entry) => entry.id === id)!.run(b.head, input) as Out;
+  const schedule = (b: Building, rules = "nec-2023") => evaluateFormSchedule(b.head, { kind: "panel", elementId: "h1", template: builtinFormTemplate("panel"), rules });
+  // The bare fixture commits as an older peer; element values need a current one.
+  const set = (b: Building, values: Record<string, string | null>) => withUpgradePolicy(() => true, () => b.ok({ type: "set_element_values", elementIds: ["h1"], values } as never));
+  const saved = {
+    type: "demand_profile",
+    name: "project.h1",
+    description: "",
+    edition: "2023",
+    profile: { id: "project.h1", label: "H1 lab demand", version: "1", base: "nec-2023", overrides: [{ line: "lighting", rule: { kind: "factor", factor: 0.5 }, reason: "Metered diversity", by: "A. Engineer, PE" }] },
+  };
+
+  it("is calculated under it on the schedule and in the reads, and the reason prints", () => {
+    const b = referenceBuilding();
+    b.ok({ type: "save_catalog_entry", entry: saved } as never);
+    const standard = read(b, "electrical.loads", { panel: "H1", nec_edition: "2023" });
+    expect(schedule(b).footer).toBe("Demand: NEC 2023 Article 220");
+
+    set(b, { "electrical.demand_profile": "project.h1", "electrical.demand_profile_reason": "Lab benches are metered" });
+    // The schedule still stores nec-2023; the panel's own choice wins and says why.
+    expect(schedule(b).footer).toBe("Demand: H1 lab demand. Set on H1: Lab benches are metered");
+    const own = read(b, "electrical.loads", { panel: "H1", nec_edition: "2023" });
+    expect(own.rules.id).toBe("project.h1");
+    expect(own.demand.demandVa).toBeLessThan(standard.demand.demandVa);
+    expect(own.demand.notes).toContain("Set on H1: Lab benches are metered");
+    expect(own.override).toEqual({ profile: "project.h1", reason: "Lab benches are metered", used: true });
+    expect(read(b, "electrical.feeder_proposal", { panel: "H1", nec_edition: "2023" })).toMatchObject({ rules: { id: "project.h1" }, override: { used: true } });
+
+    // A read that names its own method is worked as asked.
+    const asked = read(b, "electrical.loads", { panel: "H1", nec_edition: "2023", occupancy: "hospital" });
+    expect(asked.rules.id).toBe("nec-2023-hospital");
+    expect(asked.override).toBeUndefined();
+
+    // A registered rule set can be named the same way.
+    set(b, { "electrical.demand_profile": "nec-2023-hospital" });
+    expect(schedule(b).footer).toBe("Demand: NEC 2023 Article 220 (hospital lighting). Set on H1: Lab benches are metered");
+
+    // Clearing the value returns the panel to the schedule's rules.
+    set(b, { "electrical.demand_profile": null, "electrical.demand_profile_reason": null });
+    expect(schedule(b).footer).toBe("Demand: NEC 2023 Article 220");
+    expect(read(b, "electrical.loads", { panel: "H1", nec_edition: "2023" }).demand.demandVa).toBeCloseTo(standard.demand.demandVa, 6);
+  });
+
+  it("is not used without a reason, or when the model has no such profile, and says so", () => {
+    const b = referenceBuilding();
+    b.ok({ type: "save_catalog_entry", entry: saved } as never);
+    const standard = read(b, "electrical.loads", { panel: "H1", nec_edition: "2023" });
+
+    set(b, { "electrical.demand_profile": "project.h1" });
+    expect(schedule(b).footer).toBe("Demand: NEC 2023 Article 220. H1 names demand profile project.h1 without a reason, so it is not used. Give the reason on H1 (electrical.demand_profile_reason).");
+    const noReason = read(b, "electrical.loads", { panel: "H1", nec_edition: "2023" });
+    expect(noReason.rules.id).toBe("nec-2023");
+    expect(noReason.demand.demandVa).toBeCloseTo(standard.demand.demandVa, 6);
+    expect(noReason.override).toEqual({ profile: "project.h1", reason: null, used: false });
+
+    set(b, { "electrical.demand_profile": "project.gone", "electrical.demand_profile_reason": "why" });
+    expect(schedule(b).footer).toContain("H1 names demand profile project.gone, which is not registered or saved in this model, so it is not used.");
+    expect(read(b, "electrical.loads", { panel: "H1", nec_edition: "2023" }).rules.id).toBe("nec-2023");
+  });
+
+  it("is the panel's alone: the board upstream keeps its own rules", () => {
+    const b = referenceBuilding();
+    b.ok({ type: "save_catalog_entry", entry: saved } as never);
+    const up = b.head.elements;
+    const feeder = Object.values(up).find((el) => el.kind === "service_link" && el.role === "feeder" && el.members.some((m) => m.elementId === "h1")) as { source: { elementId: string } } | undefined;
+    expect(feeder).toBeDefined();
+    const before = evaluateFormSchedule(b.head, { kind: "switchboard", elementId: feeder!.source.elementId, template: builtinFormTemplate("switchboard"), rules: "nec-2023" });
+    set(b, { "electrical.demand_profile": "project.h1", "electrical.demand_profile_reason": "Lab benches are metered" });
+    const after = evaluateFormSchedule(b.head, { kind: "switchboard", elementId: feeder!.source.elementId, template: builtinFormTemplate("switchboard"), rules: "nec-2023" });
+    expect(after.footer).toBe(before.footer);
+    expect(after.totals).toEqual(before.totals);
   });
 });

@@ -541,6 +541,14 @@ describe("createShowcaseDemoModel", () => {
     expect(project.demand.lines.find((l) => l.key === "lighting")!.cite.join(" ")).toContain("not a code value");
     const printed = evaluateFormSchedule(model, { kind: "panel", elementId: "hp-1", template: builtinFormTemplate("panel"), rules: "showcase.hp1-lighting-controls" });
     expect(printed.footer).toBe("Demand: Showcase project profile: lighting controls");
+    // LP-1 names its own profile with a reason: its E-101 schedule (which stores nec-2023) prints both, and the figures are unchanged.
+    const lp1 = evaluateFormSchedule(model, { kind: "panel", elementId: "lp-1", template: builtinFormTemplate("panel"), rules: "nec-2023" });
+    expect(lp1.footer).toBe("Demand: Showcase project profile: receptacles at 100%. Set on LP-1: Showcase example: studio bench receptacles run together");
+    const lp1Loads = ELECTRICAL_SCRIPT_READS.find((entry) => entry.id === "electrical.loads")!.run(model, { panel: "LP-1", nec_edition: "2023" }) as typeof standard;
+    const lp1Standard = ELECTRICAL_SCRIPT_READS.find((entry) => entry.id === "electrical.loads")!.run(model, { panel: "LP-1", nec_edition: "2023", method: "standard" }) as typeof standard;
+    expect(lp1Loads.rules.id).toBe("showcase.lp1-receptacles");
+    expect(lp1Standard.rules.id).toBe("nec-2023");
+    expect(lp1Loads.demand.demandVa).toBeCloseTo(lp1Standard.demand.demandVa, 6);
     const scene = buildSheetSceneFor(model, "sheet-e204", { projectName: "MutinyBIM Showcase" });
     expect(scene.textBlocks?.length ?? 0).toBeGreaterThanOrEqual(1);
   });

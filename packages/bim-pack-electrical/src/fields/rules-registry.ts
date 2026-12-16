@@ -1,4 +1,5 @@
 import { ElectricalLoadEngine } from "../connections/engine";
+import { distributionOf } from "../connections/systems";
 import { CONNECTED_LOAD_ONLY, type ElectricalRules } from "../connections/rules";
 import { defineExtensionPoint, activePackSet, type PackSet } from "@permitzip/bim-kernel/packs";
 import type { ModelState } from "@permitzip/bim-kernel";
@@ -119,4 +120,50 @@ export function electricalEngineFor(id: string | null | undefined, model?: Model
   const engine = new ElectricalLoadEngine(rules);
   table.engines.set(rules.id, engine);
   return engine;
+}
+
+/** The value on a panel, switchboard or transformer that names the demand profile it is calculated under. */
+export const NODE_DEMAND_PROFILE_KEY = "electrical.demand_profile";
+/** Why: required. A profile named without a reason is not used, and the schedule says so. */
+export const NODE_DEMAND_REASON_KEY = "electrical.demand_profile_reason";
+
+/** What a node says about its own demand profile, and whether it holds. */
+export interface NodeDemandOverride {
+  /** The rules id the node names: a registered rule set or a profile saved in the model. */
+  readonly profile: string;
+  readonly reason: string | null;
+  /** The node's mark, for the words printed about it. */
+  readonly node: string;
+  /** True when the node's profile is the one its load is calculated under. */
+  readonly used: boolean;
+  /** One sentence for the schedule and the reads: the reason when used, what is wrong when not. */
+  readonly says: string;
+}
+
+export interface NodeDemandEngine {
+  readonly engine: ElectricalLoadEngine;
+  readonly override: NodeDemandOverride | null;
+}
+
+/**
+ * The engine a node's own calculated load is worked under: the profile the
+ * node names (with its reason), else the rules the caller asked for. Every
+ * place that prints a node's demand goes through here, so a schedule, a tag
+ * and a read agree. The override is the node's alone: nodes upstream still
+ * work the whole inventory below them under their own rules.
+ */
+export function electricalEngineForNode(id: string | null | undefined, model: Model, nodeId: string): NodeDemandEngine {
+  const fallback = () => electricalEngineFor(id, model);
+  const node = model.elements[nodeId];
+  if (node?.kind !== "part") return { engine: fallback(), override: null };
+  const named = node.values[NODE_DEMAND_PROFILE_KEY];
+  if (typeof named !== "string" || named.trim() === "") return { engine: fallback(), override: null };
+  const profile = named.trim();
+  const given = node.values[NODE_DEMAND_REASON_KEY];
+  const reason = typeof given === "string" && given.trim() !== "" ? given.trim() : null;
+  const mark = distributionOf(model.elements, node)?.name || node.mark || node.id;
+  const unused = (says: string): NodeDemandEngine => ({ engine: fallback(), override: { profile, reason, node: mark, used: false, says } });
+  if (!ruleTable().byId.has(profile) && !demandProfileEntryOf(model.elements, profile)) return unused(`${mark} names demand profile ${profile}, which is not registered or saved in this model, so it is not used.`);
+  if (!reason) return unused(`${mark} names demand profile ${profile} without a reason, so it is not used. Give the reason on ${mark} (${NODE_DEMAND_REASON_KEY}).`);
+  return { engine: electricalEngineFor(profile, model), override: { profile, reason, node: mark, used: true, says: `Set on ${mark}: ${reason}` } };
 }
