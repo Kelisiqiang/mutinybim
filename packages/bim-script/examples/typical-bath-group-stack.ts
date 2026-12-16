@@ -28,9 +28,7 @@ import { defineScript, units, routes, building, plumbing } from "@permitzip/bim-
 const ft = units.ft;
 const inch = units.in;
 const pipe = (inches: number) => routes.pipe(inch(inches), "pvc");
-/** Storey height, and the floors that carry a bath group (Level 2 and Level 3). */
-const STOREY_FT = 10;
-const UNIT_FLOORS = [2, 3];
+const MM_PER_FT = 304.8;
 
 export default defineScript({
   kind: "route",
@@ -38,13 +36,24 @@ export default defineScript({
   reads: { levels: true, calc: ["plumbing.size_system"] },
   parameters: {},
   run(ctx) {
-    const ground = building.level(ctx, { name: "Level 1", elevation: ft(0) });
-    for (const floor of UNIT_FLOORS) building.level(ctx, { name: `Level ${floor}`, elevation: ft((floor - 1) * STOREY_FT) });
-    const sanitary = { id: "san-typ", kind: "sanitary", name: "Sanitary, typical units" } as const;
+    // Reuse the project's elevations. Only a fresh model needs example storeys.
+    const levels = ctx.model.levels();
+    const first = levels.find((l) => l.name === "Level 1") ?? levels[0];
+    const ground = first?.id ?? building.level(ctx, { name: "Level 1", elevation: ft(0) });
+    const baseMm = first?.elevationMm ?? 0;
+    const second = levels.find((l) => l.name === "Level 2");
+    const third = levels.find((l) => l.name === "Level 3");
+    const secondMm = second?.elevationMm ?? baseMm + 10 * MM_PER_FT;
+    const topMm = third?.elevationMm ?? secondMm + 10 * MM_PER_FT;
+    if (levels.length <= 1 && !second && !third) {
+      building.level(ctx, { name: "Level 2", elevation: units.mm(secondMm) });
+      building.level(ctx, { name: "Level 3", elevation: units.mm(topMm) });
+    }
+    const sanitary = { id: ctx.id("san-typ"), kind: "sanitary", name: "Sanitary, typical units" } as const;
 
     // The unit: one bath group, 5 DFU, with a 3 in. waste connection (its water closet's).
     const template = building.loadTemplate(ctx, {
-      key: "SAN-BATH-GROUP",
+      key: ctx.id("SAN-BATH-GROUP"),
       name: "Typical bath group",
       description: "Water closet, lavatory and tub: 5 DFU, 3 in. waste connection",
       items: [{ label: "Bath group (water closet, lavatory, tub)", service: "sanitary", values: { dfu: 5, sizes: { w: '3"' } } }],
@@ -62,17 +71,27 @@ export default defineScript({
     const drain = routes.along(ctx, { level: ground, domain: "pipe", size: pipe(3), system: sanitary, slope: { rise: inch(0.125), per: ft(1) }, flow: "against_points", from: routes.atRunEnd(outfall.segment(1), "start"), points: [{ x: ft(10), y: ft(10) }] });
 
     // The stack, from the drain's end (an elbow turns it up) to the top floor, where its stack vent would carry on.
-    // The kernel cuts it at each level it passes, so piece n + 1 is the one between Level n and Level n + 1.
-    const top = ((UNIT_FLOORS[UNIT_FLOORS.length - 1] ?? 2) - 1) * STOREY_FT;
-    const stack = routes.along(ctx, { level: ground, domain: "pipe", size: pipe(3), system: sanitary, from: routes.atRunEnd(drain.segment(1), "end"), turnAtStart: true, points: [{ x: ft(10), y: ft(10), height: ft(top) }] });
+    const stack = routes.along(ctx, { level: ground, domain: "pipe", size: pipe(3), system: sanitary, from: routes.atRunEnd(drain.segment(1), "end"), turnAtStart: true, points: [{ x: ft(10), y: ft(10), height: units.mm(topMm - baseMm) }] });
 
-    // Each floor's branch: 3 in., 1 ft under that floor, falling 1/4 in per ft into the stack, with one typical bath group on its end.
-    const branches = UNIT_FLOORS.map((floor) =>
-      routes.branch(ctx, { level: ground, domain: "pipe", size: pipe(3), system: sanitary, trunk: stack.segment(floor), height: ft((floor - 1) * STOREY_FT - 1), slope: { rise: inch(0.25), per: ft(1) }, points: [{ x: ft(10), y: ft(10) }, { x: ft(16), y: ft(10) }] }),
-    );
+    // A ceiling datum can split a riser too. Find the actual piece 1 ft below
+    // each floor. All pieces retain the route's ground-level height frame.
+    const maxPieces = ctx.model.levels().length + 1;
+    const branches = [secondMm, topMm].map((floorMm) => {
+      const heightMm = floorMm - baseMm - MM_PER_FT;
+      for (let i = 1; i <= maxPieces; i++) {
+        const piece = ctx.model.find(stack.segment(i));
+        if (piece?.kind !== "run_segment") break;
+        const start = piece.start as { z: number };
+        const end = piece.end as { z: number };
+        if (start.z < heightMm && heightMm < end.z) {
+          return routes.branch(ctx, { level: ground, domain: "pipe", size: pipe(3), system: sanitary, trunk: piece.id, height: units.mm(heightMm), slope: { rise: inch(0.25), per: ft(1) }, points: [{ x: ft(10), y: ft(10) }, { x: ft(16), y: ft(10) }] });
+        }
+      }
+      throw new Error("No stack segment at the bath group branch height.");
+    });
     const loads = building.placeTemplateLoads(ctx, {
       template: template.key,
-      instances: branches.map((branch, i) => ({ id: `lp-bath-group-${UNIT_FLOORS[i]}`, anchor: { kind: "run_end", hostId: branch.segment(1), port: "end" }, service: "sanitary", mark: `UNIT-${UNIT_FLOORS[i]}01`, note: "Typical bath group" })),
+      instances: branches.map((branch, i) => ({ anchor: { kind: "run_end", hostId: branch.segment(1), port: "end" }, service: "sanitary", mark: `UNIT-${i + 2}01`, note: "Typical bath group" })),
     });
 
     // Size it by the plumbing code. Proposes only; pass apply: true to write the sizes.

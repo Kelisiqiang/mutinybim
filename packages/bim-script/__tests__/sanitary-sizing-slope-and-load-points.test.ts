@@ -12,13 +12,22 @@
  * fixture units but not its water closet or its 3 in. waste connection, so the
  * stack under it was proposed at 2 in.
  */
+import bathGroupExample from "../examples/typical-bath-group-stack";
+import { createShowcaseDemoModel } from "@permitzip/bim-first-party/seed";
 import { installFirstPartyAddOns } from "@permitzip/bim-first-party";
 import { SERVER_FEATURES } from "@permitzip/bim-sync";
 import { placeCalcSheet } from "@permitzip/bim-kernel/calc-sheets";
 import { asElementId, DEFAULT_SETTINGS, elementsOfKind, executeCommand, isVerticalLeg, slopeInPerFt, withUpgradePolicy, type ModelState, type Revision, type RunSegment } from "@permitzip/bim-kernel";
-import { building, defineScript, equipment, plumbing, routes, runScript, sliceModel, units, type ScriptContext, type ScriptDefinition, type ScriptOutput } from "@permitzip/bim-script";
+import { building, defineScript, equipment, kitDeclarations, plumbing, routes, runScript, sliceModel, units, type ScriptContext, type ScriptDefinition, type ScriptOutput } from "@permitzip/bim-script";
 
 installFirstPartyAddOns();
+
+it("advertises the edition fields accepted by ctx.calc in the generated script types", () => {
+  const signature = kitDeclarations().split("\n").find((line) => line.trim().startsWith("calc(request:"));
+  expect(signature).toContain('nec_edition?: "2020" | "2023"');
+  expect(signature).toContain("plumbing_edition?: string");
+  expect(signature).toContain("fuel_gas_edition?: string");
+});
 
 const ft = units.ft;
 const inch = units.in;
@@ -242,4 +251,15 @@ describe("a stack below typical bath groups is held at 3 in. (#1114)", () => {
     expect(stack.length).toBeGreaterThan(0);
     expect(stack.every((p) => p.proposedIn < 3 && p.change === "down" && p.governs === "Table 710.1(2), stack")).toBe(true);
   });
+});
+
+it("runs the published bath group example on Showcase without adding levels or mistaking the ceiling for a floor", async () => {
+  const start = createShowcaseDemoModel("bath-group-showcase");
+  const output = await runScript(bathGroupExample, { slice: sliceModel(start, bathGroupExample.manifest.reads, [], SERVER_FEATURES), values: {}, scriptHash: "sha256:bath-group" });
+  if (output.kind !== "edits") throw new Error("Expected a new bath group stack");
+  const commands = output.batches.flatMap((batch) => batch.commands);
+  expect(commands.some((cmd) => cmd.type === "create_level")).toBe(false);
+  const heights = commands.flatMap((cmd) => cmd.type === "route_run" && cmd.from?.kind === "run_branch" ? [cmd.elevationMm] : []);
+  expect(heights).toEqual([3353.2, 6401.2]);
+  expect(reported(output, "Typical bath-group stack")).toMatchObject({ errors: [], smallestProposedIn: 3 });
 });
