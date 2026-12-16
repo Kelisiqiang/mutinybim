@@ -9,6 +9,7 @@ import { refitForSize } from "./fitting-follow";
 import { familyMismatch, fittingFamily, paramIssue, resolveParams } from "./fittings/library";
 import { straightPiece } from "./fittings/geometry";
 import { add3, angleBetween, connectorAccepts, dot3, len3, partConnector, p3, round3, scale3, segmentAxis, sub3, withLink } from "./geometry";
+import { shortestStraightMm } from "./pipe/geometry";
 import { RunPropagator } from "./propagate";
 import { branchFitMessage, systemRules, domainWord, fittingLabel, sameSize, sizeFitsDomain, sizeLabel, transitionReason } from "./rules";
 import { branchClearance, partLabelOf, runLabel } from "./validate";
@@ -132,6 +133,12 @@ function segment(ctx: Ctx, id: string): RunSegment {
   return el;
 }
 
+// Match route_run and segment validation at a pipe's rounded endpoints.
+// Preserve the existing strict edit limit for other shapes.
+function tooShort(lengthMm: number, minimumMm: number, size: RunSize): boolean {
+  return lengthMm < minimumMm - (size.shape === "pipe" ? 1e-3 : 0);
+}
+
 // ------------------------------------------------------------------ split
 
 /** Cut `seg` at `s` (mm from its start). The head keeps the id; returns both pieces. */
@@ -139,10 +146,10 @@ function splitAt(ctx: Ctx, seg: RunSegment, s: number): { head: RunSegment; tail
   const { model, working } = ctx;
   const name = runLabel(working, seg);
   const total = len3(sub3(seg.end, seg.start));
-  const minStraight = model.settings.minStraightMm;
+  const minStraight = shortestStraightMm(model.settings, seg.size);
   const at = Math.round(s * 1000) / 1000;
   if (at <= 0 || at >= total) refuse("invalid_value", `The ${name} is ${lengthText(total, unitSystemOf(model))} long; split it somewhere along it, not at ${lengthText(at, unitSystemOf(model))}`, [seg.id]);
-  if (at < minStraight || total - at < minStraight) {
+  if (tooShort(Math.min(at, total - at), minStraight, seg.size)) {
     refuse("min_straight_length", `Splitting the ${name} at ${lengthText(at, unitSystemOf(model))} leaves a piece shorter than ${lengthText(minStraight, unitSystemOf(model), { round: "up" })}; split at least that far from each end`, [seg.id]);
   }
   const u = segmentAxis(seg);
@@ -603,6 +610,14 @@ function runLabelOrPart(ctx: Ctx, el: BimElement): string {
   return el.id;
 }
 
+function checkDragLength(ctx: Ctx, piece: RunSegment, length: number): void {
+  const { model } = ctx;
+  const minimum = shortestStraightMm(model.settings, piece.size);
+  if (tooShort(length, minimum, piece.size)) {
+    refuse("min_straight_length", `That would shrink the ${runLabel(ctx.working, piece)} to ${lengthText(length, unitSystemOf(model))}; the shortest straight piece is ${lengthText(minimum, unitSystemOf(model), { round: "up" })}`, [piece.id]);
+  }
+}
+
 /**
  * When a perpendicular drag on a straight segment hits an anchored part or a
  * hosted takeoff fitting that cannot move off its trunk, insert a clean 90°
@@ -796,9 +811,7 @@ function tryAutoJogDrag(model: ModelState, cmd: DragCommand): ExecuteResult | nu
     const piece = ctx.working[id];
     if (piece?.kind !== "run_segment") continue;
     const length = len3(sub3(piece.end, piece.start));
-    if (length < model.settings.minStraightMm) {
-      refuse("min_straight_length", `That would shrink the ${runLabel(ctx.working, piece)} to ${lengthText(length, unitSystemOf(model))}; the shortest straight piece is ${lengthText(model.settings.minStraightMm, unitSystemOf(model), { round: "up" })}`, [piece.id]);
-    }
+    checkDragLength(ctx, piece, length);
     const room = roomForFittings(ctx.working, piece, unitSystemOf(model));
     if (room) refuse("min_straight_length", `That would leave the ${runLabel(ctx.working, piece)} too short: it ${room}`, [piece.id]);
   }
@@ -843,7 +856,7 @@ function dragRun(model: ModelState, cmd: DragCommand): ExecuteResult {
     const wasLength = before?.kind === "run_segment" ? len3(sub3(before.end, before.start)) : 0;
     const length = len3(sub3(seg.end, seg.start));
     const wasFlipped = before?.kind === "run_segment" && signedLength(before, seg) <= tol;
-    if (length < model.settings.minStraightMm && (length < wasLength || wasFlipped)) refuse("min_straight_length", `That would shrink the ${runLabel(ctx.working, seg)} to ${lengthText(length, unitSystemOf(model))}; the shortest straight piece is ${lengthText(model.settings.minStraightMm, unitSystemOf(model), { round: "up" })}`, [seg.id]);
+    if (length < wasLength || wasFlipped) checkDragLength(ctx, seg, length);
     const room = roomForFittings(ctx.working, seg, unitSystemOf(model));
     if (room && before?.kind === "run_segment" && (wasFlipped || !roomForFittings(model.elements, before, unitSystemOf(model)))) refuse("min_straight_length", `That would leave the ${runLabel(ctx.working, seg)} too short: it ${room}`, [seg.id]);
   }
@@ -893,13 +906,14 @@ export function dragLimit(model: ModelState, cmd: DragCommand): DragLimit {
     const zero = l0 / (l0 - l1);
     if (zero <= 1) flipsAt = Math.min(flipsAt ?? 1, zero);
     const fit = fittingsTakingLength(ctx.working, seg);
-    const need = Math.max(model.settings.minStraightMm, fit.needMm);
+    const minimum = shortestStraightMm(model.settings, seg.size);
+    const need = Math.max(minimum, fit.needMm);
     const t = Math.max(0, (l0 - need) / (l0 - l1));
     if (t >= stop) continue;
     stop = t;
     const name = runLabel(model.elements, before);
     const message =
-      fit.needMm >= model.settings.minStraightMm && fit.names.length > 0
+      fit.needMm >= minimum && fit.names.length > 0
         ? `the ${fit.names.join(" and ")} need${fit.names.length === 1 ? "s" : ""} ${lengthText(fit.needMm, unitSystemOf(model), { round: "up" })} of the ${name}`
         : `the ${name} can't be shorter than ${lengthText(need, unitSystemOf(model), { round: "up" })}`;
     binding = { code: "min_straight_length", message, elementIds: [seg.id] };
