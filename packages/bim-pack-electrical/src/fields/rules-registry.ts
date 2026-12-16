@@ -38,6 +38,15 @@ function ruleTable(set: PackSet = activePackSet()): RuleTable {
 
 type Model = Pick<ModelState, "elements">;
 
+/** Registered rule IDs are reserved in both printed schedules and script reads. */
+export function hasRegisteredElectricalRules(id: string): boolean {
+  return ruleTable().byId.has(id);
+}
+
+function unavailableProfile(entry: DemandProfileEntry, error: DemandProfileError): ElectricalRules {
+  return { ...CONNECTED_LOAD_ONLY, id: entry.name, label: `${demandProfileEntryLabel(entry)} can't be used (${error.message}) Connected loads only` };
+}
+
 /**
  * A project profile's rules, kept per saved record. A record is immutable, so
  * the rules stand until the record, or a project profile it derives from, is
@@ -54,8 +63,9 @@ const PROJECT_RULES = new WeakMap<DemandProfileEntry, ProjectRules>();
 function chainOf(model: Model, entry: DemandProfileEntry): DemandProfileEntry[] {
   const chain = [entry];
   for (let at = entry; isDerivedDemandProfile(at.profile) && chain.length <= DEMAND_RULE_MAX_DEPTH + 8; ) {
+    if (hasRegisteredElectricalRules(at.profile.base)) break;
     const base = demandProfileEntryOf(model.elements, at.profile.base);
-    if (!base || chain.includes(base)) break;
+    if (!base || hasRegisteredElectricalRules(base.name) || chain.includes(base)) break;
     chain.push(base);
     at = base;
   }
@@ -74,7 +84,7 @@ function projectRules(model: Model, id: string): ProjectRules | null {
   } catch (error) {
     if (!(error instanceof DemandProfileError)) throw error;
     // A saved profile that can't be used prints that on the schedule, with connected loads only, never a silent other answer.
-    rules = { ...CONNECTED_LOAD_ONLY, id, label: `${demandProfileEntryLabel(entry)} can't be used (${error.message}) Connected loads only` };
+    rules = unavailableProfile(entry, error);
   }
   const made: ProjectRules = { chain, rules, engine: null };
   PROJECT_RULES.set(entry, made);
@@ -119,4 +129,18 @@ export function electricalEngineFor(id: string | null | undefined, model?: Model
   const engine = new ElectricalLoadEngine(rules);
   table.engines.set(rules.id, engine);
   return engine;
+}
+
+/** A saved rule may fail only once it sees a particular panel's loads or facts.
+ * Keep that panel printable without changing the rule for other panels. */
+export function electricalDisplayReport(model: Model, nodeId: string, id?: string | null) {
+  const engine = electricalEngineFor(id, model);
+  try {
+    return engine.report(model, nodeId);
+  } catch (error) {
+    if (!(error instanceof DemandProfileError) || !id || hasRegisteredElectricalRules(id)) throw error;
+    const entry = demandProfileEntryOf(model.elements, id);
+    if (!entry) throw error;
+    return new ElectricalLoadEngine(unavailableProfile(entry, error)).report(model, nodeId);
+  }
 }

@@ -6,7 +6,7 @@ import { distributionOf, hotConductors, PHASE_NAMES, type DistributionInfo } fro
 import { feederTypeField } from "../fields/electrical-resolver";
 import { feederTypeRows } from "../fields/feeder-types";
 import { CONNECTED_LOAD_ONLY } from "../connections/rules";
-import { electricalEngineFor } from "../fields/rules-registry";
+import { electricalDisplayReport, electricalEngineFor } from "../fields/rules-registry";
 import { CONNECTION_TYPES_TEMPLATE, EQUIPMENT_CONNECTIONS_TEMPLATE, FEEDER_TEMPLATE, LIGHTING_CONTROLS_TEMPLATE, PANEL_TEMPLATE, SWITCHBOARD_TEMPLATE } from "./distribution-templates";
 import { PHOTOMETRIC_FORM_ROWS } from "../photometrics/schedules";
 import { readControlEmergencyMode, readControlProtocol, readSwitchLeg } from "../controls/values";
@@ -109,8 +109,7 @@ function circuitDescription(elements: Elements, link: ServiceLink, fallbackToMem
 // ------------------------------------------------------------------ distribution (panel, switchboard)
 
 function summaryOf(model: Pick<ModelState, "elements">, def: FormScheduleDefinition, nodeId: string, spareCount: number, spaceCount: number) {
-  const engine = electricalEngineFor(def.rules, model);
-  const report = engine.report(model, nodeId);
+  const report = electricalDisplayReport(model, nodeId, def.rules);
   const s = def.template.summary;
   if (!report) return { summary: null, totals: [], footer: "" };
   // A profile can add allowances or replace modeled loads. Keep connected and phase totals physical.
