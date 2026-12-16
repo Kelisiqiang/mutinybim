@@ -1,4 +1,4 @@
-import { sweptDiskBends, tiltedZ, type ClassSolidPart, type SweptDiskPath, type Tilt, type Vec2 } from "@permitzip/bim-kernel";
+import { sweptDiskArcs, sweptDiskBends, tiltedZ, type ClassSolidPart, type SweptDiskPath, type Tilt, type Vec2 } from "@permitzip/bim-kernel";
 import { $, bool, en, int, list, real, str, typed, type StepGraph, type StepRef, type StepValue } from "./step";
 
 /**
@@ -201,29 +201,73 @@ export class GeometryWriter {
 
   /**
    * One or more 3D circular swept paths as `IfcSweptDiskSolid` with `IfcIndexedPolyCurve`
-   * (`IfcLineIndex` + exact 3-point `IfcArcIndex` fillets when `filletRadiusMm > 0`) in an
+   * (`IfcLineIndex` and 3-point `IfcArcIndex` spans or polygonal fillets) in an
    * `AdvancedSweptSolid` body representation — matching buildingSMART IFC 4.3 reinforcing
-   * specifications for maximum interoperability across IFC viewers. Coordinates are local mm rounded to 0.01 mm.
+   * specifications. Preserve STEP precision for explicit arcs: rounding to 0.01 mm
+   * can collapse a short trim or straighten its three defining points.
    */
   sweptDisks(paths: readonly SweptDiskPath[]): StepRef | null {
-    const r = (n: number) => real(Math.round(n * 100) / 100);
+    const rounded = (n: number) => real(Math.round(n * 100) / 100);
     const solids: StepRef[] = [];
     for (const path of paths) {
       if (!(Number.isFinite(path.radiusMm) && path.radiusMm > EPS) || path.pointsMm.length < 2) continue;
-      const { verts: clean, filleted, filletAt } = sweptDiskBends(path);
+      const arcs = sweptDiskArcs(path);
+      // Span indices refer to the original stations, before polygonal cleanup.
+      const bends = arcs.length ? null : sweptDiskBends(path);
+      const clean = bends?.verts ?? path.pointsMm;
+      const r = arcs.length ? real : rounded;
       if (clean.length < 2) continue;
       const closed = Boolean(path.closed) && clean.length >= 3;
 
       const coords: Vec3[] = [];
       const addPt = (p: Vec3): number => {
         const last = coords[coords.length - 1];
-        if (last && Math.hypot(p.x - last.x, p.y - last.y, p.z - last.z) <= 1e-3) return coords.length;
+        if (bends && last && Math.hypot(p.x - last.x, p.y - last.y, p.z - last.z) <= 1e-3) return coords.length;
         coords.push(p);
         return coords.length;
       };
       const segments: StepValue[] = [];
 
-      if (!filleted) {
+      if (!bends) {
+        // A closed source may already include its first station at the end.
+        const first = clean[0]!;
+        const last = clean.at(-1)!;
+        const repeated = arcs.at(-1)!.end < clean.length && Math.hypot(first.x - last.x, first.y - last.y, first.z - last.z) <= EPS;
+        const stop = closed && !repeated ? clean.length : clean.length - 1;
+        let cursor = 0;
+        let index = addPt(first);
+        const station = (i: number) => closed && i === stop ? 1 : addPt(clean[i]!);
+        // Keep a contiguous straight run in one line index and reuse its last index at the join.
+        const straightTo = (end: number) => {
+          if (cursor === end) return;
+          const line = [int(index)];
+          while (cursor < end) {
+            index = station(++cursor);
+            line.push(int(index));
+          }
+          segments.push(typed("IFCLINEINDEX", list(line)));
+        };
+        const arcTo = (middle: Vec3, end: Vec3 | null) => {
+          const via = addPt(middle);
+          const next = end ? addPt(end) : 1;
+          segments.push(typed("IFCARCINDEX", list([int(index), int(via), int(next)])));
+          index = next;
+        };
+        for (const arc of arcs) {
+          straightTo(arc.start);
+          const end = closed && arc.end === stop ? null : clean[arc.end]!;
+          if (arc.sweepRad === 2 * Math.PI) {
+            // A single IfcArcIndex needs three distinct points. Exact quadrants
+            // give two semicircles even when the original sample count is odd.
+            arcTo(arc.at(Math.PI / 2), arc.at(Math.PI));
+            arcTo(arc.at(3 * Math.PI / 2), end);
+          } else {
+            arcTo(clean[Math.floor((arc.start + arc.end) / 2)]!, end);
+          }
+          cursor = arc.end;
+        }
+        straightTo(stop);
+      } else if (!bends.filleted) {
         const idxList: StepValue[] = [];
         for (const p of clean) idxList.push(int(addPt(p)));
         if (closed) idxList.push(int(1));
@@ -233,7 +277,7 @@ export class GeometryWriter {
         let prevIdx: number | null = null;
         let firstIdx: number | null = null;
         for (let i = 0; i < n; i++) {
-          const bend = filletAt(i);
+          const bend = bends.filletAt(i);
           if (!bend) {
             const idx = addPt(clean[i]!);
             if (prevIdx !== null && prevIdx !== idx) segments.push(typed("IFCLINEINDEX", list([int(prevIdx), int(idx)])));
