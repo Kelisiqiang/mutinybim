@@ -61,12 +61,6 @@ export const SHOWCASE_AAV_PART_TYPES = [
 ] as const;
 
 /**
- * Not seeded by default yet: the Showcase's full fine-detail 3D export sits 2 triangles under the
- * 300,000 the importer reads back (`script-export-3d.test.ts`), and this detail adds about 2,200.
- * `showcase-demo.test.ts` applies it on top of the Showcase. To seed it, run both functions after
- * the P-001 short takeoff in `showcase.ts` and add `AAV_SYSTEMS` to the `hidden` hint of the
- * building's DWV riser and isometric views.
- *
  * P-001: an island sink vented by an air admittance valve (#1112). The 2" vent riser is a
  * `route_run` on the vent system that branches off the top of the sanitary trap arm and ends on
  * the valve's vent inlet (what `routes.branch` sends). Synthetic, on its own two systems, far

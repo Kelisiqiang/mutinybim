@@ -12,7 +12,7 @@
  * - Renders all 12 Arch D construction sheets cleanly via `buildSheetSceneFor`
  * - Leaves the legacy `createDemoModel("f-a-demo")` mechanical fixture untouched
  */
-import { buildSheetSceneFor, openEndsOf, executeCommand, withUpgradePolicy, type Command, type ModelState, projectIssueVariant, sheetProof, buildViewScene, calloutHead, ceilingGridCellCenter, checkDetailView, clipSegment, columnVerticalSpan, documentIndex, elementValues, hostVoidsOf, evaluateDiagram, orphanedFittingReason, paperTextWidth, planAutoPartMarks, resolveElementMaterial, resolveSymbol, resolveViewProps, sceneToSvg, scheduleV2Paper, tagLines, TILE_2FT_MM, TILE_4FT_MM, unitSystemOf, validateModel, visiblePlanParts, visibleViewLevelElements } from "@permitzip/bim-kernel";
+import { buildSheetSceneFor, openEndsOf, projectIssueVariant, sheetProof, buildViewScene, calloutHead, ceilingGridCellCenter, checkDetailView, clipSegment, columnVerticalSpan, documentIndex, elementValues, hostVoidsOf, evaluateDiagram, orphanedFittingReason, paperTextWidth, planAutoPartMarks, resolveElementMaterial, resolveSymbol, resolveViewProps, sceneToSvg, scheduleV2Paper, tagLines, TILE_2FT_MM, TILE_4FT_MM, unitSystemOf, validateModel, visiblePlanParts, visibleViewLevelElements } from "@permitzip/bim-kernel";
 import { asRailing, asStair, railingCompliance, railingSpec, stairGeometry, stairLayout } from "@permitzip/bim-pack-architecture";
 import { activeLintRules, DEFAULT_LINT_CONFIG, LintEngine } from "@permitzip/bim-lint";
 import { decodeFeatureLineRecord } from "@permitzip/bim-pack-civil";
@@ -21,14 +21,12 @@ import { createDemoModel } from "@permitzip/bim-pack-mechanical/seed";
 import { plumbingDiagramGraph } from "@permitzip/bim-pack-plumbing";
 import { BEAM_SCHEDULE, COLUMN_SCHEDULE, beamStrips, footingUnsupportedAll, frameOf, structuralLoadPath } from "@permitzip/bim-pack-structural";
 import { createShowcaseDemoModel, showcaseInUnits } from "../src/seed";
-import { showcaseAavTrapArmRuns, showcaseAavTrapArmSheet } from "../src/seed/showcase-aav-trap-arm";
 import { showcaseIssueVariantSelections } from "../src/seed/showcase-issue-variants";
 import { technicalRoomFitSchedule } from "@permitzip/bim-kernel";
 import { SHOWCASE_TECHNICAL_ROOM_FIT } from "../src/seed/showcase-technical-room";
 
 describe("createShowcaseDemoModel", () => {
   const model = createShowcaseDemoModel("showcase-test");
-  const base = model;
   const active = elementValues(model.elements).filter((el) => !("deleted" in el && el.deleted));
 
   it("checks ground contact and the specified finish grade on the south face of the north lawn wall on C-101", () => {
@@ -134,15 +132,7 @@ describe("createShowcaseDemoModel", () => {
     for (const el of [branch, piece, tee, model.elements["p001-takeoff-main-s1"]]) expect(el && "groupId" in el && el.groupId).toBe("group-p001-short-takeoff");
   });
 
-  it("puts on P-001 an air admittance valve joined to the sanitary trap arm it vents (#1112; applied on top of the Showcase, not seeded by default yet)", () => {
-    const apply = (from: ModelState, commands: readonly Command[]): ModelState =>
-      commands.reduce((m, command) => {
-        const r = withUpgradePolicy(() => true, () => executeCommand(m, command));
-        if (!r.ok) throw new Error(`${command.type}: ${r.error.message}`);
-        return r.model;
-      }, from);
-    const withRuns = apply(base, showcaseAavTrapArmRuns());
-    const model = apply(withRuns, showcaseAavTrapArmSheet(withRuns, ["sys-vent"]));
+  it("shows on P-001 an air admittance valve joined to the sanitary trap arm it vents (#1112)", () => {
     const arm = model.elements["p001-aav-arm-s2"];
     const takeoff = model.elements["p001-aav-vent-f1"];
     const riserPipe = model.elements["p001-aav-vent-s1"];
@@ -168,7 +158,11 @@ describe("createShowcaseDemoModel", () => {
     const proof = sheetProof(model, "sheet-p001", { projectName: "MutinyBIM Showcase" });
     expect(proof.findings.filter((f) => f.kind === "collision")).toEqual([]);
     expect(validateModel(model).filter((i) => i.elementIds.some((id) => id.startsWith("p001-aav-")))).toEqual([]);
-    // Kept to P-001: every piece is in a group hidden elsewhere.
+    // Kept to P-001: the demo systems are hidden on the building's own DWV riser and isometric, and every piece is in a group hidden elsewhere.
+    for (const id of ["view-plumb-riser-dwv", "view-plumb-iso"]) {
+      const view = model.elements[id];
+      expect(view?.kind === "view" && view.props?.diagram?.hints?.hidden).toEqual(expect.arrayContaining(["sys-p001-aav-sanitary", "sys-p001-aav-vent"]));
+    }
     const group = model.elements["group-p001-aav"];
     expect(group?.kind === "organization" && group.entry.type === "group" && group.entry.defaultVisibility).toBe("hide");
     for (const el of [arm, takeoff, riserPipe, valve, model.elements["p001-aav-sink"]]) expect(el && "groupId" in el && el.groupId).toBe("group-p001-aav");
