@@ -2522,6 +2522,17 @@ export interface RoutingZoneViolation {
   readonly spaceId?: string; readonly spaceName?: string; readonly message: string;
 }
 export interface RoutingZoneReport { readonly ruleCount: number; readonly checkedSegments: number; readonly violations: readonly RoutingZoneViolation[]; }
+/** checks.rules: which rules to list. */
+export interface RulesListSpec { readonly ruleset?: "default" | "coordination" | "documents" | "issue"; readonly pack?: string; readonly ids?: readonly string[]; readonly changedOnly?: boolean; }
+/** One parameter a rule declares, with the value in force. unit says what a number is in. */
+export interface RuleParamEntry { readonly name: string; readonly type: "number" | "string" | "boolean" | "string_list"; readonly default: number | string | boolean | readonly string[]; readonly value: number | string | boolean | readonly string[]; readonly overridden: boolean; readonly description: string; readonly unit?: string; readonly min?: number; readonly max?: number; readonly options?: readonly string[]; }
+/** One check rule as it applies to this model. setBy lists the stored layers that changed it, lowest first. */
+export interface RuleListing { readonly id: string; readonly version: number; readonly pack: string; readonly source: "kernel" | "addon"; readonly title: string; readonly defaultSeverity: "error" | "warning" | "info"; readonly severity: "error" | "warning" | "info"; readonly inRuleset: boolean; readonly enabled: boolean; readonly setBy: readonly ("firm" | "project" | "session")[]; readonly parameters: readonly RuleParamEntry[]; }
+/** What to set on one rule; a part left out keeps what the layer has. null for a part (or a parameter) removes this layer's value, so the layer below or the default applies. */
+export interface RuleSettingSpec { readonly enabled?: boolean | null; readonly severity?: "error" | "warning" | "info" | null; readonly params?: Readonly<Record<string, number | string | boolean | readonly string[] | null>>; }
+/** checks.configureRules: settings by rule id (null removes the layer's setting for that rule), for the project (default) or the firm. */
+export interface ConfigureRulesSpec { readonly layer?: "project" | "firm"; readonly rules: Readonly<Record<string, RuleSettingSpec | null>>; readonly replace?: boolean; readonly note?: string; }
+export interface ConfigureRulesResult { readonly layer: "project" | "firm"; readonly changed: readonly string[]; readonly rules: readonly RuleListing[]; }
 export interface RoutingZonesSpec { readonly rules?: readonly RoutingZoneRule[]; readonly firmRules?: readonly RoutingZoneRule[]; readonly domains?: readonly string[]; readonly onlyRuleIds?: readonly string[]; readonly cellSizeMm?: number; }
 export interface SetRoutingZoneRulesResult { readonly ruleCount: number; readonly ruleIds: readonly string[]; }
 export interface ModelSettings {

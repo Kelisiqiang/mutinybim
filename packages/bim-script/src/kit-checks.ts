@@ -1,6 +1,6 @@
 import { asStair, checkStairArrival, STAIR_ARRIVAL_RULE, type StairArrivalResult } from "@permitzip/bim-pack-architecture";
 import { arrivalReadIssue, previousArrivalReaders } from "./stair-reads";
-import { findingOnLevel, LintEngine, activeLintRules, linkedIndexesFromSources, readLintConfig, rulesFor, type Finding, type LinkedRef, type Ruleset, type Severity } from "@permitzip/bim-lint";
+import { ALL_RULES, findingOnLevel, LintEngine, activeLintRules, effectiveLintConfig, inspectLintRules, linkedIndexesFromSources, planRuleSettings, readLintConfig, ruleSettingSources, rulesFor, type Finding, type LinkedRef, type RuleParamEntry, type RuleSettingPatch, type RuleSettingSource, type Ruleset, type Severity } from "@permitzip/bim-lint";
 import {
   DEFAULT_SETTINGS,
   ROUTING_ZONE_KINDS,
@@ -221,7 +221,7 @@ export function evaluateClashes(
   const partial = slice && !slice.complete && !slice.reads.all
     ? { holdsAll: (kind: string) => sliceHoldsAll(slice, kind) } : null;
   if (partial || touched) {
-    for (const rule of rulesFor(activeLintRules(), config)) {
+    for (const rule of rulesFor(activeLintRules(), effectiveLintConfig(model, config))) {
       if (!rule.coordinationGroup || !rule.kinds || (rules && !rules.has(rule.id))) continue;
       let subjects = recordsOfKinds(model.elements, rule.kinds);
       if (touched && rule.dependencyIds) {
@@ -542,7 +542,122 @@ export interface SetRoutingZoneRulesResult {
   readonly ruleIds: readonly string[];
 }
 
+/** Which stored layer `checks.configureRules` writes: the project's own (default) or the firm's standard kept in this model. */
+export const RULE_SETTING_LAYERS = ["project", "firm"] as const;
+export type RuleSettingLayer = (typeof RULE_SETTING_LAYERS)[number];
+
+export interface RulesListSpec {
+  /** The ruleset `enabled` and `inRuleset` are worked out for (default "default"). */
+  readonly ruleset?: Ruleset;
+  /** Only rules of this pack ("coordination", "systems", an add-on's namespace). */
+  readonly pack?: string;
+  /** Only these rule ids. */
+  readonly ids?: readonly string[];
+  /** Only rules the model's stored settings change. */
+  readonly changedOnly?: boolean;
+}
+
+/** One check rule as it applies to this model: what it is, what it ships with, and what is in force now. */
+export interface RuleListing {
+  readonly id: string;
+  readonly version: number;
+  readonly pack: string;
+  /** "kernel" for a built-in rule, "addon" for one an add-on contributes. */
+  readonly source: "kernel" | "addon";
+  readonly title: string;
+  readonly defaultSeverity: Severity;
+  readonly severity: Severity;
+  readonly inRuleset: boolean;
+  readonly enabled: boolean;
+  /** The stored layers that set something on it, lowest first; empty when it runs as shipped. */
+  readonly setBy: readonly RuleSettingSource[];
+  /** Each declared parameter: type, default, unit, range, description, and the value in force. */
+  readonly parameters: readonly RuleParamEntry[];
+}
+
+/** What to set on one rule. A part left out keeps what the layer already has; `null` removes this layer's value, so the layer below (or the rule's default) applies. */
+export type RuleSettingSpec = RuleSettingPatch;
+
+export interface ConfigureRulesSpec {
+  /** "project" (default) or "firm". The project's settings win over the firm's. */
+  readonly layer?: RuleSettingLayer;
+  /** Settings by rule id; `null` removes everything this layer sets on that rule. */
+  readonly rules: Readonly<Record<string, RuleSettingSpec | null>>;
+  /** true: these become the layer's only settings (rules not named lose theirs). */
+  readonly replace?: boolean;
+  /** Why: the standard, the reviewer, the date. Kept on the record. */
+  readonly note?: string;
+}
+
+export interface ConfigureRulesResult {
+  readonly layer: RuleSettingLayer;
+  /** Rule ids whose stored setting in this layer changed; empty when the model already had these settings (no edit is staged). */
+  readonly changed: readonly string[];
+  /** The rules named, as they apply after this change. */
+  readonly rules: readonly RuleListing[];
+}
+
+const LAYER_NAME: Readonly<Record<RuleSettingLayer, "Project" | "Firm">> = { project: "Project", firm: "Firm" };
+
+function listRules(model: ModelState, spec: RulesListSpec): RuleListing[] {
+  const session = readLintConfig({ ruleset: spec.ruleset ?? "default" });
+  const config = effectiveLintConfig(model, session);
+  const builtin = new Set(ALL_RULES.map((r) => r.id));
+  const sources = ruleSettingSources(model, session);
+  const only = spec.ids && spec.ids.length > 0 ? new Set(spec.ids) : null;
+  return inspectLintRules(activeLintRules(), config, builtin, sources)
+    .filter((e) => (!only || only.has(e.id)) && (!spec.pack || e.pack === spec.pack) && (!spec.changedOnly || (e.setBy?.length ?? 0) > 0))
+    .map((e) => ({
+      id: e.id,
+      version: e.version,
+      pack: e.pack,
+      source: e.source,
+      title: e.title,
+      defaultSeverity: e.defaultSeverity,
+      severity: e.severity,
+      inRuleset: e.inRuleset,
+      enabled: e.enabled,
+      setBy: e.setBy ?? [],
+      parameters: e.parameters,
+    }));
+}
+
 export const checks = {
+  /**
+   * Every check rule as it applies to this model: id, version, pack, default
+   * and current severity, whether it runs, the stored layers that changed it
+   * (firm, project) and each declared parameter with its default and the
+   * value in force. Read only.
+   */
+  rules(ctx: ScriptContext, spec: RulesListSpec = {}): readonly RuleListing[] {
+    return onWorking(ctx, "checks.rules", (model) => listRules(model, spec));
+  },
+  /**
+   * Stage a change to the check rule settings kept in the model: turn a rule
+   * off or on, set its severity, set its parameters, for the project (default)
+   * or the firm. One edit, saved only when the person approves the preview
+   * like any other; it is one undo, and a branch keeps its own until it merges.
+   * Refuses a rule this model doesn't run and a parameter the rule doesn't
+   * declare, in words.
+   */
+  configureRules(ctx: ScriptContext, spec: ConfigureRulesSpec): ConfigureRulesResult {
+    if (!spec || typeof spec !== "object" || typeof spec.rules !== "object" || spec.rules === null) {
+      throw new ScriptBuildError('checks.configureRules needs the rules to set, e.g. { rules: { "clash-soft": { severity: "error" } } }. List them with checks.rules(ctx).');
+    }
+    const layer: RuleSettingLayer = spec.layer ?? "project";
+    if (!RULE_SETTING_LAYERS.includes(layer)) throw new ScriptBuildError(`checks.configureRules: layer is "project" or "firm"; "${String(spec.layer)}" was given.`);
+    const plan = onWorking(ctx, "checks.configureRules", (model) => planRuleSettings(model, activeLintRules(), {
+      layer: LAYER_NAME[layer],
+      rules: spec.rules,
+      ...(spec.replace ? { replace: true } : {}),
+      ...(spec.note !== undefined ? { note: spec.note } : {}),
+    }));
+    if (!plan.ok) throw new ScriptBuildError(`checks.configureRules: ${plan.problem}. checks.rules(ctx) lists every rule and its parameters.`);
+    if (plan.entry) ctx.edit({ type: "save_catalog_entry", entry: plan.entry });
+    const named = Object.keys(spec.rules);
+    const rules = onWorking(ctx, "checks.configureRules", (model) => listRules(model, { ids: named }));
+    return { layer, changed: plan.changed, rules };
+  },
   /**
    * Segments and fittings that reach no equipment: by default no part joined
    * to a run of `system`, directly (`run_segment.links`) or through a fitting

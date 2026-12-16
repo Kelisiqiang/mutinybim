@@ -1,7 +1,7 @@
 export * from "./types";
 export * from "./engine";
 export * from "./block";
-export { effectiveLintConfig, ruleSettingSources, storedRuleOverrides } from "./settings";
+export { effectiveLintConfig, planRuleSettings, ruleSettingSources, storedRuleOverrides, type RuleSettingPatch, type RuleSettingsChange, type RuleSettingsPlan } from "./settings";
 export { ALL_RULES, LINT_RULE_POINT, activeLintRules, lintRuleRank, withLintRank } from "./rules";
 export { LOAD_RULE_FIX, loadRuleAt } from "./rules/packs/requirements";
 export {

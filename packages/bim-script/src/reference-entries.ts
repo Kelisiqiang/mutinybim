@@ -2565,6 +2565,20 @@ export default defineScript({
     topics: ["clash", "clash check", "linked ifc", "linked clash", "ifc clash", "overlap", "service overlap", "coordination", "lint", "interference", "clearance", "dedicated space", "wall junction", "roof attachment", "vertical roof clearance", "wall base", "wall top", "slab underside", "slab attachment"],
   },
   {
+    name: "checks.rules",
+    summary: "List every check (lint) rule as it applies to this model: id, version, pack, source (kernel or add-on), title, default severity, the severity in force, whether it runs in the ruleset, which stored layers changed it (setBy: firm, project) and each declared parameter with its type, default, unit, range, description and the value in force. Filter with { ruleset, pack, ids, changedOnly }. Read only; the settings are kept in the model (lint_settings catalog records), so every check of the model starts from the same rules. To stop one finding rather than a whole rule, accept that finding with a reason instead.",
+    signature: "rules(ctx: ScriptContext, spec?: RulesListSpec): readonly RuleListing[]",
+    example: layout(`    const all = checks.rules(ctx);\n    const withParameters = all.filter((r) => r.parameters.length > 0);\n    ctx.report("Check rules", { total: all.length, changed: checks.rules(ctx, { changedOnly: true }).map((r) => r.id), withParameters: withParameters.map((r) => ({ id: r.id, parameters: r.parameters.map((p) => ({ name: p.name, default: p.default, value: p.value, unit: p.unit })) })) });`),
+    topics: ["lint rules", "list rules", "rule list", "check rules", "rule severity", "rule parameters", "default rule set", "rule settings", "lint settings", "which rules run", "disabled rules", "firm standard", "project standard"],
+  },
+  {
+    name: "checks.configureRules",
+    summary: "Stage a change to the check (lint) rule settings kept in the model: turn a rule off or on (enabled), set its severity (error, warning, info) and set its declared parameters, for the project (default) or the firm ({ layer: \"firm\" }). Layers merge firm, then project, then the session's own settings; the later one wins rule by rule and part by part. Pass null for a rule to remove that layer's setting, null for a parameter to fall back to the layer below, and replace: true to make these the layer's only settings. It is one save_catalog_entry edit: nothing is saved until the person approves the bim_run_script preview with bim_apply_output, it is one undo, and a branch keeps its own until it merges. Whoever may edit the model may change them. Refuses a rule this model doesn't run and a parameter the rule doesn't declare. A stored 'on' undoes a lower layer's 'off'; it never adds a rule to a ruleset that leaves it out.",
+    signature: "configureRules(ctx: ScriptContext, spec: ConfigureRulesSpec): ConfigureRulesResult",
+    example: KIT_EXAMPLE_SOURCES["check-rule-settings"]!,
+    topics: ["configure rules", "lint settings", "rule settings", "rule severity", "disable rule", "turn off rule", "enable rule", "rule parameters", "rule overrides", "rule_overrides", "lint_settings", "project standard", "firm standard", "project lint", "stored lint settings", "change severity"],
+  },
+  {
     name: "checks.clashReport",
     summary: "Structured clash and clearance report with severity/rule totals, linked-model coverage (include_linked, linked_models, and finding linked refs; includeLinked: false disables linked IFC checks), and configurable verbosity (detail: 'summary' | 'compact' | 'full'). Use types: ['junctions'] and detail: 'full' for stair arrivals and wall junctions with marker coordinates in feet. The architecture.stair_arrival warning names the stair and slab. For bim_run_script previews request clashes: { types: ['junctions'], detail: 'full' } (scope defaults to 'touched'; read-only runs support scope 'all' or 'level'). Unbound stairs emit no warning. Use checks.stairArrival for positive evidence.",
     signature:
