@@ -263,3 +263,30 @@ it("retains the open cone and shared indices after 32 instances", () => {
     expect(mesh.closed).toBe(false);
   }
 });
+
+it.each([
+  ["missing vertex", "(1,2,404)", "$"],
+  ["fractional vertex", "(1,2,3.5)", "$"],
+  ["extra vertex", "(1,2,3,4)", "$"],
+  ["missing mapped index", "(1,2,4)", "(1,2,3)"],
+  ["wrapped mapped index", "(1,2,4)", "(1,2,3,4294967300)"],
+])("withholds the entire face set when one triangle has an invalid index or size (%s)", (_, face, map) => {
+  const read = shapeReader(`#81=IFCCARTESIANPOINTLIST3D(((0.,0.,0.),(2.,0.,0.),(0.,2.,0.),(0.,0.,2.)),$);
+#83=IFCTRIANGULATEDFACESET(#81,$,.T.,((1,3,2),(1,4,3),(2,3,4),${face}),${map});`);
+  for (let i = 0; i < 2; i++) {
+    const shape = read();
+    expect(shape.meshes).toHaveLength(0);
+    expect(shape.meshWorldCorners).toHaveLength(0);
+  }
+});
+
+it.each([
+  ["triangles", "IFCTRIANGULATEDFACESET(#81,$,.F.,((1,2,4)),$)"],
+  ["polygons", "IFCPOLYGONALFACESET(#81,.F.,(#82),$)"],
+])("rejects a missing coordinate in %s only when the mesh uses that point", (_, item) => {
+  const read = (last: number) => shapeReader(`#81=IFCCARTESIANPOINTLIST3D(((0.,0.,1.),(2.,0.,1.),(0.,2.,1.),(0.,2.,$)),$);
+#82=IFCINDEXEDPOLYGONALFACE((1,2,${last}));
+#83=${item.replace("(1,2,4)", "(1,2," + last + ")")};`)();
+  expect(read(4).meshes).toHaveLength(0);
+  expect(read(3).meshes).toHaveLength(1);
+});
