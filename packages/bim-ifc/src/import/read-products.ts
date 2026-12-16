@@ -1,7 +1,7 @@
 import { IMPORT_OBJECT_EVIDENCE_PER_OUTCOME, MATERIAL_ID_KEY, OUTLINE_WITH_HOLES, TOP_CUTS, paramUnitBinding, recordImportObjectEvidence, type ImportGroup, type ImportGroupLink, type ImportGroupStated, type ImportPort, type ImportPortSize, type ImportProduct, type ImportSource, type ImportStorey, type ImportUnreadableObject, type ImportValue, type ImportValueParameter, type ImportValueSets, type ParamValue } from "@permitzip/bim-kernel";
 import { fromCanonical, fromSI, isUnitCode, measure, toSI, unitAllowed, type Measure, type Quantity, type UnitCode } from "@permitzip/bim-units";
 import { isIfcGuid } from "../guid";
-import { generalEntitiesOf } from "../mapping";
+import { generalEntitiesOf, isPhysicalEntity } from "../mapping";
 import { readStep, type ReadEntity, type StepFile, type StepToken } from "../read";
 import { fittingMakeOf } from "../fitting-params";
 import { SYSTEM_SLOPE_BANDS, readSystemSlopeBands } from "../system-slope-evidence";
@@ -12,6 +12,7 @@ import { fileUnitCode, isRatioMeasure, measureOf, unitTypeOfMeasure } from "../u
 import { ifcEntityName, isInstantiableEntity, ownAttributes, type StatedEnumAttribute } from "../schema-ifc4x3";
 import { specificEntityOf } from "./legacy-entities";
 import { GeometryReader, apply, boundsIn, boundsOf, compose, hostFrame, type Frame } from "./geometry";
+import { SolidMeter } from "./solid-volume";
 import { hasGlazedLeaf, stylesByItem } from "./glazed-leaf";
 
 /**
@@ -362,6 +363,7 @@ export function readIfcSource(text: string, opts: IfcReadOptions): ImportSource 
   const legacyOpenings = file.schemas.some((name) => name.toUpperCase().startsWith("IFC2X3"));
   const scale = lengthScale(file);
   const geo = new GeometryReader(file, scale);
+  const solids = new SolidMeter(geo, scale);
   const host = hostFrame(opts.placement);
   const byType = new Map<string, ReadEntity[]>();
   for (const e of file.entities.values()) {
@@ -386,6 +388,18 @@ export function readIfcSource(text: string, opts: IfcReadOptions): ImportSource 
   const storeyIds = new Set(all("IFCBUILDINGSTOREY").map((s) => s.id));
   const parent = new Map<number, number>();
   for (const r of all("IFCRELAGGREGATES")) for (const child of refs(r.args[5])) parent.set(child, refs(r.args[4])[0] ?? -1);
+  // An element other elements are aggregated into (a curtain wall, a ramp, a roof of slabs) is what they make up.
+  const wholes = new Set(parent.values());
+  /** Whether a whole this is part of has a shape of its own (a wall drawn as one solid and again as its layers): the part is drawn already. */
+  const drawnByWhole = (id: number): boolean => {
+    const seen = new Set<number>();
+    for (let at = parent.get(id); at !== undefined && !seen.has(at); at = parent.get(at)) {
+      seen.add(at);
+      const whole = file.entities.get(at);
+      if (whole && !storeyIds.has(at) && isPhysicalEntity(whole.type) && geo.hasBody(whole.args[6])) return true;
+    }
+    return false;
+  };
   const container = new Map<number, number>();
   for (const r of all("IFCRELCONTAINEDINSPATIALSTRUCTURE")) for (const child of refs(r.args[4])) container.set(child, refs(r.args[5])[0] ?? -1);
   const storeyOf = (id: number): string | null => {
@@ -1086,10 +1100,15 @@ export function readIfcSource(text: string, opts: IfcReadOptions): ImportSource 
       ...(typeof storedRun?.materialId === "string" ? { materialId: storedRun.materialId } : {}),
       ...(typeof storedRun?.spec === "string" ? { spec: storedRun.spec } : {}),
     } : undefined;
+    const physical = isPhysicalEntity(entity) && !wholes.has(e.id) && !drawnByWhole(e.id);
+    // How much solid its shape holds, for a rule that would stand a box in for it.
+    const solidMm3 = !physical ? null : e.args[6]?.kind === "ref" ? solids.ofShape(e.args[6]) : type ? solids.ofMaps(refs(type.args[6]).map((m) => file.entities.get(m))) : null;
     products.push({
       sourceId,
       entity,
       ...(general.length > 0 ? { generalEntities: general } : {}),
+      // A whole made of other elements isn't boxed when no class takes it: its parts come in on their own. Nor is a part its whole already draws.
+      ...(physical ? { physical: true } : {}),
       predefinedType,
       objectType,
       name,
@@ -1105,7 +1124,7 @@ export function readIfcSource(text: string, opts: IfcReadOptions): ImportSource 
       ...(sectionName ? { sectionName } : {}),
       ...(openings > 0 ? { openings } : {}),
       groupIds: groupsOf.get(e.id) ?? [],
-      geometry: { extrusions: shape.extrusions, bounds: boundsOf(shape.points), unread: shape.unread ?? (shape.topCut ? TOP_CUTS : shape.holed ? OUTLINE_WITH_HOLES : null) },
+      geometry: { extrusions: shape.extrusions, bounds: boundsOf(shape.points), unread: shape.unread ?? (shape.topCut ? TOP_CUTS : shape.holed ? OUTLINE_WITH_HOLES : null), ...(solidMm3 !== null ? { solidMm3 } : {}) },
       placement: local ? { origin: frame.o, xAxis: frame.x, zAxis: frame.z, bounds: boundsIn(frame, shape.points) } : null,
       ...(lineFace ? { lineFace } : {}),
       ...(entity === "IfcColumn" && typeof topStorey === "string" && topStorey ? { topStoreyId: topStorey } : {}),

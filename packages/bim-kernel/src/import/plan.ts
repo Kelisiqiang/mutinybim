@@ -14,7 +14,7 @@ import { reverseClassMap } from "./reverse-map";
 import { joinRuns, partConnectorAt } from "./joins";
 import { closeLinks } from "./links";
 import { hostFinder } from "./host-from-shape";
-import { importElementId, importedAngledWalls, importedPartPortId, importedUnnamedValues } from "./rules";
+import { importElementId, importedAngledWalls, importedPartPortId, importedUnclassedBoxes, importedUnnamedValues } from "./rules";
 import { unnamedValuesNote } from "./values";
 import { evidenceText, IMPORT_OBJECT_EVIDENCE_PER_OUTCOME, recordImportObjectEvidence } from "./object-evidence";
 import { openingFieldProbes, wallFieldProbes } from "./field-evidence";
@@ -567,6 +567,15 @@ function planInScope(source: ImportSource, opts: PlanImportOptions): IfcImportPl
   const unnamedNote = unnamedValuesNote(unnamed.values, unnamed.types);
   const valueNotes = unnamedNote ? [unnamedNote] : [];
 
+  // Products no class takes, in as boxes: one note for the whole file, ahead of every other, since the report shows only the first few.
+  const boxes = importedUnclassedBoxes(joinedTo);
+  const boxKinds = [...boxes.kinds].sort(([a, m], [b, n]) => n - m || a.localeCompare(b)).map(([kind, n]) => `${n} ${kind}`);
+  const boxCount = [...boxes.kinds.values()].reduce((sum, n) => sum + n, 0);
+  const boxKindsShown = boxKinds.length > GROUP_NAMES_SHOWN ? [...boxKinds.slice(0, GROUP_NAMES_SHOWN), `${boxKinds.length - GROUP_NAMES_SHOWN} more kinds`] : boxKinds;
+  const boxNotes = boxCount === 0 ? [] : [
+    `${boxCount} ${boxCount === 1 ? "object" : "objects"} no class here takes came in as generic models, each a plain box of its size and not its real shape (${list(boxKindsShown)})${boxes.tilted > 0 ? `; ${boxes.tilted} of them ${boxes.tilted === 1 ? "is" : "are"} tilted in the file and came in upright, as the box around it` : ""}`,
+  ];
+
   const classes: ImportClassLine[] = [...lines.values()]
     .map((l) => ({ classId: l.classId, label: l.label, converted: l.converted, linked: [...l.linked].map(([reason, count]) => ({ reason, count })).sort((a, b) => b.count - a.count) }))
     .sort((a, b) => b.converted - a.converted || a.label.localeCompare(b.label));
@@ -587,7 +596,7 @@ function planInScope(source: ImportSource, opts: PlanImportOptions): IfcImportPl
     stayLinked: linkedCount,
     levelsAdded,
     classes,
-    notes: [...groupNotes, ...valueNotes, ...notes],
+    notes: [...boxNotes, ...groupNotes, ...valueNotes, ...notes],
     summary,
     ...(slopeGroupCount > 0 ? {
       pipeSlopeReview: {

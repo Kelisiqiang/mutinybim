@@ -75,6 +75,22 @@ export function generalEntitiesOf(entity: string, predefinedType: string | null 
   const homes = partHomes(entity, predefinedType);
   return homes.length > 0 ? homes : NOT_GENERAL;
 }
+/**
+ * The products that aren't physical elements of the building: places and zones, grids and alignments, ports,
+ * openings and other features cut from an element, annotations, structural analysis items and virtual elements. Nor
+ * the ground (terrain, strata, earthworks), nor what is held inside another element (reinforcement, bolts): a box
+ * would stand over or in what is really there.
+ * IFC 4.3 ADD2 and IFC2X3 names, upper case: none of these comes in as a box when no class takes it.
+ */
+const NOT_PHYSICAL = /^IFC(SITE|BUILDING|BUILDINGSTOREY|SPACE|SPATIALZONE|EXTERNALSPATIALELEMENT|SPATIAL\w*|FACILITY\w*|BRIDGE\w*|ROAD\w*|RAILWAY\w*|MARINE\w*|TUNNEL\w*|ZONE|GRID|GRIDAXIS|ALIGNMENT\w*|REFERENT|LINEARPOSITIONINGELEMENT|POSITIONINGELEMENT|\w*PORT|OPENINGELEMENT|OPENINGSTANDARDCASE|VOIDINGFEATURE|PROJECTIONELEMENT|SURFACEFEATURE|EARTHWORKSCUT|FEATUREELEMENT\w*|ANNOTATION|PROXY|STRUCTURAL\w*|VIRTUALELEMENT|REINFORC\w*|TENDON\w*|\w*FASTENER|CIVILELEMENT|GEOGRAPHICELEMENT|GEO(MODEL|SLICE|TECHNICAL\w*)|BOREHOLE|\w*STRATUM|EARTHWORKS\w*)$/i;
+
+/**
+ * Whether a product of this entity is a physical element, one that may come in as a box of its size when no class
+ * takes it (`ImportProduct.physical`). The reader also leaves out a whole that other elements are aggregated into.
+ */
+export function isPhysicalEntity(entity: string): boolean {
+  return !NOT_PHYSICAL.test(entity);
+}
 const RUN_DOMAIN_SEGMENT: Readonly<Record<string, string>> = { duct: "IfcDuctSegment", pipe: "IfcPipeSegment", conduit: "IfcCableCarrierSegment" };
 /** A riser's `service` (NetworkService) as a run domain. */
 const NETWORK_SERVICE_DOMAIN: Readonly<Record<string, string>> = { air: "duct", water: "pipe", sprinkler: "pipe", power: "conduit" };

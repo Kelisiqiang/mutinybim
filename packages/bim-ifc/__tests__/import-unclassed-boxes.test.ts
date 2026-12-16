@@ -1,0 +1,263 @@
+/**
+ * @jest-environment node
+ *
+ * A physical product no class is homed on comes in as a generic model: a box of its size that keeps its IFC
+ * entity, predefined type, type name, mark and values. Before, every one stayed on the linked model as "no class
+ * in this model takes it" (curtain-wall mullions and panels, coverings that aren't ceilings, building element
+ * parts, stair and ramp flights, members, flow terminals and other distribution elements).
+ *
+ * What a class is homed on still goes there, and a product whose own rule refuses it stays linked with that
+ * reason: it never falls back to a box.
+ *
+ * Fails on main: every product below stays linked.
+ */
+import type { BimElement, PartInstance, PartTypeElement } from "@permitzip/bim-kernel";
+import { importIfc } from "../src";
+import { IfcText, hostModel } from "./i9-fixtures";
+
+const opts = { model: hostModel(), referenceId: "ref", sourceKey: "box", sourceId: "v1", label: "Other tool", disciplines: ["architecture"] };
+
+const ofKind = <K extends BimElement["kind"]>(els: readonly BimElement[], kind: K) => els.filter((e): e is Extract<BimElement, { kind: K }> => e.kind === kind);
+
+/** One product of `entity` on Level 1, a 200 x 100 x 3000 mm box at (1000, 2000, 0), with `rest` after its Tag. */
+function one(entity: string, rest: string, name = "Thing", tag = "T-1") {
+  const t = IfcText.start();
+  t.storey("Level 1", 0);
+  const shape = t.body([t.extrude(t.rect(200, 100), 3000)]);
+  t.product("Level 1", entity, name, [1000, 2000, 0], shape, rest, { tag });
+  return importIfc(t.text(), opts);
+}
+
+function onlyBox(plan: ReturnType<typeof importIfc>): { part: PartInstance; type: PartTypeElement } {
+  const parts = ofKind(plan.records, "part");
+  const types = ofKind(plan.records, "part_type");
+  expect(parts).toHaveLength(1);
+  expect(types).toHaveLength(1);
+  return { part: parts[0] as PartInstance, type: types[0] as PartTypeElement };
+}
+
+describe("importIfc: a physical product no class takes comes in as a box of its size", () => {
+  it.each([
+    ["a curtain-wall mullion", "IFCMEMBER", ".MULLION.", "IfcMember", "MULLION"],
+    ["a stair stringer", "IFCMEMBER", ".STRINGER.", "IfcMember", "STRINGER"],
+    ["a member with no predefined type", "IFCMEMBER", "$", "IfcMember", undefined],
+    ["a curtain-wall panel", "IFCPLATE", ".CURTAIN_PANEL.", "IfcPlate", "CURTAIN_PANEL"],
+    ["a covering with no predefined type", "IFCCOVERING", "$", "IfcCovering", undefined],
+    ["an insulation covering", "IFCCOVERING", ".INSULATION.", "IfcCovering", "INSULATION"],
+    ["a flooring covering", "IFCCOVERING", ".FLOORING.", "IfcCovering", "FLOORING"],
+    ["a building element part", "IFCBUILDINGELEMENTPART", ".NOTDEFINED.", "IfcBuildingElementPart", undefined],
+    ["a stair flight", "IFCSTAIRFLIGHT", "$,$,$,$,.STRAIGHT.", "IfcStairFlight", "STRAIGHT"],
+    ["a ramp flight", "IFCRAMPFLIGHT", ".STRAIGHT.", "IfcRampFlight", "STRAIGHT"],
+    ["a flow terminal", "IFCFLOWTERMINAL", "", "IfcFlowTerminal", undefined],
+    ["a flow controller", "IFCFLOWCONTROLLER", "", "IfcFlowController", undefined],
+    ["a flow moving device", "IFCFLOWMOVINGDEVICE", "", "IfcFlowMovingDevice", undefined],
+    ["an energy conversion device", "IFCENERGYCONVERSIONDEVICE", "", "IfcEnergyConversionDevice", undefined],
+    ["a distribution element", "IFCDISTRIBUTIONELEMENT", "", "IfcDistributionElement", undefined],
+  ])("%s", (_what, step, rest, entity, predefinedType) => {
+    const plan = one(step, rest);
+    const { part, type } = onlyBox(plan);
+    expect(type.definition).toMatchObject({ category: "generic", typeName: "Thing", geometry: [{ kind: "box", size: [200, 100, 3000] }] });
+    expect(type.definition.source).toEqual({ kind: "ifc", entity, ...(predefinedType ? { predefinedType } : {}), typeName: "Thing", boundingBoxGeometry: true });
+    expect(part).toMatchObject({ mark: "T-1", levelId: "L1", offsetMm: 0, provenance: { ifcGlobalId: expect.any(String) } });
+    expect(plan.report.classes.find((c) => c.classId === "gen.generic_model")).toMatchObject({ converted: 1, linked: [] });
+    expect(plan.report.notes[0]).toBe(`1 object no class here takes came in as generic models, each a plain box of its size and not its real shape (1 ${entity}${predefinedType ? ` ${predefinedType}` : ""})`);
+  });
+
+  it("names it by its type, and products of one type share one box type", () => {
+    const t = IfcText.start();
+    t.storey("Level 1", 0);
+    const shape = t.body([t.extrude(t.rect(50, 150), 3000)]);
+    const a = t.product("Level 1", "IFCMEMBER", "Mullion 1", [0, 0, 0], shape, ".MULLION.");
+    const b = t.product("Level 1", "IFCMEMBER", "Mullion 2", [1500, 0, 0], shape, ".MULLION.");
+    t.type("IFCMEMBERTYPE", "Rectangular Mullion : 50 x 150mm", [a, b], "MULLION");
+    const plan = importIfc(t.text(), opts);
+    expect(ofKind(plan.records, "part")).toHaveLength(2);
+    const types = ofKind(plan.records, "part_type");
+    expect(types.map((x) => x.definition.typeName)).toEqual(["Rectangular Mullion : 50 x 150mm"]);
+  });
+});
+
+describe("importIfc: the report says what came in as boxes", () => {
+  it("first and in one note, however many kinds and other warnings there are", () => {
+    const t = IfcText.start();
+    t.storey("Level 1", 0);
+    const box = () => t.body([t.extrude(t.rect(200, 100), 3000)]);
+    // Seven proxies drawn off their insertion points, each with a note of its own.
+    for (let i = 0; i < 7; i++) t.product("Level 1", "IFCBUILDINGELEMENTPROXY", `Post ${i}`, [i * 1000, 5000, 0], t.body([t.extrude(t.rect(200, 100, [900, 0]), 3000)]), "$");
+    for (let i = 0; i < 3; i++) t.product("Level 1", "IFCPLATE", `Panel ${i}`, [i * 1000, 0, 0], box(), ".CURTAIN_PANEL.");
+    t.product("Level 1", "IFCMEMBER", "Mullion", [9000, 0, 0], box(), ".MULLION.");
+    const { notes } = importIfc(t.text(), opts).report;
+    expect(notes.length).toBeGreaterThan(5);
+    expect(notes[0]).toBe("4 objects no class here takes came in as generic models, each a plain box of its size and not its real shape (3 IfcPlate CURTAIN_PANEL and 1 IfcMember MULLION)");
+    expect(notes.filter((n) => n.includes("no class here takes"))).toHaveLength(1);
+  });
+});
+
+describe("importIfc: boxes of one size share a part type", () => {
+  it("wherever the file put their insertion points, and each stands where it did", () => {
+    const t = IfcText.start();
+    t.storey("Level 1", 0);
+    // The same 1200 x 600 x 20 mm board twice: once drawn round its insertion point, once 500 mm off it.
+    t.product("Level 1", "IFCCOVERING", "Floor tiles", [0, 0, 0], t.body([t.extrude(t.rect(1200, 600), 20)]), "$");
+    t.product("Level 1", "IFCCOVERING", "Floor tiles", [2000, 0, 0], t.body([t.extrude(t.rect(1200, 600, [500, 0]), 20)]), "$");
+    // And one 0.3 mm larger: the same box to the millimetre.
+    t.product("Level 1", "IFCCOVERING", "Floor tiles", [5000, 0, 0], t.body([t.extrude(t.rect(1200.3, 600), 20)]), "$");
+    const plan = importIfc(t.text(), opts);
+    const types = ofKind(plan.records, "part_type");
+    expect(types).toHaveLength(1);
+    expect(types[0]?.definition.geometry).toEqual([{ kind: "box", center: [0, 0, 10], size: [1200, 600, 20] }]);
+    expect(ofKind(plan.records, "part").map((q) => q.position)).toEqual([{ x: 0, y: 0 }, { x: 2500, y: 0 }, { x: 5000, y: 0 }]);
+  });
+});
+
+describe("importIfc: a box keeps the file's turn", () => {
+  it("even when the file's insertion point is away from its shape, with no note for it", () => {
+    const t = IfcText.start();
+    t.storey("Level 1", 0);
+    // A panel drawn 3 m off its insertion point, turned 90 degrees.
+    t.product("Level 1", "IFCPLATE", "Panel", [1000, 1000, 0], t.body([t.extrude(t.rect(1500, 20, [3000, 0]), 2400)]), ".CURTAIN_PANEL.", { axis: [0, 1, 0] });
+    const plan = importIfc(t.text(), opts);
+    const [part] = ofKind(plan.records, "part");
+    expect(part?.rotationDeg).toBe(90);
+    expect(part?.position.x).toBeCloseTo(1000, 1);
+    expect(part?.position.y).toBeCloseTo(4000, 1);
+    expect(ofKind(plan.records, "part_type")[0]?.definition.geometry).toEqual([{ kind: "box", center: [0, 0, 1200], size: [1500, 20, 2400] }]);
+    expect(plan.report.notes.filter((n) => n.includes("insertion point"))).toEqual([]);
+  });
+});
+
+describe("importIfc: the box is the last resort", () => {
+  it("a ceiling is still a ceiling, and furniture still furniture", () => {
+    const t = IfcText.start();
+    t.storey("Level 1", 0);
+    t.product("Level 1", "IFCCOVERING", "Ceiling", [0, 0, 0], t.body([t.extrude(t.polygon([[0, 0], [4000, 0], [4000, 3000], [0, 3000]]), 10, t.axis3([0, 0, 2700]))]), ".CEILING.");
+    t.product("Level 1", "IFCFURNISHINGELEMENT", "Table", [4000, 2000, 0], t.body([t.extrude(t.rect(1800, 900), 750)]));
+    const plan = importIfc(t.text(), opts);
+    expect(ofKind(plan.records, "ceiling")).toHaveLength(1);
+    expect(ofKind(plan.records, "component")).toHaveLength(1);
+    expect(ofKind(plan.records, "part")).toEqual([]);
+  });
+
+  it("a wall its own rule refuses stays linked with that reason, not a box", () => {
+    const t = IfcText.start();
+    t.storey("Level 1", 0);
+    // Leaning: pushed up and sideways, so it isn't an upright wall.
+    t.product("Level 1", "IFCWALL", "Leaning wall", [0, 0, 0], t.body([t.extrude(t.rect(4000, 200), 3000, null, [0.4, 0, 1])]), ".STANDARD.");
+    const plan = importIfc(t.text(), opts);
+    expect(ofKind(plan.records, "wall")).toEqual([]);
+    expect(ofKind(plan.records, "part")).toEqual([]);
+    const walls = plan.report.classes.find((c) => c.classId === "arch.wall");
+    expect(walls?.converted).toBe(0);
+    expect(walls?.linked).toHaveLength(1);
+    expect(plan.report.classes.find((c) => c.classId === "gen.generic_model")).toBeUndefined();
+  });
+
+  it("a sloped ceiling stays linked as a ceiling with its reason, not a box", () => {
+    const t = IfcText.start();
+    t.storey("Level 1", 0);
+    t.product("Level 1", "IFCCOVERING", "Sloped ceiling", [0, 0, 0], t.body([t.extrude(t.polygon([[0, 0], [4000, 0], [4000, 3000], [0, 3000]]), 10, t.axis3([0, 0, 2700], [0.3, 0, 1]))]), ".CEILING.");
+    const plan = importIfc(t.text(), opts);
+    expect(ofKind(plan.records, "ceiling")).toEqual([]);
+    expect(ofKind(plan.records, "part")).toEqual([]);
+    expect(plan.report.classes.find((c) => c.classId === "arch.ceiling")?.linked).toHaveLength(1);
+  });
+
+  it.each([
+    ["a gable roof, where only flat roofs are a class", "IFCROOF", ".GABLE_ROOF."],
+    ["a half-turn stair, where only straight stairs are a class", "IFCSTAIR", ".HALF_TURN_STAIR."],
+    ["a handrail, where only guardrails are a class", "IFCRAILING", ".HANDRAIL."],
+  ])("%s stays linked, not a box", (_what, step, rest) => {
+    const plan = one(step, rest);
+    expect(ofKind(plan.records, "part")).toEqual([]);
+    expect(plan.report.classes.find((c) => c.classId === "gen.generic_model")).toBeUndefined();
+    expect(plan.report.stayLinked).toBe(1);
+  });
+
+  it("a space no class takes, and a whole made of other elements, don't come in as boxes", () => {
+    const t = IfcText.start();
+    t.storey("Level 1", 0);
+    const box = () => t.body([t.extrude(t.rect(1000, 1000), 1000)]);
+    t.product("Level 1", "IFCSPACE", "Porch", [0, 0, 0], box(), ".ELEMENT.,.EXTERNAL.,$");
+    const whole = t.product("Level 1", "IFCRAMP", "Ramp", [3000, 0, 0], null, ".STRAIGHT_RUN_RAMP.");
+    const flight = t.product("Level 1", "IFCRAMPFLIGHT", "Ramp flight", [3000, 0, 0], box(), ".STRAIGHT.");
+    t.add("IFCRELAGGREGATES", `${t.guid()},$,$,$,#${whole},(#${flight})`);
+    const plan = importIfc(t.text(), opts);
+    const parts = ofKind(plan.records, "part");
+    const types = ofKind(plan.records, "part_type");
+    expect(parts).toHaveLength(1);
+    expect(types.map((x) => x.definition.source)).toEqual([expect.objectContaining({ entity: "IfcRampFlight" })]);
+  });
+
+  it("a part its whole already draws isn't drawn again as a box", () => {
+    const t = IfcText.start();
+    t.storey("Level 1", 0);
+    const wall = t.product("Level 1", "IFCWALL", "Wall", [0, 0, 0], t.body([t.extrude(t.rect(4000, 300), 3000)]), ".STANDARD.");
+    const brick = t.product("Level 1", "IFCBUILDINGELEMENTPART", "Brick", [0, -100, 0], t.body([t.extrude(t.rect(4000, 100), 3000)]), ".NOTDEFINED.");
+    t.add("IFCRELAGGREGATES", `${t.guid()},$,$,$,#${wall},(#${brick})`);
+    const plan = importIfc(t.text(), opts);
+    expect(ofKind(plan.records, "wall")).toHaveLength(1);
+    expect(ofKind(plan.records, "part")).toEqual([]);
+  });
+
+  it.each([
+    ["a reinforcing bar", "IFCREINFORCINGBAR", "$,12.,113.,6000.,.MAIN.,.PLAIN."],
+    ["a bolt", "IFCMECHANICALFASTENER", "20.,60.,.BOLT."],
+    ["ground put back", "IFCEARTHWORKSFILL", ".EMBANKMENT."],
+    ["a layer of the ground", "IFCGEOTECHNICALSTRATUM", ".SOLID."],
+  ])("%s is never a box", (_what, step, rest) => {
+    expect(ofKind(one(step, rest).records, "part")).toEqual([]);
+  });
+});
+
+/** One member with this body. */
+const shaped = (make: (t: IfcText) => readonly number[], kind?: string) => {
+  const t = IfcText.start();
+  t.storey("Level 1", 0);
+  t.product("Level 1", "IFCMEMBER", "Thing", [0, 0, 0], t.body(make(t), "Body", kind), "$");
+  return importIfc(t.text(), opts);
+};
+/** The faces of a 200 x 100 x 3000 mm block; `without` leaves the last ones off, `turned` turns the first one round. */
+const block = (t: IfcText, shell: string, { without = 0, turned = false } = {}) => {
+  const at = [[0, 0, 0], [200, 0, 0], [200, 100, 0], [0, 100, 0], [0, 0, 3000], [200, 0, 3000], [200, 100, 3000], [0, 100, 3000]].map(([x, y, z]) => t.pt(x as number, y as number, z as number));
+  const sides = [[0, 3, 2, 1], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]];
+  const faces = sides.slice(0, sides.length - without).map((side, i) => {
+    const loop = t.add("IFCPOLYLOOP", `(${(turned && i === 0 ? [...side].reverse() : side).map((c) => `#${at[c]}`).join(",")})`);
+    return t.add("IFCFACE", `(#${t.add("IFCFACEOUTERBOUND", `#${loop},${turned && i === 0 ? ".F." : ".T."}`)})`);
+  });
+  return t.add(shell, `(${faces.map((f) => `#${f}`).join(",")})`);
+};
+
+describe("importIfc: a box only stands in for what fills at least half of it", () => {
+  const UNFAIR = "it fills less than half of the box around it, so a box would misstate it";
+  const UNSURE = "how much of the box around it is solid couldn't be read, so a box might misstate it";
+
+  it.each<[string, (t: IfcText) => readonly number[], string]>([
+    ["a brace leaning 45 degrees", (t) => [t.extrude(t.rect(100, 100), 6000, t.axis3([0, 0, 0], [1, 0, 1], [0, 1, 0]))], UNFAIR],
+    ["an L-shaped floor", (t) => [t.extrude(t.polygon([[0, 0], [10000, 0], [10000, 1000], [1000, 1000], [1000, 10000], [0, 10000]]), 20)], UNFAIR],
+    ["a hollow tube", (t) => [t.extrude(t.add("IFCCIRCLEHOLLOWPROFILEDEF", ".AREA.,$,$,50.,3."), 3000)], UNFAIR],
+    ["two posts far apart", (t) => [t.extrude(t.rect(100, 100), 3000), t.extrude(t.rect(100, 100, [5000, 0]), 3000)], UNFAIR],
+    ["a 6 m mullion cut down to 1 m", (t) => {
+      const plane = t.add("IFCPLANE", `#${t.axis3([0, 0, 1000])}`);
+      return [t.add("IFCBOOLEANCLIPPINGRESULT", `.DIFFERENCE.,#${t.extrude(t.rect(100, 100), 6000)},#${t.add("IFCHALFSPACESOLID", `#${plane},.F.`)}`)];
+    }, UNSURE],
+    ["a small piece beside one that can't be read", (t) => [t.extrude(t.rect(50, 50), 100), t.add("IFCSWEPTDISKSOLID", `#${t.add("IFCPOLYLINE", `(#${t.pt(0, 0, 0)},#${t.pt(0, 0, 3000)})`)},25.,$,$,$`)], UNSURE],
+    ["a mesh with a face missing", (t) => [t.add("IFCFACETEDBREP", `#${block(t, "IFCCLOSEDSHELL", { without: 1 })}`)], UNSURE],
+  ])("%s stays linked", (_what, make, reason) => {
+    const plan = shaped(make);
+    expect(ofKind(plan.records, "part")).toEqual([]);
+    expect(plan.report.classes.find((c) => c.classId === "gen.generic_model")?.linked).toEqual([{ reason, count: 1 }]);
+  });
+
+  it.each<[string, (t: IfcText) => readonly number[]]>([
+    ["a closed mesh", (t) => [t.add("IFCFACETEDBREP", `#${block(t, "IFCCLOSEDSHELL")}`)]],
+    ["a mesh with a face written backwards and flagged so", (t) => [t.add("IFCFACETEDBREP", `#${block(t, "IFCCLOSEDSHELL", { turned: true })}`)]],
+    ["a closed set of faces", (t) => [t.add("IFCFACEBASEDSURFACEMODEL", `(#${block(t, "IFCCONNECTEDFACESET")})`)]],
+    ["a triangulated mesh", (t) => [t.add("IFCTRIANGULATEDFACESET", `#${t.add("IFCCARTESIANPOINTLIST3D", "((0.,0.,0.),(200.,0.,0.),(200.,100.,0.),(0.,100.,0.),(0.,0.,3000.),(200.,0.,3000.),(200.,100.,3000.),(0.,100.,3000.))")},$,.T.,((1,3,2),(1,4,3),(5,6,7),(5,7,8),(1,2,6),(1,6,5),(2,3,7),(2,7,6),(3,4,8),(3,8,7),(4,1,5),(4,5,8)),$`)]],
+    ["a mapped shape at twice its size", (t) => {
+      const map = t.add("IFCREPRESENTATIONMAP", `#${t.axis3([0, 0, 0])},#${t.add("IFCSHAPEREPRESENTATION", `$,'Body','SweptSolid',(#${t.extrude(t.rect(100, 50), 1500)})`)}`);
+      return [t.add("IFCMAPPEDITEM", `#${map},#${t.add("IFCCARTESIANTRANSFORMATIONOPERATOR3D", `$,$,#${t.pt(0, 0, 0)},2.,$`)}`)];
+    }],
+  ])("%s comes in as its box", (_what, make) => {
+    expect(onlyBox(shaped(make)).type.definition.geometry).toEqual([{ kind: "box", center: [0, 0, 1500], size: [200, 100, 3000] }]);
+  });
+});
