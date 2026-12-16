@@ -75,13 +75,17 @@ it.each([2, 8, 40])("limits display chord error for a %i mm tube radius", radius
   expect(sampleSweptDiskCenterline({ ...path, arcs: [path.arcs![0]!, path.arcs![0]!] })).toEqual(path.pointsMm);
 });
 
-it("retains tiny open arcs with sub-micron station spacing", () => {
-  const sweepRad = 0.0001 * Math.PI / 180;
+it.each([0.00005, 0.0001])("retains the endpoint and bounds of a %f degree open arc", degrees => {
+  const sweepRad = degrees * Math.PI / 180;
   const pointsMm = Array.from({ length: 4 }, (_, i) => ({
     x: 1000 * Math.cos(i * sweepRad / 3), y: 1000 * Math.sin(i * sweepRad / 3), z: 0,
   }));
   const path = { radiusMm: 8, pointsMm, arcs: [{ start: 0, end: 3, sweepRad }] };
   expect(sampleSweptDiskCenterline(path)).toEqual(pointsMm);
+  // The sweep is monotone in y. Polygonal cleanup drops either all but the first point or the last one.
+  const bounds = sweptDiskBoundsMm([path]);
+  expect(bounds?.max.y).toBeCloseTo(8 + 1000 * Math.sin(sweepRad), 9);
+  expect(bounds?.min.y).toBeCloseTo(-8, 9);
 });
 
 it("caps refinement per interval and per mesh even for many huge arcs", () => {
