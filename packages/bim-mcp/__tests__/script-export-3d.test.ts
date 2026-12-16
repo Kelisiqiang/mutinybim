@@ -13,17 +13,20 @@ import { exportScriptRequests } from "../src/scripts/export-files";
 import { localScriptFileExporter } from "../src/local/export-files";
 
 /**
- * A binary glTF read whole, with no size cap: its triangle count, and how many of its indices point past their
- * mesh's vertices or positions aren't finite numbers (both zero in a sound file). Throws on a bad header or chunk.
+ * Decode the writer's flat default scene and check its binary geometry.
+ * A mesh left in the file but absent from the scene is invisible to the viewer.
  */
-function glbTriangles(file: Uint8Array): { triangles: number; badIndices: number; badPositions: number } {
+function glbTriangles(file: Uint8Array): { objects: number; vertices: number; triangles: number; badIndices: number; badPositions: number } {
   const view = new DataView(file.buffer, file.byteOffset, file.byteLength);
   if (view.getUint32(0, true) !== 0x46546c67 || view.getUint32(4, true) !== 2) throw new Error("not a glTF 2 binary file");
   if (view.getUint32(8, true) !== file.byteLength) throw new Error("the .glb length field doesn't match the file");
   const jsonLength = view.getUint32(12, true);
   if (view.getUint32(16, true) !== 0x4e4f534a) throw new Error("the first .glb chunk isn't JSON");
   const doc = JSON.parse(new TextDecoder().decode(file.subarray(20, 20 + jsonLength))) as {
-    meshes?: { primitives: { indices: number; attributes: { POSITION: number } }[] }[];
+    scene?: number;
+    scenes: { nodes: number[] }[];
+    nodes: { mesh: number }[];
+    meshes: { primitives: { mode?: number; indices: number; attributes: { POSITION: number } }[] }[];
     accessors: { bufferView: number; byteOffset?: number; componentType: number; count: number }[];
     bufferViews: { byteOffset?: number }[];
   };
@@ -33,13 +36,18 @@ function glbTriangles(file: Uint8Array): { triangles: number; badIndices: number
     const a = doc.accessors[accessor]!;
     return { ...a, offset: binStart + (doc.bufferViews[a.bufferView]!.byteOffset ?? 0) + (a.byteOffset ?? 0) };
   };
+  const roots = doc.scenes[doc.scene ?? 0]!.nodes;
+  let vertices = 0;
   let triangles = 0;
   let badIndices = 0;
   let badPositions = 0;
-  for (const mesh of doc.meshes ?? []) {
+  for (const root of roots) {
+    const mesh = doc.meshes[doc.nodes[root]!.mesh]!;
     for (const primitive of mesh.primitives) {
       const index = at(primitive.indices);
       const position = at(primitive.attributes.POSITION);
+      if ((primitive.mode ?? 4) !== 4 || index.count % 3 !== 0) throw new Error("expected a triangle list");
+      vertices += position.count;
       triangles += index.count / 3;
       for (let i = 0; i < index.count; i++) {
         const v = index.componentType === 5125 ? view.getUint32(index.offset + i * 4, true) : index.componentType === 5123 ? view.getUint16(index.offset + i * 2, true) : view.getUint8(index.offset + i);
@@ -48,8 +56,7 @@ function glbTriangles(file: Uint8Array): { triangles: number; badIndices: number
       for (let i = 0; i < position.count * 3; i++) if (!Number.isFinite(view.getFloat32(position.offset + i * 4, true))) badPositions += 1;
     }
   }
-  if (!Number.isInteger(triangles)) throw new Error("an index list isn't a whole number of triangles");
-  return { triangles, badIndices, badPositions };
+  return { objects: roots.length, vertices, triangles, badIndices, badPositions };
 }
 
 describe("bim_run_script 3D model & object export (GLB, OBJ, STL)", () => {
@@ -150,6 +157,7 @@ describe("bim_run_script 3D model & object export (GLB, OBJ, STL)", () => {
       // The whole building is read as the file it is. `readGltf` reads one part's body and refuses more than
       // IMPORT_LIMITS.triangles, which the Showcase model reached (299,998 of 300,000 before #1116 added a sheet).
       const full = glbTriangles(fullGlbBytes);
+      expect(glbFull.metadata?.counts).toMatchObject({ objects: full.objects, vertices: full.vertices, triangles: full.triangles });
       expect(full.triangles).toBeGreaterThan(parsedGlb.indices.length / 3);
       expect(full.triangles).toBeGreaterThan(IMPORT_LIMITS.triangles / 2);
       expect(full.badIndices).toBe(0);
