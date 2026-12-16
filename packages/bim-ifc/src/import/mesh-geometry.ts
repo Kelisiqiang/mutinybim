@@ -52,7 +52,6 @@ function buildCachedLocalMesh(
   closed: boolean | undefined,
 ): CachedLocalMesh | null {
   if (positionsMm.length < 9 || indices.length < 3) return null;
-  if (!positionsMm.every(Number.isFinite)) return null;
 
   // A point list can serve several face sets. Keep only this mesh's vertices
   // after resolving PnIndex, so bounds and viewer origins agree with its faces.
@@ -78,6 +77,7 @@ function buildCachedLocalMesh(
     }
     for (let i = 0; i < indices.length; i++) indices[i] = remap[indices[i]!]!;
   }
+  if (!vertices.every(Number.isFinite)) return null;
   return { positionsMm: vertices, indices, ...(closed !== undefined ? { closed } : {}) };
 }
 
@@ -133,18 +133,27 @@ function readLocalPointList3d(
   const list = refEntity(file, token);
   const coords = list?.args[0]?.kind === "list" ? list.args[0].items : [];
   const positionsMm = new Float64Array(coords.length * 3);
-  let k = 0;
+  // A point list can serve several products. Keep invalid slots in place so
+  // they neither shift valid indices nor create a vertex at the origin.
   for (let i = 0; i < coords.length; i++) {
     const c = coords[i];
-    if (!c || c.kind !== "list") {
-      k += 3;
-      continue;
-    }
-    positionsMm[k++] = (numVal(c.items[0]) ?? 0) * scale;
-    positionsMm[k++] = (numVal(c.items[1]) ?? 0) * scale;
-    positionsMm[k++] = (numVal(c.items[2]) ?? 0) * scale;
+    const xyz = c?.kind === "list" && c.items.length === 3 ? c.items : undefined;
+    for (let j = 0; j < 3; j++) positionsMm[3 * i + j] = (numVal(xyz?.[j]) ?? NaN) * scale;
   }
   return positionsMm;
+}
+
+/** Resolve a one-based face index through the optional PnIndex before
+ * narrowing to a typed array. A malformed face invalidates its whole mesh. */
+function pointIndex(positionsMm: Float64Array, map: StepToken | undefined) {
+  return (item: StepToken | undefined): number => {
+    const raw = numVal(item);
+    if (raw === null || !Number.isInteger(raw) || raw < 1) return -1;
+    const point = !map || map.kind === "null" ? raw : map.kind === "list" ? numVal(map.items[raw - 1]) : null;
+    if (point === null || !Number.isInteger(point) || point < 1 || point > positionsMm.length / 3) return -1;
+    const offset = 3 * (point - 1);
+    return Number.isFinite(positionsMm[offset]) && Number.isFinite(positionsMm[offset + 1]) && Number.isFinite(positionsMm[offset + 2]) ? point - 1 : -1;
+  };
 }
 
 /**
@@ -285,27 +294,21 @@ export function readTriangulatedFaceSet(
       cache.set(entity.id, null);
       return null;
     }
-    const pnIndexTok = entity.args[4];
-    let pnMap: Int32Array | null = null;
-    if (pnIndexTok?.kind === "list") {
-      pnMap = new Int32Array(pnIndexTok.items.length);
-      for (let i = 0; i < pnIndexTok.items.length; i++) {
-        const n = numVal(pnIndexTok.items[i]);
-        pnMap[i] = n !== null && Number.isInteger(n) ? n - 1 : -1;
-      }
-    }
+    const indexOf = pointIndex(positionsMm, entity.args[4]);
     const rawIndices: number[] = [];
     for (const tri of coordIndex.items) {
-      if (tri.kind !== "list" || tri.items.length < 3) continue;
-      const raw0 = numVal(tri.items[0]);
-      const raw1 = numVal(tri.items[1]);
-      const raw2 = numVal(tri.items[2]);
-      if (raw0 === null || raw1 === null || raw2 === null) continue;
-      const i0 = pnMap ? (pnMap[raw0 - 1] ?? -1) : raw0 - 1;
-      const i1 = pnMap ? (pnMap[raw1 - 1] ?? -1) : raw1 - 1;
-      const i2 = pnMap ? (pnMap[raw2 - 1] ?? -1) : raw2 - 1;
-      if (i0 < 0 || i1 < 0 || i2 < 0 || i0 >= vertexCount || i1 >= vertexCount || i2 >= vertexCount) continue;
-      rawIndices.push(i0, i1, i2);
+      if (tri.kind !== "list" || tri.items.length !== 3) {
+        cache.set(entity.id, null);
+        return null;
+      }
+      for (const item of tri.items) {
+        const index = indexOf(item);
+        if (index < 0) {
+          cache.set(entity.id, null);
+          return null;
+        }
+        rawIndices.push(index);
+      }
     }
     cached = buildCachedLocalMesh(positionsMm, Uint32Array.from(rawIndices), boolVal(entity.args[2]));
     cache.set(entity.id, cached);
@@ -331,15 +334,7 @@ export function readPolygonalFaceSet(
       cache.set(entity.id, null);
       return null;
     }
-    const pnIndexTok = entity.args[3];
-    let pnMap: Int32Array | null = null;
-    if (pnIndexTok?.kind === "list") {
-      pnMap = new Int32Array(pnIndexTok.items.length);
-      for (let i = 0; i < pnIndexTok.items.length; i++) {
-        const n = numVal(pnIndexTok.items[i]);
-        pnMap[i] = n !== null && Number.isInteger(n) ? n - 1 : -1;
-      }
-    }
+    const indexOf = pointIndex(positionsMm, entity.args[3]);
     const rawIndices: number[] = [];
     for (const fRef of facesTok.items) {
       const face = refEntity(file, fRef);
@@ -347,10 +342,8 @@ export function readPolygonalFaceSet(
         const ring: number[] = [];
         if (items?.kind !== "list") return ring;
         for (const item of items.items) {
-          const raw = numVal(item);
-          if (raw === null || !Number.isInteger(raw)) return [];
-          const idx = pnMap ? (pnMap[raw - 1] ?? -1) : raw - 1;
-          if (idx < 0 || idx >= vertexCount) return [];
+          const idx = indexOf(item);
+          if (idx < 0) return [];
           ring.push(idx);
         }
         return ring;

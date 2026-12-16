@@ -1,6 +1,7 @@
 import type { Measure, Quantity, UnitFor } from "@permitzip/bim-units";
 import type { Alignment3dSpec } from "../math/alignment-3d";
 import type { BimElement, ElementId, ParamValue, Vec2 } from "../types";
+import type { SweptDiskArc } from "../math/swept-disk";
 import type { PartExportClass } from "../parts";
 import type { VerticalJustification } from "../placement/geometric";
 import type { PipeDesign } from "../routing/pipe/design";
@@ -86,6 +87,7 @@ export interface ImportMesh {
 
 /** One circular-section 3D swept path read from an IfcSweptDiskSolid or IfcSweptDiskSolidPolygonal (world mm). */
 export interface ImportSweptDisk {
+  readonly arcs?: readonly SweptDiskArc[];
   /** Ordered 3D centerline vertices in world millimetres. */
   readonly pointsMm: readonly ImportPoint[];
   /** Cross-section outer radius in millimetres. */

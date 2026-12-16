@@ -1,5 +1,15 @@
 import type { RunPoint } from "../types";
 
+/** Circular span over equally spaced samples. Indices include both endpoints.
+ * On a closed path the last span can end at pointsMm.length, the first point again.
+ */
+export interface SweptDiskArc {
+  readonly start: number;
+  readonly end: number;
+  /** Positive angular travel up to one turn. Point order supplies direction. */
+  readonly sweepRad: number;
+}
+
 /**
  * Pure 3D swept-disk geometry (trade-neutral kernel primitive): sweeps a circular
  * disk of radius `radiusMm` along a 3D polyline with optional circular fillets at
@@ -7,6 +17,8 @@ import type { RunPoint } from "../types";
  * never twist. All lengths are millimetres.
  */
 export interface SweptDiskPath {
+  /** Ordered circular spans. Other edges are straight. Incompatible with polygonal fillets. */
+  readonly arcs?: readonly SweptDiskArc[];
   /** Ordered 3D centerline vertices in model millimetres. */
   readonly pointsMm: readonly RunPoint[];
   /** Circular cross-section radius in millimetres (must be > 0). */
@@ -71,6 +83,60 @@ function unit(a: RunPoint): RunPoint | null {
 
 function dist(a: RunPoint, b: RunPoint): number {
   return Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+}
+
+/**
+ * Recover a circle in its own plane from a chord and the next equal chord.
+ * Use interior samples where possible so a composite join cannot bias the radius.
+ * The frame is derived from current coordinates, including after a rigid transform.
+ */
+function circularSpan(points: readonly RunPoint[], arc: SweptDiskArc) {
+  const { start, end, sweepRad } = arc;
+  const count = end - start;
+  const step = sweepRad / count;
+  const offset = count >= 5 ? 1 : 0;
+  const stride = Math.floor((count - offset * 2) / 3);
+  const origin = points[start + offset]!;
+  const middle = points[start + offset + stride]!;
+  const next = points[start + offset + 2 * stride]!;
+  const u = unit(sub(middle, origin));
+  if (!u) return null;
+  const axis = cross(u, sub(next, middle));
+  const normal = len(axis) > Number.EPSILON ? scale(axis, 1 / len(axis)) : null;
+  if (!normal) return null;
+  const v = cross(normal, u);
+  const half = step * stride / 2;
+  const radiusMm = dist(middle, origin) / (2 * Math.sin(half));
+  if (!Number.isFinite(radiusMm)) return null;
+  // Use a chord from the origin instead of subtracting two large radii on shallow arcs.
+  const at = (angle: number) => {
+    const a = (angle - offset * step) / 2;
+    const d = 2 * radiusMm * Math.sin(a);
+    return add(origin, add(scale(u, d * Math.cos(a - half)), scale(v, d * Math.sin(a - half))));
+  };
+  for (let i = 0; i <= count; i++) {
+    const p = points[(start + i) % points.length]!;
+    if (!(dist(p, at(i * step)) <= 0.010001)) return null;
+  }
+  return { start, end, sweepRad, radiusMm, at, u, v, phase: offset * step + half };
+}
+
+/** Ignore stale span metadata after a non-circular edit. Never infer curves from a polyline. */
+export function sweptDiskArcs(path: SweptDiskPath) {
+  const spans: NonNullable<ReturnType<typeof circularSpan>>[] = [];
+  if (!path.arcs?.length || (path.filletRadiusMm ?? 0) > 0) return spans;
+  let previous = 0;
+  const last = path.pointsMm.length - (path.closed ? 0 : 1);
+  for (const arc of path.arcs) {
+    if (!arc || !Number.isInteger(arc.start) || !Number.isInteger(arc.end)
+      || arc.start < previous || arc.end > last || arc.end - arc.start < 3
+      || !(arc.sweepRad > 0 && arc.sweepRad <= 2 * Math.PI)) return [];
+    const span = circularSpan(path.pointsMm, arc);
+    if (!span) return [];
+    spans.push(span);
+    previous = arc.end;
+  }
+  return spans;
 }
 
 function cleanVertices(points: readonly RunPoint[], closed: boolean): RunPoint[] {
@@ -236,6 +302,25 @@ export function sampleSweptDiskCenterline(path: SweptDiskPath, arcSegmentsPerQua
  * circular bend fillets analytically rather than via chord approximation).
  */
 export function sweptDiskPathLengthMm(path: SweptDiskPath): number {
+  const arcs = sweptDiskArcs(path);
+  if (arcs.length) {
+    const points = path.pointsMm;
+    const edges = points.length - (path.closed ? 0 : 1);
+    let length = 0;
+    let index = 0;
+    for (let i = 0; i < edges;) {
+      const arc = arcs[index];
+      if (arc && i === arc.start) {
+        length += arc.radiusMm * arc.sweepRad;
+        i = arc.end;
+        index++;
+      } else {
+        length += dist(points[i]!, points[(i + 1) % points.length]!);
+        i++;
+      }
+    }
+    return length;
+  }
   const { verts, closed, filleted, filletAt } = sweptDiskBends(path);
   if (verts.length < 2) return 0;
 
@@ -277,6 +362,15 @@ export function sweptDiskBoundsMm(paths: readonly SweptDiskPath[]): { readonly m
       if (p.y + r > maxY) maxY = p.y + r;
       if (p.z + r > maxZ) maxZ = p.z + r;
     };
+    // Include extrema between samples. The tangent has direction
+    // u cos(angle − phase) + v sin(angle − phase), with zeros π apart on each axis.
+    for (const arc of sweptDiskArcs(path)) {
+      for (const axis of ["x", "y", "z"] as const) {
+        const angle = Math.atan2(-arc.u[axis], arc.v[axis]) + arc.phase;
+        const first = ((angle % Math.PI) + Math.PI) % Math.PI;
+        for (let a = first; a < arc.sweepRad; a += Math.PI) include(arc.at(a));
+      }
+    }
     for (let i = 0; i < verts.length; i++) {
       const bend = filletAt(i);
       if (!bend) {
