@@ -1,4 +1,4 @@
-import { asElementId, asRevision, DEFAULT_SETTINGS, executeCommand, type Command, type Level, type ModelState } from "@permitzip/bim-kernel";
+import { asElementId, asRevision, DEFAULT_SETTINGS, executeCommand, landImport, withUpgradePolicy, type Command, type Level, type ModelState } from "@permitzip/bim-kernel";
 import { exportIfc, importIfc, readStep } from "@permitzip/bim-ifc";
 import { PackSet, runPackLint, withPackSet } from "@permitzip/bim-pack";
 import {
@@ -429,6 +429,20 @@ END-ISO-10303-21;`;
         model: makeBaseModel(), sourceId: "mixed", label: "mixed", referenceId: "ref-mixed",
         sourceKey: "mixed", disciplines: ["structural", "civil"],
       });
+      // A direct class can share the deck kind without being a deck fallback.
+      const pavement = plan(bridgeIfc.replace("IFCBEAM(", "IFCPAVEMENT(").replace(".BEAM.", ".NOTDEFINED."));
+      const landed = withUpgradePolicy(() => true, () => landImport(makeBaseModel(), pavement.records));
+      expect(landed.dropped).toEqual([]);
+      expect(Object.values(landed.model.elements)).toContainEqual(expect.objectContaining({
+        classId: BRIDGE_CLASS.pavement, provenance: { source: "mixed", ifcGlobalId: "0000000000000000000003" },
+      }));
+      const broken = plan(bridgeIfc.replace("IFCBEAM(", "IFCPAVEMENT(").replace(".BEAM.", ".NOTDEFINED.")
+        .replace("Tessellation',(#21)", "Tessellation',(#404)"));
+      expect(broken.records).not.toContainEqual(expect.objectContaining({ classId: BRIDGE_CLASS.pavement }));
+      expect(pavement.report.classes).toContainEqual(expect.objectContaining({ classId: BRIDGE_CLASS.pavement, converted: 1 }));
+      expect(pavement.records).toContainEqual(expect.objectContaining({
+        classId: BRIDGE_CLASS.pavement, bridgeDeck: expect.objectContaining({ sourceIfcEntity: "IfcPavement" }),
+      }));
       for (const [beam, column, expected] of [
         [10, 12, BRIDGE_CLASS.deckSegment],
         [12, 10, BRIDGE_CLASS.substructure],
