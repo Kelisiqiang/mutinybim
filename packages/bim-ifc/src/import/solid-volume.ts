@@ -90,6 +90,14 @@ export class SolidMeter {
   }
 
   private sum(items: readonly StepToken[], depth: number): number | null {
+    // A repeated shape item would contribute its volume twice without occupying any more space.
+    if (items.length > 1) {
+      const seen = new Set<number>();
+      for (const item of items) {
+        if (item.kind !== "ref" || seen.has(item.id)) return null;
+        seen.add(item.id);
+      }
+    }
     return this.add(items.map((item) => this.item(this.geo.entity(item), depth)));
   }
 

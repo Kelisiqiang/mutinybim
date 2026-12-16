@@ -359,6 +359,16 @@ describe("importIfc: a box only stands in for what fills at least half of it", (
     }, UNSURE],
     ["a brace leaning 45 degrees", (t) => [t.extrude(t.rect(100, 100), 6000, t.axis3([0, 0, 0], [1, 0, 1], [0, 1, 0]))], UNFAIR],
     ["an L-shaped floor", (t) => [t.extrude(t.polygon([[0, 0], [10000, 0], [10000, 1000], [1000, 1000], [1000, 10000], [0, 10000]]), 20)], UNFAIR],
+    // Material area is 203π mm², just under half of 36 x 36, even if the polygon samples miss the extrema.
+    ["a tube just below half fill", (t) => [t.extrude(t.add("IFCCIRCLEHOLLOWPROFILEDEF", ".AREA.,$,$,18.,7."), 3000)], UNFAIR],
+    ["the same tube with rotated profile axes", (t) => {
+      const at = t.axis2([0, 0], [Math.cos(Math.PI / 16), Math.sin(Math.PI / 16)]);
+      return [t.extrude(t.add("IFCCIRCLEHOLLOWPROFILEDEF", `.AREA.,$,#${at},18.,7.`), 3000)];
+    }, UNFAIR],
+    ["one of two posts repeated to reach half the box", (t) => {
+      const first = t.extrude(t.rect(100, 100), 3000);
+      return [first, first, t.extrude(t.rect(100, 100, [500, 0]), 3000)];
+    }, UNSURE],
     ["a hollow tube", (t) => [t.extrude(t.add("IFCCIRCLEHOLLOWPROFILEDEF", ".AREA.,$,$,50.,3."), 3000)], UNFAIR],
     ["two posts far apart", (t) => [t.extrude(t.rect(100, 100), 3000), t.extrude(t.rect(100, 100, [5000, 0]), 3000)], UNFAIR],
     ["a 6 m mullion cut down to 1 m", (t) => {

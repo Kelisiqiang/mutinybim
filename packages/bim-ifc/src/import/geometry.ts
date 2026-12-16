@@ -16,6 +16,8 @@ import { cappedPrism, clipTopCut, withTopCut } from "./top-cuts";
 
 /** What to read beyond the bounds of a mesh. */
 export interface ReadShapeOptions {
+  /** Product axes for bounding circular extrusions in placement coordinates as well as world coordinates. */
+  readonly boundsFrame?: Frame;
   /**
    * Read a faceted brep that is one footprint pushed straight up as that extrusion (see `meshPrism`). For walls and
    * slabs only: a brep beam or a lying member is upright too, and reading it as a vertical prism would turn it on its end.
@@ -369,6 +371,20 @@ export class GeometryReader {
         };
         out.extrusions.push(extrusion);
         for (const p of base) out.points.push(p, add(p, along));
+        // A sampled circle can miss its extrema. Project each bounds axis onto the two
+        // transformed section axes to find the actual support points, including for mapped items.
+        if (extrusion.circle && opts.boundsFrame) {
+          const { centre, radius } = extrusion.circle;
+          const f = opts.boundsFrame;
+          for (const axis of [IDENTITY.x, IDENTITY.y, IDENTITY.z, f.x, f.y, f.z]) {
+            const x = dot(axis, local.x), y = dot(axis, local.y);
+            const projection = Math.hypot(x, y);
+            if (!projection) continue;
+            const offset = mul(add(mul(local.x, x), mul(local.y, y)), radius / projection);
+            const high = add(centre, offset), low = add(centre, mul(offset, -1));
+            out.points.push(high, low, add(high, along), add(low, along));
+          }
+        }
         return;
       }
       case "IFCBOOLEANCLIPPINGRESULT":
