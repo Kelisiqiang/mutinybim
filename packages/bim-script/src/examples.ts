@@ -279,7 +279,7 @@ const ABOUT: readonly Omit<KitExample, "source">[] = [
   },
   {
     name: "typical-bath-group-stack",
-    title: "Typical bath groups on a soil stack",
+    title: "Typical bath group stack",
     builds: "A three-storey soil stack and building drain with typical bath-group load points from a load template (5 DFU, 3 in. waste connection) instead of drawn fixtures, drains laid at the nominal 1/8 and 1/4 in per ft, and plumbing.sizeSystem's proposal showing no drain below a bath group under 3 in.",
     topics: ["plumbing", "typical unit", "load template", "bath group", "bathroom group", "load point", "soil stack", "stack", "sanitary", "dfu", "water closet", "minimum drain size", "waste connection", "size system", "slope"],
   },
