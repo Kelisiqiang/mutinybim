@@ -1009,12 +1009,7 @@ export const BRIDGE_IFC_IMPORT_RULES: readonly ImportRuleDef[] = [
     convert(product: ImportProduct, ctx: ImportRuleContext) {
       const level = ctx.level(product);
       if (!level) return { ok: false, reason: "it isn't on a storey this model has a level for" };
-      const paths: SweptDiskPath[] = (product.geometry.sweptDisks ?? []).map((sd) => ({
-        radiusMm: sd.radiusMm,
-        pointsMm: sd.pointsMm,
-        ...(sd.filletRadiusMm !== undefined ? { filletRadiusMm: sd.filletRadiusMm } : {}),
-        ...(sd.closed ? { closed: true } : {}),
-      }));
+      const paths: readonly SweptDiskPath[] = product.geometry.sweptDisks ?? [];
       const mesh = mergeImportMeshes(product.geometry.meshes);
       if (paths.length === 0 && !mesh && !product.geometry.bounds) {
         return { ok: false, reason: "it has no tendon path or mesh geometry" };
