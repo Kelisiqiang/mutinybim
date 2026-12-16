@@ -145,6 +145,9 @@ export class RunPropagator {
       return;
     }
     const axis = sub3(seg.end, seg.start);
+    // A level push can look parallel to a shallow lateral or nearly square to a steeper one.
+    // Resolve the slide and change of length before either angular shortcut.
+    if (this.refitOntoTakeoff(seg, end, d)) return;
     if (parallel(d, axis) && this.carryThroughTransition(seg, end, d)) return;
     if (parallel(d, axis)) {
       // Stretch or shrink: only the entered end moves. Branches keep their place in the building.
@@ -162,8 +165,6 @@ export class RunPropagator {
       this.moved.set(seg.id, scale3(d, 0));
       return;
     }
-    // Even a nearly square push can include an intentional change in the lateral's length.
-    if (this.refitOntoTakeoff(seg, end, d)) return;
     if (perpendicular(d, axis) || nearlySquare(seg, d, axis)) {
       this.moved.set(seg.id, d);
       this.set({ ...seg, start: round3(add3(seg.start, d)), end: round3(add3(seg.end, d)) });
@@ -264,7 +265,9 @@ export class RunPropagator {
       const host = this.current(f.host.segmentId);
       if (host.kind !== "run_segment") throw new KernelError("disconnected", `${f.label} isn't on a trunk`, [f.id]);
       const axis = segmentAxis(host);
-      const onAxis = parallel(d, axis);
+      // The angular tolerance in parallel() can hide a real height change on a shallow pitch.
+      const levelOnPitch = host.domain === "pipe" && Math.abs(d.z) <= EPS && Math.abs(axis.z) > EPS;
+      const onAxis = !levelOnPitch && parallel(d, axis);
       const along = onAxis ? dot3(d, axis) : alongPitchedTrunk(host, d, axis);
       if (along === null) {
         throw new KernelError(

@@ -58,7 +58,7 @@ const drainZ = (m: ModelState, x: number): number => {
  * through two levels with a one-foot stub on each and a vent above; a lateral
  * from the drain (a combination wye) to the foot of the stack.
  */
-function stackModel(station = 10): ModelState {
+function stackModel(station = 10, pitch = 0.25): ModelState {
   const system = { id: "san-1", kind: "sanitary", name: "Sanitary" } as const;
   const pipe = (inches: number) => ({ shape: "pipe", nominalMm: inches * IN, material: "pvc" }) as const;
   const at = { x: ft(10), y: ft(6) };
@@ -66,13 +66,14 @@ function stackModel(station = 10): ModelState {
   return apply({ modelId: "move-stack", revision: 0 as Revision, elements: {}, connections: [], settings: DEFAULT_SETTINGS }, [
     { type: "create_level", levelId: "L1", name: "Level 1", elevationMm: 0 },
     { type: "create_level", levelId: "L2", name: "Level 2", elevationMm: 12 * FT },
-    { type: "route_run", ...base, idPrefix: "bd", levelId: "L1", size: pipe(4), elevationMm: -3 * FT, points: [{ x: 0, y: 0 }, { x: 40 * FT, y: 0 }], slopeInPerFt: 0.25, flow: "with_points" },
     { type: "route_run", ...base, idPrefix: "stk1", levelId: "L1", size: pipe(3), elevationMm: -2 * FT, points: [at, { ...at, elevationMm: 12 * FT }] },
+    ...(pitch < 0.25 ? [{ type: "set_system_design", systemId: system.id, design: { pipe: { slopes: [{ maxNominalIn: 1000, inPerFt: pitch }] } } }] : []),
+    { type: "route_run", ...base, idPrefix: "bd", levelId: "L1", size: pipe(4), elevationMm: -3 * FT, points: [{ x: 0, y: 0 }, { x: 40 * FT, y: 0 }], slopeInPerFt: pitch, flow: "with_points" },
     { type: "route_run", ...base, idPrefix: "stk2", levelId: "L2", size: pipe(3), elevationMm: 8 * FT, points: [{ ...at, elevationMm: 8 * FT }], from: { kind: "run_end", elementId: "stk1-s2", port: "end" } },
     { type: "route_run", ...base, idPrefix: "stub1", levelId: "L1", size: pipe(3), elevationMm: 1 * FT, points: [at, { x: ft(11), y: ft(6) }], from: { kind: "run_branch", segmentId: "stk1-s2" } },
     { type: "route_run", ...base, idPrefix: "stub2", levelId: "L2", size: pipe(3), elevationMm: 1 * FT, points: [at, { x: ft(11), y: ft(6) }], from: { kind: "run_branch", segmentId: "stk2-s1" } },
     { type: "route_run", ...base, idPrefix: "vtr", levelId: "L2", size: pipe(3), elevationMm: 14 * FT, points: [{ ...at, elevationMm: 14 * FT }], from: { kind: "run_end", elementId: "stk2-s1", port: "end" } },
-    { type: "route_run", ...base, idPrefix: "lat", levelId: "L1", size: pipe(3), points: [{ x: ft(station), y: 0 }, at], from: { kind: "run_branch", segmentId: "bd-s1" }, to: { kind: "run_end", elementId: "stk1-s1", port: "start" }, slopeInPerFt: 0.25 },
+    { type: "route_run", ...base, idPrefix: "lat", levelId: "L1", size: pipe(3), points: [{ x: ft(station), y: 0 }, at], from: { kind: "run_branch", segmentId: "bd-s1" }, to: { kind: "run_end", elementId: "stk1-s1", port: "start" }, slopeInPerFt: pitch },
   ] as Command[]);
 }
 
@@ -153,6 +154,20 @@ describe("a lateral's takeoff follows its sloped trunk (#1115)", () => {
     expect(fit(m, "lat-f2")).toEqual(fit(before, "lat-f2"));
     // One foot more lateral at 1/4 in. per foot: its high end is 1/4 in. higher.
     expect(seg(m, "lat-s1").end.z - seg(before, "lat-s1").end.z).toBeCloseTo(0.25 * IN, 2);
+  });
+
+  it.each([[4, 0], [0, 4]])("preserves a shallow pitch moving %s ft along and %s ft across the drain", (x, y) => {
+    // The project allows 1 mm per metre. A 4 ft slide or extension changes height by 1.2192 mm.
+    const initial = stackModel(10, 0.012);
+    expect(validateModel(initial)).toEqual([]);
+    const moved = apply(initial, [{ type: "move_elements", ids: WHOLE, delta: { x: ft(x), y: ft(y) } }]);
+    const lateral = seg(moved, "lat-s1");
+    expect(lateral.start.z).toBeCloseTo(seg(initial, "lat-s1").start.z - ft(x) / 1000, 2);
+    expect(lateral.start.z).toBe(fit(moved, "lat-f2").position.z);
+    expect(lateral.end.z).toBeCloseTo(seg(initial, "lat-s1").end.z + ft(y - x) / 1000, 2);
+    expect(lateral.end).toEqual(seg(moved, "lat-s2").start);
+    expect(fall(lateral)).toBeCloseTo(0.001, 5);
+    expect(validateModel(moved)).toEqual([]);
   });
 
   it("moves the stack on a diagonal: both at once", () => {
