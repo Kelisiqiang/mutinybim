@@ -2,6 +2,7 @@ import { asElementId, asRevision, DEFAULT_SETTINGS, executeCommand, type Command
 import { exportIfc, importIfc, readStep } from "@permitzip/bim-ifc";
 import { PackSet, runPackLint, withPackSet } from "@permitzip/bim-pack";
 import {
+  BRIDGE_CLASS,
   BRIDGE_COMMAND,
   BRIDGE_LINT,
   BRIDGE_PACK,
@@ -395,6 +396,25 @@ END-ISO-10303-21;`;
         disciplines: ["structural", "civil"],
       });
       expect(buildingRes.report.converted).toBe(0);
+
+      const plan = (text: string) => importIfc(text, {
+        model: makeBaseModel(), sourceId: "mixed", label: "mixed", referenceId: "ref-mixed",
+        sourceKey: "mixed", disciplines: ["structural", "civil"],
+      });
+      for (const [beam, column, expected] of [
+        [10, 12, BRIDGE_CLASS.deckSegment],
+        [12, 10, BRIDGE_CLASS.substructure],
+      ] as const) {
+        const mixed = bridgeIfc
+          .replace("(#10));", "(#10,#12));\n#12=IFCBUILDINGSTOREY('0000000000000000000011',$,'Level 1',$,$,#24,$,$,.ELEMENT.,0.);")
+          .replace("(#30,#31),#10);", `(#30),#${beam});\n#33=IFCRELCONTAINEDINSPATIALSTRUCTURE('0000000000000000000006',$,$,$,(#31),#${column});`);
+        const result = plan(mixed);
+        expect(result.report.converted).toBe(1);
+        expect(result.report.stayLinked).toBe(1);
+        expect(result.records).toEqual(expect.arrayContaining([expect.objectContaining({ classId: expected, kind: expected })]));
+        expect(result.report.classes.filter((row) => row.converted)).toMatchObject([{ classId: expected, converted: 1 }]);
+      }
+      expect(plan(makeIfc("IFCRAILWAY('0000000000000000000012',$,'Track',$,$,#24,$,$,.ELEMENT.,.NOTDEFINED.)")).report.converted).toBe(0);
     });
   });
 });
