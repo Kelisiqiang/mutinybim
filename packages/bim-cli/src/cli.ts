@@ -409,9 +409,17 @@ async function cmdReview(io: MutinyIo, p: Parsed, out: Out): Promise<number> {
   return 0;
 }
 
+function checkLocalExport(p: Parsed, options: readonly string[]): void {
+  if (p.positional.length !== 2) throw new UsageError("Give one local model file to export.");
+  for (const key of [...p.named.keys(), ...p.on]) {
+    if (key !== "json" && key !== "out" && !options.includes(key)) throw new UsageError(`Unsupported export option --${key} for ${p.positional[0]}.`);
+  }
+}
+
 async function cmdExport(io: MutinyIo, p: Parsed, out: Out, remote?: ModelState): Promise<number> {
   const [format, file] = p.positional;
   if (format === "quantities") {
+    checkLocalExport(p, ["sheet", "schedule", "revision", "snapshot-sha256"]);
     const sheet = p.named.get("sheet");
     const viewId = p.named.get("schedule");
     const target = p.named.get("out");
@@ -430,6 +438,7 @@ async function cmdExport(io: MutinyIo, p: Parsed, out: Out, remote?: ModelState)
     return 0;
   }
   if (format !== "ifc") throw new UsageError("mutiny export ifc <file> --out <file.ifc>, or mutiny export quantities.");
+  if (!remote) checkLocalExport(p, ["schema", "name", "time"]);
   const target = p.named.get("out");
   if (!target) throw new UsageError("Give --out <file.ifc>.");
   const schema = p.named.get("schema")?.toUpperCase() ?? IFC_SCHEMA;

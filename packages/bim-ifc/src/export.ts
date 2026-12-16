@@ -2227,22 +2227,20 @@ function writeIfc<Schema extends typeof IFC_SCHEMA | typeof IFC4_ARCHITECTURE_SC
   // Only fittings that are in the file: one whose writer failed was taken back with its covering.
   const shapeless = [...shapelessInsulation].filter((id) => guids.byRecord[id] !== undefined).length;
   if (shapeless > 0) warn(`Insulation on ${shapeless} fitting${shapeless === 1 ? " is" : "s is"} in the file with its thickness and material but no shape: a shape around a fitting isn't written yet.`);
-  if (schema === IFC4_ARCHITECTURE_SCHEMA) assertIfc4ArchitectureGraph(model, g, warnings, guids.byRecord);
-  const text = serializeStep(
-    {
-      description: [schema === IFC4_ARCHITECTURE_SCHEMA ? "MutinyBIM IFC4 architectural subset" : "ViewDefinition [ReferenceView]"],
-      implementationLevel: "2;1",
-      fileName: opts.fileName ?? `${model.modelId}.ifc`,
-      timeStamp: opts.timeStamp,
-      author: [opts.author ?? ""],
-      organization: [opts.organization ?? ""],
-      preprocessor: `MutinyBIM bim-ifc ${BIM_IFC_VERSION}`,
-      originatingSystem: "MutinyBIM",
-      authorization: "",
-      schemas: [schema],
-    },
-    g,
-  );
+  const header = {
+    description: [schema === IFC4_ARCHITECTURE_SCHEMA ? "MutinyBIM IFC4 architectural subset" : "ViewDefinition [ReferenceView]"],
+    implementationLevel: "2;1",
+    fileName: opts.fileName ?? `${model.modelId}.ifc`,
+    timeStamp: opts.timeStamp,
+    author: [opts.author ?? ""],
+    organization: [opts.organization ?? ""],
+    preprocessor: `MutinyBIM bim-ifc ${BIM_IFC_VERSION}`,
+    originatingSystem: "MutinyBIM",
+    authorization: "",
+    schemas: [schema],
+  };
+  if (schema === IFC4_ARCHITECTURE_SCHEMA) assertIfc4ArchitectureGraph(model, g, warnings, guids.byRecord, header);
+  const text = serializeStep(header, g);
   return {
     text,
     bytes: new TextEncoder().encode(text),

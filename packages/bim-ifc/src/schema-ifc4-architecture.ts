@@ -1,5 +1,5 @@
 import { distance, openingPosition, openingSillMm, wallLength, type ModelState } from "@permitzip/bim-kernel";
-import type { StepGraph, StepValue } from "./step";
+import type { StepGraph, StepHeader, StepValue } from "./step";
 
 export const IFC4_ARCHITECTURE_SCHEMA = "IFC4" as const;
 /** The shared IFC writer limits labels and identifiers to this length. */
@@ -118,13 +118,17 @@ export function assertIfc4ArchitectureSource(model: ModelState, projectName: str
 }
 
 /** Validate the graph before the IFC4 serializer can see it. This is a writer profile, not an external schema validator. */
-export function assertIfc4ArchitectureGraph(model: ModelState, graph: StepGraph, warnings: readonly string[], nativeIds: Readonly<Record<string, string>>): void {
+export function assertIfc4ArchitectureGraph(model: ModelState, graph: StepGraph, warnings: readonly string[], nativeIds: Readonly<Record<string, string>>, header: StepHeader): void {
   if (warnings.length) reject(warnings[0] ?? "The writer reported a lost record.");
   if (graph.missingReferences().length) reject("The graph has dangling references.");
   const counts = new Map<string, number>();
-  const checkValue = (v: StepValue, name: string) => {
+  const checkText = (text: string, name: string) => {
     // In Unicode mode a surrogate pair is one code point. Only unpaired units match.
-    if (v !== null && "str" in v && /[\uD800-\uDFFF]/u.test(v.str)) reject(`${name} contains an unpaired surrogate. Use valid Unicode text.`);
+    if (/[\uD800-\uDFFF]/u.test(text)) reject(`${name} contains an unpaired surrogate. Use valid Unicode text.`);
+  };
+  for (const text of [header.fileName, header.timeStamp, ...header.author, ...header.organization]) checkText(text, "FILE_NAME");
+  const checkValue = (v: StepValue, name: string) => {
+    if (v !== null && "str" in v) checkText(v.str, name);
     if (v !== null && "typed" in v) {
       if (!DATA_TYPES.has(v.typed)) reject(`${name} uses the unsupported IFC4 value type ${v.typed}.`);
       checkValue(v.value, name);

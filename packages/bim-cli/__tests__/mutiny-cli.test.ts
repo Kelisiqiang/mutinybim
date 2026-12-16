@@ -358,6 +358,32 @@ describe("mutiny export ifc and render sheet", () => {
     expect(readStep(readFileSync(dest, "utf8")).schemas).toEqual(["IFC4X3_ADD2"]);
   }, 120_000);
 
+  it("refuses options for a different export format before touching local files", async () => {
+    const file = at("office.model.json");
+    const output = at("prior.ifc");
+    writeFileSync(output, "prior");
+    for (const extra of [["--selection", "missing.json"], ["--revision", "999"], ["--apply"], ["second.model.json"]]) {
+      expect((await mutiny("export", "ifc", file, "--out", output, ...extra)).code).toBe(2);
+      expect(readFileSync(output, "utf8")).toBe("prior");
+    }
+    const zip = at("never.zip");
+    const result = await mutiny("export", "quantities", at("missing.model.json"), "--revision", "1", "--sheet", "A", "--schedule", "B", "--out", zip, "--schema", "IFC4");
+    expect(result.code).toBe(2);
+    expect(existsSync(zip)).toBe(false);
+  });
+
+  it("refuses unpaired surrogates in IFC4 file headers and preserves valid pairs", async () => {
+    const file = at("header.model.json");
+    expect((await mutiny("new", file, "--example", "ifc-interchange-architecture")).code).toBe(0);
+    const model = modelAt(file);
+    const opts = { model, timeStamp: "2026-12-04T00:00:00Z", project: { id: model.modelId, name: "House" } };
+    for (const key of ["author", "organization", "fileName", "timeStamp"]) {
+      expect(() => exportIfc4Architecture({ ...opts, [key]: "bad\uD800" })).toThrow(/FILE_NAME.*unpaired surrogate/);
+    }
+    const result = exportIfc4Architecture({ ...opts, author: "Builder 🏠" });
+    expect(result.text).toContain("Builder \\X4\\0001F3E0\\X0\\");
+  });
+
   it("validates the composed IFC4 building label, including the space after the number", async () => {
     const file = at("numbered.model.json");
     expect((await mutiny("new", file, "--example", "ifc-interchange-architecture")).code).toBe(0);
