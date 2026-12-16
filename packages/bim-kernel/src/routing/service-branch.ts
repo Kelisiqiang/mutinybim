@@ -3,9 +3,10 @@ import { activePackSet } from "../packs/scope";
 import { activeServiceRegistry, type ServiceRegistry } from "../services/registry";
 
 /**
- * A service whose runs may branch off, or end on the side of, runs of other
- * services: a relief line leaving the line it relieves. The takeoff is the
- * branching service's fitting, hosted on the other service's run. One way
+ * A service whose runs may branch off, end on the side of, or continue from
+ * the open end of runs of other services: a relief line leaving the line it
+ * relieves. A takeoff is the branching service's fitting, hosted on the other
+ * service's run. One way
  * only: the trunk's service need not name the branching one. Add-ons
  * contribute rows to `SERVICE_BRANCH_POINT` without changing a frozen
  * `ServiceRow`. With no row, a branch stays on its trunk's own system.
@@ -15,7 +16,7 @@ export interface ServiceBranchDef {
   readonly id: string;
   /** The service whose runs may take off the others. */
   readonly serviceId: string;
-  /** The services whose runs it may branch off or end on. */
+  /** The services whose runs it may branch off, end on or continue from. */
   readonly branchesFrom: readonly string[];
 }
 

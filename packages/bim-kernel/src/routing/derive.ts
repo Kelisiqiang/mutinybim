@@ -284,8 +284,9 @@ export interface RunNeighbourOptions {
 }
 
 /**
- * What a run graph node joins. A takeoff hosted on another system's run (a
- * service a `SERVICE_BRANCH_POINT` row lets leave that one) is a boundary: flow
+ * What a run graph node joins. A takeoff hosted on another system's run, or an
+ * end joined to one (a service a `SERVICE_BRANCH_POINT` row lets leave that
+ * one), is a boundary: flow
  * sums, sizing and diagrams of either system stop there unless they pass
  * `acrossSystems`.
  */
@@ -312,11 +313,14 @@ export function runNeighbours(elements: Readonly<Elements>, node: Node, opts?: R
     return by && elements[by.elementId]?.kind === "part" ? [partNode(by.elementId, by.port)] : [];
   }
   const out: Node[] = [];
+  const across = opts?.acrossSystems === true;
+  const ownSystem = el.kind === "run_segment" || el.kind === "run_fitting" ? el.systemId : undefined;
   for (const [, link] of linksOf(el)) {
     const other = elements[link.elementId];
+    // Joined end to end to another system's run: the same boundary as a takeoff hosted on one.
+    if (!across && ownSystem !== undefined && (other?.kind === "run_segment" || other?.kind === "run_fitting") && other.systemId !== ownSystem) continue;
     out.push(other?.kind === "part" ? partNode(other.id, link.port) : link.elementId);
   }
-  const across = opts?.acrossSystems === true;
   if (el.kind === "run_segment") {
     for (const id of el.branches) {
       const takeoff = elements[id];

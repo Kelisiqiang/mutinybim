@@ -250,7 +250,10 @@ class RouteBuilder {
         const name = runLabel(this.working, el);
         if (el.systemId !== system.id) {
           const other = this.working[el.systemId];
-          refuse("profile_incompatible", `${name} is on ${other?.kind === "mep_system" ? other.name : "another system"}; continue it on that system`, [el.id]);
+          // Another system's open end takes this run only when an add-on allows this run's service to leave that one (`SERVICE_BRANCH_POINT`).
+          if (other?.kind !== "mep_system" || el.domain !== this.cmd.domain || other.systemKind === system.systemKind || !serviceBranchesFrom(system.systemKind, other.systemKind)) {
+            refuse("profile_incompatible", `${name} is on ${other?.kind === "mep_system" ? other.name : "another system"}; continue it on that system`, [el.id]);
+          }
         }
         const info = this.inFrame(portInfo(this.working, { elementId: el.id, port: ep.port }), el.levelId, level);
         if (!info) refuse("element_not_found", `${name} has no end called ${ep.port}`, [el.id]);

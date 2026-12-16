@@ -17,6 +17,7 @@ import { pipeRoutingIssues } from "./pipe/run-checks";
 import type { MepSystem, PortRef, RunFitting, RunSegment } from "./types";
 import { heightFrameOf, portInfoIn } from "./levels-across";
 import { runLabel } from "./run-label";
+import { serviceBranchesFrom } from "./service-branch";
 
 type Elements = Readonly<Record<string, BimElement>>;
 
@@ -107,7 +108,7 @@ function linkIssues(elements: Elements, el: BimElement, port: string, link: Port
     return;
   }
   if (other.kind === "run_segment" || other.kind === "run_fitting") {
-    if (other.systemId !== el.systemId) {
+    if (other.systemId !== el.systemId && !joinsAcrossSystems(elements, el, other)) {
       issues.push({ code: "profile_incompatible", message: `${runLabel(elements, el)} and ${runLabel(elements, other)} are on different systems`, elementIds: [el.id, other.id] });
       return;
     }
@@ -115,6 +116,14 @@ function linkIssues(elements: Elements, el: BimElement, port: string, link: Port
       issues.push({ code: "profile_incompatible", message: `${runLabel(elements, el)} meets ${runLabel(elements, other)} with no transition`, elementIds: [el.id, other.id] });
     }
   }
+}
+
+/** Two runs on different systems may meet end to end when an add-on lets one's service leave the other's (`SERVICE_BRANCH_POINT`). */
+function joinsAcrossSystems(elements: Elements, a: RunSegment | RunFitting, b: RunSegment | RunFitting): boolean {
+  const sa = elements[a.systemId];
+  const sb = elements[b.systemId];
+  if (sa?.kind !== "mep_system" || sb?.kind !== "mep_system" || sa.systemKind === sb.systemKind || a.domain !== b.domain) return false;
+  return serviceBranchesFrom(sa.systemKind, sb.systemKind) || serviceBranchesFrom(sb.systemKind, sa.systemKind);
 }
 
 /** Unit direction of a straight piece leaving its `port` end ("start" or "end"), or null for a piece with no length. */

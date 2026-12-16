@@ -91,4 +91,27 @@ describe("a branch onto another service's run (#1112)", () => {
       expect(m.refused(offMain({ ...MAIN, id: "sys-main-2", name: "Sprinkler main 2" }, "m2"))).toMatch(/is on Sprinkler main; branch it on that system$/);
     });
   });
+
+  it("a relief run continues from the open end of the main, and that joint is the same boundary", () => {
+    withPackSet(PackSet.create([ADDON]), () => {
+      const m = main();
+      m.ok({ type: "route_run", idPrefix: "rl", levelId: "lvl-1", domain: "pipe", size: COPPER(2), elevationMm: 10 * FT, system: RELIEF, from: { kind: "run_end", elementId: "main-s1", port: "end" }, points: [{ x: 30 * FT, y: 0 }, { x: 40 * FT, y: 0 }] });
+      expect(m.head.elements["rl-s1"]).toMatchObject({ systemId: "sys-relief", links: { start: { elementId: "main-s1", port: "end" } } });
+      expect(m.head.elements["main-s1"]).toMatchObject({ systemId: "sys-main", links: { end: { elementId: "rl-s1", port: "start" } } });
+      expect(validateModel(m.head)).toEqual([]);
+      expect(runNeighbours(m.head.elements, "main-s1")).toEqual([]);
+      expect(runNeighbours(m.head.elements, "rl-s1")).toEqual([]);
+      expect(runNeighbours(m.head.elements, "main-s1", { acrossSystems: true })).toEqual(["rl-s1"]);
+    });
+  });
+
+  it("refuses the other way round and a service with no row continuing from the main", () => {
+    withPackSet(PackSet.create([ADDON]), () => {
+      const m = main();
+      const onward = (system: typeof MAIN, idPrefix: string, from: string) => ({ type: "route_run" as const, idPrefix, levelId: "lvl-1", domain: "pipe" as const, size: COPPER(2), elevationMm: 10 * FT, system, from: { kind: "run_end" as const, elementId: from, port: "end" }, points: [{ x: 30 * FT, y: 0 }, { x: 40 * FT, y: 0 }] });
+      expect(m.refused(onward(PLAIN, "pl", "main-s1"))).toMatch(/is on Sprinkler main; continue it on that system$/);
+      m.ok({ type: "route_run", idPrefix: "rl", levelId: "lvl-1", domain: "pipe", size: COPPER(2), elevationMm: 10 * FT, system: RELIEF, points: [{ x: 0, y: 20 * FT }, { x: 30 * FT, y: 20 * FT }] });
+      expect(m.refused({ ...onward(MAIN, "back", "rl-s1"), points: [{ x: 30 * FT, y: 20 * FT }, { x: 40 * FT, y: 20 * FT }] })).toMatch(/is on Relief; continue it on that system$/);
+    });
+  });
 });
