@@ -388,6 +388,11 @@ function carriedPath(path: readonly Vec2[], start: Vec2, end: Vec2): { readonly 
   if (target.x !== tenth(end.x) || target.y !== tenth(end.y)) {
     return { refused: "A railing drawn through several points moves as a whole: give a start and end as far apart as its ends are now, or draw it again" };
   }
+  // A distinct request can disappear when both ends round back to their stored points.
+  const origin = carry(first);
+  if (origin.x === first.x && origin.y === first.y && target.x === last.x && target.y === last.y) {
+    return { refused: "Both ends round back to their current positions. Move the railing in steps of 0.1 mm" };
+  }
   return { points: path.map(carry) };
 }
 

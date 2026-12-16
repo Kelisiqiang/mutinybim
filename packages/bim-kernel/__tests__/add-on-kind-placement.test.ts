@@ -219,6 +219,21 @@ describe("set_element_placement on an add-on kind", () => {
     expect(m.head).toBe(before);
     expect(element(m.head, "roof-1")).toMatchObject({ levelId: "L2" });
   });
+  it("refuses a railing move lost to path rounding but accepts a 0.1 mm shift", () => {
+    const m = twoLevels();
+    const path = "0,0;0,-1000;3000,-1000;3000,0";
+    m.ok({ type: "create_element", elementId: "rail-1", kind: "architecture.railing", levelId: "L1", placement: { kind: "line", start: { x: 0, y: 0 }, end: { x: 3000, y: 0 } }, values: { "architecture.railing_path": path } });
+    const shift = (dx: number) => ({ type: "set_element_placement", elementId: "rail-1", placement: line({ x: dx, y: 0 }, { x: 3000 + dx, y: 0 }) });
+    const before = m.head;
+    expect(m.refused(shift(0.04))).toMatch(/round back/);
+    expect(m.head).toBe(before);
+
+    m.ok(shift(0.1));
+    const rail = asRailing(element(m.head, "rail-1"))!;
+    expect(railingPath(rail)).toEqual([{ x: 0.1, y: 0 }, { x: 0.1, y: -1000 }, { x: 3000.1, y: -1000 }, { x: 3000.1, y: 0 }]);
+    expect(rail.values?.["architecture.railing_path"]).toBe("0.1,0;0.1,-1000;3000.1,-1000;3000.1,0");
+  });
+
   it("moves a railing drawn through several points as a whole", () => {
     const m = twoLevels();
     const path = "0,0;0,-1000;3000,-1000;3000,0";
