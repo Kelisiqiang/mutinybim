@@ -1,19 +1,7 @@
-# Pin and replay a converted budget view
+# 固定并重放一个已转换的预算视图
 
-The existing **cost.convertCurrency** interprets a quote in major units.
-A quote of 150.25 Japanese yen per US dollar gives 150 whole yen for one
-dollar, not 15,025 yen. Conversion rounds once in the target currency.
-The approved amount remains in its original units. The quote direction,
-as-of date, source reference and source digest stay in the output.
+现有的 **cost.convertCurrency** 按"整单位"解读报价（quote）。例如，每 1 美元兑 150.25 日元的报价，给出的结果是 150 整日元，而不是 15,025 日元。转换只在目标货币中舍入一次。批准（approved）的金额保留在原始单位中。报价方向、截止日期（as-of date）、来源引用（source reference）与来源摘要（source digest）都保留在输出中。
 
-Use **cost.prepareCurrencyEvidence** to retain a multi-line scenario with
-an explicit decimal rate, effective date, publication date, source reference
-and rounding rule. The receipt includes approved and derived amounts side by
-side. Pick common rounding or half-even explicitly. A quote not available at
-the requested date is refused. There is no network lookup or inverse-rate
-guess.
+使用 **cost.prepareCurrencyEvidence** 来留存一个多行场景，其中包含显式的小数汇率、生效日期、发布日期、来源引用与舍入规则。收据（receipt）把批准金额与派生金额并列展示。请显式选择常规舍入（rounding）或银行家舍入（half-even）。在请求日期不可用的报价会被拒绝。这里没有网络查询，也没有反向汇率猜测。
 
-Use **cost.reopenCurrencyEvidence** with the retained receipt. It recomputes
-using only the old embedded quote and rejects altered results or a mismatched
-digest. A new quote creates another receipt. These functions do not
-authenticate the referenced files, sign a budget, or store prices in the model.
+使用 **cost.reopenCurrencyEvidence** 配合留存下来的收据。它仅使用旧的内嵌报价重新计算，并拒绝被改动过的结果或不匹配的摘要。新报价会生成另一份收据。这些函数不验证所引用文件的真实性、不签署预算，也不把价格存储到模型中。

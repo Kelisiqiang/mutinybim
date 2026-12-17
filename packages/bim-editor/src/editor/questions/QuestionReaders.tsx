@@ -13,7 +13,7 @@ import { sharedThreadOf } from '../../contracts/bim/questions/shared-thread'
 
 type State = { readonly kind: 'loading' } | { readonly kind: 'error'; readonly message: string } | { readonly kind: 'ready'; readonly readers: readonly ThreadReader[] }
 
-const REASON_WORDS: Readonly<Record<ThreadReader['reason'], string>> = { former_addressee: 'it was asked of them before', forwarded_outside: 'forwarded to their company' }
+const REASON_WORDS: Readonly<Record<ThreadReader['reason'], string>> = { former_addressee: '此前曾向其问询过', forwarded_outside: '已转发至其公司' }
 
 /**
  * "Read-only for people outside the project": who keeps reading this one
@@ -32,7 +32,7 @@ export function QuestionReaders({ projectId, modelId, questionId, model, version
       .then((readers) => setState({ kind: 'ready', readers }))
       .catch((err: unknown) => {
         console.error('[QuestionReaders] loading who the conversation is shared with failed', err)
-        setState({ kind: 'error', message: err instanceof Error ? err.message : "Who this is shared with didn't load." })
+        setState({ kind: 'error', message: err instanceof Error ? err.message : '未能加载共享对象。' })
       })
   }, [questions, projectId, modelId, questionId])
 
@@ -52,7 +52,7 @@ export function QuestionReaders({ projectId, modelId, questionId, model, version
     sentKey.current = threadKey
     putSharedThreadCopyFrom(questions, projectId, { modelId, questionId, thread }).catch((err: unknown) => {
       console.error('[QuestionReaders] bringing the shared copy up to date failed', err)
-      setProblem(`Saved here, but the copy people outside the project read is behind: ${err instanceof Error ? err.message : 'try again later'}.`)
+      setProblem(`本地已保存，但项目外用户读取的副本已落后：${err instanceof Error ? err.message : '请稍后重试'}。`)
     })
   }, [questions, shared, thread, threadKey, canEdit, projectId, modelId, questionId])
 
@@ -63,15 +63,15 @@ export function QuestionReaders({ projectId, modelId, questionId, model, version
         {state.message}
         <Button size="sm" variant="ghost" onClick={load}>
           <RefreshCw data-icon="inline-start" />
-          Try again
+          重试
         </Button>
       </p>
     )
   if (state.readers.length === 0) return null
 
   return (
-    <section className="flex flex-col gap-1" aria-label="Read-only for people outside the project" data-testid="question-readers">
-      <p className="text-xs font-medium text-muted-foreground">Read-only for people outside the project</p>
+    <section className="flex flex-col gap-1" aria-label="项目外人员的只读副本" data-testid="question-readers">
+      <p className="text-xs font-medium text-muted-foreground">项目外人员的只读副本</p>
       <ItemGroup className="gap-1">
         {state.readers.map((r) => (
           <Item key={r.id} size="xs" variant="muted" className="p-2" data-testid="question-reader">
@@ -81,12 +81,12 @@ export function QuestionReaders({ projectId, modelId, questionId, model, version
             <ItemContent className="min-w-0">
               <ItemTitle className="text-xs">{r.name}</ItemTitle>
               <ItemDescription className="text-xs">
-                This conversation only — {REASON_WORDS[r.reason]}. Shared by {r.sharedBy}.
+                仅此对话 — {REASON_WORDS[r.reason]}。由 {r.sharedBy} 共享。
               </ItemDescription>
             </ItemContent>
             <ItemActions>
-              <Button size="sm" variant="ghost" onClick={() => setStopping(r)} disabled={!canEdit} title={canEdit ? `${r.name} can no longer read it` : 'Only someone who works on this project’s questions can stop sharing.'} data-testid="question-reader-stop">
-                Stop sharing
+              <Button size="sm" variant="ghost" onClick={() => setStopping(r)} disabled={!canEdit} title={canEdit ? `${r.name} 将不再能阅读此对话` : '只有参与本项目问询工作的人才能停止共享。'} data-testid="question-reader-stop">
+                停止共享
               </Button>
             </ItemActions>
           </Item>
@@ -100,11 +100,11 @@ export function QuestionReaders({ projectId, modelId, questionId, model, version
       <AlertDialog open={stopping !== null} onOpenChange={(next) => !next && setStopping(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Stop sharing with {stopping?.name}?</AlertDialogTitle>
-            <AlertDialogDescription>They will no longer be able to read this conversation. You can share it again by forwarding it to them.</AlertDialogDescription>
+            <AlertDialogTitle>与 {stopping?.name} 停止共享？</AlertDialogTitle>
+            <AlertDialogDescription>对方将无法再阅读此对话。您可以再次转发给他们以恢复共享。</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Keep sharing</AlertDialogCancel>
+            <AlertDialogCancel>继续共享</AlertDialogCancel>
             <AlertDialogAction
               onClick={() => {
                 const r = stopping
@@ -114,12 +114,12 @@ export function QuestionReaders({ projectId, modelId, questionId, model, version
                   .then(load)
                   .catch((err: unknown) => {
                     console.error('[QuestionReaders] stopping sharing failed', err)
-                    setProblem(err instanceof Error ? err.message : "Sharing didn't stop. Try again.")
+                    setProblem(err instanceof Error ? err.message : '共享未能停止。请重试。')
                   })
               }}
               data-testid="question-reader-stop-confirm"
             >
-              Stop sharing
+              停止共享
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

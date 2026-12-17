@@ -181,7 +181,7 @@ export function ViewPropertiesPanel({ view: saved, canEdit, blockedReason, submi
   const locked = resolvedTemplate.lockedGroups
   const disabledHint = canEdit ? undefined : blockedReason
   const lockHint = (group: ViewTemplateLockKey) =>
-    locked.has(group) && boundTemplate ? `Controlled by view template "${boundTemplate.name}". Edit template or detach to change here.` : disabledHint
+    locked.has(group) && boundTemplate ? `由视图模板"${boundTemplate.name}"控制。请编辑模板或解除绑定后再在此修改。` : disabledHint
   const send = (patch: ViewPropsPatch, label: string): string | null =>
     submit({ type: 'set_view_properties', viewId: view.id, props: patch, ...(view.viewType === 'schedule' ? { keepViewportCenter: true } : {}) }, label)
   const set = (patch: ViewPropsPatch, label: string) => setError(send(patch, label))
@@ -254,17 +254,17 @@ export function ViewPropertiesPanel({ view: saved, canEdit, blockedReason, submi
     visibleSections.length > 0 &&
     visibleSections.every((s) => layoutPrefs.isCollapsed(PROPERTIES_SURFACE, s.id, s.defaultCollapsed))
   const SectionsIcon = allCollapsed ? ChevronsUpDown : ChevronsDownUp
-  const sectionsAction = allCollapsed ? 'Expand all' : 'Collapse all'
+  const sectionsAction = allCollapsed ? '全部展开' : '全部折叠'
   return (
     <div className="@container/properties flex min-w-0 flex-col gap-1.5" data-testid="view-properties">
       <div className="flex flex-wrap items-center gap-x-1 text-xs text-muted-foreground">
         <span className="mr-auto min-w-0 break-words whitespace-normal font-medium">
-          {view.viewType === 'profile' ? 'Profile' : VIEW_TYPE_LABEL[view.viewType]}
+          {view.viewType === 'profile' ? '立面' : VIEW_TYPE_LABEL[view.viewType]}
           {props.level && view.viewType !== 'detail' && <span data-testid="view-properties-level"> · {levelName ?? props.level}</span>}
         </span>
-        <TooltipHint text={disabledHint ?? 'Rename view'}>
+        <TooltipHint text={disabledHint ?? '重命名视图'}>
           <span className="inline-flex">
-            <Button variant="ghost" size="icon-sm" onClick={onRename} disabled={!canEdit} aria-label="Rename">
+            <Button variant="ghost" size="icon-sm" onClick={onRename} disabled={!canEdit} aria-label="重命名">
               <Pencil className="size-3.5" aria-hidden />
             </Button>
           </span>
@@ -288,7 +288,7 @@ export function ViewPropertiesPanel({ view: saved, canEdit, blockedReason, submi
       {quick.updating && (
         <p className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground" role="status" aria-live="polite" data-testid="view-updating">
           <Spinner className="size-3 shrink-0" />
-          <span className="min-w-0 break-words whitespace-normal">Updating the view…</span>
+          <span className="min-w-0 break-words whitespace-normal">正在更新视图…</span>
         </p>
       )}
       {error && (
@@ -302,7 +302,7 @@ export function ViewPropertiesPanel({ view: saved, canEdit, blockedReason, submi
       {view.viewType === 'detail' && !diagram && elements && (
         <DetailLinkedElements model={{ elements }} viewId={view.id} onSelectElement={onSelectElement} />
       )}
-      {view.viewType === 'section' && <p className="min-w-0 break-words whitespace-normal text-xs text-muted-foreground">A section opens as its drawing: the cut at the line, what is beyond it, and its levels. Show the live model to edit in it.</p>}
+      {view.viewType === 'section' && <p className="min-w-0 break-words whitespace-normal text-xs text-muted-foreground">剖面以其图纸形式打开：切口的线、其后的内容及其楼层。显示实时模型以便在此编辑。</p>}
       {view.viewType !== 'detail' && (
         <ToggleGroup
           type="single"
@@ -310,14 +310,14 @@ export function ViewPropertiesPanel({ view: saved, canEdit, blockedReason, submi
           className="my-1 grid grid-cols-1 gap-0.5 rounded-md bg-muted p-0.5 @[240px]/properties:grid-cols-2"
           value={display}
           onValueChange={(v) => (v === 'model' || v === 'drawing') && onDisplay(v)}
-          aria-label="Show the live model or the printed drawing"
+          aria-label="显示实时模型或打印图纸"
           data-testid="view-display"
         >
           <ToggleGroupItem value="model" className={DISPLAY_OPTION}>
-            <Box aria-hidden />{view.viewType === 'schedule' ? 'Spreadsheet' : 'Live model'}
+            <Box aria-hidden />{view.viewType === 'schedule' ? '表格' : '实时模型'}
           </ToggleGroupItem>
           <ToggleGroupItem value="drawing" className={DISPLAY_OPTION}>
-            <FileText aria-hidden />Printed drawing
+            <FileText aria-hidden />打印图纸
           </ToggleGroupItem>
         </ToggleGroup>
       )}
@@ -377,7 +377,7 @@ export function ViewPropertiesPanel({ view: saved, canEdit, blockedReason, submi
       ) : (
       <>
       <Separator />
-      <LayoutSection surface={PROPERTIES_SURFACE} id="vp-general" title="General & scale">
+      <LayoutSection surface={PROPERTIES_SURFACE} id="vp-general" title="常规与比例">
         {!props.diagram && (
           <ViewTemplateSection
             view={view}
@@ -391,10 +391,10 @@ export function ViewPropertiesPanel({ view: saved, canEdit, blockedReason, submi
             manageRequest={manageTemplateReq}
           />
         )}
-        {props.diagram && <p className="text-xs text-muted-foreground">Scale: none. A live diagram prints at its own size on any sheet, like a schedule.</p>}
+        {props.diagram && <p className="text-xs text-muted-foreground">比例：无。实时图按自身尺寸打印在任何图纸上，与明细表一样。</p>}
         {view.viewType !== 'three_d' && !props.diagram && (
           <Field className={PROPERTY_ROW}>
-            <FieldLabel className="text-xs" htmlFor="vp-view-scale">Scale</FieldLabel>
+            <FieldLabel className="text-xs" htmlFor="vp-view-scale">比例</FieldLabel>
             <Select value={String(props.scale ?? 48)} onValueChange={(v) => set({ scale: Number(v) }, 'change the scale')} disabled={!canEdit || locked.has('detail_level')}>
               <SelectTrigger id="vp-view-scale" size="sm" data-testid="vp-view-scale">
                 <SelectValue />
@@ -415,7 +415,7 @@ export function ViewPropertiesPanel({ view: saved, canEdit, blockedReason, submi
 
         {view.viewType !== 'detail' && (
           <Field className={PROPERTY_ROW}>
-            <FieldLabel className="text-xs" htmlFor="vp-disc">Discipline</FieldLabel>
+            <FieldLabel className="text-xs" htmlFor="vp-disc">专业</FieldLabel>
             <Select value={props.discipline ?? 'all'} onValueChange={(v) => {
                 const picked = disciplineChoices.find((d) => d.value === v)
                 if (picked) set({ discipline: picked.value === 'all' ? null : picked.value }, 'change the discipline')
@@ -434,35 +434,35 @@ export function ViewPropertiesPanel({ view: saved, canEdit, blockedReason, submi
               </SelectContent>
             </Select>
             {(lockHint('discipline') || props.discipline) && (
-              <FieldDescription className="col-span-full text-xs">{lockHint('discipline') ?? 'Other disciplines print in halftone. Plans omit their runs.'}</FieldDescription>
+              <FieldDescription className="col-span-full text-xs">{lockHint('discipline') ?? '其他专业以半调色打印。平面图会省略其管线。'}</FieldDescription>
             )}
           </Field>
         )}
 
         {view.viewType === 'three_d' && (
           <Field>
-            <FieldLabel>Projection</FieldLabel>
+            <FieldLabel>投影</FieldLabel>
             <ToggleGroup
               type="single"
               size="sm"
               variant="outline"
               value={props.projection ?? 'perspective'}
               disabled={!canEdit}
-              aria-label="Projection"
+              aria-label="投影"
               data-testid="view-projection"
               onValueChange={(v) => {
                 const picked = VIEW_PROJECTIONS.find((p) => p === v)
                 if (picked) set({ projection: picked }, picked === 'orthographic' ? 'switch to orthographic' : 'switch to perspective')
               }}
             >
-              <ToggleGroupItem value="perspective">Perspective</ToggleGroupItem>
-              <ToggleGroupItem value="orthographic">Orthographic</ToggleGroupItem>
+              <ToggleGroupItem value="perspective">透视</ToggleGroupItem>
+              <ToggleGroupItem value="orthographic">正交</ToggleGroupItem>
             </ToggleGroup>
             <FieldDescription className="text-xs">
               {disabledHint ??
                 ((props.projection ?? 'perspective') === 'orthographic'
-                  ? 'Parallel lines stay parallel on screen and on paper.'
-                  : 'Sheets always use orthographic projection.')}
+                  ? '平行线在屏幕和图纸上都保持平行。'
+                  : '图纸始终使用正交投影。')}
             </FieldDescription>
           </Field>
         )}
@@ -472,10 +472,10 @@ export function ViewPropertiesPanel({ view: saved, canEdit, blockedReason, submi
             <NumberField
               key={`vp-depth:${props.section.depthMm}`}
               id="vp-depth"
-              label="Far clip depth (ft)"
+              label="远端裁切深度 (ft)"
               value={props.section.depthMm / FT}
               disabled={!canEdit}
-              description="How far past the cut line the section sees. Drag the depth grip on the plan, too."
+              description="剖面在切口线之外能看到多远。也可在平面图上拖动深度手柄。"
               onCommit={(ft) => setCrop({ farClipMm: Math.max(1, ft) * FT }, 'change how far the section sees')}
             />
             <Tooltip>
@@ -489,11 +489,11 @@ export function ViewPropertiesPanel({ view: saved, canEdit, blockedReason, submi
                     onClick={() => props.section && set({ section: { ...props.section, direction: props.section.direction === 1 ? -1 : 1 } }, 'flip the section')}
                   >
                     <ArrowLeftRight data-icon="inline-start" />
-                    Look the other way
+                    转向另一侧
                   </Button>
                 </span>
               </TooltipTrigger>
-              <TooltipContent>{disabledHint ?? 'Flip which side of the cut line the section shows'}</TooltipContent>
+              <TooltipContent>{disabledHint ?? '切换剖面显示切口线的哪一侧'}</TooltipContent>
             </Tooltip>
           </>
         )}
@@ -502,7 +502,7 @@ export function ViewPropertiesPanel({ view: saved, canEdit, blockedReason, submi
       {showPhases && (
         <>
           <Separator />
-          <LayoutSection surface={PROPERTIES_SURFACE} id="vp-phases" title="Phase & filter" defaultCollapsed>
+          <LayoutSection surface={PROPERTIES_SURFACE} id="vp-phases" title="阶段与筛选" defaultCollapsed>
             {phaseFields}
           </LayoutSection>
         </>
@@ -511,7 +511,7 @@ export function ViewPropertiesPanel({ view: saved, canEdit, blockedReason, submi
       {isPlan && (
         <>
           <Separator />
-          <LayoutSection surface={PROPERTIES_SURFACE} id="vp-view-range" title="View range" meta={locked.has('view_range') ? 'Template' : undefined}>
+          <LayoutSection surface={PROPERTIES_SURFACE} id="vp-view-range" title="视图范围" meta={locked.has('view_range') ? '模板' : undefined}>
             {locked.has('view_range') && boundTemplate && (
               <TemplateLockNotice template={boundTemplate} group="view_range" canEdit={canEdit} onEditLocks={() => openManageTemplate('view_range')} onDetach={() => applyTemplate(null)} />
             )}
@@ -523,7 +523,7 @@ export function ViewPropertiesPanel({ view: saved, canEdit, blockedReason, submi
       {isPlan && (
         <>
           <Separator />
-          <LayoutSection surface={PROPERTIES_SURFACE} id="vp-annotations" defaultCollapsed title="Annotations & clearances" meta={locked.has('annotations') ? 'Template' : undefined}>
+          <LayoutSection surface={PROPERTIES_SURFACE} id="vp-annotations" defaultCollapsed title="注释与净距" meta={locked.has('annotations') ? '模板' : undefined}>
             {locked.has('annotations') && boundTemplate && (
               <TemplateLockNotice template={boundTemplate} group="annotations" canEdit={canEdit} onEditLocks={() => openManageTemplate('annotations')} onDetach={() => applyTemplate(null)} />
             )}
@@ -535,14 +535,14 @@ export function ViewPropertiesPanel({ view: saved, canEdit, blockedReason, submi
       {isPlan && (
         <>
           <Separator />
-          <LayoutSection surface={PROPERTIES_SURFACE} id="vp-wiring" title="Wiring graphics" meta={locked.has('pack_props') ? 'Template' : undefined} defaultCollapsed={!showWiringSection}>
+          <LayoutSection surface={PROPERTIES_SURFACE} id="vp-wiring" title="布线图形" meta={locked.has('pack_props') ? '模板' : undefined} defaultCollapsed={!showWiringSection}>
             {locked.has('pack_props') && boundTemplate && (
               <TemplateLockNotice template={boundTemplate} group="pack_props" canEdit={canEdit} onEditLocks={() => openManageTemplate('pack_props')} onDetach={() => applyTemplate(null)} />
             )}
             <CircuitGraphicsFields view={view} canEdit={canEdit && !locked.has('pack_props')} disabledHint={lockHint('pack_props')} set={set} />
           </LayoutSection>
           <Separator />
-          <LayoutSection surface={PROPERTIES_SURFACE} id="vp-photometrics" title="Photometrics" meta={locked.has('pack_props') ? 'Template' : undefined} defaultCollapsed={!showPhotometricsSection}>
+          <LayoutSection surface={PROPERTIES_SURFACE} id="vp-photometrics" title="光度测量" meta={locked.has('pack_props') ? '模板' : undefined} defaultCollapsed={!showPhotometricsSection}>
             {locked.has('pack_props') && boundTemplate && (
               <TemplateLockNotice template={boundTemplate} group="pack_props" testIdSuffix="photometrics" canEdit={canEdit} onEditLocks={() => openManageTemplate('pack_props')} onDetach={() => applyTemplate(null)} />
             )}
@@ -554,7 +554,7 @@ export function ViewPropertiesPanel({ view: saved, canEdit, blockedReason, submi
       {view.viewType !== 'detail' && (
         <>
           <Separator />
-          <LayoutSection surface={PROPERTIES_SURFACE} id="vp-lines" title="Lines & appearance" meta={locked.has('detail_level') || locked.has('visual_style') ? 'Template' : undefined}>
+          <LayoutSection surface={PROPERTIES_SURFACE} id="vp-lines" title="线条与外观" meta={locked.has('detail_level') || locked.has('visual_style') ? '模板' : undefined}>
             {boundTemplate && locked.has('visual_style') && (
               <TemplateLockNotice template={boundTemplate} group="visual_style" canEdit={canEdit} onEditLocks={() => openManageTemplate('visual_style')} onDetach={() => applyTemplate(null)} />
             )}
@@ -572,7 +572,7 @@ export function ViewPropertiesPanel({ view: saved, canEdit, blockedReason, submi
           </LayoutSection>
 
           <Separator />
-          <LayoutSection surface={PROPERTIES_SURFACE} id="vp-visibility-graphics" title="Visibility / Graphics" meta={locked.has('category_overrides') ? 'Template' : undefined} defaultCollapsed>
+          <LayoutSection surface={PROPERTIES_SURFACE} id="vp-visibility-graphics" title="可见性 / 图形" meta={locked.has('category_overrides') ? '模板' : undefined} defaultCollapsed>
             {locked.has('category_overrides') && boundTemplate && (
               <TemplateLockNotice template={boundTemplate} group="category_overrides" canEdit={canEdit} onEditLocks={() => openManageTemplate('category_overrides')} onDetach={() => applyTemplate(null)} />
             )}
@@ -607,7 +607,7 @@ export function ViewPropertiesPanel({ view: saved, canEdit, blockedReason, submi
       {view.viewType !== 'three_d' && (
         <>
           <Separator />
-          <LayoutSection surface={PROPERTIES_SURFACE} id="vp-drafting" defaultCollapsed title="Drafting categories" meta={locked.has('category_overrides') ? 'Template' : undefined}>
+          <LayoutSection surface={PROPERTIES_SURFACE} id="vp-drafting" defaultCollapsed title="绘图类别" meta={locked.has('category_overrides') ? '模板' : undefined}>
             {locked.has('category_overrides') && boundTemplate && (
               <TemplateLockNotice template={boundTemplate} group="category_overrides" testIdSuffix="drafting" canEdit={canEdit} onEditLocks={() => openManageTemplate('category_overrides')} onDetach={() => applyTemplate(null)} />
             )}
@@ -619,7 +619,7 @@ export function ViewPropertiesPanel({ view: saved, canEdit, blockedReason, submi
       {view.viewType !== 'detail' && references.length > 0 && (
         <>
           <Separator />
-          <LayoutSection surface={PROPERTIES_SURFACE} id="vp-linked-models" title="Linked models" meta={references.length}>
+          <LayoutSection surface={PROPERTIES_SURFACE} id="vp-linked-models" title="链接模型" meta={references.length}>
             <FieldSet id="view-linked-models" data-testid="view-linked-models">
               <BackgroundStatus
                 background={background}
@@ -657,7 +657,7 @@ export function ViewPropertiesPanel({ view: saved, canEdit, blockedReason, submi
           <LayoutSection
             surface={PROPERTIES_SURFACE}
             id="vp-hidden-elements"
-            title="Hidden elements"
+            title="隐藏构件"
             meta={props.hiddenElementIds?.length ?? 0}
             action={
               <Button
@@ -668,12 +668,12 @@ export function ViewPropertiesPanel({ view: saved, canEdit, blockedReason, submi
                 onClick={() => setQuick({ hiddenElementIds: [] }, 'show all hidden elements in this view')}
               >
                 <Eye data-icon="inline-start" className="size-3" />
-                Show all
+                全部显示
               </Button>
             }
             testId="view-hidden-elements"
           >
-            <FieldDescription className="text-xs">Elements hidden individually in this view (right-click › Hide element in view).</FieldDescription>
+            <FieldDescription className="text-xs">在此视图中单独隐藏的构件（右键 › 在视图中隐藏构件）。</FieldDescription>
             <div className="flex max-h-36 flex-col gap-1 overflow-y-auto pt-1">
               {(props.hiddenElementIds ?? []).map((id) => {
                 const label = hiddenElementLabel(elements, id)
@@ -694,7 +694,7 @@ export function ViewPropertiesPanel({ view: saved, canEdit, blockedReason, submi
                         )
                       }
                     >
-                      Show
+                      显示
                     </Button>
                   </div>
                 )
@@ -705,7 +705,7 @@ export function ViewPropertiesPanel({ view: saved, canEdit, blockedReason, submi
       )}
 
       <Separator />
-      <LayoutSection surface={PROPERTIES_SURFACE} id="vp-crop" title="Crop region">
+      <LayoutSection surface={PROPERTIES_SURFACE} id="vp-crop" title="裁切区域">
         {view.viewType === 'three_d' && crop3d ? <Crop3dFields controls={crop3d} canEdit={canEdit} disabledHint={disabledHint} /> : <CropFields view={view} canEdit={canEdit} disabledHint={disabledHint} onCrop={setCrop} onQuickCrop={setQuickCrop} />}
       </LayoutSection>
       </>
@@ -736,11 +736,11 @@ function LinkedLevelChoice({ note, ctx }: { note: ChoiceNote; ctx: LinkedLevelCh
   const why = !ctx.canEdit
     ? ctx.blockedReason
     : ctx.hostLevelId === null
-      ? `${note.levelChoice.level} isn't one of this model's levels yet, so the choice has nowhere to be kept. Add it as a level first (Model › Add level), at its height.`
+      ? `${note.levelChoice.level}还不是本模型的楼层，选择无处保存。请先将其作为楼层添加（模型 › 添加楼层），并设置其高度。`
       : null
   const options = note.levelChoice.options.slice(0, MAX_LEVEL_BUTTONS)
   return (
-    <div className="flex flex-col gap-1" data-testid="linked-level-choice" role="group" aria-label={`Which level of ${note.label} is ${note.levelChoice.level}`}>
+    <div className="flex flex-col gap-1" data-testid="linked-level-choice" role="group" aria-label={`${note.label} 对应本模型的哪个楼层`}>
       <FieldDescription className="text-xs text-warning-700">
         {note.label}: {note.reason}
       </FieldDescription>
@@ -752,7 +752,7 @@ function LinkedLevelChoice({ note, ctx }: { note: ChoiceNote; ctx: LinkedLevelCh
               size="sm"
               variant="outline"
               disabled={why !== null}
-              title={why ?? `Draw ${note.label}'s ${o} on ${note.levelChoice.level}`}
+              title={why ?? `在 ${note.levelChoice.level} 上绘制 ${note.label} 的 ${o}`}
               onClick={() => {
                 if (ctx.hostLevelId === null) return
                 setError(ctx.submit({ type: 'set_level_linked_storey', levelId: ctx.hostLevelId, linkId: note.levelChoice.linkId, storeyName: o }, `${note.levelChoice.level} draws ${note.label}'s ${o}`))
@@ -777,26 +777,26 @@ function LinkedLevelChoice({ note, ctx }: { note: ChoiceNote; ctx: LinkedLevelCh
 function BackgroundStatus({ background, onUndo, choice }: { background: BackgroundState | undefined; onUndo: (() => void) | null; choice: LinkedLevelChoiceContext }) {
   if (!background) return null
   if (background.state === 'loading') {
-    return <FieldDescription className="text-xs" data-testid="view-background-status">Cutting the linked models for this view…</FieldDescription>
+    return <FieldDescription className="text-xs" data-testid="view-background-status">正在为本视图裁切链接模型…</FieldDescription>
   }
   if (background.state === 'updating') {
     return (
       <FieldDescription className="flex items-center gap-1.5 text-xs" data-testid="view-background-status" data-state="updating">
         <Spinner className="size-3" />
-        Redrawing the linked models with the new settings. The old drawing stays until it&apos;s ready.
+        正在按新设置重绘链接模型。旧图纸会保留直到新的完成。
       </FieldDescription>
     )
   }
   if (background.state === 'ready' && background.leftNothing) {
     return (
       <Alert data-testid="view-background-left-nothing">
-        <AlertTitle>Nothing of the linked models is left in this view</AlertTitle>
+        <AlertTitle>链接模型在此视图中已无内容</AlertTitle>
         <AlertDescription>
-          <p>The last change leaves out every line they drew here. Undo it to bring them back.</p>
+          <p>上次更改省略了它们在此绘制的所有线条。撤销即可恢复。</p>
           {onUndo && (
             <Button size="sm" variant="outline" className="mt-2" onClick={onUndo} data-testid="view-background-undo">
               <Undo2 data-icon="inline-start" />
-              Undo
+              撤销
             </Button>
           )}
         </AlertDescription>
@@ -806,13 +806,13 @@ function BackgroundStatus({ background, onUndo, choice }: { background: Backgrou
   if (background.state === 'error') {
     return (
       <FieldDescription className="text-xs text-danger-600" data-testid="view-background-status" role="alert">
-        The linked models couldn&apos;t be cut for this drawing ({background.message}). It prints without them; reopen the view to try again.
+        链接模型无法为此图纸裁切（{background.message}）。图纸将不含它们打印；重新打开视图再试。
       </FieldDescription>
     )
   }
   return (
     <div className="flex flex-col gap-0.5" data-testid="view-background-status">
-      {background.drawn.length > 0 && <FieldDescription className="text-xs">Drawn under this view: {background.drawn.join(', ')}.</FieldDescription>}
+      {background.drawn.length > 0 && <FieldDescription className="text-xs">绘制于本视图下：{background.drawn.join('、')}。</FieldDescription>}
       {background.notes.map((n) =>
         n.levelChoice ? (
           <LinkedLevelChoice key={n.referenceId} note={{ ...n, levelChoice: n.levelChoice }} ctx={choice} />
@@ -850,13 +850,13 @@ function LinkedSimplifyFields({
         <Checkbox id="vp-linked-hidden" checked={hidden} disabled={!canEdit} onCheckedChange={(v) => setQuick({ linkedHiddenLines: v === true }, v === true ? "hide linked lines under nearer things" : 'draw every linked line')} />
         <FieldContent>
           <FieldLabel htmlFor="vp-linked-hidden" className="font-normal">
-            Hide what is underneath
+            遮挡下方内容
           </FieldLabel>
-          <FieldDescription className="text-xs">A chair under a table, a counter under a shelf: lines covered by something nearer are left out of the drawing.</FieldDescription>
+          <FieldDescription className="text-xs">桌下的椅子、架下的台面：被更近物体遮挡的线条会从图纸中省略。</FieldDescription>
         </FieldContent>
       </Field>
       <Field>
-        <FieldLabel htmlFor="vp-linked-small">Leave out things smaller than</FieldLabel>
+        <FieldLabel htmlFor="vp-linked-small">省略小于以下尺寸的对象</FieldLabel>
         <Select value={String(minIn)} disabled={!canEdit} onValueChange={(v) => {
             const inches = Number(v)
             if (!Number.isFinite(inches) || inches === minIn) return
@@ -870,13 +870,13 @@ function LinkedSimplifyFields({
             <SelectGroup>
               {SMALL_OBJECT_CHOICES_IN.map((inches) => (
                 <SelectItem key={inches} value={String(inches)}>
-                  {inches === 0 ? 'Draw everything' : `${inches}" across`}
+                  {inches === 0 ? '绘制全部' : `${inches}" 宽`}
                 </SelectItem>
               ))}
             </SelectGroup>
           </SelectContent>
         </Select>
-        <FieldDescription className="text-xs">Simplifies a busy architect&apos;s model: cups, outlets, small accessories. Walls and anything the cut passes through are always drawn, and your selection stays.</FieldDescription>
+        <FieldDescription className="text-xs">简化繁忙的建筑师模型：杯子、插座、小配件。墙体及裁切穿过的任何物体始终绘制，你的选择保持不变。</FieldDescription>
       </Field>
     </FieldGroup>
   )
@@ -910,8 +910,8 @@ function CropFields({
     onCrop({ crop: next }, 'change the crop box')
   }
   const labels = section
-    ? { minX: 'Start along cut (ft)', maxX: 'End along cut (ft)', minY: 'Bottom elevation (ft)', maxY: 'Top elevation (ft)' }
-    : { minX: 'Left edge (ft)', maxX: 'Right edge (ft)', minY: 'Bottom edge (ft)', maxY: 'Top edge (ft)' }
+    ? { minX: '切口起点 (ft)', maxX: '切口终点 (ft)', minY: '底部标高 (ft)', maxY: '顶部标高 (ft)' }
+    : { minX: '左边缘 (ft)', maxX: '右边缘 (ft)', minY: '底部边缘 (ft)', maxY: '顶部边缘 (ft)' }
   const fields: ReadonlyArray<{ key: 'minX' | 'maxX' | 'minY' | 'maxY'; value: number }> = [
     { key: 'minX', value: crop.min.x },
     { key: 'maxX', value: crop.max.x },
@@ -920,33 +920,33 @@ function CropFields({
   ]
   return (
     <FieldSet data-testid="crop-properties">
-      <FieldLegend variant="label">Crop box</FieldLegend>
+      <FieldLegend variant="label">裁切框</FieldLegend>
       <FieldGroup className="gap-2">
         <Field orientation="horizontal">
           <Checkbox id="vp-crop-on" checked={cropOn} disabled={!canEdit} onCheckedChange={(v) => onQuickCrop({ cropView: v === true }, { cropView: v === true }, v === true ? 'crop the view' : 'stop cropping the view')} />
           <FieldContent>
             <FieldLabel htmlFor="vp-crop-on" className="font-normal">
-              Crop view
+              裁切视图
             </FieldLabel>
-            <FieldDescription className="text-xs">{cropOn ? 'Only what is inside the crop box draws and prints.' : 'Showing everything; the viewport on a sheet fits all of it.'}</FieldDescription>
+            <FieldDescription className="text-xs">{cropOn ? '只有裁切框内的内容绘制和打印。' : '显示全部内容；图纸上的视口会容纳全部内容。'}</FieldDescription>
           </FieldContent>
         </Field>
         <Field orientation="horizontal">
           <Checkbox id="vp-crop-show" checked={props.showCropBox !== false} disabled={!canEdit} onCheckedChange={(v) => onQuickCrop({ showCropBox: v === true }, { showCropBox: v === true }, v === true ? 'show the crop box' : 'hide the crop box')} />
           <FieldContent>
             <FieldLabel htmlFor="vp-crop-show" className="font-normal">
-              Show crop box
+              显示裁切框
             </FieldLabel>
-            <FieldDescription className="text-xs">Its boundary and grips show while editing. It never prints.</FieldDescription>
+            <FieldDescription className="text-xs">编辑时显示其边界和手柄。它从不打印。</FieldDescription>
           </FieldContent>
         </Field>
         <Field orientation="horizontal">
           <Checkbox id="vp-crop-notes" checked={props.annotationCrop === true} disabled={!canEdit} onCheckedChange={(v) => onQuickCrop({ annotationCrop: v === true }, { annotationCrop: v === true }, v === true ? 'let notes reach past the crop' : 'clip notes at the crop')} />
           <FieldContent>
             <FieldLabel htmlFor="vp-crop-notes" className="font-normal">
-              Annotation crop
+              注释裁切
             </FieldLabel>
-            <FieldDescription className="text-xs">Notes, tags and dimensions may reach 1/4&quot; past the crop box instead of being cut at it.</FieldDescription>
+            <FieldDescription className="text-xs">注释、标记和尺寸可以超出裁切框 1/4"，而不是被裁切框截断。</FieldDescription>
           </FieldContent>
         </Field>
         <div className="grid grid-cols-2 gap-2">
@@ -964,18 +964,18 @@ function CropFields({
           ))}
         </div>
         <FieldDescription className="text-xs">
-          {disabledHint ?? `${((crop.max.x - crop.min.x) / FT).toFixed(1)} × ${((crop.max.y - crop.min.y) / FT).toFixed(1)} ft. Drag its edges or corners in the view, or the viewport's edges on a sheet.`}
+          {disabledHint ?? `${((crop.max.x - crop.min.x) / FT).toFixed(1)} × ${((crop.max.y - crop.min.y) / FT).toFixed(1)} ft。在视图中拖动其边缘或角点，或在图纸上拖动视口边缘。`}
         </FieldDescription>
         <Tooltip>
           <TooltipTrigger asChild>
             <span>
               <Button variant="outline" size="sm" className="w-full" disabled={!canEdit} onClick={() => onCrop({ fit: true }, 'fit the crop box')}>
                 <Scan data-icon="inline-start" />
-                {view.viewType === 'detail' ? 'Fit crop to the drawing' : 'Fit crop to content'}
+                {view.viewType === 'detail' ? '裁切框适配图纸' : '裁切框适配内容'}
               </Button>
             </span>
           </TooltipTrigger>
-          <TooltipContent>{disabledHint ?? (view.viewType === 'detail' ? 'Size the crop box around the lines, text and dimensions drawn here' : 'Size the crop box around everything on this level')}</TooltipContent>
+          <TooltipContent>{disabledHint ?? (view.viewType === 'detail' ? '将裁切框调整为围绕此处绘制的线条、文字和尺寸' : '将裁切框调整为围绕本楼层上的全部内容')}</TooltipContent>
         </Tooltip>
       </FieldGroup>
     </FieldSet>

@@ -48,7 +48,7 @@ export function FigureProperties({ item, canEdit, blockedReason, images, send, o
   const replace = async (file: File | undefined) => {
     if (!file || !images) return
     if (!isMime(file.type)) {
-      setError(`${file.name} is not a PNG or JPEG picture; sheets print those two.`)
+      setError(`${file.name} 不是 PNG 或 JPEG 图片；图纸只打印这两种格式。`)
       return
     }
     setBusy(true)
@@ -59,46 +59,46 @@ export function FigureProperties({ item, canEdit, blockedReason, images, send, o
       return
     }
     setError(null)
-    send({ type: 'update_drawing_item', itemId: item.id, figure: { kind: 'image', image: { fileId: uploaded.fileId, name: file.name.slice(0, 200), mime: file.type } } }, 'replace the picture')
+    send({ type: 'update_drawing_item', itemId: item.id, figure: { kind: 'image', image: { fileId: uploaded.fileId, name: file.name.slice(0, 200), mime: file.type } } }, '替换图片')
   }
   const disabled = !canEdit || busy
   const pictureError = figure.kind === 'image' ? images?.errors.get(figure.image.fileId) : undefined
   return (
     <div className="flex flex-col gap-3" data-testid="figure-properties">
-      <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{figure.kind === 'chart' ? 'Chart' : 'Picture'}</span>
+      <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{figure.kind === 'chart' ? '图表' : '图片'}</span>
       <span className="text-sm font-medium">{figure.kind === 'chart' ? (chartKind(figure.chart)?.label ?? figure.chart) : figure.image.name}</span>
       {pictureError && (
         <FieldDescription className="text-danger-600" role="alert">
-          {pictureError}. Replace it, or the sheet can&apos;t print.
+          {pictureError}。请替换，否则图纸无法打印。
         </FieldDescription>
       )}
       <div className="flex gap-2">
-        <InchField key={`w${w}`} id="figure-width" label='Width (")' mm={w} disabled={disabled} onSave={(v) => resize(v, h)} />
-        <InchField key={`h${h}`} id="figure-height" label='Height (")' mm={h} disabled={disabled} onSave={(v) => resize(w, v)} />
+        <InchField key={`w${w}`} id="figure-width" label='宽度（英寸）' mm={w} disabled={disabled} onSave={(v) => resize(v, h)} />
+        <InchField key={`h${h}`} id="figure-height" label='高度（英寸）' mm={h} disabled={disabled} onSave={(v) => resize(w, v)} />
       </div>
       {figure.kind === 'chart' ? (
         <Field>
-          <FieldLabel htmlFor="figure-title">Title</FieldLabel>
+          <FieldLabel htmlFor="figure-title">标题</FieldLabel>
           <Input
             key={figure.title ?? ''}
             id="figure-title"
             defaultValue={figure.title ?? ''}
-            placeholder="The chart's own title"
+            placeholder="图表自身的标题"
             maxLength={160}
             disabled={disabled}
             onBlur={(e) => {
               const title = e.target.value.trim()
               if (title === (figure.title ?? '')) return
               const { title: _old, ...rest } = figure
-              send({ type: 'update_drawing_item', itemId: item.id, figure: title ? { ...rest, title } : rest }, 'retitle the chart')
+              send({ type: 'update_drawing_item', itemId: item.id, figure: title ? { ...rest, title } : rest }, '为图表重新命名')
             }}
             data-testid="figure-title"
           />
-          <FieldDescription>Drawn live from the model: it changes as the systems change.</FieldDescription>
+          <FieldDescription>直接从模型绘制：随系统变化而更新。</FieldDescription>
         </Field>
       ) : (
         <Field>
-          <FieldLabel htmlFor="figure-replace">Replace picture</FieldLabel>
+          <FieldLabel htmlFor="figure-replace">替换图片</FieldLabel>
           <Input id="figure-replace" type="file" accept={SHEET_IMAGE_MIMES.join(',')} disabled={disabled || !images} onChange={(e) => void replace(e.target.files?.[0])} />
         </Field>
       )}
@@ -109,9 +109,9 @@ export function FigureProperties({ item, canEdit, blockedReason, images, send, o
       )}
       <Button type="button" variant="outline" size="sm" className="w-fit" disabled={!canEdit} title={canEdit ? undefined : blockedReason} onClick={onDelete} data-testid="figure-delete">
         <Trash2 data-icon="inline-start" />
-        Remove from the sheet
+        从图纸移除
       </Button>
-      {busy && <FieldDescription role="status">Uploading the picture…</FieldDescription>}
+      {busy && <FieldDescription role="status">正在上传图片…</FieldDescription>}
     </div>
   )
 }

@@ -56,20 +56,20 @@ type ExportReview =
   | { readonly state: 'downloaded'; readonly context: ExportContext; readonly fileName: string }
 
 const sameContext = (a: ExportContext, b: ExportContext) => a.model === b.model && a.key === b.key
-const NO_GEOMETRY = 'No 3D geometry matched the selected scope. Select a placed part, wall, slab, or duct/pipe run, or export the entire model.'
+const NO_GEOMETRY = '所选范围内没有匹配的 3D 几何。请选择已放置的构件、墙、板或风管/管道走向，或导出整个模型。'
 const EXCLUSION_LABELS: Record<MeshExclusion, string> = {
-  missing: 'Not found in this model',
-  planned: 'Planned, not placed',
-  'no-geometry': 'No 3D geometry',
-  'no-provider': 'No geometry provider',
-  'non-physical': 'Not a physical object',
-  'void-only': 'Void only',
+  missing: '在此模型中未找到',
+  planned: '已计划，未放置',
+  'no-geometry': '无 3D 几何',
+  'no-provider': '无几何提供器',
+  'non-physical': '非物理对象',
+  'void-only': '仅为洞口',
 }
 const SOURCE_FRAMES: Record<MeshArtifactManifest['sourceFrame'], string> = {
-  model: 'Model coordinates',
-  'part-type-local': 'Part type local coordinates',
-  mixed: 'Model and part type local coordinates',
-  empty: 'No written geometry',
+  model: '模型坐标',
+  'part-type-local': '构件类型局部坐标',
+  mixed: '模型与构件类型局部坐标',
+  empty: '无已写入的几何',
 }
 
 function formatBytes(bytes: number): string {
@@ -107,7 +107,7 @@ function triggerDownload(blob: Blob, fileName: string): void {
 function MeshIds({ sample }: { readonly sample: MeshIdSample }) {
   return <>
     {sample.ids.length > 0 && <span className="block break-all text-muted-foreground">{sample.ids.join(', ')}</span>}
-    {sample.ids.length < sample.count && <span className="block text-muted-foreground">Showing {sample.ids.length} of {sample.count.toLocaleString()} IDs.</span>}
+    {sample.ids.length < sample.count && <span className="block text-muted-foreground">显示 {sample.ids.length} / {sample.count.toLocaleString()} 个 ID。</span>}
   </>
 }
 
@@ -117,67 +117,67 @@ function ArtifactReview({ row, manifest, scopeName, references, sectionRef }: Pi
   if (!manifest) {
     const entities = row.counts.entities ?? 0
     const layers = row.counts.layers ?? 0
-    return <section ref={sectionRef} aria-label="Prepared CAD export" className="flex min-w-0 flex-col gap-2 rounded-md border border-border px-3 py-2 text-sm">
-      <h3 className="font-medium">Review prepared CAD file</h3>
+    return <section ref={sectionRef} aria-label="已准备的 CAD 导出" className="flex min-w-0 flex-col gap-2 rounded-md border border-border px-3 py-2 text-sm">
+      <h3 className="font-medium">审阅已准备的 CAD 文件</h3>
       <div className="flex flex-wrap items-center gap-2">
         <Badge variant="secondary">{row.fileName}</Badge>
-        <span>{formatBytes(row.byteLength)} · {entities.toLocaleString()} entities · {layers.toLocaleString()} layers</span>
+        <span>{formatBytes(row.byteLength)} · {entities.toLocaleString()} 个实体 · {layers.toLocaleString()} 个图层</span>
       </div>
       <dl className="grid gap-1">
-        <div><dt className="inline font-medium">Scope </dt><dd className="inline">{scopeName} · saved model revision {row.revision}</dd></div>
-        <div><dt className="inline font-medium">Saved model ID </dt><dd className="inline break-all">{row.modelId}</dd></div>
-        <div><dt className="inline font-medium">Format </dt><dd className="inline">{row.target.toUpperCase()} ({row.mediaType})</dd></div>
+        <div><dt className="inline font-medium">范围 </dt><dd className="inline">{scopeName} · 保存的模型版本 {row.revision}</dd></div>
+        <div><dt className="inline font-medium">保存的模型 ID </dt><dd className="inline break-all">{row.modelId}</dd></div>
+        <div><dt className="inline font-medium">格式 </dt><dd className="inline">{row.target.toUpperCase()}（{row.mediaType}）</dd></div>
       </dl>
       {row.warnings.length > 0 && <div>
-        <strong>Writer notes ({row.warnings.length.toLocaleString()})</strong>
+        <strong>写入器说明（{row.warnings.length.toLocaleString()}）</strong>
         <ul>{row.warnings.slice(0, 3).map((text, i) => <li key={i} className="break-words text-muted-foreground">{text}</li>)}</ul>
-        {row.warnings.length > 3 && <p className="text-muted-foreground">Showing the first 3 notes.</p>}
+        {row.warnings.length > 3 && <p className="text-muted-foreground">仅显示前 3 条说明。</p>}
       </div>}
-      <p className="break-all text-xs text-muted-foreground">File digest {row.digest}</p>
+      <p className="break-all text-xs text-muted-foreground">文件摘要 {row.digest}</p>
     </section>
   }
   const origin = manifest.originMm
-  const originLabel = origin ? `${manifest.centered ? 'Recentered' : 'Preserved'}. Export origin in source coordinates: (${origin.join(', ')}) mm.` : 'No origin was written.'
-  return <section ref={sectionRef} aria-label="Prepared 3D export" className="flex min-w-0 flex-col gap-2 rounded-md border border-border px-3 py-2 text-sm">
-    <h3 className="font-medium">Review prepared file</h3>
+  const originLabel = origin ? `${manifest.centered ? '已重新居中' : '已保留'}. 导出原点位于源坐标：(${origin.join(', ')}) mm。` : '未写入原点。'
+  return <section ref={sectionRef} aria-label="已准备的 3D 导出" className="flex min-w-0 flex-col gap-2 rounded-md border border-border px-3 py-2 text-sm">
+    <h3 className="font-medium">审阅已准备的文件</h3>
     <div className="flex flex-wrap items-center gap-2">
       <Badge variant="secondary">{row.fileName}</Badge>
-      <span>{formatBytes(row.byteLength)} · {(row.counts.triangles ?? 0).toLocaleString()} triangles</span>
+      <span>{formatBytes(row.byteLength)} · {(row.counts.triangles ?? 0).toLocaleString()} 个三角形</span>
     </div>
     <dl className="grid gap-1">
-      <div><dt className="inline font-medium">Scope </dt><dd className="inline">{scopeName} · saved model revision {row.revision}</dd></div>
-      <div><dt className="inline font-medium">Saved model ID </dt><dd className="inline break-all">{row.modelId}</dd></div>
-      <div><dt className="inline font-medium">Coordinates </dt><dd className="inline">{manifest.unit}, {manifest.upAxis.toUpperCase()}-up, right handed · {SOURCE_FRAMES[manifest.sourceFrame]}. {originLabel}
-        {row.target === 'stl' ? ' STL does not store a unit label.' : ''}</dd></div>
-      <div><dt className="inline font-medium">Geometry detail </dt><dd className="inline">{manifest.detail}</dd></div>
+      <div><dt className="inline font-medium">范围 </dt><dd className="inline">{scopeName} · 保存的模型版本 {row.revision}</dd></div>
+      <div><dt className="inline font-medium">保存的模型 ID </dt><dd className="inline break-all">{row.modelId}</dd></div>
+      <div><dt className="inline font-medium">坐标 </dt><dd className="inline">{manifest.unit}，{manifest.upAxis.toUpperCase()}-up（右手系） · {SOURCE_FRAMES[manifest.sourceFrame]}。{originLabel}
+        {row.target === 'stl' ? ' STL 不存储单位标签。' : ''}</dd></div>
+      <div><dt className="inline font-medium">几何精度 </dt><dd className="inline">{manifest.detail}</dd></div>
     </dl>
     <div>
-      <strong>Included {manifest.included.count.toLocaleString()} {manifest.included.count === 1 ? 'object' : 'objects'}</strong>
+      <strong>已包含 {manifest.included.count.toLocaleString()} 个对象</strong>
       <MeshIds sample={manifest.included} />
     </div>
     {manifest.excluded.length > 0 ? <div>
-      <strong>Not written in this scope</strong>
+      <strong>本范围内未写入</strong>
       <ul className="grid gap-1">
         {manifest.excluded.map((sample) => <li key={sample.reason}>
-          {EXCLUSION_LABELS[sample.reason]} ({sample.count.toLocaleString()})
+          {EXCLUSION_LABELS[sample.reason]}（{sample.count.toLocaleString()}）
           <MeshIds sample={sample} />
         </li>)}
       </ul>
-    </div> : <p>No exclusions reported in this scope.</p>}
+    </div> : <p>本范围内未报告排除项。</p>}
     <div>
-      <strong>References outside this native export</strong>
-      <p>Linked IFC models and drawing underlays are not geometry from the saved model.</p>
+      <strong>本机导出引用的外部参考</strong>
+      <p>链接的 IFC 模型和图纸底图并非保存模型中的几何。</p>
       <ul className="grid gap-1">
-        <li>Linked IFC references not written: {references.ifcLinks.length.toLocaleString()}</li>
-        <li>Drawing underlays not written: {references.drawingUnderlays.length.toLocaleString()}</li>
+        <li>未写入的链接 IFC 参考：{references.ifcLinks.length.toLocaleString()}</li>
+        <li>未写入的图纸底图：{references.drawingUnderlays.length.toLocaleString()}</li>
       </ul>
     </div>
     {row.warnings.length > 0 && <div>
-      <strong>Writer notes ({row.warnings.length.toLocaleString()})</strong>
+      <strong>写入器说明（{row.warnings.length.toLocaleString()}）</strong>
       <ul>{row.warnings.slice(0, 3).map((text, i) => <li key={i} className="break-words text-muted-foreground">{text}</li>)}</ul>
-      {row.warnings.length > 3 && <p className="text-muted-foreground">Showing the first 3 notes.</p>}
+      {row.warnings.length > 3 && <p className="text-muted-foreground">仅显示前 3 条说明。</p>}
     </div>}
-    <p className="break-all text-xs text-muted-foreground">File digest {row.digest}</p>
+    <p className="break-all text-xs text-muted-foreground">文件摘要 {row.digest}</p>
   </section>
 }
 
@@ -242,10 +242,10 @@ export function Export3dDialog({
   const current = result && sameContext(result.context, context) ? result : null
   const preparing = current?.state === 'preparing'
   const ready = current?.state === 'review' && current.blob !== null
-  const scopeProblem = scopeChoice === 'selected' && !hasSelection ? 'The selection is now empty. Pick another export scope.' :
-    scopeChoice.startsWith('level:') && !levels.some((level) => `level:${level.id}` === scopeChoice) ? 'That level is no longer available. Pick another export scope.' :
-    scopeChoice.startsWith('view:') && (!isCadFormat(format) || !views.some((v) => `view:${v.id}` === scopeChoice)) ? 'Pick DWG or DXF format (or another scope) to export a 2D view.' :
-    scopeChoice.startsWith('sheet:') && (!isCadFormat(format) || !sheets.some((s) => `sheet:${s.id}` === scopeChoice)) ? 'Pick DWG or DXF format (or another scope) to export a paper-space sheet.' : null
+  const scopeProblem = scopeChoice === 'selected' && !hasSelection ? '当前选择为空。请选择其他导出范围。' :
+    scopeChoice.startsWith('level:') && !levels.some((level) => `level:${level.id}` === scopeChoice) ? '该楼层已不可用。请选择其他导出范围。' :
+    scopeChoice.startsWith('view:') && (!isCadFormat(format) || !views.some((v) => `view:${v.id}` === scopeChoice)) ? '请选择 DWG 或 DXF 格式（或其他范围）以导出 2D 视图。' :
+    scopeChoice.startsWith('sheet:') && (!isCadFormat(format) || !sheets.some((s) => `sheet:${s.id}` === scopeChoice)) ? '请选择 DWG 或 DXF 格式（或其他范围）以导出图纸空间图纸。' : null
   useEffect(() => {
     const now = { model, key: inputKey }
     if (active.current && !sameContext(active.current, now)) active.current = null
@@ -296,7 +296,7 @@ export function Export3dDialog({
       let stem = safeStem(projectName || model.modelId || 'building-model')
       if (scopeChoice === 'selected') {
         scope = { kind: 'elements', ids: selectedIds.map((id) => asElementId(id)) }
-        scopeName = `Selected elements (${scope.ids.length.toLocaleString()})`
+        scopeName = `选中的构件（${scope.ids.length.toLocaleString()}）`
         if (selectedIds.length === 1) {
           const el = model.elements[selectedIds[0]!]
           if (el && el.kind === 'part' && el.mark.trim()) stem = safeStem(el.mark)
@@ -309,23 +309,23 @@ export function Export3dDialog({
         const levelId = scopeChoice.slice('level:'.length)
         const level = levels.find((l) => l.id === levelId)
         scope = { kind: 'level', levelId: asElementId(levelId) }
-        scopeName = `Level: ${level?.name ?? levelId} (${levelId})`
+        scopeName = `楼层：${level?.name ?? levelId} (${levelId})`
         stem = `${stem}-${safeStem(level?.name ?? levelId)}`
       } else if (scopeChoice.startsWith('view:')) {
         const viewId = scopeChoice.slice('view:'.length)
         const view = views.find((v) => v.id === viewId)
         scope = { kind: 'view', viewId: asElementId(viewId) }
-        scopeName = `2D View: ${view?.name ?? viewId}`
+        scopeName = `2D 视图：${view?.name ?? viewId}`
         stem = `${stem}-${safeStem(view?.name ?? viewId)}`
       } else if (scopeChoice.startsWith('sheet:')) {
         const sheetId = scopeChoice.slice('sheet:'.length)
         const sheet = sheets.find((s) => s.id === sheetId)
         scope = { kind: 'sheet', sheetId: asElementId(sheetId) }
-        scopeName = `Sheet: ${sheet ? `${sheet.number} ${sheet.title}` : sheetId}`
+        scopeName = `图纸：${sheet ? `${sheet.number} ${sheet.title}` : sheetId}`
         stem = `${stem}-${safeStem(sheet?.number ?? sheetId)}`
       } else {
         scope = { kind: 'model' }
-        scopeName = 'Entire model'
+        scopeName = '整个模型'
       }
       if (isCadFormat(format)) {
         await import('@permitzip/bim-cad')
@@ -349,10 +349,10 @@ export function Export3dDialog({
       })
       if (row.modelId !== model.modelId || row.revision !== model.revision || row.target !== format ||
           JSON.stringify(row.scope) !== JSON.stringify(scope) || row.byteLength !== bytes.byteLength) {
-        throw new Error('The prepared file did not match the saved model and selected scope. No file was downloaded.')
+        throw new Error('准备的文件与已保存的模型及所选范围不匹配，未下载任何文件。')
       }
       const manifest = row.meshManifest ?? null
-      if (!isCadFormat(format) && !manifest) throw new Error('The writer did not return review evidence. No file was downloaded.')
+      if (!isCadFormat(format) && !manifest) throw new Error('写入器未返回审阅依据，未下载任何文件。')
       // Blob snapshots the bytes now. Confirmation only sends this one cached file, never runs the writer again.
       const hasContent = isCadFormat(format)
         ? bytes.byteLength > 0 && (row.counts.entities ?? 0) > 0
@@ -366,7 +366,7 @@ export function Export3dDialog({
     } catch (err) {
       if (isCurrent()) {
         console.error('[Export3dDialog] 3D export failed', err)
-        const message = err instanceof Error ? err.message : '3D export failed.'
+        const message = err instanceof Error ? err.message : '3D 导出失败。'
         setResult({ state: 'failed', context: request, message })
         toast.error(message)
       }
@@ -385,10 +385,10 @@ export function Export3dDialog({
     try {
       triggerDownload(current.blob, current.row.fileName)
       setResult({ state: 'downloaded', context: current.context, fileName: current.row.fileName })
-      toast.success(`Download started for ${current.row.fileName} (${formatBytes(current.row.byteLength)}).`)
+      toast.success(`已开始下载 ${current.row.fileName}（${formatBytes(current.row.byteLength)}）。`)
     } catch (err) {
       if (sameContext(latest.current, current.context)) downloadable.current = current
-      setDownloadError(err instanceof Error ? err.message : 'The download failed. Try the prepared file again.')
+      setDownloadError(err instanceof Error ? err.message : '下载失败，请重试已准备好的文件。')
     }
   }
 
@@ -398,32 +398,32 @@ export function Export3dDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Box className="size-4 text-muted-foreground" />
-            Export 3D Model / AutoCAD DWG
+            导出 3D 模型 / AutoCAD DWG
           </DialogTitle>
           <DialogDescription>
-            Export from saved revision {model.revision}. Working edits and previews are not included. Choose the model, a level, selected objects, or a 2D view/sheet.
+            从已保存的版本 {model.revision} 导出。工作编辑与预览不包含在内。请选择整个模型、某个楼层、选中的对象，或某个 2D 视图/图纸。
           </DialogDescription>
         </DialogHeader>
 
         <div className="grid min-h-0 min-w-0 grid-cols-1 gap-4 overflow-y-auto py-2">
           <div className="grid gap-2">
-            <Label htmlFor="export-3d-format">Format</Label>
+            <Label htmlFor="export-3d-format">格式</Label>
             <Select value={format} onValueChange={(v) => { resetReview(); const next = v as Export3dFormat; setFormat(next); if (!isCadFormat(next) && (scopeChoice.startsWith('view:') || scopeChoice.startsWith('sheet:'))) setScopeChoice('model') }}>
               <SelectTrigger id="export-3d-format" className="w-full min-w-0" data-testid="export-3d-format">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="dwg">DWG — AutoCAD Binary Drawing (3D model, 2D plan/section, or sheet)</SelectItem>
-                <SelectItem value="dxf">DXF — AutoCAD Drawing Exchange (universal CAD interoperability)</SelectItem>
-                <SelectItem value="glb">GLB — glTF 2.0 Binary (SketchUp, Blender, Rhino, PBR materials)</SelectItem>
-                <SelectItem value="obj">OBJ — Wavefront OBJ (SketchUp, Rhino, custom units)</SelectItem>
-                <SelectItem value="stl">STL — Binary STL (3D printing, mesh CAD)</SelectItem>
+                <SelectItem value="dwg">DWG — AutoCAD 二进制图纸（3D 模型、2D 平面/剖面或图纸）</SelectItem>
+                <SelectItem value="dxf">DXF — AutoCAD 绘图交换格式（通用 CAD 互操作）</SelectItem>
+                <SelectItem value="glb">GLB — glTF 2.0 二进制（SketchUp、Blender、Rhino、PBR 材质）</SelectItem>
+                <SelectItem value="obj">OBJ — Wavefront OBJ（SketchUp、Rhino、自定义单位）</SelectItem>
+                <SelectItem value="stl">STL — 二进制 STL（3D 打印、网格 CAD）</SelectItem>
               </SelectContent>
             </Select>
           </div>
 
           <div className="grid gap-2">
-            <Label htmlFor="export-3d-scope">What to export</Label>
+            <Label htmlFor="export-3d-scope">导出内容</Label>
             <Select value={scopeChoice} onValueChange={(v) => handleScopeChange(v as ScopeChoice)}>
               <SelectTrigger id="export-3d-scope" data-testid="export-3d-scope">
                 <SelectValue />
@@ -431,13 +431,13 @@ export function Export3dDialog({
               <SelectContent>
                 {(hasSelection || scopeChoice === 'selected') && (
                   <SelectItem value="selected">
-                    Selected elements ({selectedIds.length})
+                    选中的构件（{selectedIds.length}）
                   </SelectItem>
                 )}
-                <SelectItem value="model">Entire model</SelectItem>
+                <SelectItem value="model">整个模型</SelectItem>
                 {levels.map((l) => (
                   <SelectItem key={l.id} value={`level:${l.id}`}>
-                    Level: {l.name}
+                    楼层：{l.name}
                   </SelectItem>
                 ))}
                 {isCadFormat(format) && views.map((v) => (
@@ -447,7 +447,7 @@ export function Export3dDialog({
                 ))}
                 {isCadFormat(format) && sheets.map((s) => (
                   <SelectItem key={s.id} value={`sheet:${s.id}`}>
-                    Sheet: {s.number} — {s.title}
+                    图纸：{s.number} — {s.title}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -457,13 +457,13 @@ export function Export3dDialog({
           {isCadFormat(format) && (
             <div className="grid grid-cols-2 gap-3">
               <div className="grid gap-2">
-                <Label htmlFor="export-cad-version">AutoCAD release</Label>
+                <Label htmlFor="export-cad-version">AutoCAD 版本</Label>
                 <Select value={cadVersion} onValueChange={(v) => { resetReview(); setCadVersion(v as CadVersion) }}>
                   <SelectTrigger id="export-cad-version" data-testid="export-cad-version">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="AC1018">AutoCAD 2004 (AC1018 · broadest compatibility)</SelectItem>
+                    <SelectItem value="AC1018">AutoCAD 2004 (AC1018 · 兼容性最广)</SelectItem>
                     <SelectItem value="AC1032">AutoCAD 2018 (AC1032)</SelectItem>
                     <SelectItem value="AC1015">AutoCAD 2000 (AC1015)</SelectItem>
                   </SelectContent>
@@ -471,14 +471,14 @@ export function Export3dDialog({
               </div>
               {!scopeChoice.startsWith('view:') && !scopeChoice.startsWith('sheet:') && (
                 <div className="grid gap-2">
-                  <Label htmlFor="export-cad-mode">CAD geometry</Label>
+                  <Label htmlFor="export-cad-mode">CAD 几何</Label>
                   <Select value={cadMode} onValueChange={(v) => { resetReview(); setCadMode(v as CadMode) }}>
                     <SelectTrigger id="export-cad-mode" data-testid="export-cad-mode">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="3d">3D geometry (AIA discipline layers)</SelectItem>
-                      <SelectItem value="2d">2D flat XY projection</SelectItem>
+                      <SelectItem value="3d">3D 几何（AIA 专业图层）</SelectItem>
+                      <SelectItem value="2d">2D 平面 XY 投影</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -488,38 +488,38 @@ export function Export3dDialog({
 
           <div className="grid grid-cols-2 gap-3">
             <div className="grid gap-2">
-              <Label htmlFor="export-3d-detail">Geometry detail</Label>
+              <Label htmlFor="export-3d-detail">几何精度</Label>
               <Select value={detail} onValueChange={(v) => { resetReview(); setDetail(v as Export3dDetail) }}>
                 <SelectTrigger id="export-3d-detail" data-testid="export-3d-detail">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="fine">Fine (highest detail)</SelectItem>
-                  <SelectItem value="medium">Medium</SelectItem>
-                  <SelectItem value="coarse">Coarse (lightweight)</SelectItem>
+                  <SelectItem value="fine">精细（最高精度）</SelectItem>
+                  <SelectItem value="medium">中等</SelectItem>
+                  <SelectItem value="coarse">粗略（轻量）</SelectItem>
                 </SelectContent>
               </Select>
             </div>
 
             {format === 'glb' ? (
               <div className="grid gap-2">
-                <Label>Scale &amp; Axis</Label>
+                <Label>比例与轴向</Label>
                 <div className="flex h-9 items-center rounded-md border border-input px-3 text-xs text-muted-foreground">
-                  Metres, Y-up (glTF 2.0 standard)
+                  米，Y 轴向上（glTF 2.0 标准）
                 </div>
               </div>
             ) : (
               <div className="grid gap-2">
-                <Label htmlFor="export-3d-unit">Unit</Label>
+                <Label htmlFor="export-3d-unit">单位</Label>
                 <Select value={unit} onValueChange={(v) => { resetReview(); setUnit(v as Export3dUnit) }}>
                   <SelectTrigger id="export-3d-unit" data-testid="export-3d-unit">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="in">Inches (in)</SelectItem>
-                    <SelectItem value="ft">Feet (ft)</SelectItem>
-                    <SelectItem value="mm">Millimetres (mm)</SelectItem>
-                    <SelectItem value="m">Metres (m)</SelectItem>
+                    <SelectItem value="in">英寸（in）</SelectItem>
+                    <SelectItem value="ft">英尺（ft）</SelectItem>
+                    <SelectItem value="mm">毫米（mm）</SelectItem>
+                    <SelectItem value="m">米（m）</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -528,14 +528,14 @@ export function Export3dDialog({
 
           {format === 'obj' && (
             <div className="grid gap-2">
-              <Label htmlFor="export-3d-up">Up axis</Label>
+              <Label htmlFor="export-3d-up">向上轴</Label>
               <Select value={upAxis} onValueChange={(v) => { resetReview(); setUpAxis(v as Export3dUpAxis) }}>
                 <SelectTrigger id="export-3d-up">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="y">Y-up (SketchUp, Blender, standard OBJ)</SelectItem>
-                  <SelectItem value="z">Z-up (AutoCAD / Rhino CAD coordinates)</SelectItem>
+                  <SelectItem value="y">Y 轴向上（SketchUp、Blender、标准 OBJ）</SelectItem>
+                  <SelectItem value="z">Z 轴向上（AutoCAD / Rhino CAD 坐标）</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -549,39 +549,39 @@ export function Export3dDialog({
             />
             <div className="grid gap-0.5 leading-snug">
               <Label htmlFor="export-3d-center" className="cursor-pointer font-normal">
-                Center at origin (0, 0, 0) resting on the ground plane
+                居中至原点 (0, 0, 0)，底面落在地面
               </Label>
               <p className="text-xs text-muted-foreground">
-                Recommended when importing a single piece of equipment into SketchUp or another model. Turn off to preserve building coordinates.
+                在将单个设备导入 SketchUp 或其他模型时推荐使用。关闭可保留建筑坐标。
               </p>
             </div>
           </div>
 
           {(scopeProblem || downloadError || current?.state === 'failed' || (current?.state === 'review' && current.blob === null)) && (
             <Alert variant="destructive">
-              <AlertTitle>Export failed</AlertTitle>
+              <AlertTitle>导出失败</AlertTitle>
               <AlertDescription>{scopeProblem ?? downloadError ?? (current?.state === 'failed' ? current.message : NO_GEOMETRY)}</AlertDescription>
             </Alert>
           )}
 
           {current?.state === 'review' && <ArtifactReview row={current.row} manifest={current.manifest} scopeName={current.scopeName} references={current.references} sectionRef={reviewSection} />}
-          {current?.state === 'outdated' && <p role="status" className="text-sm">The model or selection changed. Prepare another export preview.</p>}
-          {current?.state === 'downloaded' && <p role="status" className="text-sm">Download started for {current.fileName}.</p>}
+          {current?.state === 'outdated' && <p role="status" className="text-sm">模型或选择已更改，请重新准备导出预览。</p>}
+          {current?.state === 'downloaded' && <p role="status" className="text-sm">已开始下载 {current.fileName}。</p>}
         </div>
 
         <DialogFooter>
           <Button type="button" variant="outline" onClick={onClose}>
-            Close
+            关闭
           </Button>
           {ready ? <Button type="button" onClick={downloadPrepared} data-testid="export-3d-download">
-            <Download className="mr-2 size-4" />Confirm and download {format.toUpperCase()}
+            <Download className="mr-2 size-4" />确认并下载 {format.toUpperCase()}
           </Button> : <Button type="button" onClick={() => void prepare()} disabled={preparing || Boolean(scopeProblem)} data-testid="export-3d-prepare">
             {preparing ? (
               <>
                 <Spinner className="mr-2 size-4" aria-hidden="true" />
-                Preparing file…
+                正在准备文件…
               </>
-            ) : 'Prepare export preview'}
+            ) : '准备导出预览'}
           </Button>}
         </DialogFooter>
       </DialogContent>

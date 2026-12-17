@@ -66,7 +66,7 @@ export function CodesOfRecordForm({
   })
   const ready = instrument.trim() !== '' && edition.trim() !== ''
   const unchanged = existing && existing.instrument === instrument.trim() && existing.edition === edition.trim() && (existing.adoptedAs ?? '') === adoptedAs.trim()
-  const why = !canEdit ? 'Changing the project’s code needs permission to edit this model.' : !ready ? 'Name the code and its edition first.' : unchanged ? 'Nothing changed yet.' : null
+  const why = !canEdit ? '更改本项目的规范需要编辑本模型的权限。' : !ready ? '请先填写规范及其版本。' : unchanged ? '尚未作任何更改。' : null
 
   const submit = async () => {
     setSave({ state: 'saving' })
@@ -86,7 +86,7 @@ export function CodesOfRecordForm({
       })
       setSave({
         state: 'error',
-        message: err instanceof Error ? err.message : 'The code wasn’t saved.',
+        message: err instanceof Error ? err.message : '规范未能保存。',
       })
     }
   }
@@ -98,13 +98,13 @@ export function CodesOfRecordForm({
       await onSaveJurisdiction(parsedPlace)
       setPlaceSave({
         state: 'saved',
-        words: `Saved: ${jurisdictionWords(parsedPlace)}`,
+        words: `已保存：${jurisdictionWords(parsedPlace)}`,
       })
     } catch (err) {
       console.error('[CodesOfRecordForm] saving where the project is failed', err)
       setPlaceSave({
         state: 'error',
-        message: err instanceof Error ? err.message : 'Where the project is wasn’t saved.',
+        message: err instanceof Error ? err.message : '项目所在地未能保存。',
       })
     }
   }
@@ -112,11 +112,11 @@ export function CodesOfRecordForm({
   return (
     <div className="flex flex-col gap-4" data-testid="codes-of-record">
       <Table>
-        <TableCaption className="sr-only">The project’s code of record by discipline</TableCaption>
+        <TableCaption className="sr-only">按专业划分的项目记录规范</TableCaption>
         <TableHeader>
           <TableRow>
-            <TableHead>Discipline</TableHead>
-            <TableHead>Code of record</TableHead>
+            <TableHead>专业</TableHead>
+            <TableHead>记录规范</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -125,22 +125,22 @@ export function CodesOfRecordForm({
             return (
               <TableRow key={d}>
                 <TableCell>{CODE_OF_RECORD_DISCIPLINE_LABELS[d] ?? d}</TableCell>
-                <TableCell className={c ? '' : 'text-muted-foreground'}>{c ? codeLabel(c) : 'Not set'}</TableCell>
+                <TableCell className={c ? '' : 'text-muted-foreground'}>{c ? codeLabel(c) : '未设置'}</TableCell>
               </TableRow>
             )
           })}
         </TableBody>
       </Table>
 
-      <ToggleGroup type="single" value={view} onValueChange={(v) => (v === 'codes' || v === 'place') && setView(v)} aria-label="What to change">
-        <ToggleGroupItem value="codes">Codes</ToggleGroupItem>
-        <ToggleGroupItem value="place">Where the project is</ToggleGroupItem>
+      <ToggleGroup type="single" value={view} onValueChange={(v) => (v === 'codes' || v === 'place') && setView(v)} aria-label="要更改的内容">
+        <ToggleGroupItem value="codes">规范</ToggleGroupItem>
+        <ToggleGroupItem value="place">项目所在地</ToggleGroupItem>
       </ToggleGroup>
 
       {view === 'codes' ? (
         <FieldGroup>
           <Field>
-            <FieldLabel htmlFor="codes-discipline">Discipline</FieldLabel>
+            <FieldLabel htmlFor="codes-discipline">专业</FieldLabel>
             <Select value={discipline} onValueChange={pick}>
               <SelectTrigger id="codes-discipline">
                 <SelectValue />
@@ -157,22 +157,22 @@ export function CodesOfRecordForm({
             </Select>
           </Field>
           <Field>
-            <FieldLabel htmlFor="codes-instrument">Code</FieldLabel>
+            <FieldLabel htmlFor="codes-instrument">规范</FieldLabel>
             <Input id="codes-instrument" value={instrument} onChange={(e) => setInstrument(e.target.value)} placeholder="IBC" disabled={!canEdit} />
           </Field>
           <Field>
-            <FieldLabel htmlFor="codes-edition">Edition</FieldLabel>
+            <FieldLabel htmlFor="codes-edition">版本</FieldLabel>
             <Input id="codes-edition" value={edition} onChange={(e) => setEdition(e.target.value)} placeholder="2021" disabled={!canEdit} />
           </Field>
           <Field>
-            <FieldLabel htmlFor="codes-adopted">Adopted as (optional)</FieldLabel>
+            <FieldLabel htmlFor="codes-adopted">采用为（可选）</FieldLabel>
             <Input id="codes-adopted" value={adoptedAs} onChange={(e) => setAdoptedAs(e.target.value)} placeholder="Virginia USBC 2021" disabled={!canEdit} />
-            <FieldDescription>The code the authority enforces, when it isn’t the model code itself.</FieldDescription>
+            <FieldDescription>当行政机构执行的规范并非模型规范本身时，指该规范。</FieldDescription>
           </Field>
           <div className="flex flex-wrap items-center gap-2">
             <Button onClick={() => void submit()} disabled={why !== null || save.state === 'saving'} data-testid="codes-save">
               {save.state === 'saving' ? <Spinner data-icon="inline-start" /> : null}
-              Save {CODE_OF_RECORD_DISCIPLINE_LABELS[discipline]?.toLowerCase() ?? discipline} code
+              保存 {CODE_OF_RECORD_DISCIPLINE_LABELS[discipline] ?? discipline} 规范
             </Button>
             {why ? (
               <span className="text-xs text-muted-foreground" data-testid="codes-why">
@@ -190,7 +190,7 @@ export function CodesOfRecordForm({
               <AlertDescription className="flex flex-wrap items-center gap-2">
                 {save.message}
                 <Button size="xs" variant="outline" onClick={() => void submit()}>
-                  Retry
+                  重试
                 </Button>
               </AlertDescription>
             </Alert>
@@ -199,7 +199,7 @@ export function CodesOfRecordForm({
       ) : (
         <FieldGroup>
           <Field>
-            <FieldLabel htmlFor="codes-country">Country</FieldLabel>
+            <FieldLabel htmlFor="codes-country">国家</FieldLabel>
             <Input
               id="codes-country"
               value={place.country}
@@ -212,10 +212,10 @@ export function CodesOfRecordForm({
               placeholder="US"
               disabled={!canEdit}
             />
-            <FieldDescription>Two letters: US, CA, GB, SE…</FieldDescription>
+            <FieldDescription>两个字母：US、CA、GB、SE…</FieldDescription>
           </Field>
           <Field>
-            <FieldLabel htmlFor="codes-region">Region (optional)</FieldLabel>
+            <FieldLabel htmlFor="codes-region">地区（可选）</FieldLabel>
             <Input
               id="codes-region"
               value={place.subdivision}
@@ -230,16 +230,16 @@ export function CodesOfRecordForm({
             />
           </Field>
           <Field>
-            <FieldLabel htmlFor="codes-locality">County or city (optional)</FieldLabel>
-            <Input id="codes-locality" value={place.locality} onChange={(e) => setPlace((p) => ({ ...p, locality: e.target.value }))} placeholder="Fairfax County" disabled={!canEdit} />
+            <FieldLabel htmlFor="codes-locality">县或市（可选）</FieldLabel>
+            <Input id="codes-locality" value={place.locality} onChange={(e) => setPlace((p) => ({ ...p, locality: e.target.value }))} placeholder="例：Fairfax 县" disabled={!canEdit} />
             <FieldDescription>
-              {parsedPlace ? jurisdictionWords(parsedPlace) : place.country ? 'That isn’t a place yet: check the country and region codes.' : 'Where the project is.'}
+              {parsedPlace ? jurisdictionWords(parsedPlace) : place.country ? '这还不是一个有效地点：请检查国家和地区代码。' : '项目所在地。'}
             </FieldDescription>
           </Field>
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="outline" onClick={() => void submitPlace()} disabled={!canEdit || !parsedPlace || placeSave.state === 'saving'} data-testid="codes-save-place">
               {placeSave.state === 'saving' ? <Spinner data-icon="inline-start" /> : null}
-              Save where the project is
+              保存项目所在地
             </Button>
             {placeSave.state === 'saved' ? (
               <span className="text-xs text-success-700" role="status">

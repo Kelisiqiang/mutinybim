@@ -8,7 +8,7 @@ import { Button } from '../../ui/button'
 import { Spinner } from '../../ui/spinner'
 
 /** The banner's title until the state seal rules are researched (round 10 question 1): never "sealed". */
-export const CODE_CHANGED_TITLE = 'Code changed since this was signed'
+export const CODE_CHANGED_TITLE = '自签署以来规范已变更'
 
 /** Lines shown with their buttons before "Show all", so the banner keeps at most five controls in view. */
 const LINES_IN_VIEW = 2
@@ -43,7 +43,7 @@ export function CodeChangeBanner({
     return (
       <p className="inline-flex items-center gap-1 text-xs text-muted-foreground" aria-busy="true" data-testid="code-change-banner-loading">
         <Spinner aria-hidden />
-        Checking the approvals on this sheet…
+        正在检查本图纸的批准…
       </p>
     )
   }
@@ -51,11 +51,11 @@ export function CodeChangeBanner({
     return (
       <Alert variant="destructive" data-testid="code-change-banner-error">
         <TriangleAlert aria-hidden />
-        <AlertTitle>Couldn’t check this sheet’s approvals</AlertTitle>
+        <AlertTitle>无法检查本图纸的批准</AlertTitle>
         <AlertDescription className="flex flex-wrap items-center gap-2">
           {load.message}
           <Button size="xs" variant="outline" onClick={onRetry}>
-            Retry
+            重试
           </Button>
         </AlertDescription>
       </Alert>
@@ -68,7 +68,7 @@ export function CodeChangeBanner({
       <TriangleAlert aria-hidden className="text-warning-700" />
       <AlertTitle>{CODE_CHANGED_TITLE}</AlertTitle>
       <AlertDescription className="flex flex-col gap-2">
-        <span>Issuing this sheet again needs each signer below to re-check and sign, or to override with a reason.</span>
+        <span>再次发布本图纸需要下方每位签署人重新核查并签署，或以理由覆盖。</span>
         <ul className="flex flex-col gap-2">
           {lines.map((b) => {
             const mine = b.signer === viewerId
@@ -80,22 +80,22 @@ export function CodeChangeBanner({
                 </span>
                 {departed ? (
                   <span className="flex flex-wrap items-center gap-2">
-                    <span className="text-muted-foreground">{b.signerName} can no longer act on this project. Someone licensed re-checks it and signs a new approval.</span>
+                    <span className="text-muted-foreground">{b.signerName} 无法再为本项目操作。需要有资质的人员重新核查并签署新的批准。</span>
                     <Button size="xs" variant="outline" onClick={() => onNewApproval(b)}>
-                      Sign a new approval
+                      签署新的批准
                     </Button>
                   </span>
                 ) : (
                   <span className="flex flex-wrap items-center gap-2">
                     <Button size="xs" onClick={() => onRecheck(b)} disabled={!mine} data-testid="code-change-recheck">
-                      Re-check and sign
+                      重新核查并签署
                     </Button>
                     <Button size="xs" variant="outline" onClick={() => onOverride(b)} disabled={!mine} data-testid="code-change-override">
-                      Override with a reason
+                      以理由覆盖
                     </Button>
                     {mine ? null : (
                       <span className="text-muted-foreground" data-testid="code-change-why-disabled">
-                        Only {b.signerName}, who signed this, can re-check or override it.
+                        只有签署本图的 {b.signerName} 才能重新核查或覆盖它。
                       </span>
                     )}
                   </span>
@@ -106,7 +106,7 @@ export function CodeChangeBanner({
         </ul>
         {load.blocked.length > LINES_IN_VIEW ? (
           <Button size="xs" variant="link" className="self-start p-0" onClick={() => setShowAll((v) => !v)}>
-            {showAll ? 'Show fewer' : `Show all ${load.blocked.length} signers`}
+            {showAll ? '收起' : `显示全部 ${load.blocked.length} 位签署人`}
           </Button>
         ) : null}
       </AlertDescription>

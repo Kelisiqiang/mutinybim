@@ -75,7 +75,7 @@ export function FieldBlockProperties({ value, subjects, fieldsFor, preview, temp
 
   const save = (next: FieldBlockDraft, label: string) => {
     const sent = onSave(next, label)
-    setNotSaved(sent ? null : 'Not saved. Check the message above the sheet, then try again.')
+    setNotSaved(sent ? null : '未保存。请查看图纸上方的提示信息，然后再试。')
     return sent
   }
   const insert = (path: string) => {
@@ -90,50 +90,50 @@ export function FieldBlockProperties({ value, subjects, fieldsFor, preview, temp
     })
   }
 
-  const saveReason = !canEdit ? blockedReason : problem ? problem : !dirty ? 'No change to save.' : undefined
-  const pickerReason = !canEdit ? blockedReason : fields.length === 0 ? 'Nothing to read yet: draw a panel and its feeders, or pick what this block reads.' : undefined
+  const saveReason = !canEdit ? blockedReason : problem ? problem : !dirty ? '没有可保存的更改。' : undefined
+  const pickerReason = !canEdit ? blockedReason : fields.length === 0 ? '暂无可读取的内容：请绘制一个配电箱及其馈线，或选择此模块读取的对象。' : undefined
 
   return (
     <div className="flex flex-col gap-3" data-testid="field-block-properties">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Load summary</span>
+        <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">负载汇总</span>
         {freshness}
       </div>
 
       <Field>
-        <FieldLabel htmlFor="field-block-title">Title</FieldLabel>
+        <FieldLabel htmlFor="field-block-title">标题</FieldLabel>
         <Input
           key={value.title ?? ''}
           id="field-block-title"
           defaultValue={value.title ?? ''}
-          placeholder="Printed above the text (optional)"
+          placeholder="打印在文本上方（可选）"
           maxLength={120}
           disabled={!canEdit}
           title={canEdit ? undefined : blockedReason}
           onBlur={(e) => {
             const title = e.target.value.trim()
             if (title === (value.title ?? '')) return
-            save({ ...value, title: title || null }, 'retitle the load summary')
+            save({ ...value, title: title || null }, '重命名负载汇总')
           }}
           data-testid="field-block-title"
         />
       </Field>
 
       <Field>
-        <FieldLabel htmlFor="field-block-subject">Reads</FieldLabel>
+        <FieldLabel htmlFor="field-block-subject">读取对象</FieldLabel>
         <Select
           value={value.subjectId ?? FIRST_SERVICE}
           disabled={!canEdit}
           onValueChange={(v) => {
             const subjectId = v === FIRST_SERVICE ? null : v
-            if (subjectId !== value.subjectId) save({ ...value, subjectId }, 'change what the load summary reads')
+            if (subjectId !== value.subjectId) save({ ...value, subjectId }, '更改负载汇总的读取对象')
           }}
         >
           <SelectTrigger id="field-block-subject" title={canEdit ? undefined : blockedReason} data-testid="field-block-subject">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value={FIRST_SERVICE}>The first service in the model</SelectItem>
+            <SelectItem value={FIRST_SERVICE}>模型中的第一个服务</SelectItem>
             {subjects.map((s) => (
               <SelectItem key={s.id} value={s.id}>
                 {s.label}
@@ -141,11 +141,11 @@ export function FieldBlockProperties({ value, subjects, fieldsFor, preview, temp
             ))}
           </SelectContent>
         </Select>
-        <FieldDescription>Pick a panel to summarise the service it is on.</FieldDescription>
+        <FieldDescription>选择一个配电箱来汇总其上的服务。</FieldDescription>
       </Field>
 
       <Field>
-        <FieldLabel htmlFor="field-block-template">Text</FieldLabel>
+        <FieldLabel htmlFor="field-block-template">文本</FieldLabel>
         <Textarea
           ref={area}
           id="field-block-template"
@@ -167,7 +167,7 @@ export function FieldBlockProperties({ value, subjects, fieldsFor, preview, temp
         <div className="flex flex-wrap items-center gap-2">
           <Select value="" disabled={Boolean(pickerReason)} onValueChange={insert}>
             <SelectTrigger className="w-56" title={pickerReason} data-testid="field-block-insert">
-              <SelectValue placeholder="Insert a field…" />
+              <SelectValue placeholder="插入字段…" />
             </SelectTrigger>
             <SelectContent>
               {groups.map(([group, items]) => (
@@ -183,8 +183,8 @@ export function FieldBlockProperties({ value, subjects, fieldsFor, preview, temp
               ))}
             </SelectContent>
           </Select>
-          <Button type="button" variant="ghost" size="sm" disabled={!canEdit || draft === defaultTemplate} title={!canEdit ? blockedReason : draft === defaultTemplate ? 'Already the standard summary.' : undefined} onClick={() => setDraft(defaultTemplate)}>
-            Use the standard summary
+          <Button type="button" variant="ghost" size="sm" disabled={!canEdit || draft === defaultTemplate} title={!canEdit ? blockedReason : draft === defaultTemplate ? '已是标准汇总。' : undefined} onClick={() => setDraft(defaultTemplate)}>
+            使用标准汇总
           </Button>
         </div>
         {pickerReason && canEdit && <FieldDescription>{pickerReason}</FieldDescription>}
@@ -193,29 +193,29 @@ export function FieldBlockProperties({ value, subjects, fieldsFor, preview, temp
             {problem}
           </FieldDescription>
         ) : (
-          <FieldDescription>Fields in braces fill from the model, like {'{service.demand_kva}'}. Esc puts the text back.</FieldDescription>
+          <FieldDescription>大括号中的字段从模型填充，如 {'{service.demand_kva}'}。按 Esc 恢复文本。</FieldDescription>
         )}
       </Field>
 
       <Field>
-        <FieldLabel>Prints now</FieldLabel>
+        <FieldLabel>当前打印</FieldLabel>
         <pre className="rounded-md border bg-muted/40 p-2 text-xs whitespace-pre-wrap" data-testid="field-block-preview">
-          {shown.text || 'Nothing yet: type some text or insert a field.'}
+          {shown.text || '暂无内容：请输入一些文本或插入一个字段。'}
         </pre>
         {shown.unresolved.length > 0 && (
           <FieldDescription className="text-warning-700" data-testid="field-block-unresolved">
-            {shown.unresolved.map((t) => `{${t}}`).join(', ')} {shown.unresolved.length === 1 ? 'reads' : 'read'} nothing here and print{shown.unresolved.length === 1 ? 's' : ''} “—”. Check the spelling, or pick what this block reads.
+            {shown.unresolved.map((t) => `{${t}}`).join('、')} {shown.unresolved.length === 1 ? '此处' : '此处'}读取不到内容，将打印为 “—”。请检查拼写，或选择此块读取的对象。
           </FieldDescription>
         )}
       </Field>
 
       <div className="flex flex-wrap gap-2">
-        <Button type="button" size="sm" disabled={Boolean(saveReason)} title={saveReason} onClick={() => save({ ...value, template: draft }, 'edit the load summary')} data-testid="field-block-save">
-          Save text
+        <Button type="button" size="sm" disabled={Boolean(saveReason)} title={saveReason} onClick={() => save({ ...value, template: draft }, '编辑负载汇总')} data-testid="field-block-save">
+          保存文本
         </Button>
-        <Button type="button" variant="ghost" size="sm" disabled={!dirty} title={dirty ? undefined : 'No change to put back.'} onClick={() => setDraft(value.template)}>
+        <Button type="button" variant="ghost" size="sm" disabled={!dirty} title={dirty ? undefined : '没有可恢复的更改。'} onClick={() => setDraft(value.template)}>
           <RotateCcw data-icon="inline-start" />
-          Put back
+          恢复
         </Button>
       </div>
       {notSaved && (
@@ -228,7 +228,7 @@ export function FieldBlockProperties({ value, subjects, fieldsFor, preview, temp
 
       <Button type="button" variant="outline" size="sm" className="w-fit" disabled={!canEdit} title={canEdit ? undefined : blockedReason} onClick={onDelete} data-testid="field-block-delete">
         <Trash2 data-icon="inline-start" />
-        Remove from the sheet
+        从图纸移除
       </Button>
     </div>
   )

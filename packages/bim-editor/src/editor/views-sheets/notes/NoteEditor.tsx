@@ -89,7 +89,7 @@ export function NoteEditor({ origin, rotation, width, height, paper, pxPerMm, si
     content,
     autofocus: 'end',
     editorProps: {
-      attributes: { 'aria-label': 'Note text', 'data-testid': 'note-editor', spellcheck: 'true' },
+      attributes: { 'aria-label': '注释文字', 'data-testid': 'note-editor', spellcheck: 'true' },
       handleKeyDown: (view, event) => {
         if (event.key === 'Escape') {
           event.preventDefault()
@@ -174,26 +174,26 @@ export function NoteEditor({ origin, rotation, width, height, paper, pxPerMm, si
           if (!(e.target instanceof HTMLElement && e.target.closest('[role="combobox"]'))) e.preventDefault()
         }}
         role="toolbar"
-        aria-label="Note formatting"
+        aria-label="注释格式"
         data-testid="note-format-bar"
       >
-        <ToggleGroup type="multiple" size="sm" value={[state?.bold ? 'bold' : '', state?.italic ? 'italic' : '', state?.underline ? 'underline' : ''].filter(Boolean)} aria-label="Text style">
-          <FormatButton value="bold" label="Bold" keys="⌘B" onClick={() => editor?.chain().focus().toggleBold().run()}>
+        <ToggleGroup type="multiple" size="sm" value={[state?.bold ? 'bold' : '', state?.italic ? 'italic' : '', state?.underline ? 'underline' : ''].filter(Boolean)} aria-label="文字样式">
+          <FormatButton value="bold" label="加粗" keys="⌘B" onClick={() => editor?.chain().focus().toggleBold().run()}>
             <Bold />
           </FormatButton>
-          <FormatButton value="italic" label="Italic" keys="⌘I" onClick={() => editor?.chain().focus().toggleItalic().run()}>
+          <FormatButton value="italic" label="斜体" keys="⌘I" onClick={() => editor?.chain().focus().toggleItalic().run()}>
             <Italic />
           </FormatButton>
-          <FormatButton value="underline" label="Underline" keys="⌘U" onClick={() => editor?.chain().focus().toggleUnderline().run()}>
+          <FormatButton value="underline" label="下划线" keys="⌘U" onClick={() => editor?.chain().focus().toggleUnderline().run()}>
             <Underline />
           </FormatButton>
         </ToggleGroup>
         <Separator orientation="vertical" className="h-5" />
-        <ToggleGroup type="single" size="sm" value={state?.bullet ? 'bullet' : state?.numbered ? 'numbered' : ''} aria-label="List">
-          <FormatButton value="bullet" label="Bullets" keys="⌘⇧8" onClick={() => editor?.chain().focus().toggleBulletList().run()}>
+        <ToggleGroup type="single" size="sm" value={state?.bullet ? 'bullet' : state?.numbered ? 'numbered' : ''} aria-label="列表">
+          <FormatButton value="bullet" label="项目符号列表" keys="⌘⇧8" onClick={() => editor?.chain().focus().toggleBulletList().run()}>
             <List />
           </FormatButton>
-          <FormatButton value="numbered" label="Numbered list" keys="⌘⇧7" onClick={() => editor?.chain().focus().toggleOrderedList().run()}>
+          <FormatButton value="numbered" label="编号列表" keys="⌘⇧7" onClick={() => editor?.chain().focus().toggleOrderedList().run()}>
             <ListOrdered />
           </FormatButton>
         </ToggleGroup>
@@ -207,7 +207,7 @@ export function NoteEditor({ origin, rotation, width, height, paper, pxPerMm, si
             else editor.chain().focus().setMark('textStyle', { [NOTE_SIZE_ATTR]: mm }).run()
           }}
         >
-          <SelectTrigger size="sm" className="w-[6.75rem]" aria-label="Text height" data-testid="note-size">
+          <SelectTrigger size="sm" className="w-[6.75rem]" aria-label="文字高度" data-testid="note-size">
             <SelectValue placeholder={SIZE_LABEL(state?.size ?? size)} />
           </SelectTrigger>
           <SelectContent onPointerDown={(e) => e.stopPropagation()}>
@@ -215,7 +215,7 @@ export function NoteEditor({ origin, rotation, width, height, paper, pxPerMm, si
               {NOTE_SIZE_CHOICES.map((c) => (
                 <SelectItem key={c.mm} value={String(c.mm)}>
                   {c.label}
-                  {Math.abs(c.mm - size) < 1e-6 ? ' (note)' : ''}
+                  {Math.abs(c.mm - size) < 1e-6 ? '（注释）' : ''}
                 </SelectItem>
               ))}
               {!NOTE_SIZE_CHOICES.some((c) => Math.abs(c.mm - (state?.size ?? size)) < 1e-6) && <SelectItem value={String(state?.size ?? size)}>{SIZE_LABEL(state?.size ?? size)}</SelectItem>}
@@ -223,17 +223,17 @@ export function NoteEditor({ origin, rotation, width, height, paper, pxPerMm, si
           </SelectContent>
         </Select>
         <Separator orientation="vertical" className="h-5" />
-        <ToggleGroup type="single" size="sm" value={state?.align ?? 'left'} aria-label="Alignment">
-          <FormatButton value="left" label="Align left" onClick={() => editor?.chain().focus().setTextAlign('left').run()}>
+        <ToggleGroup type="single" size="sm" value={state?.align ?? 'left'} aria-label="对齐方式">
+          <FormatButton value="left" label="左对齐" onClick={() => editor?.chain().focus().setTextAlign('left').run()}>
             <AlignLeft />
           </FormatButton>
-          <FormatButton value="center" label="Center" onClick={() => editor?.chain().focus().setTextAlign('center').run()}>
+          <FormatButton value="center" label="居中" onClick={() => editor?.chain().focus().setTextAlign('center').run()}>
             <AlignCenter />
           </FormatButton>
-          <FormatButton value="right" label="Align right" onClick={() => editor?.chain().focus().setTextAlign('right').run()}>
+          <FormatButton value="right" label="右对齐" onClick={() => editor?.chain().focus().setTextAlign('right').run()}>
             <AlignRight />
           </FormatButton>
-          <FormatButton value="justify" label="Justify" onClick={() => editor?.chain().focus().setTextAlign('justify').run()}>
+          <FormatButton value="justify" label="两端对齐" onClick={() => editor?.chain().focus().setTextAlign('justify').run()}>
             <AlignJustify />
           </FormatButton>
         </ToggleGroup>
@@ -242,19 +242,19 @@ export function NoteEditor({ origin, rotation, width, height, paper, pxPerMm, si
           <TooltipTrigger asChild>
             <Button variant="ghost" size="sm" onClick={() => latest.current.onDiscard()} data-testid="note-discard">
               <Undo2 data-icon="inline-start" />
-              Discard
+              放弃
             </Button>
           </TooltipTrigger>
-          <TooltipContent>Throw away what you typed since opening the note. Nothing is saved.</TooltipContent>
+          <TooltipContent>丢弃打开注释后输入的内容。不保存任何内容。</TooltipContent>
         </Tooltip>
         <Tooltip>
           <TooltipTrigger asChild>
             <Button size="sm" onClick={() => editor && latest.current.onCommit(docToParagraphs(editor.getJSON()))} data-testid="note-done">
               <Check data-icon="inline-start" />
-              Done
+              完成
             </Button>
           </TooltipTrigger>
-          <TooltipContent>Save the note (Esc, or click outside it)</TooltipContent>
+          <TooltipContent>保存注释（Esc，或点击注释外部）</TooltipContent>
         </Tooltip>
       </div>
       {overflow && (
@@ -264,7 +264,7 @@ export function NoteEditor({ origin, rotation, width, height, paper, pxPerMm, si
           role="status"
           data-testid="note-overflow"
         >
-          Text runs past the box and won&apos;t print. Drag the bottom edge down, or set the height to fit.
+          文字超出边框将无法打印。请向下拖动底边，或设置高度以适配。
         </div>
       )}
     </>

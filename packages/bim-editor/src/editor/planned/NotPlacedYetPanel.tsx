@@ -134,25 +134,25 @@ export function NotPlacedYetPanel({ model, error, onRetry, disciplines, surface,
         <ItemContent>
           <ItemTitle>{row.name}</ItemTitle>
           <ItemDescription>
-            {[row.name !== row.typeName ? row.typeName : null, row.levelHint ? `for ${row.levelHint}` : null, circuitOf.get(row.id) ? `on ${circuitOf.get(row.id)}` : null, row.note].filter(Boolean).join(' · ') || 'No level chosen yet'}
+            {[row.name !== row.typeName ? row.typeName : null, row.levelHint ? `楼层：${row.levelHint}` : null, circuitOf.get(row.id) ? `回路：${circuitOf.get(row.id)}` : null, row.note].filter(Boolean).join(' · ') || '尚未选择楼层'}
           </ItemDescription>
         </ItemContent>
         <ItemActions>
           {placing ? (
             <Button size="sm" variant="outline" onClick={onStopPlacing} data-testid={`not-placed-yet-stop-${row.id}`}>
-              Stop
+              停止
             </Button>
           ) : (
             <Button
               size="sm"
               disabled={placeReason !== null}
-              title={placeReason ?? `Place ${row.name} in ${surface.label}`}
-              aria-label={`Place ${row.name} in ${surface.label}`}
+              title={placeReason ?? `在${surface.label}中放置 ${row.name}`}
+              aria-label={`在${surface.label}中放置 ${row.name}`}
               onClick={() => onPlace(row.id)}
               data-testid={`not-placed-yet-place-${row.id}`}
             >
               <MapPin />
-              Place
+              放置
             </Button>
           )}
           {circuitOf.get(row.id) === null && (
@@ -160,21 +160,21 @@ export function NotPlacedYetPanel({ model, error, onRetry, disciplines, surface,
               size="sm"
               variant="outline"
               disabled={!canEdit}
-              title={circuitHint(row.name) ?? `Put ${row.name} on a panel circuit; it doesn't need to be drawn`}
-              aria-label={`Circuit ${row.name}`}
+              title={circuitHint(row.name) ?? `将 ${row.name} 接入配电箱回路；它不必绘制`}
+              aria-label={`为 ${row.name} 接入回路`}
               onClick={() => setCircuiting([row.id])}
               data-testid={`not-placed-yet-circuit-${row.id}`}
             >
               <Cable data-icon="inline-start" />
-              Circuit
+              接入回路
             </Button>
           )}
           <Button
             size="icon-sm"
             variant="ghost"
             disabled={!canEdit || placing}
-            title={!canEdit ? blockedReason : placing ? 'Stop placing it first.' : `Remove ${row.name} from the model`}
-            aria-label={`Remove ${row.name}`}
+            title={!canEdit ? blockedReason : placing ? '请先停止放置。' : `从模型中移除 ${row.name}`}
+            aria-label={`移除 ${row.name}`}
             onClick={() => askRemove(row.id)}
             data-testid={`not-placed-yet-remove-${row.id}`}
           >
@@ -186,37 +186,37 @@ export function NotPlacedYetPanel({ model, error, onRetry, disciplines, surface,
   }
 
   return (
-    <section className="flex min-h-0 flex-col gap-3" aria-label="Not placed yet" data-testid="not-placed-yet-panel">
+    <section className="flex min-h-0 flex-col gap-3" aria-label="尚未放置" data-testid="not-placed-yet-panel">
       <header className="flex items-center gap-2">
         <h2 className="text-sm font-semibold">
-          Not placed yet{model && !error ? `: ${total}` : ''}
+          尚未放置{model && !error ? `：${total}` : ''}
         </h2>
         {uncircuited.length > 1 && (
-          <Button size="sm" variant="outline" className="ml-auto" disabled={!canEdit} title={circuitHint(`the ${uncircuited.length} items`) ?? `Put the ${uncircuited.length} items with an electrical load on a panel, one circuit each`} onClick={() => setCircuiting(uncircuited)} data-testid="not-placed-yet-circuit-all">
+          <Button size="sm" variant="outline" className="ml-auto" disabled={!canEdit} title={circuitHint(`这 ${uncircuited.length} 个项目`) ?? `将 ${uncircuited.length} 个带电力负荷的项目接入配电箱，每个一条回路`} onClick={() => setCircuiting(uncircuited)} data-testid="not-placed-yet-circuit-all">
             <Cable data-icon="inline-start" />
-            Circuit all {uncircuited.length}
+            全部接入回路 {uncircuited.length}
           </Button>
         )}
-        <Button variant="ghost" size="icon-sm" className={uncircuited.length > 1 ? undefined : 'ml-auto'} aria-label="Close Not placed yet" onClick={onClose}>
+        <Button variant="ghost" size="icon-sm" className={uncircuited.length > 1 ? undefined : 'ml-auto'} aria-label="关闭尚未放置" onClick={onClose}>
           <X />
         </Button>
       </header>
 
       {error ? (
         <Alert variant="destructive" data-testid="not-placed-yet-error">
-          <AlertTitle>The list didn’t load</AlertTitle>
+          <AlertTitle>列表未能加载</AlertTitle>
           <AlertDescription className="flex flex-col items-start gap-2">
             <span>{error}</span>
             {onRetry ? (
               <Button size="sm" variant="outline" onClick={onRetry}>
-                Try again
+                重试
               </Button>
             ) : null}
           </AlertDescription>
         </Alert>
       ) : !model ? (
         <div className="flex flex-col gap-2" aria-busy="true" data-testid="not-placed-yet-loading">
-          <span className="sr-only">Loading the parts that aren’t placed yet</span>
+          <span className="sr-only">正在加载尚未放置的部件</span>
           <Skeleton className="h-8" />
           <Skeleton className="h-8" />
           <Skeleton className="h-8" />
@@ -227,23 +227,23 @@ export function NotPlacedYetPanel({ model, error, onRetry, disciplines, surface,
             <EmptyMedia variant="icon">
               <CircleCheck />
             </EmptyMedia>
-            <EmptyTitle>Everything is placed</EmptyTitle>
-            <EmptyDescription>Parts planned from the one-line or a service layout show here until someone draws them.</EmptyDescription>
+            <EmptyTitle>全部已放置</EmptyTitle>
+            <EmptyDescription>从单线图或服务布置规划出的部件会在这里显示，直到有人绘制它们。</EmptyDescription>
           </EmptyHeader>
         </Empty>
       ) : (
         <>
           <p className="text-xs text-muted-foreground" data-testid="not-placed-yet-where">
-            {placeReason ?? `Place puts it in ${surface.label}. Click where it goes, R to turn it, Esc to stop.`}
+            {placeReason ?? `「放置」会将其放入${surface.label}。点击放置位置，R 键旋转，Esc 停止。`}
           </p>
           {noPanel && (
             <p className="text-xs text-muted-foreground" role="status" data-testid="not-placed-yet-no-panel">
-              No panel yet. Circuit lets you add a planned panel (MDP) first, then puts the items on it.
+              还没有配电箱。「接入回路」可以先添加一个计划中的配电箱（MDP），然后将项目接入它。
             </p>
           )}
           {removeError && (
             <Alert variant="destructive" data-testid="not-placed-yet-remove-error">
-              <AlertTitle>Nothing was removed</AlertTitle>
+              <AlertTitle>未移除任何内容</AlertTitle>
               <AlertDescription>{removeError}</AlertDescription>
             </Alert>
           )}
@@ -287,47 +287,47 @@ export function NotPlacedYetPanel({ model, error, onRetry, disciplines, surface,
 
 function list(items: readonly string[]): string {
   if (items.length <= 1) return items[0] ?? ''
-  return `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`
+  return `${items.slice(0, -1).join('、')} 和 ${items[items.length - 1]}`
 }
 
 function RemoveConfirm({ plan, open, onCancel, onConfirm }: { plan: PlannedRemoval | null; open: boolean; onCancel: () => void; onConfirm: () => void }) {
   const ready = plan?.kind === 'ready' ? plan : null
-  const name = ready ? (ready.names.length === 1 ? ready.names[0] : `${ready.names.length} planned items`) : null
+  const name = ready ? (ready.names.length === 1 ? ready.names[0] : `${ready.names.length} 个规划部件`) : null
   return (
     <AlertDialog open={open && plan !== null} onOpenChange={(next) => !next && onCancel()}>
       <AlertDialogContent data-testid="not-placed-yet-remove-confirm">
         <AlertDialogHeader>
-          <AlertDialogTitle>{ready ? `Remove ${name} from the model?` : 'This can’t be removed'}</AlertDialogTitle>
+          <AlertDialogTitle>{ready ? `从模型中移除 ${name}？` : '无法移除'}</AlertDialogTitle>
           <AlertDialogDescription asChild>
             <div className="flex flex-col gap-2">
               {plan?.kind === 'refused' && <p>{plan.message}</p>}
               {ready && (
                 <>
-                  <p>It isn’t drawn anywhere. Removing it deletes it with its values, so it leaves this list and every schedule.</p>
-                  {ready.offCircuits.length > 0 && <p data-testid="not-placed-yet-remove-circuits">It comes off {list(ready.offCircuits)}; the circuit stays.</p>}
+                  <p>它未在任何地方绘制。移除它会连同其数值一起删除，因此会离开此列表和所有明细表。</p>
+                  {ready.offCircuits.length > 0 && <p data-testid="not-placed-yet-remove-circuits">它来自{list(ready.offCircuits)}；回路保留。</p>}
                   {ready.alsoRemoved.length > 0 && (
                     <>
-                      <p>These go with it:</p>
+                      <p>以下内容会一并移除：</p>
                       <ul className="list-disc pl-5" data-testid="not-placed-yet-remove-also">
                         {ready.alsoRemoved.slice(0, 8).map((w) => (
                           <li key={w}>{w}</li>
                         ))}
-                        {ready.alsoRemoved.length > 8 && <li>and {ready.alsoRemoved.length - 8} more</li>}
+                        {ready.alsoRemoved.length > 8 && <li>以及其他 {ready.alsoRemoved.length - 8} 项</li>}
                       </ul>
                     </>
                   )}
-                  {ready.connectionsCut > 0 && <p>{ready.connectionsCut === 1 ? '1 connection is' : `${ready.connectionsCut} connections are`} cut.</p>}
-                  <p>Undo (Ctrl+Z) brings it all back.</p>
+                  {ready.connectionsCut > 0 && <p>{ready.connectionsCut === 1 ? '1 个连接已' : `${ready.connectionsCut} 个连接已`}切断。</p>}
+                  <p>撤销（Ctrl+Z）可将其全部恢复。</p>
                 </>
               )}
             </div>
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>{ready ? 'Keep it' : 'Close'}</AlertDialogCancel>
+          <AlertDialogCancel>{ready ? '保留' : '关闭'}</AlertDialogCancel>
           {ready && (
             <AlertDialogAction variant="destructive" onClick={onConfirm} data-testid="not-placed-yet-remove-go">
-              Remove {name}
+              移除 {name}
             </AlertDialogAction>
           )}
         </AlertDialogFooter>

@@ -61,14 +61,14 @@ export function EditTypeDialog({ model, type, create, submit, editBlocked, onClo
   const fields: TypeField[] = useMemo(() => (type ? typeFields(model, type) : create ? newTypeFields(model, create.kind, create.from) : []), [model, type, create])
   const users = useMemo(() => (type ? typeUsers(model, type) : []), [model, type])
   const [draft, setDraft] = useState<Readonly<Record<string, DraftValue>>>(() => Object.fromEntries(fields.map((f) => [f.key, draftOf(base ?? {}, f)])))
-  const [name, setName] = useState(() => (from ? `${from.name} copy` : ''))
+  const [name, setName] = useState(() => (from ? `${from.name} 副本` : ''))
   const [refusal, setRefusal] = useState<string | null>(null)
   const change = changedValues(base ?? {}, fields, draft)
   const changes = 'values' in change ? Object.keys(change.values).length : 0
   const trimmed = name.trim()
   const taken = create ? elementsOfKind(model.elements, 'element_type').some((t) => t.name.trim().toLowerCase() === trimmed.toLowerCase() && (!t.forKinds || t.forKinds.includes(create.kind))) : false
-  const nameWhy = !create ? null : trimmed === '' ? `Name the ${create.noun} type.` : taken ? `A ${create.noun} type named ${trimmed} is already in this model; pick another name.` : null
-  const why = editBlocked ?? ('refusal' in change ? change.refusal : nameWhy ?? (!create && changes === 0 ? 'Nothing has changed yet.' : null))
+  const nameWhy = !create ? null : trimmed === '' ? `请为${create.noun}类型命名。` : taken ? `本模型中已存在名为 ${trimmed} 的${create.noun}类型，请另选名称。` : null
+  const why = editBlocked ?? ('refusal' in change ? change.refusal : nameWhy ?? (!create && changes === 0 ? '尚未做任何更改。' : null))
   const groups = [...new Set(fields.map((f) => f.group))]
 
   const save = (e: FormEvent) => {
@@ -82,16 +82,16 @@ export function EditTypeDialog({ model, type, create, submit, editBlocked, onClo
       const kinds = from?.forKinds ?? [create.kind]
       command = {
         type: 'batch_edits',
-        label: `New ${create.noun} type ${trimmed}`,
+        label: `新建${create.noun}类型 ${trimmed}`,
         commands: [
           { type: 'create_element_type', typeId, name: trimmed, forKinds: kinds as NonNullable<CreateTypeCommand['forKinds']>, ...(from?.classId ? { classId: from.classId } : {}), ...(Object.keys(values).length > 0 ? { values } : {}) },
           { type: 'set_element_type', elementIds: [create.assignTo], typeId },
         ],
       }
-      label = `New ${create.noun} type ${trimmed}`
+      label = `新建${create.noun}类型 ${trimmed}`
     } else if (type) {
       command = { type: 'set_element_values', elementIds: [type.id], values: change.values }
-      label = `Edit the type ${type.name}`
+      label = `编辑类型 ${type.name}`
     } else return
     const refused = submit(command, label)
     if (refused) {
@@ -102,10 +102,10 @@ export function EditTypeDialog({ model, type, create, submit, editBlocked, onClo
     onClose()
   }
 
-  const title = type ? `Edit type · ${type.name}` : from ? `Duplicate type · ${from.name}` : `New ${create?.noun ?? ''} type`
+  const title = type ? `编辑类型 · ${type.name}` : from ? `复制类型 · ${from.name}` : `新建${create?.noun ?? ''}类型`
   const description = type
-    ? "Every element of this type changes with it. An element's own value still wins. You can undo this."
-    : `A type is what the ${create?.noun ?? 'element'} is built as: its fire rating, smoke barrier and the rest. Save makes it in this model and gives it to the selected ${create?.noun ?? 'element'}. You can undo this.`
+    ? '此类型下的所有构件都会随之更改。构件自身的值仍然优先。可撤销此操作。'
+    : `类型是${create?.noun ?? '构件'}的构成依据：耐火等级、挡烟垂壁等。保存会在本模型中创建它，并赋予所选${create?.noun ?? '构件'}。可撤销此操作。`
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
@@ -117,15 +117,15 @@ export function EditTypeDialog({ model, type, create, submit, editBlocked, onClo
           </DialogHeader>
           {create ? (
             <Field>
-              <FieldLabel htmlFor="edit-type-name">Type name</FieldLabel>
-              <Input id="edit-type-name" data-testid="edit-type-name" value={name} disabled={editBlocked !== null} autoFocus onChange={(e) => setName(e.target.value)} placeholder={`1-hour ${create.noun}`} />
+              <FieldLabel htmlFor="edit-type-name">类型名称</FieldLabel>
+              <Input id="edit-type-name" data-testid="edit-type-name" value={name} disabled={editBlocked !== null} autoFocus onChange={(e) => setName(e.target.value)} placeholder={`1 小时 ${create.noun}`} />
             </Field>
           ) : null}
           {fields.length === 0 ? (
             <Empty>
               <EmptyHeader>
-                <EmptyTitle>Nothing to edit on this type</EmptyTitle>
-                <EmptyDescription>None of the model&apos;s add-ons gives this kind of type any parameters.</EmptyDescription>
+                <EmptyTitle>此类型没有可编辑的内容</EmptyTitle>
+                <EmptyDescription>模型中的所有插件都没有为这种类型的类型提供任何参数。</EmptyDescription>
               </EmptyHeader>
             </Empty>
           ) : (
@@ -147,23 +147,23 @@ export function EditTypeDialog({ model, type, create, submit, editBlocked, onClo
           {type ? (
             <p className="text-sm text-muted-foreground" data-testid="edit-type-used-by">
               {usedByWords(users)}
-              {users.length > 0 && changes > 0 ? `: Save changes ${users.length === 1 ? 'it' : 'all of them'}.` : '.'}
+              {users.length > 0 && changes > 0 ? `：保存将${users.length === 1 ? '更改它' : '更改其中全部'}。` : '。'}
             </p>
           ) : null}
           {refusal && (
             <Alert variant="destructive" data-testid="edit-type-refusal">
-              <AlertDescription>The type wasn&apos;t {type ? 'changed' : 'made'}: {refusal}</AlertDescription>
+              <AlertDescription>类型未能{type ? '更改' : '创建'}：{refusal}</AlertDescription>
             </Alert>
           )}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>
-              Cancel
+              取消
             </Button>
             <Button type="submit" disabled={why !== null} title={why ?? undefined} data-testid="edit-type-save">
-              {create ? 'Make type' : 'Save'}
+              {create ? '创建类型' : '保存'}
             </Button>
           </DialogFooter>
-          {why && why !== 'Nothing has changed yet.' ? <FieldDescription data-testid="edit-type-why">{why}</FieldDescription> : null}
+          {why && why !== '尚未做任何更改。' ? <FieldDescription data-testid="edit-type-why">{why}</FieldDescription> : null}
         </form>
       </DialogContent>
     </Dialog>

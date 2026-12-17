@@ -213,7 +213,7 @@ export function AddUnderlayDialog({ open, onOpenChange, projectId, model, levelI
           warnings: parsed.warnings,
         })
       } else {
-        throw new Error('Pick a .dwg, .dxf, or vector .pdf file.')
+        throw new Error('请选择 .dwg、.dxf 或矢量 .pdf 文件。')
       }
     } catch (err) {
       console.error('[AddUnderlayDialog] parsing CAD/PDF file failed', err)
@@ -228,7 +228,7 @@ export function AddUnderlayDialog({ open, onOpenChange, projectId, model, levelI
     if (!localParsed) return
     const fallbackLevel = levelId ?? levels[0]?.id ?? null
     if (!fallbackLevel) {
-      setError('Create a level first before linking a CAD or PDF drawing.')
+      setError('请先创建楼层，再链接 CAD 或 PDF 图纸。')
       return
     }
     let targetLevelId: ElementId = fallbackLevel
@@ -276,7 +276,7 @@ export function AddUnderlayDialog({ open, onOpenChange, projectId, model, levelI
         opacityPct: colorMode === 'halftone' ? 55 : 80,
         locked: true,
       },
-      `Link ${localParsed.format.toUpperCase()} (${localParsed.fileName})`,
+      `链接 ${localParsed.format.toUpperCase()}（${localParsed.fileName}）`,
     )
     if (refused) {
       setError(refused)
@@ -286,8 +286,8 @@ export function AddUnderlayDialog({ open, onOpenChange, projectId, model, levelI
   }
 
   const pageNo = Number.parseInt(page, 10)
-  const pageProblem = picked?.format === 'pdf' && pageCount !== null && (!Number.isInteger(pageNo) || pageNo < 1 || pageNo > pageCount) ? `Pick a page from 1 to ${pageCount}.` : null
-  const placeReason = !levelId ? 'Open a floor plan first: the drawing goes on that plan’s level.' : !picked ? 'Pick a drawing first.' : pageProblem ?? (picked.format === 'pdf' && pageCount === null && !error ? 'Reading the PDF…' : null)
+  const pageProblem = picked?.format === 'pdf' && pageCount !== null && (!Number.isInteger(pageNo) || pageNo < 1 || pageNo > pageCount) ? `请选择 1 到 ${pageCount} 之间的页码。` : null
+  const placeReason = !levelId ? '请先打开楼层平面图：图纸将放置在该平面图的楼层上。' : !picked ? '请先选择图纸。' : pageProblem ?? (picked.format === 'pdf' && pageCount === null && !error ? '正在读取 PDF…' : null)
 
   const placeWorkspace = async () => {
     if (!picked || !levelId || placeReason) return
@@ -305,7 +305,7 @@ export function AddUnderlayDialog({ open, onOpenChange, projectId, model, levelI
           placement: { kind: 'level', levelId },
           opacityPct: 50,
         },
-        'Add underlay',
+        '添加底图',
       )
       if (refused) {
         setError(refused)
@@ -327,22 +327,22 @@ export function AddUnderlayDialog({ open, onOpenChange, projectId, model, levelI
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Layers className="size-4 text-muted-foreground" />
-            Link CAD (DWG / DXF) or Scaled PDF
+            链接 CAD（DWG / DXF）或按比例 PDF
           </DialogTitle>
           <DialogDescription>
-            Place a scaled DWG, DXF, or vector PDF on a level, reference plane, or section/elevation plane — visible in 3D, plans, and sections.
+            将 DWG、DXF 或矢量 PDF 按比例放置在楼层、参考平面或剖面/立面平面上 — 在三维、平面图和剖面中可见。
           </DialogDescription>
         </DialogHeader>
 
         <Tabs value={tab} onValueChange={(v) => { setTab(v as 'local' | 'workspace'); setError(null) }}>
           <TabsList className="grid w-full grid-cols-2">
-            <TabsTrigger value="local" data-testid="underlay-tab-local">Link CAD / Vector PDF</TabsTrigger>
-            <TabsTrigger value="workspace" data-testid="underlay-tab-workspace">Project Workspace</TabsTrigger>
+            <TabsTrigger value="local" data-testid="underlay-tab-local">链接 CAD / 矢量 PDF</TabsTrigger>
+            <TabsTrigger value="workspace" data-testid="underlay-tab-workspace">项目工作区</TabsTrigger>
           </TabsList>
 
           <TabsContent value="local" className="flex flex-col gap-3 pt-2">
             <div className="grid gap-1.5">
-              <Label htmlFor="cad-file-input">CAD or Vector PDF file (.dwg, .dxf, .pdf)</Label>
+              <Label htmlFor="cad-file-input">CAD 或矢量 PDF 文件（.dwg、.dxf、.pdf）</Label>
               <div className="flex items-center gap-2">
                 <Input
                   id="cad-file-input"
@@ -353,7 +353,7 @@ export function AddUnderlayDialog({ open, onOpenChange, projectId, model, levelI
                   data-testid="cad-file-input"
                 />
               </div>
-              {localBusy && <p className="text-xs text-muted-foreground">Reading vector geometry and layers…</p>}
+              {localBusy && <p className="text-xs text-muted-foreground">正在读取矢量几何与图层…</p>}
             </div>
 
             {localParsed && (
@@ -361,17 +361,17 @@ export function AddUnderlayDialog({ open, onOpenChange, projectId, model, levelI
                 <Upload className="size-3.5 text-muted-foreground" />
                 <span className="font-medium">{localParsed.fileName}</span>
                 <Badge variant="secondary">{localParsed.format.toUpperCase()}</Badge>
-                <span>{localParsed.vectors.segments.length.toLocaleString()} segments</span>
-                <span>· {localParsed.vectors.layers.length} layers</span>
+                <span>{localParsed.vectors.segments.length.toLocaleString()} 段</span>
+                <span>· {localParsed.vectors.layers.length} 个图层</span>
                 {localParsed.vectors.texts && localParsed.vectors.texts.length > 0 && (
-                  <span>· {localParsed.vectors.texts.length} labels</span>
+                  <span>· {localParsed.vectors.texts.length} 个文字标注</span>
                 )}
               </div>
             )}
 
             {localParsed && localParsed.warnings.length > 0 && (
               <Alert data-testid="cad-intake-warnings">
-                <AlertTitle>Some drawing content may not be shown</AlertTitle>
+                <AlertTitle>部分图纸内容可能无法显示</AlertTitle>
                 <AlertDescription>
                   <ul className="list-disc pl-4">
                     {localParsed.warnings.map((warning) => <li key={warning}>{warning}</li>)}
@@ -382,20 +382,20 @@ export function AddUnderlayDialog({ open, onOpenChange, projectId, model, levelI
 
             <div className="grid grid-cols-2 gap-3">
               <div className="grid gap-1.5">
-                <Label htmlFor="cad-host-plane">3D Host Plane</Label>
+                <Label htmlFor="cad-host-plane">3D 宿主平面</Label>
                 <Select value={hostChoice} onValueChange={(v) => setHostChoice(v as HostChoice)}>
                   <SelectTrigger id="cad-host-plane" data-testid="cad-host-plane">
-                    <SelectValue placeholder="Pick a level, ref plane, or section" />
+                    <SelectValue placeholder="选择楼层、参考平面或剖面" />
                   </SelectTrigger>
                   <SelectContent>
                     {levels.map((l) => (
-                      <SelectItem key={l.id} value={`level:${l.id}`}>Level: {l.name}</SelectItem>
+                      <SelectItem key={l.id} value={`level:${l.id}`}>楼层：{l.name}</SelectItem>
                     ))}
                     {refPlanes.map((r) => (
-                      <SelectItem key={r.id} value={`ref:${r.id}`}>Ref Plane: {r.name ?? r.id}</SelectItem>
+                      <SelectItem key={r.id} value={`ref:${r.id}`}>参考平面：{r.name ?? r.id}</SelectItem>
                     ))}
                     {sectionViews.map((v) => (
-                      <SelectItem key={v.id} value={`view:${v.id}`}>Section/Elev: {v.name}</SelectItem>
+                      <SelectItem key={v.id} value={`view:${v.id}`}>剖面/立面：{v.name}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
@@ -403,7 +403,7 @@ export function AddUnderlayDialog({ open, onOpenChange, projectId, model, levelI
 
               {localParsed?.format === 'pdf' ? (
                 <div className="grid gap-1.5">
-                  <Label htmlFor="cad-paper-scale">Drawing scale</Label>
+                  <Label htmlFor="cad-paper-scale">图纸比例</Label>
                   <Select value={paperScale} onValueChange={setPaperScale}>
                     <SelectTrigger id="cad-paper-scale" data-testid="cad-paper-scale">
                       <SelectValue />
@@ -417,17 +417,17 @@ export function AddUnderlayDialog({ open, onOpenChange, projectId, model, levelI
                 </div>
               ) : (
                 <div className="grid gap-1.5">
-                  <Label htmlFor="cad-unit">CAD drawing units</Label>
+                  <Label htmlFor="cad-unit">CAD 绘图单位</Label>
                   <Select value={cadUnit} onValueChange={(v) => setCadUnit(v as CadUnit)}>
                     <SelectTrigger id="cad-unit" data-testid="cad-unit">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="in">Inches (in)</SelectItem>
-                      <SelectItem value="ft">Feet (ft)</SelectItem>
-                      <SelectItem value="mm">Millimetres (mm)</SelectItem>
-                      <SelectItem value="cm">Centimetres (cm)</SelectItem>
-                      <SelectItem value="m">Metres (m)</SelectItem>
+                      <SelectItem value="in">英寸（in）</SelectItem>
+                      <SelectItem value="ft">英尺（ft）</SelectItem>
+                      <SelectItem value="mm">毫米（mm）</SelectItem>
+                      <SelectItem value="cm">厘米（cm）</SelectItem>
+                      <SelectItem value="m">米（m）</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -436,42 +436,42 @@ export function AddUnderlayDialog({ open, onOpenChange, projectId, model, levelI
 
             <div className="grid grid-cols-3 gap-3">
               <div className="grid gap-1.5">
-                <Label htmlFor="cad-display-mode">Draw order</Label>
+                <Label htmlFor="cad-display-mode">绘图顺序</Label>
                 <Select value={displayMode} onValueChange={(v) => setDisplayMode(v as UnderlayDisplayMode)}>
                   <SelectTrigger id="cad-display-mode">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="background">Background</SelectItem>
-                    <SelectItem value="foreground">Foreground</SelectItem>
+                    <SelectItem value="background">背景</SelectItem>
+                    <SelectItem value="foreground">前景</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
 
               <div className="grid gap-1.5">
-                <Label htmlFor="cad-color-mode">Colors</Label>
+                <Label htmlFor="cad-color-mode">颜色</Label>
                 <Select value={colorMode} onValueChange={(v) => setColorMode(v as UnderlayColorMode)}>
                   <SelectTrigger id="cad-color-mode">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="halftone">Halftone</SelectItem>
-                    <SelectItem value="preserve">Preserve CAD</SelectItem>
-                    <SelectItem value="monochrome">Monochrome</SelectItem>
+                    <SelectItem value="halftone">半调</SelectItem>
+                    <SelectItem value="preserve">保留 CAD 原色</SelectItem>
+                    <SelectItem value="monochrome">单色</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
 
               <div className="grid gap-1.5">
-                <Label htmlFor="cad-view-only">Visibility</Label>
+                <Label htmlFor="cad-view-only">可见性</Label>
                 <Select value={viewOnlyId} onValueChange={setViewOnlyId}>
                   <SelectTrigger id="cad-view-only">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="__all__">3D &amp; matching views</SelectItem>
+                    <SelectItem value="__all__">三维及匹配视图</SelectItem>
                     {allViews.map((v) => (
-                      <SelectItem key={v.id} value={v.id}>Only: {v.name}</SelectItem>
+                      <SelectItem key={v.id} value={v.id}>仅：{v.name}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
@@ -482,13 +482,13 @@ export function AddUnderlayDialog({ open, onOpenChange, projectId, model, levelI
           <TabsContent value="workspace" className="flex flex-col gap-3 pt-2">
             {files.state === 'loading' ? (
               <div className="flex flex-col gap-2" aria-busy="true">
-                <span className="sr-only">Loading the project’s drawings</span>
+                <span className="sr-only">正在加载项目的图纸</span>
                 <Skeleton className="h-10" />
                 <Skeleton className="h-10" />
               </div>
             ) : files.state === 'error' ? (
               <Alert variant="destructive">
-                <AlertTitle>The drawings didn’t load</AlertTitle>
+                <AlertTitle>图纸加载失败</AlertTitle>
                 <AlertDescription>{files.message}</AlertDescription>
               </Alert>
             ) : files.value.length === 0 ? (
@@ -497,12 +497,12 @@ export function AddUnderlayDialog({ open, onOpenChange, projectId, model, levelI
                   <EmptyMedia variant="icon">
                     <FileText />
                   </EmptyMedia>
-                  <EmptyTitle>No drawings in this project yet</EmptyTitle>
-                  <EmptyDescription>Switch to <strong>Link CAD / Vector PDF</strong> to link a DWG, DXF, or PDF directly from your computer, or upload files to the project Workspace.</EmptyDescription>
+                  <EmptyTitle>本项目中暂无图纸</EmptyTitle>
+                  <EmptyDescription>切换到「链接 CAD / 矢量 PDF」可直接从电脑链接 DWG、DXF 或 PDF，或将文件上传到项目工作区。</EmptyDescription>
                 </EmptyHeader>
               </Empty>
             ) : (
-              <ItemGroup className="max-h-72 overflow-auto" role="listbox" aria-label="Drawings">
+              <ItemGroup className="max-h-72 overflow-auto" role="listbox" aria-label="图纸">
                 {files.value.map((f) => (
                   <Item
                     key={f.fileId}
@@ -524,18 +524,18 @@ export function AddUnderlayDialog({ open, onOpenChange, projectId, model, levelI
                     <ItemMedia variant="icon">{f.unsupportedReason ? <FileX /> : f.format === 'image' ? <FileImage /> : <FileText />}</ItemMedia>
                     <ItemContent>
                       <ItemTitle>{f.name}</ItemTitle>
-                      <ItemDescription>{f.unsupportedReason ?? (f.format === 'pdf' ? 'PDF' : f.format === 'image' ? 'Picture' : f.format.toUpperCase())}</ItemDescription>
+                      <ItemDescription>{f.unsupportedReason ?? (f.format === 'pdf' ? 'PDF' : f.format === 'image' ? '图片' : f.format.toUpperCase())}</ItemDescription>
                     </ItemContent>
-                    {picked?.fileId === f.fileId ? <ItemActions className="text-xs text-muted-foreground">Picked</ItemActions> : null}
+                    {picked?.fileId === f.fileId ? <ItemActions className="text-xs text-muted-foreground">已选</ItemActions> : null}
                   </Item>
                 ))}
               </ItemGroup>
             )}
             {picked?.format === 'pdf' ? (
               <Field>
-                <FieldLabel htmlFor="underlay-page">Page</FieldLabel>
+                <FieldLabel htmlFor="underlay-page">页码</FieldLabel>
                 <Input id="underlay-page" inputMode="numeric" value={page} onChange={(e) => setPage(e.target.value)} className="w-24" data-testid="add-underlay-page" />
-                <FieldDescription>{pageCount === null ? 'Reading the PDF…' : `This PDF has ${pageCount} page${pageCount === 1 ? '' : 's'}.`}</FieldDescription>
+                <FieldDescription>{pageCount === null ? '正在读取 PDF…' : `本 PDF 共 ${pageCount} 页。`}</FieldDescription>
               </Field>
             ) : null}
           </TabsContent>
@@ -543,7 +543,7 @@ export function AddUnderlayDialog({ open, onOpenChange, projectId, model, levelI
 
         {error ? (
           <Alert variant="destructive" data-testid="add-underlay-error">
-            <AlertTitle>That drawing can’t be linked</AlertTitle>
+            <AlertTitle>无法链接该图纸</AlertTitle>
             <AlertDescription>{error}</AlertDescription>
           </Alert>
         ) : null}
@@ -554,11 +554,11 @@ export function AddUnderlayDialog({ open, onOpenChange, projectId, model, levelI
           </Button>
           {tab === 'local' ? (
             <Button onClick={placeLocalCad} disabled={!localParsed || localBusy} data-testid="add-underlay-link-cad">
-              Link into model
+              链接到模型
             </Button>
           ) : (
             <Button onClick={() => void placeWorkspace()} disabled={placeReason !== null || busy} title={placeReason ?? undefined} data-testid="add-underlay-place">
-              {busy ? 'Placing…' : `Place under ${levelName ?? 'the plan'}`}
+              {busy ? '放置中…' : `放置到 ${levelName ?? '平面图'} 下`}
             </Button>
           )}
         </DialogFooter>

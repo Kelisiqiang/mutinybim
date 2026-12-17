@@ -24,7 +24,7 @@ import {
  *     destructive
  *     onConfirm={() => handleDelete(group.id)}
  *   >
- *     <Button aria-label="Delete group" variant="ghost" size="icon">
+ *     <Button aria-label="删除分组" variant="ghost" size="icon">
  *       <Trash2 aria-hidden="true" />
  *     </Button>
  *   </ConfirmAction>
@@ -54,8 +54,8 @@ export function ConfirmAction({
   children,
   title,
   description,
-  confirmLabel = "Confirm",
-  cancelLabel = "Cancel",
+  confirmLabel = "确认",
+  cancelLabel = "取消",
   destructive = false,
   onConfirm,
 }: ConfirmActionProps) {

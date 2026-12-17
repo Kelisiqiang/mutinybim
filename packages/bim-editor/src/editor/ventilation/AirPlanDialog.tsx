@@ -52,7 +52,7 @@ export function AirPlanDialog(p: AirPlanDialogProps) {
         {p.blocked && (
           <Alert data-testid={`${p.testId}-blocked`}>
             <CircleAlert />
-            <AlertTitle>Nothing can be changed here yet</AlertTitle>
+            <AlertTitle>目前此处无法变更任何内容</AlertTitle>
             <AlertDescription>{p.blocked}</AlertDescription>
           </Alert>
         )}
@@ -62,7 +62,7 @@ export function AirPlanDialog(p: AirPlanDialogProps) {
               <EmptyMedia variant="icon">
                 <CircleAlert />
               </EmptyMedia>
-              <EmptyTitle>Nothing to do</EmptyTitle>
+              <EmptyTitle>无可执行的操作</EmptyTitle>
               <EmptyDescription>{p.empty}</EmptyDescription>
             </EmptyHeader>
           </Empty>
@@ -84,7 +84,7 @@ export function AirPlanDialog(p: AirPlanDialogProps) {
                   </ItemContent>
                   <ItemActions>
                     <Button variant="ghost" size="sm" onClick={() => p.onSelect(l.elementId)}>
-                      Select
+                      选择
                     </Button>
                   </ItemActions>
                 </Item>
@@ -97,7 +97,7 @@ export function AirPlanDialog(p: AirPlanDialogProps) {
           <Button variant="outline" onClick={() => p.onOpenChange(false)}>
             {p.closeLabel}
           </Button>
-          <Button onClick={p.onConfirm} disabled={ready === 0 || p.blocked !== null || p.empty !== null} title={p.blocked ?? (ready === 0 ? (p.empty ?? 'Each line says why it can’t be done.') : undefined)} data-testid={`${p.testId}-confirm`}>
+          <Button onClick={p.onConfirm} disabled={ready === 0 || p.blocked !== null || p.empty !== null} title={p.blocked ?? (ready === 0 ? (p.empty ?? '每行说明其无法完成的原因。') : undefined)} data-testid={`${p.testId}-confirm`}>
             {p.confirmLabel}
           </Button>
         </DialogFooter>

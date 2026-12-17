@@ -45,26 +45,26 @@ import {
 import { VIEW_TYPE_LABEL, newId, type SubmitCommand } from './types'
 
 export const TEMPLATE_LOCK_LABELS: Readonly<Record<ViewTemplateLockKey, string>> = {
-  view_range: 'View range',
-  category_overrides: 'Visibility / Graphics',
-  detail_level: 'Detail & scale',
-  visual_style: 'Visual style',
-  discipline: 'Discipline',
-  annotations: 'Annotations',
-  pack_props: 'Trade graphics',
+  view_range: '视图范围',
+  category_overrides: '可见性 / 图形',
+  detail_level: '细节与比例',
+  visual_style: '视觉样式',
+  discipline: '专业',
+  annotations: '注释',
+  pack_props: '专业图形',
 }
 
 export const TEMPLATE_LOCK_HINTS: Readonly<Record<ViewTemplateLockKey, string>> = {
-  view_range: 'Top plane, cut height, bottom, view depth, and RCP underlay.',
-  category_overrides: 'Category visibility, halftones, pens, and drafting categories.',
-  detail_level: 'Detail level, scale, symbol size, line codes, stacked-run offsets, and cut pattern.',
-  visual_style: 'Visual style and hidden-line display.',
-  discipline: 'Discipline, browser group, and reference disciplines.',
-  annotations: 'Clearance labels and repetitive device marks.',
-  pack_props: 'Add-on graphics, overlays, and custom view properties.',
+  view_range: '顶面、切口高度、底面、视图深度和天花板图衬垫。',
+  category_overrides: '类别可见性、半调色、笔宽和绘图类别。',
+  detail_level: '细节等级、比例、符号尺寸、行内代码、堆叠管线和切口图案。',
+  visual_style: '视觉样式和隐藏线显示。',
+  discipline: '专业、浏览器组和参考专业。',
+  annotations: '净距标签和重复设备标记。',
+  pack_props: '插件图形、叠加层和自定义视图属性。',
 }
 
-const DETACH_PRESERVE_HINT = "Detaches the template while keeping this view's current settings."
+const DETACH_PRESERVE_HINT = '解除模板绑定，同时保留本视图当前的设置。'
 
 const NULLABLE_TEMPLATE_KEYS = [
   'discipline',
@@ -276,7 +276,7 @@ function summarizeGroupProps(props: ViewProps, group: ViewTemplateLockKey): stri
 }
 
 function viewTypeLabel(viewType: ViewType): string {
-  if (viewType === 'profile') return 'Profile'
+  if (viewType === 'profile') return '立面'
   return VIEW_TYPE_LABEL[viewType]
 }
 
@@ -289,7 +289,7 @@ function makeTemplateId(): string {
 
 function suggestTemplateName(view: ViewElement, existing: readonly ViewTemplateElement[]): string {
   const taken = new Set(existing.map((t) => t.name.trim().toLowerCase()))
-  const base = `${view.name} Template`.trim()
+  const base = `${view.name} 模板`.trim()
   if (!taken.has(base.toLowerCase())) return base
   for (let i = 2; i <= 50; i += 1) {
     const candidate = `${base} ${i}`
@@ -326,7 +326,7 @@ export function TemplateLockNotice({ template, group, canEdit, onEditLocks, onDe
       <span className="flex min-w-0 items-center gap-1.5">
         <Lock className="size-3 shrink-0 text-muted-foreground" aria-hidden />
         <span className="min-w-0 break-words whitespace-normal">
-          Locked by <span className="font-medium text-foreground">{template.name}</span>.
+          被 <span className="font-medium text-foreground">{template.name}</span> 锁定。
         </span>
       </span>
       {canEdit && (
@@ -339,7 +339,7 @@ export function TemplateLockNotice({ template, group, canEdit, onEditLocks, onDe
             data-testid={`vp-lock-notice-edit-${key}`}
             onClick={onEditLocks}
           >
-            Edit template
+            编辑模板
           </Button>
           <Button
             type="button"
@@ -350,7 +350,7 @@ export function TemplateLockNotice({ template, group, canEdit, onEditLocks, onDe
             data-testid={`vp-lock-notice-detach-${key}`}
             onClick={onDetach}
           >
-            Detach
+            解除绑定
           </Button>
         </span>
       )}
@@ -454,15 +454,15 @@ export function ViewTemplateSection({
     <>
       <Field data-testid="vp-view-template-section" className="gap-1">
         <div className="flex flex-wrap items-center gap-1">
-          <FieldLabel className="mr-auto text-xs" htmlFor="vp-view-template">View template</FieldLabel>
-          <TooltipHint text={disabledHint ?? 'Save view as a template'}>
+          <FieldLabel className="mr-auto text-xs" htmlFor="vp-view-template">视图模板</FieldLabel>
+          <TooltipHint text={disabledHint ?? '将视图保存为模板'}>
             <span className="inline-flex">
               <Button
                 type="button"
                 variant="ghost"
                 size="icon-xs"
                 disabled={!canEdit}
-                aria-label="Save view as a template"
+                aria-label="将视图保存为模板"
                 data-testid="vp-template-create"
                 onClick={() => setCreateOpen(true)}
               >
@@ -470,12 +470,12 @@ export function ViewTemplateSection({
               </Button>
             </span>
           </TooltipHint>
-          <TooltipHint text="Manage view templates">
+          <TooltipHint text="管理视图模板">
             <Button
               type="button"
               variant="ghost"
               size="icon-xs"
-              aria-label="Manage view templates"
+              aria-label="管理视图模板"
               data-testid="vp-template-manage"
               onClick={() => openManage(boundTemplate?.id ?? compatibleTemplates[0]?.id ?? allTemplates[0]?.id ?? null)}
             >
@@ -494,7 +494,7 @@ export function ViewTemplateSection({
           <SelectContent>
             <SelectGroup>
               <SelectItem value="__none__" data-testid="vp-view-template-none">
-                None (custom)
+                无（自定义）
               </SelectItem>
               {compatibleTemplates.map((t) => (
                 <SelectItem key={t.id} value={t.id} data-testid={`vp-view-template-${t.id}`}>
@@ -529,7 +529,7 @@ export function ViewTemplateSection({
                     data-testid="vp-template-edit-locks"
                     onClick={() => openManage(boundTemplate.id)}
                   >
-                    Edit template
+                    编辑模板
                   </Button>
                   <Button
                     type="button"
@@ -540,7 +540,7 @@ export function ViewTemplateSection({
                     data-testid="vp-template-detach"
                     onClick={() => onApplyTemplate(null)}
                   >
-                    Detach
+                    解除绑定
                   </Button>
                 </div>
               )}
@@ -561,7 +561,7 @@ export function ViewTemplateSection({
                   </Badge>
                 ))
               ) : (
-                <span className="text-muted-foreground">No property groups locked.</span>
+                <span className="text-muted-foreground">无属性组被锁定。</span>
               )}
             </div>
           </div>
@@ -628,11 +628,11 @@ function CreateViewTemplateDialog({ view, resolvedProps, existingTemplates, subm
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     if (!trimmedName) {
-      setError('Enter a name for the view template.')
+      setError('请输入视图模板名称。')
       return
     }
     if (duplicate) {
-      setError(`A view template named "${trimmedName}" already exists. Pick another name.`)
+      setError(`名为 "${trimmedName}" 的视图模板已存在。请另选名称。`)
       return
     }
     setError(null)
@@ -677,15 +677,15 @@ function CreateViewTemplateDialog({ view, resolvedProps, existingTemplates, subm
       <DialogContent className="sm:max-w-md max-h-[85vh] overflow-y-auto" data-testid="create-view-template-dialog">
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <DialogHeader>
-            <DialogTitle>Create view template from view</DialogTitle>
+            <DialogTitle>从视图创建视图模板</DialogTitle>
             <DialogDescription>
-              Captures the current Visibility / Graphics and display settings from <span className="font-medium text-foreground">{view.name}</span> into a reusable template.
+              将 <span className="font-medium text-foreground">{view.name}</span> 当前的可见性 / 图形和显示设置捕获为可复用模板。
             </DialogDescription>
           </DialogHeader>
 
           <FieldGroup className="gap-3">
             <Field>
-              <FieldLabel htmlFor="vt-create-name">Template name</FieldLabel>
+              <FieldLabel htmlFor="vt-create-name">模板名称</FieldLabel>
               <Input
                 id="vt-create-name"
                 value={name}
@@ -693,7 +693,7 @@ function CreateViewTemplateDialog({ view, resolvedProps, existingTemplates, subm
                   setName(e.target.value)
                   if (error) setError(null)
                 }}
-                placeholder="e.g. Level 1 Floor Plan, Reflected Ceiling Plan"
+                placeholder="例如：一层平面图、反射天花板平面图"
                 maxLength={120}
                 autoFocus
                 data-testid="vt-create-name"
@@ -701,21 +701,21 @@ function CreateViewTemplateDialog({ view, resolvedProps, existingTemplates, subm
             </Field>
 
             <Field>
-              <FieldLabel htmlFor="vt-create-description">Description (optional)</FieldLabel>
+              <FieldLabel htmlFor="vt-create-description">描述（可选）</FieldLabel>
               <Input
                 id="vt-create-description"
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                placeholder="What views should use this template?"
+                placeholder="哪些视图应使用此模板？"
                 maxLength={400}
                 data-testid="vt-create-description"
               />
             </Field>
 
             <Field>
-              <FieldLabel>Property groups to lock</FieldLabel>
+              <FieldLabel>要锁定的属性组</FieldLabel>
               <FieldDescription className="text-xs">
-                Locked groups are controlled by the template on every bound view; unchecked groups remain editable per view.
+                锁定的组由模板在所有绑定的视图上控制；未锁定的组仍可在每个视图中编辑。
               </FieldDescription>
               <div className="flex flex-col gap-2 pt-1">
                 {VIEW_TEMPLATE_LOCK_KEYS.map((key) => {
@@ -733,7 +733,7 @@ function CreateViewTemplateDialog({ view, resolvedProps, existingTemplates, subm
                         <FieldLabel htmlFor={`vt-create-lock-${key}`} className="font-normal">
                           <span>{TEMPLATE_LOCK_LABELS[key]}</span>
                           {hasValues && (
-                            <span className="ml-1.5 text-[11px] text-muted-foreground">(from view)</span>
+                            <span className="ml-1.5 text-[11px] text-muted-foreground">（来自视图）</span>
                           )}
                         </FieldLabel>
                         <FieldDescription className="text-xs">{TEMPLATE_LOCK_HINTS[key]}</FieldDescription>
@@ -756,10 +756,10 @@ function CreateViewTemplateDialog({ view, resolvedProps, existingTemplates, subm
                 />
                 <FieldContent>
                   <FieldLabel htmlFor="vt-create-restrict-type" className="font-normal">
-                    Restrict to {viewTypeLabel(view.viewType).toLowerCase()} views
+                    限制为 {viewTypeLabel(view.viewType).toLowerCase()} 视图
                   </FieldLabel>
                   <FieldDescription className="text-xs">
-                    Uncheck to allow binding this template to any view type.
+                    取消勾选可允许将此模板绑定到任何视图类型。
                   </FieldDescription>
                 </FieldContent>
               </Field>
@@ -773,7 +773,7 @@ function CreateViewTemplateDialog({ view, resolvedProps, existingTemplates, subm
                 />
                 <FieldContent>
                   <FieldLabel htmlFor="vt-create-apply" className="font-normal">
-                    Apply to this view immediately
+                    立即应用到本视图
                   </FieldLabel>
                 </FieldContent>
               </Field>
@@ -788,10 +788,10 @@ function CreateViewTemplateDialog({ view, resolvedProps, existingTemplates, subm
 
           <DialogFooter>
             <Button type="button" variant="outline" size="sm" onClick={onClose}>
-              Cancel
+              取消
             </Button>
             <Button type="submit" size="sm" data-testid="vt-create-submit">
-              {applyNow ? 'Create & apply' : 'Create template'}
+              {applyNow ? '创建并应用' : '创建模板'}
             </Button>
           </DialogFooter>
         </form>
@@ -951,14 +951,14 @@ function ManageViewTemplatesDialog({
     if (!selected) return
     const trimmedName = draftName.trim()
     if (!trimmedName) {
-      setError('Template name cannot be empty.')
+      setError('模板名称不能为空。')
       return
     }
     const clash = templates.find(
       (t) => t.id !== selected.id && t.name.trim().toLowerCase() === trimmedName.toLowerCase(),
     )
     if (clash) {
-      setError(`A view template named "${clash.name}" already exists. Pick another name.`)
+      setError(`名为 "${clash.name}" 的视图模板已存在。请另选名称。`)
       return
     }
     setError(null)
@@ -1014,7 +1014,7 @@ function ManageViewTemplatesDialog({
         return (
           <div className="flex flex-col gap-3">
             <Field>
-              <FieldLabel htmlFor="vt-prop-scale">Scale</FieldLabel>
+              <FieldLabel htmlFor="vt-prop-scale">比例</FieldLabel>
               <Select
                 value={draftProps.scale !== undefined ? String(draftProps.scale) : '__default__'}
                 disabled={!canEdit}
@@ -1029,7 +1029,7 @@ function ManageViewTemplatesDialog({
                 <SelectContent>
                   <SelectGroup>
                     {draftProps.scale === undefined && (
-                      <SelectItem value="__default__">Keep view default</SelectItem>
+                      <SelectItem value="__default__">保留视图默认</SelectItem>
                     )}
                     {STANDARD_SCALES.map((s) => (
                       <SelectItem key={s.scale} value={String(s.scale)}>
@@ -1073,7 +1073,7 @@ function ManageViewTemplatesDialog({
         return (
           <FieldGroup className="gap-2.5">
             <Field>
-              <FieldLabel htmlFor="vt-prop-discipline">Discipline</FieldLabel>
+              <FieldLabel htmlFor="vt-prop-discipline">专业</FieldLabel>
               <Select
                 value={draftProps.discipline ?? 'all'}
                 disabled={!canEdit}
@@ -1097,14 +1097,14 @@ function ManageViewTemplatesDialog({
               </Select>
             </Field>
             <Field>
-              <FieldLabel htmlFor="vt-prop-browser-group">Project Browser group</FieldLabel>
+              <FieldLabel htmlFor="vt-prop-browser-group">项目浏览器组</FieldLabel>
               <Input
                 id="vt-prop-browser-group"
                 data-testid="vt-prop-browser-group"
                 value={draftProps.browserGroup ?? ''}
                 disabled={!canEdit}
                 maxLength={80}
-                placeholder="Optional folder label (e.g. Mechanical)"
+                placeholder="可选文件夹标签（例如：机械）"
                 onChange={(e) => {
                   const val = e.target.value
                   patchDraft({ browserGroup: val.trim() ? val : null })
@@ -1140,7 +1140,7 @@ function ManageViewTemplatesDialog({
             </div>
             <Separator />
             <div className="flex flex-col gap-2">
-              <div className="text-xs font-medium text-foreground">Drafting categories</div>
+              <div className="text-xs font-medium text-foreground">绘图类别</div>
               <DraftingCategoriesFields
                 props={draftProps}
                 canEdit={canEdit}
@@ -1165,14 +1165,14 @@ function ManageViewTemplatesDialog({
             <CircuitGraphicsFields
               view={templateView}
               canEdit={canEdit}
-              disabledHint={canEdit ? undefined : 'Read-only access'}
+              disabledHint={canEdit ? undefined : '只读访问'}
               set={patchDraft}
             />
             <Separator />
             <PhotometricsFields
               view={templateView}
               canEdit={canEdit}
-              disabledHint={canEdit ? undefined : 'Read-only access'}
+              disabledHint={canEdit ? undefined : '只读访问'}
               set={patchDraft}
             />
           </div>
@@ -1184,26 +1184,26 @@ function ManageViewTemplatesDialog({
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="flex flex-col sm:max-w-3xl max-h-[85vh] overflow-hidden" data-testid="manage-view-templates-dialog">
         <DialogHeader className="shrink-0">
-          <DialogTitle>Manage view templates</DialogTitle>
+          <DialogTitle>管理视图模板</DialogTitle>
           <DialogDescription>
-            Edit template properties directly across all bound views, adjust locked property groups, capture updates from the active view, or remove unused templates.
+            直接编辑所有绑定视图上的模板属性、调整锁定的属性组、从活动视图捕获更新，或删除未使用的模板。
           </DialogDescription>
         </DialogHeader>
 
         <div className="min-h-0 flex-1 overflow-y-auto pr-1">
         {templates.length === 0 ? (
           <div className="flex flex-col items-start gap-3 rounded-md border border-dashed border-border p-4 text-sm text-muted-foreground" data-testid="vt-manage-empty">
-            <p>This model has no view templates yet.</p>
+            <p>本模型尚无视图模板。</p>
             {canEdit && (
               <Button type="button" size="sm" variant="outline" onClick={onOpenCreate} data-testid="vt-manage-create-first">
                 <Plus data-icon="inline-start" aria-hidden />
-                Create template from {view.name}…
+                从 {view.name} 创建模板…
               </Button>
             )}
           </div>
         ) : (
           <div className="grid gap-4 sm:grid-cols-[13rem_minmax(0,1fr)]">
-            <div className="flex flex-col gap-1 sm:border-r sm:pr-3" role="listbox" aria-label="View templates" data-testid="vt-manage-list">
+            <div className="flex flex-col gap-1 sm:border-r sm:pr-3" role="listbox" aria-label="视图模板" data-testid="vt-manage-list">
               {templates.map((t) => {
                 const count = boundViewsByTemplate.get(t.id)?.length ?? 0
                 const isSelected = selected?.id === t.id
@@ -1227,12 +1227,12 @@ function ManageViewTemplatesDialog({
                       <span className="truncate">{t.name}</span>
                       {isActive && (
                         <Badge variant="secondary" className="shrink-0 px-1 py-0 text-[10px]">
-                          Active
+                          已激活
                         </Badge>
                       )}
                     </div>
                     <span className="text-[11px] font-normal text-muted-foreground">
-                      {count === 0 ? 'Unused' : count === 1 ? '1 view' : `${count} views`} · {t.locks.length} lock{t.locks.length === 1 ? '' : 's'}
+                      {count === 0 ? '未使用' : count === 1 ? '1 个视图' : `${count} 个视图`} · {t.locks.length} 个锁定{t.locks.length === 1 ? '' : ''}
                     </span>
                   </Button>
                 )
@@ -1247,7 +1247,7 @@ function ManageViewTemplatesDialog({
                   data-testid="vt-manage-new"
                 >
                   <Plus data-icon="inline-start" aria-hidden />
-                  New from this view…
+                  从本视图新建…
                 </Button>
               )}
             </div>
@@ -1256,7 +1256,7 @@ function ManageViewTemplatesDialog({
               <div className="flex min-w-0 flex-col gap-3" data-testid="vt-manage-editor">
                 <FieldGroup className="gap-2.5">
                   <Field>
-                    <FieldLabel htmlFor="vt-manage-name">Name</FieldLabel>
+                    <FieldLabel htmlFor="vt-manage-name">名称</FieldLabel>
                     <Input
                       id="vt-manage-name"
                       value={draftName}
@@ -1272,13 +1272,13 @@ function ManageViewTemplatesDialog({
                   </Field>
 
                   <Field>
-                    <FieldLabel htmlFor="vt-manage-description">Description</FieldLabel>
+                    <FieldLabel htmlFor="vt-manage-description">描述</FieldLabel>
                     <Input
                       id="vt-manage-description"
                       value={draftDescription}
                       disabled={!canEdit}
                       maxLength={400}
-                      placeholder="Optional note for engineers"
+                      placeholder="供工程师参考的备注（可选）"
                       data-testid="vt-manage-description"
                       onChange={(e) => {
                         setDraftDescription(e.target.value)
@@ -1288,9 +1288,9 @@ function ManageViewTemplatesDialog({
                   </Field>
 
                   <Field>
-                    <FieldLabel>Locked property groups</FieldLabel>
+                    <FieldLabel>锁定的属性组</FieldLabel>
                     <FieldDescription className="text-xs">
-                      Uncheck a group to make it editable per view while keeping this template assigned.
+                      取消锁定某组可使其按视图可编辑，同时保持本模板已分配。
                     </FieldDescription>
                     <div className="grid grid-cols-1 gap-1.5 pt-1 sm:grid-cols-2">
                       {VIEW_TEMPLATE_LOCK_KEYS.map((key) => (
@@ -1312,9 +1312,9 @@ function ManageViewTemplatesDialog({
                 </FieldGroup>
 
                 <div className="flex flex-col gap-1.5" data-testid="vt-manage-settings">
-                  <div className="text-xs font-medium text-foreground">Template properties</div>
+                  <div className="text-xs font-medium text-foreground">模板属性</div>
                   <p className="text-xs text-muted-foreground">
-                    Changes saved here update every bound view live for locked groups.
+                    在此保存的更改会实时更新所有绑定视图的锁定组设置。
                   </p>
                   <div className="flex flex-col gap-1.5 pt-0.5">
                     {VIEW_TEMPLATE_LOCK_KEYS.map((key) => {
@@ -1359,7 +1359,7 @@ function ManageViewTemplatesDialog({
                                 variant={isLocked ? 'secondary' : 'outline'}
                                 className="px-1.5 py-0 text-[10px] font-normal"
                               >
-                                {isLocked ? 'Locked' : 'Unlocked'}
+                                {isLocked ? '已锁定' : '未锁定'}
                               </Badge>
                             </span>
                           </Button>
@@ -1370,7 +1370,7 @@ function ManageViewTemplatesDialog({
                             >
                               {!isLocked && (
                                 <p className="text-[11px] text-muted-foreground">
-                                  This group is currently unchecked above — check it in Locked property groups to enforce these values on bound views.
+                                  此组当前未在上方锁定——在「锁定的属性组」中勾选它，即可在绑定视图上强制生效。
                                 </p>
                               )}
                               {renderGroupEditor(key)}
@@ -1384,19 +1384,19 @@ function ManageViewTemplatesDialog({
 
                 <div className="rounded-md border border-border/70 bg-muted/30 px-2.5 py-2 text-xs text-muted-foreground" data-testid="vt-manage-bound-views">
                   <div className="font-medium text-foreground">
-                    Applies to:{' '}
+                    适用于：{' '}
                     <span className="font-normal text-muted-foreground">
                       {selected.viewTypes && selected.viewTypes.length > 0
-                        ? selected.viewTypes.map(viewTypeLabel).join(', ')
-                        : 'All view types'}
+                        ? selected.viewTypes.map(viewTypeLabel).join('、')
+                        : '所有视图类型'}
                     </span>
                   </div>
                   <div className="mt-1">
                     {boundViews.length === 0 ? (
-                      <span>Not applied to any views.</span>
+                      <span>尚未应用到任何视图。</span>
                     ) : (
                       <span>
-                        Bound views ({boundViews.length}): {boundViews.map((v) => v.name).join(', ')}
+                        绑定视图（{boundViews.length}）：{boundViews.map((v) => v.name).join('、')}
                       </span>
                     )}
                   </div>
@@ -1423,7 +1423,7 @@ function ManageViewTemplatesDialog({
                       data-testid="vt-manage-save"
                       onClick={() => handleSave(false)}
                     >
-                      Save changes
+                      保存更改
                     </Button>
                     {compatibleWithCurrent && (
                       <Button
@@ -1431,11 +1431,11 @@ function ManageViewTemplatesDialog({
                         size="sm"
                         variant="outline"
                         data-testid="vt-manage-sync-from-view"
-                        title={`Capture current settings from "${view.name}" into this template`}
+                        title={`将 "${view.name}" 的当前设置捕获到本模板`}
                         onClick={() => handleSave(true)}
                       >
                         <RefreshCw data-icon="inline-start" aria-hidden />
-                        Update from this view
+                        从本视图更新
                       </Button>
                     )}
                     {compatibleWithCurrent && (
@@ -1444,16 +1444,16 @@ function ManageViewTemplatesDialog({
                         size="sm"
                         variant="ghost"
                         data-testid="vt-manage-apply-toggle"
-                        title={isBoundToCurrent ? DETACH_PRESERVE_HINT : `Apply "${selected.name}" to "${view.name}"`}
+                        title={isBoundToCurrent ? DETACH_PRESERVE_HINT : `将 "${selected.name}" 应用到 "${view.name}"`}
                         onClick={() => onApplyTemplate(isBoundToCurrent ? null : selected.id)}
                       >
                         {isBoundToCurrent ? (
                           <>
                             <Unlink data-icon="inline-start" aria-hidden />
-                            Detach from this view
+                            从本视图解除绑定
                           </>
                         ) : (
-                          'Apply to this view'
+                          '应用到本视图'
                         )}
                       </Button>
                     )}
@@ -1468,8 +1468,8 @@ function ManageViewTemplatesDialog({
                         <>
                           <span className="text-xs text-muted-foreground">
                             {boundViews.length === 0
-                              ? 'Unused template — safe to delete.'
-                              : `Deleting will detach ${boundViews.length} bound ${boundViews.length === 1 ? 'view' : 'views'} and keep their current settings.`}
+                              ? '未使用的模板——可安全删除。'
+                              : `删除将解除 ${boundViews.length} 个绑定${boundViews.length === 1 ? '视图' : '视图'}的绑定，并保留其当前设置。`}
                           </span>
                           <Button
                             type="button"
@@ -1479,15 +1479,15 @@ function ManageViewTemplatesDialog({
                             onClick={() => setConfirmDelete(true)}
                           >
                             <Trash2 data-icon="inline-start" aria-hidden />
-                            Delete template
+                            删除模板
                           </Button>
                         </>
                       ) : (
                         <div className="flex w-full flex-wrap items-center justify-between gap-2 rounded-md border border-destructive/40 bg-destructive/5 px-2.5 py-2 text-xs">
                           <span className="min-w-0 break-words whitespace-normal text-foreground">
-                            Delete <span className="font-medium">{selected.name}</span>?
+                            删除 <span className="font-medium">{selected.name}</span>？
                             {boundViews.length > 0
-                              ? ` ${boundViews.length} bound ${boundViews.length === 1 ? 'view' : 'views'} will be detached and keep their current settings.`
+                              ? ` ${boundViews.length} 个绑定${boundViews.length === 1 ? '视图' : '视图'}将被解除绑定并保留其当前设置。`
                               : ''}
                           </span>
                           <div className="flex shrink-0 items-center gap-1.5">
@@ -1498,7 +1498,7 @@ function ManageViewTemplatesDialog({
                               data-testid="vt-manage-delete-cancel"
                               onClick={() => setConfirmDelete(false)}
                             >
-                              Cancel
+                              取消
                             </Button>
                             <Button
                               type="button"
@@ -1507,7 +1507,7 @@ function ManageViewTemplatesDialog({
                               data-testid="vt-manage-delete-confirm"
                               onClick={handleDelete}
                             >
-                              Confirm delete
+                              确认删除
                             </Button>
                           </div>
                         </div>
@@ -1523,7 +1523,7 @@ function ManageViewTemplatesDialog({
 
         <DialogFooter className="shrink-0 border-t border-border pt-3">
           <Button type="button" variant="outline" size="sm" onClick={onClose}>
-            Done
+            完成
           </Button>
         </DialogFooter>
       </DialogContent>

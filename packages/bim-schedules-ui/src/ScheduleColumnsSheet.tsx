@@ -62,15 +62,15 @@ export function ScheduleColumnsSheet({ open, onOpenChange, definition, fields, o
       return false;
     }
     const refused = onStep(step, words);
-    setFeedback(refused ? { kind: "refused", text: `Not changed: ${refused}` } : { kind: "done", text: `${words}. Undo (Ctrl+Z) puts it back.` });
+    setFeedback(refused ? { kind: "refused", text: `未更改：${refused}` } : { kind: "done", text: `${words}。按 Ctrl+Z 可撤销。` });
     return refused === null;
   };
 
   const totalWhy = (c: ScheduleColumnDef): string | null => {
-    if (c.kind === "expand" || (c.kind === "aggregate" && c.fn === "list")) return "This column lists items, so it has no total.";
+    if (c.kind === "expand" || (c.kind === "aggregate" && c.fn === "list")) return "此列列出构件，因此没有合计值。";
     const field = fields.find((f) => f.path === pathOf(c));
     if (field?.totalRefusedReason) return field.totalRefusedReason;
-    if (field && (field.valueType !== "quantity" || field.aggregation === "none")) return "Only numbers add up.";
+    if (field && (field.valueType !== "quantity" || field.aggregation === "none")) return "只有数字才能求和。";
     return null;
   };
 
@@ -78,12 +78,12 @@ export function ScheduleColumnsSheet({ open, onOpenChange, definition, fields, o
     <Sheet
       open={open}
       onOpenChange={onOpenChange}
-      title={`Columns · ${definition.name}`}
-      description="Each change is saved as you make it, and Undo puts it back."
+      title={`列 · ${definition.name}`}
+      description="每次更改都会立即保存，撤销即可还原。"
       footer={
         onMore ? (
           <Button variant="outline" size="sm" onClick={onMore}>
-            What it lists, formulas and paper…
+            列出内容、公式与图纸…
           </Button>
         ) : undefined
       }
@@ -91,10 +91,10 @@ export function ScheduleColumnsSheet({ open, onOpenChange, definition, fields, o
       <div className="mutiny-sched-columns" data-testid="schedule-columns-panel">
         {blocked && (
           <p className="mutiny-sched-muted" role="note">
-            Read only: {blocked}
+            只读：{blocked}
           </p>
         )}
-        <ol className="mutiny-sched-columns-list" aria-label="Columns, left to right">
+        <ol className="mutiny-sched-columns-list" aria-label="从左到右的列">
           {columns.map((c, i) => {
             const path = pathOf(c);
             const why = totalWhy(c);
@@ -102,7 +102,7 @@ export function ScheduleColumnsSheet({ open, onOpenChange, definition, fields, o
               <li key={c.id} className="mutiny-sched-columns-row" data-testid={`schedule-column-${c.id}`}>
                 <Input
                   key={c.heading ?? ""}
-                  aria-label={`Heading of column ${i + 1}`}
+                  aria-label={`第 ${i + 1} 列的标题`}
                   defaultValue={c.heading ?? ""}
                   placeholder={fieldLabel(path) ?? c.id}
                   maxLength={60}
@@ -110,16 +110,16 @@ export function ScheduleColumnsSheet({ open, onOpenChange, definition, fields, o
                   onBlur={(e) => {
                     const heading = e.currentTarget.value.trim();
                     if (heading === (c.heading ?? "")) return;
-                    send({ op: "rename_column", columnId: c.id, heading: heading === "" ? null : heading }, heading === "" ? `${label(c)} uses its field name again` : `Renamed to ${heading}`);
+                    send({ op: "rename_column", columnId: c.id, heading: heading === "" ? null : heading }, heading === "" ? `${label(c)} 恢复使用字段名` : `已重命名为 ${heading}`);
                   }}
                   onKeyDown={(e) => {
                     if (e.key === "Enter") e.currentTarget.blur();
                   }}
                 />
-                <Button variant="ghost" size="icon-sm" aria-label={`Move ${label(c)} left`} disabled={i === 0 || blocked !== null} onClick={() => send({ op: "move_column", columnId: c.id, to: i - 1 }, `Moved ${label(c)} left`)}>
+                <Button variant="ghost" size="icon-sm" aria-label={`向左移动 ${label(c)}`} disabled={i === 0 || blocked !== null} onClick={() => send({ op: "move_column", columnId: c.id, to: i - 1 }, `向左移动了 ${label(c)}`)}>
                   <ArrowUp aria-hidden />
                 </Button>
-                <Button variant="ghost" size="icon-sm" aria-label={`Move ${label(c)} right`} disabled={i === columns.length - 1 || blocked !== null} onClick={() => send({ op: "move_column", columnId: c.id, to: i + 1 }, `Moved ${label(c)} right`)}>
+                <Button variant="ghost" size="icon-sm" aria-label={`向右移动 ${label(c)}`} disabled={i === columns.length - 1 || blocked !== null} onClick={() => send({ op: "move_column", columnId: c.id, to: i + 1 }, `向右移动了 ${label(c)}`)}>
                   <ArrowDown aria-hidden />
                 </Button>
                 <Button
@@ -127,39 +127,39 @@ export function ScheduleColumnsSheet({ open, onOpenChange, definition, fields, o
                   aria-pressed={Boolean(path) && sortPath === path}
                   size="sm"
                   disabled={!path || blocked !== null}
-                  title={path ? "Sort the rows by this column; again to reverse" : "Sort by a formula from What it lists, formulas and paper"}
+                  title={path ? "按此列对行排序；再次点击反转" : `请从「列出内容、公式与图纸」中按公式排序`}
                   onClick={() => {
                     if (!path) return;
                     const desc = sortPath === path && definition.sort[0]?.direction === "asc";
-                    send({ op: "sort", sort: [{ path, direction: desc ? "desc" : "asc" }] }, `Sorted by ${label(c)}${desc ? ", Z to A" : ", A to Z"}`);
+                    send({ op: "sort", sort: [{ path, direction: desc ? "desc" : "asc" }] }, `按 ${label(c)} 排序，${desc ? "Z 到 A" : "A 到 Z"}`);
                   }}
                 >
-                  Sort
+                  排序
                 </Button>
                 <Button
                   variant={groupPath === path && path ? "outline" : "ghost"}
                   aria-pressed={Boolean(path) && groupPath === path}
                   size="sm"
                   disabled={!path || blocked !== null}
-                  title={path ? "Group the rows by this column; again to stop grouping" : "Only a field column groups rows"}
+                  title={path ? "按此列对行分组；再次点击停止分组" : "只有字段列可以分组"}
                   onClick={() => {
                     if (!path) return;
                     const off = groupPath === path;
-                    send({ op: "group", groups: off ? [] : [{ path, header: true, footer: true, totals: true }] }, off ? "Not grouped" : `Grouped by ${label(c)}`);
+                    send({ op: "group", groups: off ? [] : [{ path, header: true, footer: true, totals: true }] }, off ? "已取消分组" : `按 ${label(c)} 分组`);
                   }}
                 >
-                  Group
+                  分组
                 </Button>
-                <label className="mutiny-sched-columns-check" title={why ?? "Add this column up in each group and at the bottom"}>
-                  <Checkbox checked={Boolean(c.total)} disabled={(why !== null && !c.total) || blocked !== null} onChange={(e) => send({ op: "totals", columnId: c.id, show: e.target.checked }, e.target.checked ? `${label(c)} totalled` : `${label(c)} not totalled`)} /> Total
+                <label className="mutiny-sched-columns-check" title={why ?? "在每个分组和底部对此列求和"}>
+                  <Checkbox checked={Boolean(c.total)} disabled={(why !== null && !c.total) || blocked !== null} onChange={(e) => send({ op: "totals", columnId: c.id, show: e.target.checked }, e.target.checked ? `已汇总 ${label(c)}` : `不再汇总 ${label(c)}`)} /> 合计
                 </label>
                 <Button
                   variant="ghost"
                   size="icon-sm"
-                  aria-label={`Remove ${label(c)}`}
+                  aria-label={`移除 ${label(c)}`}
                   disabled={columns.length === 1 || blocked !== null}
-                  title={columns.length === 1 ? "A schedule keeps at least one column" : "Remove this column (Undo puts it back)"}
-                  onClick={() => send({ op: "remove_column", columnId: c.id }, `Removed ${label(c)}`)}
+                  title={columns.length === 1 ? "明细表至少保留一列" : "移除此列（撤销可还原）"}
+                  onClick={() => send({ op: "remove_column", columnId: c.id }, `已移除 ${label(c)}`)}
                 >
                   <Trash2 aria-hidden />
                 </Button>
@@ -168,9 +168,9 @@ export function ScheduleColumnsSheet({ open, onOpenChange, definition, fields, o
           })}
         </ol>
         <div className="mutiny-sched-columns-add">
-          <label htmlFor={`${ids}-add`}>Add a column</label>
+          <label htmlFor={`${ids}-add`}>添加列</label>
           <NativeSelect id={`${ids}-add`} value={adding} onChange={(e) => setAdding(e.target.value)} disabled={blocked !== null || addable.length === 0}>
-            <NativeSelectOption value="">{addable.length === 0 ? "Every field is shown" : "Pick a field…"}</NativeSelectOption>
+            <NativeSelectOption value="">{addable.length === 0 ? "所有字段都已显示" : "选择字段…"}</NativeSelectOption>
             {addable.map((f) => (
               <NativeSelectOption key={f.path} value={f.path}>
                 {f.label}
@@ -180,44 +180,44 @@ export function ScheduleColumnsSheet({ open, onOpenChange, definition, fields, o
           <Button
             size="sm"
             disabled={!adding || blocked !== null}
-            title={adding ? undefined : "Pick a field first"}
+            title={adding ? undefined : "请先选择字段"}
             onClick={() => {
               const field = fields.find((f) => f.path === adding);
               if (!field) return;
-              if (send({ op: "add_column", column: { id: columnId(field.path, columns), kind: "field", path: field.path } }, `Added ${field.label}`)) setAdding("");
+              if (send({ op: "add_column", column: { id: columnId(field.path, columns), kind: "field", path: field.path } }, `已添加 ${field.label}`)) setAdding("");
             }}
           >
-            Add
+            添加
           </Button>
         </div>
         <div className="mutiny-sched-columns-filter">
-          <label htmlFor={`${ids}-filter`}>Show only rows where</label>
+          <label htmlFor={`${ids}-filter`}>仅显示满足以下条件的行</label>
           <NativeSelect id={`${ids}-filter`} value={filterPath} onChange={(e) => setFilterPath(e.target.value)} disabled={blocked !== null}>
-            <NativeSelectOption value="">Pick a field…</NativeSelectOption>
+            <NativeSelectOption value="">选择字段…</NativeSelectOption>
             {fields.map((f) => (
               <NativeSelectOption key={f.path} value={f.path}>
                 {f.label}
               </NativeSelectOption>
             ))}
           </NativeSelect>
-          <Input aria-label="is" placeholder="is…" value={filterValue} maxLength={120} onChange={(e) => setFilterValue(e.target.value)} disabled={blocked !== null} />
+          <Input aria-label="等于" placeholder="等于…" value={filterValue} maxLength={120} onChange={(e) => setFilterValue(e.target.value)} disabled={blocked !== null} />
           <Button
             size="sm"
             disabled={!filterPath || !filterValue.trim() || blocked !== null}
-            title={filterPath && filterValue.trim() ? undefined : "Pick a field and type a value"}
+            title={filterPath && filterValue.trim() ? undefined : "请选择字段并输入值"}
             onClick={() => {
-              const words = `Showing only ${fieldLabel(filterPath)} is ${filterValue.trim()}`;
+              const words = `仅显示 ${fieldLabel(filterPath)} 等于 ${filterValue.trim()}`;
               if (send({ op: "filter", filters: [...definition.filters, { path: filterPath, op: "equals", value: filterValue.trim() }] }, words)) setFilterValue("");
             }}
           >
-            Apply
+            应用
           </Button>
           {definition.filters.length > 0 && (
-            <ul aria-label="Rows shown only where">
+            <ul aria-label="仅显示满足以下条件的行">
               {definition.filters.map((f, i) => (
                 <li key={`${f.path}-${i}`}>
-                  {fieldLabel(f.path)} {f.op === "equals" ? "is" : f.op.replace(/_/g, " ")} {f.value ?? ""}
-                  <Button variant="ghost" size="icon-sm" aria-label={`Stop showing only ${fieldLabel(f.path)} ${f.value ?? ""}`} disabled={blocked !== null} onClick={() => send({ op: "filter", filters: definition.filters.filter((_, k) => k !== i) }, `Showing every ${fieldLabel(f.path)} again`)}>
+                  {fieldLabel(f.path)} {f.op === "equals" ? "等于" : f.op.replace(/_/g, " ")} {f.value ?? ""}
+                  <Button variant="ghost" size="icon-sm" aria-label={`不再仅显示 ${fieldLabel(f.path)} 为 ${f.value ?? ""}`} disabled={blocked !== null} onClick={() => send({ op: "filter", filters: definition.filters.filter((_, k) => k !== i) }, `恢复显示所有 ${fieldLabel(f.path)}`)}>
                     <Trash2 aria-hidden />
                   </Button>
                 </li>
@@ -226,7 +226,7 @@ export function ScheduleColumnsSheet({ open, onOpenChange, definition, fields, o
           )}
         </div>
         <label className="mutiny-sched-columns-check">
-          <Checkbox checked={definition.grandTotals} disabled={blocked !== null} onChange={(e) => send({ op: "totals", show: e.target.checked }, e.target.checked ? "Grand totals shown" : "Grand totals hidden")} /> Grand totals at the bottom
+          <Checkbox checked={definition.grandTotals} disabled={blocked !== null} onChange={(e) => send({ op: "totals", show: e.target.checked }, e.target.checked ? "已显示总计" : "已隐藏总计")} /> 底部总计
         </label>
         {feedback && (
           <p className={feedback.kind === "refused" ? "mutiny-sched-error" : "mutiny-sched-muted"} role={feedback.kind === "refused" ? "alert" : "status"} data-testid="schedule-columns-feedback">

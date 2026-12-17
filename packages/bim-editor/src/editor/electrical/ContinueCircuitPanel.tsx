@@ -17,11 +17,11 @@ const NEW_CIRCUIT = '__new__'
 
 /** What Continue circuit places, in the words of the Device menu. */
 export const CONTINUE_DEVICE_KINDS: readonly { readonly kind: ElectricalPlaceKind; readonly label: string; readonly plural: string }[] = [
-  { kind: 'receptacle', label: 'Receptacle', plural: 'receptacles' },
-  { kind: 'receptacle_gfci', label: 'Receptacle, GFCI', plural: 'GFCI receptacles' },
-  { kind: 'light', label: 'Light', plural: 'lights' },
-  { kind: 'downlight', label: 'Downlight', plural: 'downlights' },
-  { kind: 'junction_box', label: 'Junction box', plural: 'junction boxes' },
+  { kind: 'receptacle', label: '插座', plural: '插座' },
+  { kind: 'receptacle_gfci', label: '插座，GFCI', plural: 'GFCI 插座' },
+  { kind: 'light', label: '灯具', plural: '灯具' },
+  { kind: 'downlight', label: '筒灯', plural: '筒灯' },
+  { kind: 'junction_box', label: '接线盒', plural: '接线盒' },
 ]
 
 interface Active {
@@ -50,9 +50,9 @@ export function ContinueCircuitPanel({ model, editBlocked, submit, place, onClos
 
   const panelName = panels.find((p) => p.panelId === (active?.panelId ?? panelId))?.name ?? ''
   const device = CONTINUE_DEVICE_KINDS.find((d) => d.kind === (active?.kind ?? kind)) ?? CONTINUE_DEVICE_KINDS[0]
-  const circuitLabel = (linkId: string | null) => (linkId ? (panelCircuits(model, active?.panelId ?? panelId).find((c) => c.linkId === linkId)?.label ?? 'the circuit') : `a new circuit on ${panelName}`)
+  const circuitLabel = (linkId: string | null) => (linkId ? (panelCircuits(model, active?.panelId ?? panelId).find((c) => c.linkId === linkId)?.label ?? '该回路') : `${panelName} 上的新回路`)
 
-  const startBlocked = editBlocked ?? (panels.length === 0 ? 'Place a panel first: Electrical › Panel, then name it in its properties.' : !panelId ? 'Pick the panel.' : null)
+  const startBlocked = editBlocked ?? (panels.length === 0 ? '请先放置配电箱：电气 › 配电箱，然后在其属性中命名。' : !panelId ? '请选择配电箱。' : null)
 
   const start = () => {
     if (startBlocked) return
@@ -66,7 +66,7 @@ export function ContinueCircuitPanel({ model, editBlocked, submit, place, onClos
     setActive({ panelId, linkId: circuit === NEW_CIRCUIT ? null : circuit, newLinkId: newElementId('ckt'), kind, added: 0 })
   }
   const stop = () => {
-    if (active && active.added > 0) notify(`Added ${active.added} ${active.added === 1 ? device?.label.toLowerCase() : device?.plural} to ${circuitLabel(active.linkId)}.`)
+    if (active && active.added > 0) notify(`已将 ${active.added} 个${active.added === 1 ? device?.label : device?.plural}添加到 ${circuitLabel(active.linkId)}。`)
     setActive(null)
     onClose()
   }
@@ -111,14 +111,14 @@ export function ContinueCircuitPanel({ model, editBlocked, submit, place, onClos
   }, [model, active, submit])
 
   return (
-    <div className="absolute bottom-3 left-3 z-20 flex w-96 flex-col gap-3 rounded-lg border bg-background/95 p-3 shadow-md" data-testid="continue-circuit-panel" role="region" aria-label="Continue circuit">
+    <div className="absolute bottom-3 left-3 z-20 flex w-96 flex-col gap-3 rounded-lg border bg-background/95 p-3 shadow-md" data-testid="continue-circuit-panel" role="region" aria-label="继续回路">
       <div className="flex items-center justify-between gap-2">
         <span className="flex items-center gap-2 font-medium">
           <Cable data-icon="inline-start" />
-          Continue circuit
+          继续回路
         </span>
         {!active && (
-          <Button variant="ghost" size="icon-sm" aria-label="Close Continue circuit" onClick={onClose} data-testid="continue-circuit-close">
+          <Button variant="ghost" size="icon-sm" aria-label="关闭继续回路" onClick={onClose} data-testid="continue-circuit-close">
             <X />
           </Button>
         )}
@@ -126,18 +126,18 @@ export function ContinueCircuitPanel({ model, editBlocked, submit, place, onClos
       {active ? (
         <>
           <p className="text-sm" data-testid="continue-circuit-status">
-            Each {device?.label.toLowerCase()} you place joins {circuitLabel(active.linkId)}. Added {active.added}.
+            您放置的每个{device?.label}都会接入 {circuitLabel(active.linkId)}。已添加 {active.added} 个。
           </p>
-          <p className="text-xs text-muted-foreground">Click in the plan to place. Undo takes the last one off the circuit. Esc stops placing and circuiting; Stop ends circuiting only (Place part stays on).</p>
+          <p className="text-xs text-muted-foreground">在平面图中点击放置。撤销会移除最后一个。Esc 停止放置和接入回路；停止仅结束接入回路（放置构件保持开启）。</p>
           <Button onClick={stop} data-testid="continue-circuit-stop">
             <Square data-icon="inline-start" />
-            Stop
+            停止
           </Button>
         </>
       ) : (
         <>
           <Field>
-            <FieldLabel htmlFor="continue-circuit-panel-pick">Panel</FieldLabel>
+            <FieldLabel htmlFor="continue-circuit-panel-pick">配电箱</FieldLabel>
             <Select
               value={panelId}
               onValueChange={(v) => {
@@ -146,7 +146,7 @@ export function ContinueCircuitPanel({ model, editBlocked, submit, place, onClos
               }}
             >
               <SelectTrigger id="continue-circuit-panel-pick" data-testid="continue-circuit-panel-pick">
-                <SelectValue placeholder="Pick a panel" />
+                <SelectValue placeholder="选择配电箱" />
               </SelectTrigger>
               <SelectContent className={CLOSES_AT_ONCE}>
                 <SelectGroup>
@@ -160,17 +160,17 @@ export function ContinueCircuitPanel({ model, editBlocked, submit, place, onClos
             </Select>
           </Field>
           <Field>
-            <FieldLabel htmlFor="continue-circuit-circuit-pick">Circuit</FieldLabel>
+            <FieldLabel htmlFor="continue-circuit-circuit-pick">回路</FieldLabel>
             <Select value={circuit} onValueChange={setCircuit}>
               <SelectTrigger id="continue-circuit-circuit-pick" data-testid="continue-circuit-circuit-pick">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent className={CLOSES_AT_ONCE}>
                 <SelectGroup>
-                  <SelectItem value={NEW_CIRCUIT}>New circuit (best-balanced free spaces)</SelectItem>
+                  <SelectItem value={NEW_CIRCUIT}>新回路（相位最均衡的空位）</SelectItem>
                   {circuits.map((c) => (
                     <SelectItem key={c.linkId} value={c.linkId}>
-                      {c.label} · {c.members} on it
+                      {c.label} · 上有 {c.members} 项
                     </SelectItem>
                   ))}
                 </SelectGroup>
@@ -178,7 +178,7 @@ export function ContinueCircuitPanel({ model, editBlocked, submit, place, onClos
             </Select>
           </Field>
           <Field>
-            <FieldLabel htmlFor="continue-circuit-device-pick">Place</FieldLabel>
+            <FieldLabel htmlFor="continue-circuit-device-pick">放置</FieldLabel>
             <Select value={kind} onValueChange={(v) => setKind(CONTINUE_DEVICE_KINDS.find((d) => d.kind === v)?.kind ?? 'receptacle')}>
               <SelectTrigger id="continue-circuit-device-pick" data-testid="continue-circuit-device-pick">
                 <SelectValue />
@@ -196,7 +196,7 @@ export function ContinueCircuitPanel({ model, editBlocked, submit, place, onClos
           </Field>
           <Button onClick={start} disabled={startBlocked !== null} title={startBlocked ?? undefined} data-testid="continue-circuit-start">
             <Cable data-icon="inline-start" />
-            Start placing
+            开始放置
           </Button>
           {startBlocked && <p className="text-xs text-muted-foreground">{startBlocked}</p>}
         </>

@@ -15,15 +15,15 @@ export interface RunEndPins {
 }
 
 const WHY: Record<Extract<Answer, { kind: 'unavailable' }>['reason'], string> = {
-  missing_run: 'A pinned run is no longer available.',
-  not_run: 'That object is not a native run segment.',
-  missing_level: 'The level of a pinned run could not be read.',
-  missing_position: 'A run end does not have a readable position.',
-  same_anchor: 'Choose a different run end for the second point.',
+  missing_run: '所固定的管段已不在。',
+  not_run: '该对象不是原生的管段。',
+  missing_level: '无法读取所固定管段的楼层。',
+  missing_position: '管段端点没有可读取的位置。',
+  same_anchor: '请为第二点选择不同的管段端点。',
 }
 
 function anchorText(ref: RunEndAnchor): string {
-  return `${ref.end === 'start' ? 'Start' : 'End'} of ${ref.elementId}`
+  return `${ref.end === 'start' ? '起点' : '终点'}：${ref.elementId}`
 }
 
 export function RunEndMeasurement({ savedStore, selectedRunId, unready, pins, onPins }: {
@@ -44,7 +44,7 @@ export function RunEndMeasurement({ savedStore, selectedRunId, unready, pins, on
   const readyAtPin = !unready && sameModel && pins?.revision === saved?.revision
   const answer = saved && readyAtPin && pins?.second ? measureRunEnds(saved.elements, pins.first, pins.second) : null
   const lost = saved && sameModel && pins && [pins.first, pins.second].some((anchor) => anchor && resolveRunEndAnchor(saved.elements, anchor).kind === 'unavailable')
-  const pendingWords = unready ?? (!saved ? 'Waiting for the saved model.' : null)
+  const pendingWords = unready ?? (!saved ? '正在等待已保存的模型。' : null)
   const pin = (role: 'first' | 'second') => {
     // Recheck the confirmed store rather than comparing to a drag or save preview.
     const snapshot = savedStore.getSnapshot().model
@@ -52,46 +52,46 @@ export function RunEndMeasurement({ savedStore, selectedRunId, unready, pins, on
     if (role === 'first') onPins({ modelId: snapshot.modelId, revision: snapshot.revision, first: pick })
     else if (pins?.modelId === snapshot.modelId && pins.revision === snapshot.revision) onPins({ ...pins, second: pick })
   }
-  const unavailable = pendingWords ?? (pins && !sameModel ? 'The model or branch changed. Pin both ends again.'
-    : lost ? 'A pinned end is no longer available. Pin both ends again.'
-    : pins && !readyAtPin ? 'The saved revision changed. Pin both ends again.'
+  const unavailable = pendingWords ?? (pins && !sameModel ? '模型或分支已变化。请重新固定两端。'
+    : lost ? '固定的端点已不在。请重新固定两端。'
+    : pins && !readyAtPin ? '已保存的版本已变化。请重新固定两端。'
     : answer?.kind === 'unavailable' ? WHY[answer.reason]
     : !pins && picked?.kind === 'unavailable' ? WHY[picked.reason] : null)
 
   if (!selectedRunId && !pins) return null
   return (
     <section aria-labelledby={titleId} className="flex flex-col gap-2 rounded-(--mutiny-radius) border border-(--mutiny-border) p-2 text-sm" data-testid="run-end-measurement">
-      <h3 id={titleId} className="font-medium">Measure between run ends in 3D</h3>
-      <p className="text-xs text-(--mutiny-muted)">Pin a centreline end on each run. This reads the straight distance, not surface clearance or routed length.</p>
+      <h3 id={titleId} className="font-medium">测量 3D 中管段端点之间的距离</h3>
+      <p className="text-xs text-(--mutiny-muted)">固定每个管段的中心线端点。此读数是直线距离，不是表面净距或布管长度。</p>
       {selectedRunId && (
         <Field>
-          <Label htmlFor={endId}>End of the selected run</Label>
+          <Label htmlFor={endId}>所选管段的端点</Label>
           <NativeSelect id={endId} value={end} onChange={(event) => setEnd(event.target.value === 'end' ? 'end' : 'start')}>
-            <option value="start">Start</option>
-            <option value="end">End</option>
+            <option value="start">起点</option>
+            <option value="end">终点</option>
           </NativeSelect>
           <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="outline" size="sm" disabled={!canPick} onClick={() => pin('first')}>Pin first end</Button>
-            <Button type="button" variant="outline" size="sm" disabled={!canPick || !readyAtPin} onClick={() => pin('second')}>Pin second end</Button>
+            <Button type="button" variant="outline" size="sm" disabled={!canPick} onClick={() => pin('first')}>固定第一端</Button>
+            <Button type="button" variant="outline" size="sm" disabled={!canPick || !readyAtPin} onClick={() => pin('second')}>固定第二端</Button>
           </div>
         </Field>
       )}
       {pins && sameModel && (
         <div className="break-all text-xs text-(--mutiny-muted)">
-          <p>First: {anchorText(pins.first)}</p>
-          {pins.second ? <p>Second: {anchorText(pins.second)}</p> : <p>Select the next run and pin its end.</p>}
+          <p>第一点：{anchorText(pins.first)}</p>
+          {pins.second ? <p>第二点：{anchorText(pins.second)}</p> : <p>选择下一个管段并固定其端点。</p>}
         </div>
       )}
-      {unavailable && <p role="status">Measurement unavailable. {unavailable}</p>}
+      {unavailable && <p role="status">测量不可用。{unavailable}</p>}
       {!unavailable && answer?.kind === 'measured' && saved && (
         <dl role="status" className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 gap-y-1">
-          <dt>3D distance</dt><dd className="font-medium">{lengthText(to(answer.distance, 'mm'), unitSystemOf(saved))}</dd>
-          <dt>In plan</dt><dd>{lengthText(to(answer.inPlan, 'mm'), unitSystemOf(saved))}</dd>
-          <dt>Elevation difference</dt><dd>{lengthText(to(answer.elevationDifference, 'mm'), unitSystemOf(saved))}</dd>
-          <dt>Saved revision</dt><dd>{pins?.revision}</dd>
+          <dt>3D 距离</dt><dd className="font-medium">{lengthText(to(answer.distance, 'mm'), unitSystemOf(saved))}</dd>
+          <dt>平面投影</dt><dd>{lengthText(to(answer.inPlan, 'mm'), unitSystemOf(saved))}</dd>
+          <dt>高差</dt><dd>{lengthText(to(answer.elevationDifference, 'mm'), unitSystemOf(saved))}</dd>
+          <dt>已保存版本</dt><dd>{pins?.revision}</dd>
         </dl>
       )}
-      {pins && <Button type="button" variant="ghost" size="sm" className="self-start" onClick={() => onPins(null)}>Clear measurement</Button>}
+      {pins && <Button type="button" variant="ghost" size="sm" className="self-start" onClick={() => onPins(null)}>清除测量</Button>}
     </section>
   )
 }

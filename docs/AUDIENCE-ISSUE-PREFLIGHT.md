@@ -1,8 +1,8 @@
-# Audience-specific issue preflight
+# 面向受众的提交审查预检
 
-Use this local review for the exact PDF, XLSX and plain UTF-8 output files selected for an issue. It does not choose which files belong in the issue, grant access, send files, or change a native issue or model. Review the final artifacts, not the underlying authoring model.
+将此本地审查用于为某个提交选定的确切 PDF、XLSX 和纯 UTF-8 输出文件。它不决定哪些文件属于该提交、不授予访问权限、不发送文件，也不修改原生提交或模型。审查最终产物，而非底层的创作模型。
 
-Create a local JSON request with the audience (`owner` or `submission`), a nonempty file inventory, and any literal phrases that should be blocked for particular audiences. Use opaque IDs that are safe to show in a report. A file path is resolved from the request and is not included in the receipt. Each digest begins with `sha256:` and is a SHA-256 of the entire original file.
+创建一个本地 JSON 请求，包含受众（`owner` 或 `submission`）、非空文件清单，以及任何应对特定受众屏蔽的字面短语。使用适合在报告中展示的不透明 ID。文件路径从请求中解析，不会包含在回执中。每个摘要以 `sha256:` 开头，是对整个原始文件的 SHA-256。
 
 ```json
 {
@@ -26,15 +26,15 @@ Create a local JSON request with the audience (`owner` or `submission`), a nonem
 }
 ```
 
-Replace the example digest before running.
+运行之前替换示例摘要。
 
 ```sh
 mutiny audience-preflight request.json
 mutiny audience-preflight request.json --receipt <reviewed-digest> --out new-local-staging-dir
 ```
 
-The check reports the artifact and exact observed line, page, PDF object, worksheet cell or archive part. It does not echo the original path, the matched text, attachment names or rule phrases. Staging requires the reviewed receipt, rereads the original files, and writes nothing when any known blocker, unreadable content or missing evidence remains. It creates new locally staged copies, not an issued package.
+该检查报告产物和确切的观察到的行、页、PDF 对象、工作表单元格或归档条目。它不回显原始路径、匹配的文本、附件名称或规则短语。暂存需要已审查的回执，重新读取原始文件，并在任何已知阻止项、不可读内容或缺失证据仍然存在时不写入任何内容。它创建新的本地暂存副本，而非发出一个包。
 
-It recognises labelled private notes and prices, explicit client contact labels, obsolete supplier codes, placeholders, and configured literals. Use the private request to list important exact values that may be unlabelled. It inventories hidden and very hidden Excel worksheets and inspects supported cells and common document metadata. Nonempty author, subject and comparable contact metadata also needs review. Embedded files, unfamiliar workbook parts, PDF images and interactive or otherwise unsupported PDF surfaces block. A retained PDF stream that belongs neither to active page content nor to a supported page font also blocks, even when it does not appear on the visible page. The finding names the object, not its contents. It does not perform OCR, semantic data-loss prevention, or full inspection of arbitrary PDF graphics. Scanned, opaque, or inaccessible content needs a narrower source selection or human review. Reports describe observed supported surfaces, not secrecy guarantees.
+它识别带标签的私密备注和价格、明确的客户联系标签、过时的供应商代码、占位符，以及配置的字面量。使用私密请求列出可能未带标签的重要精确值。它清点隐藏和深度隐藏的 Excel 工作表，并检查受支持的单元格和常见文档元数据。非空的作者、主题和可比的联系人元数据也需要审查。嵌入的文件、不熟悉的工作簿部件、PDF 图像以及交互式或其他不受支持的 PDF 表面构成阻止。属于活动页面内容或受支持的页面字体之一的保留 PDF 流也构成阻止，即使它不出现在可见页面上。发现只命名对象，不命名其内容。它不执行 OCR、语义数据防泄漏或对任意 PDF 图形进行完整检查。扫描件、不透明或无法访问的内容需要更窄的来源选择或人工审查。报告描述观察到的受支持表面，而非保密保证。
 
-Showcase G-023 and the `audience-issue-review` script demonstrate a blocked synthetic case. The script processes already supplied observations and does not attest that it inspected original bytes.
+Showcase G-023 和 `audience-issue-review` 脚本演示了一个被阻止的合成案例。该脚本处理已提供的观察结果，不证明其检查了原始字节。

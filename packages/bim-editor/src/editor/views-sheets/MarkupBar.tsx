@@ -33,7 +33,7 @@ export function MarkupBar({ brush, onChange, onDone, openCount, totalCount, canE
       data-testid="sheet-markup-bar"
       onPointerDown={(e) => e.stopPropagation()}
     >
-      <div className="flex items-center gap-0.5" role="group" aria-label="Markup tool">
+      <div className="flex items-center gap-0.5" role="group" aria-label="批注工具">
         <Tooltip>
           <TooltipTrigger asChild>
             <Button
@@ -46,10 +46,10 @@ export function MarkupBar({ brush, onChange, onDone, openCount, totalCount, canE
               onClick={() => onChange(switchMarkupTool(brush, 'marker'))}
             >
               <PenTool className="size-3.5" />
-              Marker
+              记号笔
             </Button>
           </TooltipTrigger>
-          <TooltipContent>Felt-tip marker for quick redlines, leaders and handwriting (M)</TooltipContent>
+          <TooltipContent>毡尖记号笔，适合快速红线条、引线和手写（M）</TooltipContent>
         </Tooltip>
         <Tooltip>
           <TooltipTrigger asChild>
@@ -63,16 +63,16 @@ export function MarkupBar({ brush, onChange, onDone, openCount, totalCount, canE
               onClick={() => onChange(switchMarkupTool(brush, 'highlighter'))}
             >
               <Highlighter className="size-3.5" />
-              Highlighter
+              荧光笔
             </Button>
           </TooltipTrigger>
-          <TooltipContent>Broad translucent highlighter stroke (H)</TooltipContent>
+          <TooltipContent>宽幅半透明荧光笔笔触（H）</TooltipContent>
         </Tooltip>
       </div>
 
       <Separator orientation="vertical" className="h-4" />
 
-      <div className="flex items-center gap-0.5" role="group" aria-label="Ink colour">
+      <div className="flex items-center gap-0.5" role="group" aria-label="墨水颜色">
         {MARKUP_COLOR_SWATCHES.map((swatch, idx) => {
           const active = !brush.eraser && brush.color.toLowerCase() === swatch.color.toLowerCase()
           return (
@@ -98,7 +98,7 @@ export function MarkupBar({ brush, onChange, onDone, openCount, totalCount, canE
 
       <Separator orientation="vertical" className="h-4" />
 
-      <div className="flex items-center gap-0.5" role="group" aria-label="Stroke thickness">
+      <div className="flex items-center gap-0.5" role="group" aria-label="笔触粗细">
         {widths.map((preset, idx) => {
           const active = !brush.eraser && Math.abs(brush.widthMm - preset.widthMm) < 0.3
           const dotPx = idx === 0 ? 5 : idx === 1 ? 8 : 12
@@ -146,10 +146,10 @@ export function MarkupBar({ brush, onChange, onDone, openCount, totalCount, canE
             onClick={() => onChange({ ...brush, smartShapes: !brush.smartShapes, eraser: false })}
           >
             <Sparkles className="size-3.5" />
-            Smart snap
+            智能吸附
           </Button>
         </TooltipTrigger>
-        <TooltipContent>Optional: straightens near-straight lines (snaps H/V), circles and rectangles on release; leaves handwriting untouched (S)</TooltipContent>
+        <TooltipContent>可选：释放时自动拉直近似直线（吸附水平/垂直）、正圆和矩形；手写不受影响（S）</TooltipContent>
       </Tooltip>
 
       <Tooltip>
@@ -164,10 +164,10 @@ export function MarkupBar({ brush, onChange, onDone, openCount, totalCount, canE
             onClick={() => onChange({ ...brush, eraser: !brush.eraser })}
           >
             <Eraser className="size-3.5" />
-            Erase
+            橡皮
           </Button>
         </TooltipTrigger>
-        <TooltipContent>Click or drag across markup strokes to erase them (E)</TooltipContent>
+        <TooltipContent>点击或拖动跨越批注笔触以擦除（E）</TooltipContent>
       </Tooltip>
 
       {onClearAll && clearableCount > 0 && (
@@ -183,10 +183,10 @@ export function MarkupBar({ brush, onChange, onDone, openCount, totalCount, canE
               onClick={onClearAll}
             >
               <Trash2 className="size-3.5" />
-              Clear all
+              全部清除
             </Button>
           </TooltipTrigger>
-          <TooltipContent>Clear all review markups on this sheet (Ctrl+Z to undo)</TooltipContent>
+          <TooltipContent>清除此图纸上所有审阅批注（Ctrl+Z 可撤销）</TooltipContent>
         </Tooltip>
       )}
 
@@ -203,10 +203,10 @@ export function MarkupBar({ brush, onChange, onDone, openCount, totalCount, canE
             onClick={onDone}
           >
             <Check className="size-3.5" />
-            Done{openCount > 0 ? ` (${openCount})` : ''}
+            完成{openCount > 0 ? ` (${openCount})` : ''}
           </Button>
         </TooltipTrigger>
-        <TooltipContent>Finish marking up and return to Select (Esc)</TooltipContent>
+        <TooltipContent>完成批注并返回选择（Esc）</TooltipContent>
       </Tooltip>
     </div>
   )

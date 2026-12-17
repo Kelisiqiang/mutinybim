@@ -1,176 +1,107 @@
-# Connect Claude or another assistant
+# 连接 Claude 或其他助手
 
-You can connect your own AI assistant to your models. It can read them and
-propose changes, and every change asks you first. Claude, ChatGPT, Grok,
-Cursor, or any assistant that speaks the Model Context Protocol (MCP) can
-connect.
+你可以把自己的 AI 助手连接到你的模型。助手可以读取模型并提出修改建议，而每一次修改都会先征得你的同意。Claude、ChatGPT、Grok、Cursor，或任何支持模型上下文协议（MCP）的助手都可以连接。
 
-You pay your AI provider. The app pays for no AI and sees nothing of your
-AI account.
+AI 费用由你的 AI 提供商承担。应用不为 AI 付费，也看不到你的 AI 账户的任何信息。
 
-This page covers the hosted app at `https://app.mutinybim.com`. If you run
-your own copy, use your own address in its place. For running the tool
-server on your own computer, the full tool list and the scripting kit, see
-[Connect an AI assistant](../CONNECT-AN-AGENT.md).
+本页介绍托管应用 `https://app.mutinybim.com`。如果你运行自己的副本，请以自己的地址代替。要在你的电脑上运行工具服务器、查看完整的工具列表和脚本套件，请参阅[连接 AI 助手](../CONNECT-AN-AGENT.md)。
 
-## The address
+## 地址
 
-The address your assistant connects to is the app's address with `/mcp` on
-the end:
+助手连接的地址就是应用地址后面加上 `/mcp`：
 
 ```text
 https://app.mutinybim.com/mcp
 ```
 
-The **Connect an assistant** page (in the top bar, and in the bar above the
-editor) shows this address with steps for each assistant.
+**连接助手**页面（位于顶部栏，以及编辑器上方的栏中）会显示这个地址，并针对每个助手给出操作步骤。
 
 <!-- screenshot: the Connect an assistant page with the address and the steps -->
 
-## Add it to your assistant
+## 将其添加到你的助手
 
-Add MutinyBIM as a custom connector (an MCP server) and paste the address.
+把 MutinyBIM 添加为自定义连接器（MCP 服务器）并粘贴地址。
 
-- **Claude** (claude.ai or Claude Desktop): Settings → Connectors → Add
-  custom connector, paste the address, then Connect.
-- **ChatGPT:** Settings → Apps & Connectors → Create (developer mode), paste
-  the address, choose OAuth, then Create.
-- **Grok:** add a custom connector (MCP server) and paste the address.
-- **Claude Code:**
+- **Claude**（claude.ai 或 Claude 桌面版）：设置 → 连接器 → 添加自定义连接器，粘贴地址，然后连接。
+- **ChatGPT**：设置 → 应用和连接器 → 创建（开发者模式），粘贴地址，选择 OAuth，然后创建。
+- **Grok**：添加自定义连接器（MCP 服务器）并粘贴地址。
+- **Claude Code**：
 
   ```bash
   claude mcp add --transport http mutinybim https://app.mutinybim.com/mcp
   ```
 
-- **Cursor:** add this to `~/.cursor/mcp.json`:
+- **Cursor**：在 `~/.cursor/mcp.json` 中添加以下内容：
 
   ```json
   { "mcpServers": { "mutinybim": { "url": "https://app.mutinybim.com/mcp" } } }
   ```
 
-These menu names belong to each assistant and may change. If a step doesn't
-match what you see, look for "custom connector" or "MCP server" in your
-assistant's settings.
+这些菜单名称属于各助手所有，可能发生变化。如果某个步骤与你在助手设置中看到的界面不符，请在设置中寻找“自定义连接器”或“MCP 服务器”。
 
-## Sign in and press Allow
+## 登录并点击允许
 
-When you connect, your assistant opens a MutinyBIM sign-in page. Log in, and
-the app asks, with your assistant's name: **Let "Claude" use your
-models?** There is no key to copy.
+连接时，你的助手会打开 MutinyBIM 登录页面。登录后，应用会带着你的助手名称询问：**允许"Claude"使用你的模型吗？** 这里没有需要复制的密钥。
 
 <!-- screenshot: the Let "Claude" use your models? page with Allow and Don't allow -->
 
-The page says what the assistant can do:
+该页面说明了助手能做什么：
 
-- It can read your models and the ones shared with you.
-- It can propose changes. Every change asks you first, and models shared
-  with you to view stay view-only.
-- It can't see your password, your settings or your AI keys, and it can't
-  share or delete models.
-- You can sign it out any time under **Connect an assistant**.
+- 它可以读取你的模型以及共享给你的模型。
+- 它可以提出修改建议。每一次修改都会先征求你的同意，且共享给你仅查看的模型将保持只读。
+- 它看不到你的密码、设置或 AI 密钥，也无法共享或删除模型。
+- 你可以在**连接助手**页面随时将其退出登录。
 
-The name at the top is the one the assistant gave itself. Only allow it if
-you asked your assistant to connect to MutinyBIM a moment ago. Press **Allow**, or
-**Don't allow**.
+页面顶部的名称是助手自报的名字。只有当你刚刚要求助手连接 MutinyBIM 时，才应允许它。点击**允许**，或**不允许**。
 
-After you allow it, the assistant is listed under **Assistants signed in**
-on the Connect an assistant page, with when it signed in and when it was
-last used. **Sign out** there cuts its access to your models at once.
+允许之后，该助手会出现在**连接助手**页面的**已登录助手**列表中，并显示登录时间和最近使用时间。在那里点击**退出登录**会立即切断它对你模型的访问。
 
-An assistant acts for you and nobody else: it reaches your models and the
-ones shared with you, nothing more. Its changes, and the editor's list of
-who is here, carry the name it registered with, marked as an agent.
+助手代表你本人行动，仅此而已：它能访问你的模型以及共享给你的模型，仅此而已。它的修改，以及编辑器中“在场人员”列表，都会使用它注册时使用的名称，并标记为代理身份。
 
-## How approvals work
+## 审批如何工作
 
-Nothing an assistant does lands in a model until you approve it.
+未经你批准，助手做的任何事情都不会进入模型。
 
-- **In the assistant.** If your assistant has its own approval box, it asks
-  you there. You see what will change and approve or decline. The assistant
-  can't answer for you.
-- **On the Approvals page.** If your assistant can't ask you itself, the
-  change waits on **Approvals** in the app. The **Approvals** link in the
-  top bar shows how many are waiting. Open one to see exactly what changes,
-  then press **Approve** or **Decline**.
-- **In the editor and on every page.** While something waits, a notice
-  shows it with **Approve**, **Decline** and **See exactly what changes**.
+- **在助手内。** 如果你的助手有自己的审批框，它会在那里向你询问。你将看到将要发生的变化，并批准或拒绝。助手不能替你作答。
+- **在审批页面。** 如果你的助手无法自行向你询问，该修改会等待在应用中的**审批**处。顶部栏中的**审批**链接显示有多少项在等待。打开某一项即可查看具体变化，然后点击**批准**或**拒绝**。
+- **在编辑器和每个页面上。** 某项内容等待期间，会显示一条通知，其中包含**批准**、**拒绝**和**查看具体变化**。
 
-The assistant waits about a minute for your answer. After that the request
-stays on Approvals for 30 minutes and lands the moment you approve it. After
-30 minutes it is dropped.
+助手会等待约一分钟你的答复。之后该请求会在审批处保留 30 分钟，并在你批准的瞬间生效。超过 30 分钟后它将被丢弃。
 
-A script your assistant runs only previews at first. It changes the model
-only after you approve, and it lands as one undo step. Scripts run on the
-app's server in a sealed box with no network.
+助手运行的脚本最初只会生成预览。只有在你批准之后才会修改模型，且作为一个撤销步骤生效。脚本在应用服务器的密封沙箱中运行，没有网络。
 
-## Try it: build a small office
+## 试一试：搭建一栋小型办公楼
 
-The project ships four example scripts. The
-[small office](../../packages/bim-script/examples/small-office.ts) builds
-two floors of a 40 x 30 ft office: exterior and interior walls, doors and
-windows, rooms found from the walls (open office, conference room, office),
-a 9 ft ceiling in each room, and a plan of each floor on its own sheet.
+项目附带四个示例脚本。[小型办公楼](../../packages/bim-script/examples/small-office.ts) 构建一栋 40 x 30 英尺办公楼的两层：外墙和内墙、门和窗、由墙体生成的房间（开放办公区、会议室、独立办公室）、每个房间 9 英尺的天花板，以及每层一张平面图、各放在自己的图纸上。
 
-1. On **My models**, make a new blank model. Call it "Small office".
-2. In your connected assistant, ask:
+1. 在**我的模型**页中，新建一个空白模型。命名为“小型办公楼”。
+2. 在已连接的助手中输入：
 
-   > In my MutinyBIM model "Small office", run the small-office example
-   > script.
+   > 在我的 MutinyBIM 模型“小型办公楼”中，运行 small-office 示例脚本。
 
-3. The assistant fetches the example, checks it and runs a preview. Nothing
-   changes yet.
-4. It asks you to approve: in its own approval box, or on **Approvals**.
-   Look at what will change, then approve.
-5. Open the model. You should see the walls, rooms and sheets on two levels.
+3. 助手获取示例脚本、检查并运行预览。此时什么都没有改变。
+4. 它向你请求批准：在它自己的审批框中，或在**审批**页面。查看将要发生的变化，然后批准。
+5. 打开模型。你应该能在两个楼层看到墙体、房间和图纸。
 
-You can also paste the script's text into the assistant and say "run this
-script". The other examples build a rooftop unit with its ducts, a plumbing
-riser and an electrical room; see the
-[examples list](../../packages/bim-script/examples/README.md).
+你也可以把脚本文本粘贴给助手，并说“运行这个脚本”。其他示例包括带风管的屋顶机组、一条给水管立管和一个电气房间；参见[示例列表](../../packages/bim-script/examples/README.md)。
 
-## Tool families (legacy MCP packs)
+## 工具族（旧版 MCP 工具包）
 
-When an assistant connects to `/mcp`, it starts with the core tools — **ten at
-most**. Their main job is writing, checking, previewing and landing scripts
-with `@permitzip/bim-script`, plus four reads to look at the model first.
+助手连接到 `/mcp` 时，会从核心工具开始——**最多十个**。它们的主要工作是借助 `@permitzip/bim-script` 编写、检查、预览和落地脚本，另外还有四个读取工具供你先查看模型。
 
-**`@permitzip/bim-script` is the primary AI capability layer.** The legacy
-single-purpose MCP tool packs are being retired in favor of the scripting API,
-no new single-purpose MCP tools will be added, and the daily-driver surface at
-`/mcp` stays at ten tools at most. Of the 159 pack tools, **138** are already
-covered by scripts (see [Scripting coverage](../SCRIPTING-COVERAGE.md)); only
-**21** remain genuine host steps (rendering images, printing PDFs, issuing
-sets, firm/schedule libraries, Autodesk Docs, lint settings, and AI
-cut-sheet/picture reads).
+**`@permitzip/bim-script` 是主要的 AI 能力层。** 旧版单一用途 MCP 工具包正在被脚本 API 取代，不会再新增任何单一用途 MCP 工具，`/mcp` 的日常使用界面最多保持十个工具。在 159 个工具包工具中，**138** 个已由脚本覆盖（见[脚本覆盖情况](../SCRIPTING-COVERAGE.md)）；只有 **21** 个仍是真正的宿主步骤（渲染图片、打印 PDF、发布图纸集、固件/进度库、Autodesk Docs、代码检查设置，以及 AI 清单表/图片读取）。
 
-Turn on a family with `bim_enable_pack` only when you genuinely need one of
-those 21 host-step tools. Clients that do not dynamically refresh tool lists
-(such as Claude remote connectors) can connect a family directly at
-`https://app.mutinybim.com/packs/<family>/mcp` — for example
-`https://app.mutinybim.com/packs/model/mcp` for rendering and printing — only
-when they need a host-step tool in that family.
+只有在确实需要这 21 个宿主步骤工具之一时，才用 `bim_enable_pack` 开启某个工具族。不能动态刷新工具列表的客户端（如 Claude 远程连接器）可以直接连接某个工具族，访问 `https://app.mutinybim.com/packs/<family>/mcp`——例如渲染和打印可使用 `https://app.mutinybim.com/packs/model/mcp`——但仅当它们需要该工具族中的宿主步骤工具时。
 
-The families are `model`, `drafting`, `ducts-pipes`, `electrical`,
-`plumbing`, `views-sheets`, `coordination`, `groups-phases`, `parts`,
-`calcs` and `schedules`. What each one covers, and every tool in it, is in
-the [tool server reference](../reference/mcp-tools.md), generated from the
-tool server itself.
+工具族包括 `model`、`drafting`、`ducts-pipes`、`electrical`、`plumbing`、`views-sheets`、`coordination`、`groups-phases`、`parts`、`calcs` 和 `schedules`。每个工具族涵盖的内容及其中的所有工具，见[工具服务器参考](../reference/mcp-tools.md)，由工具服务器本身生成。
 
-Every change from any family asks you first, the same as the core.
+来自任意工具族的每一次修改都会先征求你的同意，与核心工具相同。
 
-## Run the tool server on your own computer
+## 在你自己的电脑上运行工具服务器
 
-Some assistants only start local tools. For those, the **Connect an
-assistant** page has **Or run the tool server on your own computer**: make
-an agent key with **Make a key**, and run the command it shows. The key is
-shown once; anyone with it can edit your models, so treat it like a
-password. **Turn off** a key to cut its access. See
-[Connect an AI assistant](../CONNECT-AN-AGENT.md) for the details.
+有些助手只启动本地工具。对此，**连接助手**页面提供了**或在自己的电脑上运行工具服务器**：使用**创建密钥**生成一个代理密钥，然后运行它显示的命令。密钥只显示一次；任何拥有它的人都可以编辑你的模型，因此要像对待密码一样对待它。**关闭**某个密钥即可切断其访问权限。细节见[连接 AI 助手](../CONNECT-AN-AGENT.md)。
 
-## Ask AI or connect an assistant?
+## 使用 Ask AI 还是连接助手？
 
-- **Ask AI**, in the editor, answers questions from a summary of the model
-  with your own key. It does not change the model. See
-  [Getting started](getting-started.md#ask-ai).
-- **A connected assistant** reads the model and proposes changes you
-  approve.
+- **Ask AI**，位于编辑器中，用你自己的密钥回答对模型摘要的问题。它不会修改模型。见[入门](getting-started.md#ask-ai)。
+- **已连接的助手**读取模型并提出经你批准的修改。

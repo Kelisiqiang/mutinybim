@@ -131,8 +131,8 @@ function dockedName(model: ModelState, id: string): string {
   return distributionEquipment(model.elements).find((p) => p.id === id)?.name ?? id
 }
 
-const SELECT_LOADS = 'Select the receptacles, lights or equipment to circuit first: click one, or box select several (B).'
-const PLACE_PANEL_FIRST = 'Place a panel first: Electrical › Panel, then name it in its properties.'
+const SELECT_LOADS = '请先选择要接入回路的插座、灯具或设备：点击一个，或用 B 框选多个。'
+const PLACE_PANEL_FIRST = '请先放置配电箱：电气 › 配电箱，然后在其属性中命名。'
 
 /**
  * Collect immutable element references that affect live 3D light emitters
@@ -265,14 +265,14 @@ export function useElectricalWorkflow(input: ElectricalWorkflowInput): Electrica
     editBlocked ??
     (target.loads.length === 0
       ? target.panels.length > 0
-        ? 'Panels and transformers are fed, not put on a circuit: use Feed panel.'
+        ? '配电箱和变压器由馈线供电，不接入回路：请使用「为配电箱供电」。'
         : (unreadyWhy ?? SELECT_LOADS)
       : polesForMembers(els, target.loads.map((elementId) => ({ elementId }))) === null
-        ? 'These need different breakers (1-, 2- and 3-pole loads, or one has no voltage set); select loads that can share one circuit.'
+        ? '这些需要不同的断路器（1、2、3 极负荷，或其一未设置电压）；请选择可共用一条回路的负荷。'
         : null)
-  const editCircuitBlocked = editBlocked ?? (singleCircuit ? null : 'Select one device that is on a circuit, or click a circuit in Panel view.')
-  const removeBlocked = editBlocked ?? (circuitedLoads.length === 0 ? 'Nothing selected is on a circuit.' : null)
-  const feedBlocked = editBlocked ?? (target.panels.length === 1 && target.loads.length === 0 ? null : (unreadyWhy ?? 'Select one panel or transformer to feed.'))
+  const editCircuitBlocked = editBlocked ?? (singleCircuit ? null : '请选择一个已接入回路的设备，或在配电箱视图中点击一条回路。')
+  const removeBlocked = editBlocked ?? (circuitedLoads.length === 0 ? '所选内容中没有已接入回路的。' : null)
+  const feedBlocked = editBlocked ?? (target.panels.length === 1 && target.loads.length === 0 ? null : (unreadyWhy ?? '请选择一个要供电的配电箱或变压器。'))
   const panelViewBlocked = panels.length === 0 ? PLACE_PANEL_FIRST : null
 
   const panelFor = (): string | null => {
@@ -288,7 +288,7 @@ export function useElectricalWorkflow(input: ElectricalWorkflowInput): Electrica
   }
   const openFeed = (panelId?: string) => {
     const id = panelId ?? (target.panels.length === 1 ? target.panels[0] : undefined)
-    if (!id) return notify('Select one panel or transformer to feed.')
+    if (!id) return notify('请选择一个要供电的配电箱或变压器。')
     if (editBlocked) return notify(editBlocked)
     setDialog({ kind: 'feed', panelId: id, linkId: newElementId('fdr') })
   }
@@ -307,7 +307,7 @@ export function useElectricalWorkflow(input: ElectricalWorkflowInput): Electrica
     for (let i = 0; i < plan.commands.length; i++) {
       const command = plan.commands[i]
       if (!command) continue
-      const refusal = submit(command, i === plan.commands.length - 1 ? plan.label : 'take devices off their old circuit')
+      const refusal = submit(command, i === plan.commands.length - 1 ? plan.label : '将设备从原回路上移除')
       if (refusal) {
         notify(refusal, 'error')
         return false
@@ -326,7 +326,7 @@ export function useElectricalWorkflow(input: ElectricalWorkflowInput): Electrica
     submit,
     panelId: schedulePanelId && panels.some((p) => p.id === schedulePanelId) ? schedulePanelId : null,
     panelCount: panels.length,
-    openNewSchedule: input.openNewSchedule ?? (() => notify('New schedule… is in Views and sheets.')),
+    openNewSchedule: input.openNewSchedule ?? (() => notify('新建明细表…在「视图与图纸」中。')),
   })
 
   const ribbon: ElectricalRibbon = {
@@ -341,7 +341,7 @@ export function useElectricalWorkflow(input: ElectricalWorkflowInput): Electrica
     editBlocked: editCircuitBlocked,
     editControls: {
       run: () => setDialog({ kind: 'controls' }),
-      blocked: editBlocked ?? (model ? null : 'The model is still loading.'),
+      blocked: editBlocked ?? (model ? null : '模型仍在加载。'),
     },
     removeFromCircuit: () => {
       if (!model) return
@@ -365,18 +365,18 @@ export function useElectricalWorkflow(input: ElectricalWorkflowInput): Electrica
               const refusal = openDiagram(kind)
               if (refusal) notify(refusal, 'error')
             },
-            blocked: model ? null : "The model isn't open yet.",
+            blocked: model ? null : '模型尚未打开。',
           },
         }
       : {}),
     selection: ribbonElectricalSelection(model, target),
-    check: { run: () => setDock({ kind: 'check' }), blocked: model ? null : 'The model is still loading.' },
-    propose: { run: () => setDock({ kind: 'propose' }), blocked: editBlocked ?? (model ? null : 'The model is still loading.') },
-    continueCircuit: { run: () => setDock({ kind: 'continue' }), blocked: modelToolsBlocked ?? editBlocked ?? (model ? (panels.length === 0 ? PLACE_PANEL_FIRST : null) : 'The model is still loading.') },
+    check: { run: () => setDock({ kind: 'check' }), blocked: model ? null : '模型仍在加载。' },
+    propose: { run: () => setDock({ kind: 'propose' }), blocked: editBlocked ?? (model ? null : '模型仍在加载。') },
+    continueCircuit: { run: () => setDock({ kind: 'continue' }), blocked: modelToolsBlocked ?? editBlocked ?? (model ? (panels.length === 0 ? PLACE_PANEL_FIRST : null) : '模型仍在加载。') },
     serviceSize: { run: () => setDialog({ kind: 'service' }), blocked: null },
-    serviceLayout: { run: () => setDialog({ kind: 'layout', seed: null }), blocked: editBlocked ?? (model ? null : 'The model is still loading.') },
+    serviceLayout: { run: () => setDialog({ kind: 'layout', seed: null }), blocked: editBlocked ?? (model ? null : '模型仍在加载。') },
     balance: { run: () => setDialog({ kind: 'rebalance', panelId: panelFor() }), blocked: editBlocked ?? (hasCircuits ? null : PLACE_PANEL_FIRST) },
-    types: { run: () => setDialog({ kind: 'types', tab: 'connection' }), blocked: model ? null : 'The model is still loading.' },
+    types: { run: () => setDialog({ kind: 'types', tab: 'connection' }), blocked: model ? null : '模型仍在加载。' },
     templates: { run: () => setDialog(templateCount > 0 ? { kind: 'template', name: null } : { kind: 'types', tab: 'template' }), blocked: editBlocked ?? (hasCircuits ? null : PLACE_PANEL_FIRST) },
     photometrics3d: {
       mode: heatmapMode,
@@ -391,17 +391,17 @@ export function useElectricalWorkflow(input: ElectricalWorkflowInput): Electrica
         inputSetLightingPreset?.(preset)
         const label =
           preset === 'evening'
-            ? '3D Evening dusk — normal luminaires ON (emergency-only heads OFF).'
+            ? '3D 黄昏 — 正常灯具点亮（仅应急头灯关闭）。'
             : preset === 'night'
-              ? '3D Night — normal luminaires at rated lumens (emergency-only heads OFF).'
+              ? '3D 夜间 — 正常灯具按额定流明（仅应急头灯关闭）。'
               : preset === 'night_blackout'
-                ? '3D Emergency Initial (0 min) — egress fixtures at emergency_lumens, exit-combo heads ON.'
+                ? '3D 应急初始（0 分钟）— 疏散灯具按应急流明，出口组合头灯点亮。'
                 : preset === 'night_blackout_90min'
-                  ? '3D Emergency 90-Min — battery fixtures at 60% end-of-discharge derate.'
-                  : `3D lighting set to ${preset.replace('_', ' ')}.`
+                  ? '3D 应急 90 分钟 — 电池灯具按放电末期 60% 降额。'
+                  : `3D 灯光设置为 ${preset.replace('_', ' ')}。`
         notify(label, 'info')
       },
-      blocked: model ? null : 'The model is still loading.',
+      blocked: model ? null : '模型仍在加载。',
     },
     docked: { addon: ADDON_UI.addon, dock: DOCK, list: panels.map((p) => ({ id: p.id, name: p.name })), open: (id) => openPanelView(id) },
   }
@@ -424,7 +424,7 @@ export function useElectricalWorkflow(input: ElectricalWorkflowInput): Electrica
     ) : model && unreadyWhy ? (
       <Alert data-testid="electrical-not-ready">
         <Plug />
-        <AlertTitle>Not ready to circuit</AlertTitle>
+        <AlertTitle>尚不能接入回路</AlertTitle>
         <AlertDescription>{unreadyWhy}</AlertDescription>
       </Alert>
     ) : null
@@ -442,15 +442,15 @@ export function useElectricalWorkflow(input: ElectricalWorkflowInput): Electrica
       {showHint && (
         <Alert className="absolute bottom-3 left-3 z-20 w-96 shadow-sm" data-testid="electrical-first-run">
           <Lightbulb />
-          <AlertTitle>Circuiting in three steps</AlertTitle>
+          <AlertTitle>接入回路分三步</AlertTitle>
           <AlertDescription>
             <ol className="list-decimal pl-4">
-              <li>Panel ▾ places a panelboard; name it (L1) in its properties.</li>
-              <li>Device ▾ places receptacles, lights and equipment.</li>
-              <li>Select devices (click one, or box select with B) and press Add to circuit.</li>
+              <li>配电箱 ▾ 放置一个配电箱；在其属性中命名（L1）。</li>
+              <li>设备 ▾ 放置插座、灯具和设备。</li>
+              <li>选中设备（点击一个，或用 B 框选）并按「添加到回路」。</li>
             </ol>
           </AlertDescription>
-          <Button variant="ghost" size="icon-sm" className="absolute top-2 right-2" aria-label="Hide these steps" onClick={() => setHintDismissed(true)}>
+          <Button variant="ghost" size="icon-sm" className="absolute top-2 right-2" aria-label="隐藏这些步骤" onClick={() => setHintDismissed(true)}>
             <X />
           </Button>
         </Alert>
@@ -532,7 +532,7 @@ export function useElectricalWorkflow(input: ElectricalWorkflowInput): Electrica
             onClose={closeDock}
             onDone={(placed) => {
               setDock(null)
-              notify(`Placed ${placed} receptacle${placed === 1 ? '' : 's'}. Select them and press Add to circuit to circuit them.`)
+              notify(`已放置 ${placed} 个插座${placed === 1 ? '' : '。'}。选中它们并按「添加到回路」接入回路。`)
             }}
           />
         </div>
@@ -632,13 +632,13 @@ export function useElectricalWorkflow(input: ElectricalWorkflowInput): Electrica
           onDone={() => {
             setDialog(null)
             const refusal = openDiagram?.('one_line') ?? null
-            notify(refusal ? `Service equipment placed. ${refusal}` : 'Service equipment placed; the one-line shows it. Undo takes it all out.')
+            notify(refusal ? `供电设备已放置。${refusal}` : '供电设备已放置；单线图显示它。撤销可全部移除。')
           }}
         />
       )}
       {dialog?.kind === 'layout_pick' && input.pickPlanPointAt && (
         <PlanPointPick
-          prompt="Click where the service lineup starts (its left end)."
+          prompt="点击供电列队起点（其左端）。"
           pickPlanPointAt={input.pickPlanPointAt}
           onPicked={(point) => setDialog({ kind: 'layout', seed: dialog.seed, draft: { ...dialog.draft, where: 'point', point } })}
           onCancel={() => setDialog({ kind: 'layout', seed: dialog.seed, draft: dialog.draft })}
@@ -680,7 +680,7 @@ function PlanCircuitPick({
       const conn = electricalConnections(model.elements, hitId).find((c) => c.circuit !== null)
       const link = conn?.circuit ? model.elements[conn.circuit.linkId] : undefined
       if (link?.kind !== 'service_link') {
-        onNotify('That device is not on a circuit yet — click a circuited fixture or receptacle, or press Esc.')
+        onNotify('该设备尚未接入回路 — 请点击已接入回路的灯具或插座，或按 Esc。')
         return
       }
       e.preventDefault()
@@ -700,9 +700,9 @@ function PlanCircuitPick({
       data-testid="circuit-pick-banner"
       className="pointer-events-auto fixed top-16 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-md border bg-background/95 px-3 py-2 text-xs shadow-md backdrop-blur"
     >
-      <span>Click any circuited device on the plan to join its circuit.</span>
+      <span>点击平面图上任意已接入回路的设备以加入该回路。</span>
       <Button type="button" size="sm" variant="ghost" className="h-6 px-2 text-xs" onClick={onCancel}>
-        Cancel
+        取消
       </Button>
     </div>
   )

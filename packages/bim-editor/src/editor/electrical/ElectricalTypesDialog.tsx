@@ -21,7 +21,7 @@ import { DraftingStandardTab } from './DraftingStandardTab'
 
 export type ElectricalTypesTab = 'connection' | 'feeder' | 'template' | 'drafting'
 
-const DEVICE_WORDS: Readonly<Record<TemplateDeviceFilter, string>> = { receptacles: 'Receptacles', lighting: 'Lighting', all: 'Everything powered' }
+const DEVICE_WORDS: Readonly<Record<TemplateDeviceFilter, string>> = { receptacles: '插座', lighting: '照明', all: '所有用电设备' }
 
 /** Text field state to a number, or null when empty / not a number. */
 const numOrNull = (t: string): number | null => (t.trim() === '' || !Number.isFinite(Number(t)) ? null : Number(t))
@@ -67,7 +67,7 @@ function saveCommand(entry: unknown, replaces: string | null): Command | string 
   const parsed = electricalCatalogEntrySchema.safeParse(entry)
   if (!parsed.success) {
     const i = parsed.error.issues[0]
-    return i ? `${String(i.path[i.path.length - 1] ?? 'value')}: ${i.message}` : 'Something is missing.'
+    return i ? `${String(i.path[i.path.length - 1] ?? '值')}: ${i.message}` : '缺少内容。'
   }
   const name = parsed.data.type === 'connection_type' ? parsed.data.designator : parsed.data.type === 'feeder_type' ? parsed.data.mark : parsed.data.name
   return { type: 'save_catalog_entry', entry: parsed.data, ...(replaces && replaces.trim().toUpperCase() !== name.trim().toUpperCase() ? { replaces } : {}) }
@@ -98,18 +98,18 @@ function DeleteButton({ what, onConfirm, disabled, why }: { what: string; onConf
   const [open, setOpen] = useState(false)
   return (
     <>
-      <Button variant="ghost" size="icon-sm" aria-label={`Delete ${what}`} title={disabled ? (why ?? undefined) : `Delete ${what}`} disabled={disabled} onClick={() => setOpen(true)}>
+      <Button variant="ghost" size="icon-sm" aria-label={`删除${what}`} title={disabled ? (why ?? undefined) : `删除${what}`} disabled={disabled} onClick={() => setOpen(true)}>
         <Trash2 />
       </Button>
       <AlertDialog open={open} onOpenChange={setOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete {what}?</AlertDialogTitle>
-            <AlertDialogDescription>It is refused while anything still names it. You can undo this.</AlertDialogDescription>
+            <AlertDialogTitle>删除{what}？</AlertDialogTitle>
+            <AlertDialogDescription>只要仍有任何引用，此操作会被拒绝。您可以撤销此操作。</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Keep it</AlertDialogCancel>
-            <AlertDialogAction onClick={onConfirm}>Delete</AlertDialogAction>
+            <AlertDialogCancel>保留</AlertDialogCancel>
+            <AlertDialogAction onClick={onConfirm}>删除</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -139,20 +139,20 @@ function ConnectionTypesTab({ model, canEdit, editBlocked, submit, selectedDevic
       {records.length === 0 ? (
         <Empty className="border py-4">
           <EmptyHeader>
-            <EmptyTitle>No connection types yet</EmptyTitle>
-            <EmptyDescription>A connection type is a designator drawn beside devices (E.05) with its load, voltage, poles and class. Devices that name it take their load from it.</EmptyDescription>
+            <EmptyTitle>暂无连接类型</EmptyTitle>
+            <EmptyDescription>连接类型是绘制在设备旁的设计标记（E.05），带有其负荷、电压、极数和类别。标记了它的设备从它取负荷值。</EmptyDescription>
           </EmptyHeader>
         </Empty>
       ) : (
         <div className="max-h-56 overflow-auto rounded-md border">
           <Table data-testid="connection-types-table">
-            <TableCaption className="sr-only">Connection types</TableCaption>
+            <TableCaption className="sr-only">连接类型</TableCaption>
             <TableHeader>
               <TableRow>
-                <TableHead>Designator</TableHead>
-                <TableHead>Serves</TableHead>
-                <TableHead>Electrical</TableHead>
-                <TableHead>Class</TableHead>
+                <TableHead>设计标记</TableHead>
+                <TableHead>服务对象</TableHead>
+                <TableHead>电气参数</TableHead>
+                <TableHead>类别</TableHead>
                 <TableHead />
               </TableRow>
             </TableHeader>
@@ -164,20 +164,20 @@ function ConnectionTypesTab({ model, canEdit, editBlocked, submit, selectedDevic
                   <TableCell className="text-xs">{connectionTypeSummary(e)}</TableCell>
                   <TableCell className="text-xs">{loadClassLabel(e.loadClass)}</TableCell>
                   <TableCell className="text-right">
-                    <Button variant="ghost" size="icon-sm" aria-label={`Edit ${e.designator}`} onClick={() => edit(e)} disabled={!canEdit} title={canEdit ? undefined : (editBlocked ?? undefined)}>
+                    <Button variant="ghost" size="icon-sm" aria-label={`编辑 ${e.designator}`} onClick={() => edit(e)} disabled={!canEdit} title={canEdit ? undefined : (editBlocked ?? undefined)}>
                       <Pencil />
                     </Button>
-                    <DeleteButton what={`connection type ${e.designator}`} disabled={!canEdit} why={editBlocked} onConfirm={() => send({ type: 'delete_catalog_entry', entryType: 'connection_type', name: e.designator }, `delete connection type ${e.designator}`)} />
+                    <DeleteButton what={`连接类型 ${e.designator}`} disabled={!canEdit} why={editBlocked} onConfirm={() => send({ type: 'delete_catalog_entry', entryType: 'connection_type', name: e.designator }, `删除连接类型 ${e.designator}`)} />
                     <Button
                       variant="ghost"
                       size="sm"
                       disabled={!canEdit || selectedDevices.length === 0}
-                      title={selectedDevices.length === 0 ? 'Select the devices that use it first' : (editBlocked ?? undefined)}
+                      title={selectedDevices.length === 0 ? '先选择使用它的设备' : (editBlocked ?? undefined)}
                       onClick={() => {
-                        for (const id of selectedDevices) if (!send({ type: 'set_parameters', id, scope: 'instance', values: { connection_type: e.designator } }, `use ${e.designator}`)) return
+                        for (const id of selectedDevices) if (!send({ type: 'set_parameters', id, scope: 'instance', values: { connection_type: e.designator } }, `使用 ${e.designator}`)) return
                       }}
                     >
-                      Use for {selectedDevices.length} selected
+                      用于选中的 {selectedDevices.length} 项
                     </Button>
                   </TableCell>
                 </TableRow>
@@ -187,29 +187,29 @@ function ConnectionTypesTab({ model, canEdit, editBlocked, submit, selectedDevic
         </div>
       )}
       <FieldGroup className="grid grid-cols-4 gap-2">
-        <TextField id="ct-designator" label="Designator" value={form.designator} placeholder="E.05" onChange={(v) => set({ designator: v })} />
-        <TextField id="ct-description" label="Serves" value={form.description} placeholder="Reach-in freezer" onChange={(v) => set({ description: v })} />
-        <TextField id="ct-connection" label="Connection" value={form.connection} placeholder="5-20R receptacle" onChange={(v) => set({ connection: v })} />
-        <TextField id="ct-load" label="Load (VA)" value={form.loadVa} onChange={(v) => set({ loadVa: v })} />
-        <TextField id="ct-voltage" label="Voltage (V)" value={form.voltage} onChange={(v) => set({ voltage: v })} />
-        <Choice id="ct-poles" label="Poles" value={form.poles} options={[{ value: '1', label: '1 pole' }, { value: '2', label: '2 poles' }, { value: '3', label: '3-phase' }]} onChange={(v) => set({ poles: v })} />
-        <Choice id="ct-class" label="Load class" value={form.loadClass} options={ELECTRICAL_LOAD_CLASSES.map((c) => ({ value: c, label: loadClassLabel(c) }))} onChange={(v) => set({ loadClass: v })} />
-        <TextField id="ct-hp" label="Motor (hp)" value={form.motorHp} hint="For a motor with no VA: from the code's tables" onChange={(v) => set({ motorHp: v })} />
+        <TextField id="ct-designator" label="设计标记" value={form.designator} placeholder="E.05" onChange={(v) => set({ designator: v })} />
+        <TextField id="ct-description" label="服务对象" value={form.description} placeholder="步入式冷柜" onChange={(v) => set({ description: v })} />
+        <TextField id="ct-connection" label="连接" value={form.connection} placeholder="5-20R 插座" onChange={(v) => set({ connection: v })} />
+        <TextField id="ct-load" label="负荷 (VA)" value={form.loadVa} onChange={(v) => set({ loadVa: v })} />
+        <TextField id="ct-voltage" label="电压 (V)" value={form.voltage} onChange={(v) => set({ voltage: v })} />
+        <Choice id="ct-poles" label="极数" value={form.poles} options={[{ value: '1', label: '1 极' }, { value: '2', label: '2 极' }, { value: '3', label: '三相' }]} onChange={(v) => set({ poles: v })} />
+        <Choice id="ct-class" label="负荷类别" value={form.loadClass} options={ELECTRICAL_LOAD_CLASSES.map((c) => ({ value: c, label: loadClassLabel(c) }))} onChange={(v) => set({ loadClass: v })} />
+        <TextField id="ct-hp" label="电机 (hp)" value={form.motorHp} hint="无 VA 的电机：按规范表格取值" onChange={(v) => set({ motorHp: v })} />
         <Field orientation="horizontal" className="col-span-2 items-center">
-          <Checkbox id="ct-continuous" checked={form.continuous} onCheckedChange={(v) => set({ continuous: v === true })} aria-label="Continuous load" />
+          <Checkbox id="ct-continuous" checked={form.continuous} onCheckedChange={(v) => set({ continuous: v === true })} aria-label="连续负荷" />
           <FieldLabel htmlFor="ct-continuous" className="text-xs font-normal">
-            Continuous (3 hours or more)
+            连续负荷（3 小时或以上）
           </FieldLabel>
         </Field>
         <div className="col-span-2 flex justify-end gap-2 self-end">
           {editing && (
             <Button variant="ghost" size="sm" onClick={() => (setEditing(null), setForm(EMPTY_CT))}>
-              New instead
+              改为新建
             </Button>
           )}
-          <Button size="sm" disabled={saveBlocked !== null} title={saveBlocked ?? undefined} data-testid="ct-save" onClick={() => send(saveCommand(entry, editing), `save connection type ${form.designator}`) && (setEditing(null), setForm(EMPTY_CT))}>
+          <Button size="sm" disabled={saveBlocked !== null} title={saveBlocked ?? undefined} data-testid="ct-save" onClick={() => send(saveCommand(entry, editing), `保存连接类型 ${form.designator}`) && (setEditing(null), setForm(EMPTY_CT))}>
             <Save data-icon="inline-start" />
-            {editing ? `Save ${editing}` : 'Add connection type'}
+            {editing ? `保存 ${editing}` : '添加连接类型'}
           </Button>
         </div>
       </FieldGroup>
@@ -273,11 +273,11 @@ function FeederTypesTab({ model, canEdit, editBlocked, submit, engine, edition }
       {records.length > 0 && (
         <div className="max-h-48 overflow-auto rounded-md border">
           <Table data-testid="feeder-types-table">
-            <TableCaption className="sr-only">Feeder types</TableCaption>
+            <TableCaption className="sr-only">馈线类型</TableCaption>
             <TableHeader>
               <TableRow>
-                <TableHead>Mark</TableHead>
-                <TableHead>Breaker, conductors and conduit</TableHead>
+                <TableHead>标记</TableHead>
+                <TableHead>断路器、导体与管线</TableHead>
                 <TableHead />
               </TableRow>
             </TableHeader>
@@ -287,10 +287,10 @@ function FeederTypesTab({ model, canEdit, editBlocked, submit, engine, edition }
                   <TableCell className="text-xs font-medium">{e.mark}</TableCell>
                   <TableCell className="text-xs">{feederTypeText(e)}</TableCell>
                   <TableCell className="text-right">
-                    <Button variant="ghost" size="icon-sm" aria-label={`Edit ${e.mark}`} disabled={!canEdit} title={canEdit ? undefined : (editBlocked ?? undefined)} onClick={() => (setEditing(e.mark), setForm(formFromFeeder(e)), setBasis(e.basis), setError(null))}>
+                    <Button variant="ghost" size="icon-sm" aria-label={`编辑 ${e.mark}`} disabled={!canEdit} title={canEdit ? undefined : (editBlocked ?? undefined)} onClick={() => (setEditing(e.mark), setForm(formFromFeeder(e)), setBasis(e.basis), setError(null))}>
                       <Pencil />
                     </Button>
-                    <DeleteButton what={`feeder type ${e.mark}`} disabled={!canEdit} why={editBlocked} onConfirm={() => send({ type: 'delete_catalog_entry', entryType: 'feeder_type', name: e.mark }, `delete feeder type ${e.mark}`)} />
+                    <DeleteButton what={`馈线类型 ${e.mark}`} disabled={!canEdit} why={editBlocked} onConfirm={() => send({ type: 'delete_catalog_entry', entryType: 'feeder_type', name: e.mark }, `删除馈线类型 ${e.mark}`)} />
                   </TableCell>
                 </TableRow>
               ))}
@@ -301,11 +301,11 @@ function FeederTypesTab({ model, canEdit, editBlocked, submit, engine, edition }
       <div className="flex items-end gap-2 rounded-md border p-2">
         <Field className="w-48">
           <FieldLabel htmlFor="ft-size-for" className="text-xs">
-            Size from a panel&apos;s load
+            按配电箱的负荷确定尺寸
           </FieldLabel>
           <Select value={sizeFor} onValueChange={setSizeFor}>
             <SelectTrigger id="ft-size-for" size="sm" data-testid="ft-size-for">
-              <SelectValue placeholder="Panel it feeds" />
+              <SelectValue placeholder="供电的配电箱" />
             </SelectTrigger>
             <SelectContent>
               <SelectGroup>
@@ -318,29 +318,29 @@ function FeederTypesTab({ model, canEdit, editBlocked, submit, engine, edition }
             </SelectContent>
           </Select>
         </Field>
-        <TextField id="ft-length" label="Length (ft)" value={lengthFt} onChange={setLengthFt} />
+        <TextField id="ft-length" label="长度 (ft)" value={lengthFt} onChange={setLengthFt} />
         <Button size="sm" variant="outline" disabled={sizeBlocked !== null} title={sizeBlocked ?? undefined} onClick={sizeIt} data-testid="ft-size-it">
           <Ruler data-icon="inline-start" />
-          Size it
+          确定尺寸
         </Button>
       </div>
       {sizing && <FieldDescription data-testid="ft-sizing">{sizing}</FieldDescription>}
       <FieldGroup className="grid grid-cols-4 gap-2">
-        <TextField id="ft-mark" label="Mark" value={form.mark} placeholder="F225" onChange={(v) => set({ mark: v })} />
-        <TextField id="ft-rating" label="Breaker (A)" value={form.ratingA} onChange={(v) => set({ ratingA: v })} />
-        <Choice id="ft-poles" label="Poles" value={form.poles} options={[{ value: '1', label: '1' }, { value: '2', label: '2' }, { value: '3', label: '3' }]} onChange={(v) => set({ poles: v })} />
-        <TextField id="ft-sets" label="Parallel sets" value={form.sets} onChange={(v) => set({ sets: v })} />
-        <TextField id="ft-phase" label="Phase size" value={form.phaseSize} placeholder="4/0" onChange={(v) => set({ phaseSize: v })} />
-        <TextField id="ft-neutral" label="Neutral size" value={form.neutralSize} placeholder="none" onChange={(v) => set({ neutralSize: v })} />
-        <TextField id="ft-ground" label="Ground size" value={form.groundSize} placeholder="4" onChange={(v) => set({ groundSize: v })} />
-        <Choice id="ft-material" label="Material" value={form.material} options={[{ value: 'cu', label: 'Copper' }, { value: 'al', label: 'Aluminum' }]} onChange={(v) => set({ material: v })} />
-        <TextField id="ft-insulation" label="Insulation" value={form.insulation} onChange={(v) => set({ insulation: v })} />
-        <Choice id="ft-conduit-type" label="Conduit" value={form.conduitType} options={[{ value: 'emt', label: 'EMT' }, { value: 'pvc40', label: 'PVC Sch 40' }, { value: 'pvc80', label: 'PVC Sch 80' }]} onChange={(v) => set({ conduitType: v })} />
-        <TextField id="ft-conduit-size" label="Trade size (in)" value={form.conduitSize} placeholder="2-1/2" onChange={(v) => set({ conduitSize: v })} />
+        <TextField id="ft-mark" label="标记" value={form.mark} placeholder="F225" onChange={(v) => set({ mark: v })} />
+        <TextField id="ft-rating" label="断路器 (A)" value={form.ratingA} onChange={(v) => set({ ratingA: v })} />
+        <Choice id="ft-poles" label="极数" value={form.poles} options={[{ value: '1', label: '1' }, { value: '2', label: '2' }, { value: '3', label: '3' }]} onChange={(v) => set({ poles: v })} />
+        <TextField id="ft-sets" label="并联组数" value={form.sets} onChange={(v) => set({ sets: v })} />
+        <TextField id="ft-phase" label="相导体尺寸" value={form.phaseSize} placeholder="4/0" onChange={(v) => set({ phaseSize: v })} />
+        <TextField id="ft-neutral" label="中性导体尺寸" value={form.neutralSize} placeholder="无" onChange={(v) => set({ neutralSize: v })} />
+        <TextField id="ft-ground" label="接地导体尺寸" value={form.groundSize} placeholder="4" onChange={(v) => set({ groundSize: v })} />
+        <Choice id="ft-material" label="材料" value={form.material} options={[{ value: 'cu', label: '铜' }, { value: 'al', label: '铝' }]} onChange={(v) => set({ material: v })} />
+        <TextField id="ft-insulation" label="绝缘" value={form.insulation} onChange={(v) => set({ insulation: v })} />
+        <Choice id="ft-conduit-type" label="管线" value={form.conduitType} options={[{ value: 'emt', label: 'EMT' }, { value: 'pvc40', label: 'PVC Sch 40' }, { value: 'pvc80', label: 'PVC Sch 80' }]} onChange={(v) => set({ conduitType: v })} />
+        <TextField id="ft-conduit-size" label="公称尺寸 (in)" value={form.conduitSize} placeholder="2-1/2" onChange={(v) => set({ conduitSize: v })} />
         <div className="flex justify-end gap-2 self-end">
-          <Button size="sm" disabled={saveBlocked !== null} title={saveBlocked ?? undefined} data-testid="ft-save" onClick={() => send(saveCommand(entry, editing), `save feeder type ${form.mark}`) && (setEditing(null), setForm(EMPTY_FT), setBasis(undefined))}>
+          <Button size="sm" disabled={saveBlocked !== null} title={saveBlocked ?? undefined} data-testid="ft-save" onClick={() => send(saveCommand(entry, editing), `保存馈线类型 ${form.mark}`) && (setEditing(null), setForm(EMPTY_FT), setBasis(undefined))}>
             <Save data-icon="inline-start" />
-            {editing ? `Save ${editing}` : 'Add feeder type'}
+            {editing ? `保存 ${editing}` : '添加馈线类型'}
           </Button>
         </div>
       </FieldGroup>
@@ -385,40 +385,40 @@ function TemplatesTab({ model, canEdit, editBlocked, submit, onApply }: CommonPr
     setRules(e.rules.map((r) => ({ room: r.room, devices: r.devices, circuit: r.circuit ? String(r.circuit) : '', description: r.description ?? '' })))
   }
   const setRule = (i: number, patch: Partial<RuleRow>) => setRules(rules.map((r, k) => (k === i ? { ...r, ...patch } : r)))
-  const saveBlocked = editBlocked ?? (name.trim() === '' ? 'Give the template a name.' : entry.rules.length === 0 ? 'Add at least one room rule.' : null)
+  const saveBlocked = editBlocked ?? (name.trim() === '' ? '请为模板命名。' : entry.rules.length === 0 ? '至少添加一条房间规则。' : null)
   return (
     <div className="flex flex-col gap-3">
-      <FieldDescription>Your firm&apos;s convention: the first rule that matches a room&apos;s name wins, top to bottom. Applying it circuits the devices inside the rooms you choose, on the panel you name for each unit.</FieldDescription>
+      <FieldDescription>本公司的约定：自上而下，第一个匹配房间名称的规则生效。应用后，您所选房间内的设备将接入您为每个单元命名的配电箱。</FieldDescription>
       {records.length > 0 && (
         <div className="flex flex-wrap gap-2" data-testid="templates-list">
           {records.map(({ entry: e }) => (
             <div key={e.name} className="flex items-center gap-1 rounded-md border px-2 py-1 text-xs">
               <span className="font-medium">{e.name}</span>
-              <span className="text-muted-foreground">({e.rules.length} rules)</span>
-              <Button variant="ghost" size="icon-sm" aria-label={`Edit ${e.name}`} disabled={!canEdit} title={canEdit ? undefined : (editBlocked ?? undefined)} onClick={() => load(e)}>
+              <span className="text-muted-foreground">（{e.rules.length} 条规则）</span>
+              <Button variant="ghost" size="icon-sm" aria-label={`编辑 ${e.name}`} disabled={!canEdit} title={canEdit ? undefined : (editBlocked ?? undefined)} onClick={() => load(e)}>
                 <Pencil />
               </Button>
-              <DeleteButton what={`room template ${e.name}`} disabled={!canEdit} why={editBlocked} onConfirm={() => send({ type: 'delete_catalog_entry', entryType: 'circuit_template', name: e.name }, `delete room template ${e.name}`)} />
+              <DeleteButton what={`房间模板 ${e.name}`} disabled={!canEdit} why={editBlocked} onConfirm={() => send({ type: 'delete_catalog_entry', entryType: 'circuit_template', name: e.name }, `删除房间模板 ${e.name}`)} />
               <Button variant="outline" size="sm" onClick={() => onApply(e.name)} disabled={!canEdit} title={canEdit ? undefined : (editBlocked ?? undefined)} data-testid="template-apply">
                 <SquareStack data-icon="inline-start" />
-                Apply to units
+                应用到单元
               </Button>
             </div>
           ))}
         </div>
       )}
       <FieldGroup className="grid grid-cols-2 gap-2">
-        <TextField id="tpl-name" label="Template name" value={name} placeholder="Two-bedroom unit" onChange={setName} />
-        <TextField id="tpl-description" label="Description" value={description} onChange={setDescription} />
+        <TextField id="tpl-name" label="模板名称" value={name} placeholder="两居室单元" onChange={setName} />
+        <TextField id="tpl-description" label="描述" value={description} onChange={setDescription} />
       </FieldGroup>
       <div className="flex flex-col gap-1" data-testid="template-rules">
         {rules.map((r, i) => (
           <div key={i} className="grid grid-cols-[2fr_1.5fr_1fr_2fr_auto] items-end gap-2">
-            <TextField id={`tpl-room-${i}`} label={i === 0 ? 'Room name has' : ''} value={r.room} placeholder="Bedroom" onChange={(v) => setRule(i, { room: v })} />
-            <Choice id={`tpl-devices-${i}`} label={i === 0 ? 'Devices' : ''} value={r.devices} options={TEMPLATE_DEVICE_FILTERS.map((d) => ({ value: d, label: DEVICE_WORDS[d] }))} onChange={(v) => setRule(i, { devices: v })} />
-            <TextField id={`tpl-circuit-${i}`} label={i === 0 ? 'Circuit' : ''} value={r.circuit} placeholder="next" onChange={(v) => setRule(i, { circuit: v })} />
-            <TextField id={`tpl-desc-${i}`} label={i === 0 ? 'Description' : ''} value={r.description} placeholder="Bedroom receptacles" onChange={(v) => setRule(i, { description: v })} />
-            <Button variant="ghost" size="icon-sm" aria-label={`Remove rule ${i + 1}`} onClick={() => setRules(rules.filter((_, k) => k !== i))} disabled={rules.length === 1} title={rules.length === 1 ? 'A template needs at least one rule' : undefined}>
+            <TextField id={`tpl-room-${i}`} label={i === 0 ? '房间名称包含' : ''} value={r.room} placeholder="卧室" onChange={(v) => setRule(i, { room: v })} />
+            <Choice id={`tpl-devices-${i}`} label={i === 0 ? '设备' : ''} value={r.devices} options={TEMPLATE_DEVICE_FILTERS.map((d) => ({ value: d, label: DEVICE_WORDS[d] }))} onChange={(v) => setRule(i, { devices: v })} />
+            <TextField id={`tpl-circuit-${i}`} label={i === 0 ? '回路' : ''} value={r.circuit} placeholder="下一个" onChange={(v) => setRule(i, { circuit: v })} />
+            <TextField id={`tpl-desc-${i}`} label={i === 0 ? '描述' : ''} value={r.description} placeholder="卧室插座" onChange={(v) => setRule(i, { description: v })} />
+            <Button variant="ghost" size="icon-sm" aria-label={`移除规则 ${i + 1}`} onClick={() => setRules(rules.filter((_, k) => k !== i))} disabled={rules.length === 1} title={rules.length === 1 ? '模板至少需要一条规则' : undefined}>
               <Trash2 />
             </Button>
           </div>
@@ -426,11 +426,11 @@ function TemplatesTab({ model, canEdit, editBlocked, submit, onApply }: CommonPr
         <div className="flex justify-between">
           <Button variant="ghost" size="sm" onClick={() => setRules([...rules, { ...EMPTY_RULE }])}>
             <Plus data-icon="inline-start" />
-            Add a room rule
+            添加房间规则
           </Button>
-          <Button size="sm" disabled={saveBlocked !== null} title={saveBlocked ?? undefined} data-testid="tpl-save" onClick={() => send(saveCommand(entry, editing), `save room template ${name}`) && setEditing(null)}>
+          <Button size="sm" disabled={saveBlocked !== null} title={saveBlocked ?? undefined} data-testid="tpl-save" onClick={() => send(saveCommand(entry, editing), `保存房间模板 ${name}`) && setEditing(null)}>
             <Save data-icon="inline-start" />
-            {editing ? `Save ${editing}` : 'Save template'}
+            {editing ? `保存 ${editing}` : '保存模板'}
           </Button>
         </div>
       </div>
@@ -473,22 +473,22 @@ export function ElectricalTypesDialog({
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="sm:max-w-4xl" data-testid="electrical-types-dialog">
         <DialogHeader>
-          <DialogTitle>Electrical types</DialogTitle>
-          <DialogDescription>Records the model refers to by name: connection types on devices, feeder types on feeders, room templates for circuiting units, and how plans label repeated typicals.</DialogDescription>
+          <DialogTitle>电气类型</DialogTitle>
+          <DialogDescription>模型按名称引用的记录：设备上的连接类型、馈线上的馈线类型、为单元接入回路的房间模板，以及图纸如何标注重复的典型。</DialogDescription>
         </DialogHeader>
         {!canEdit && editBlocked && (
           <Alert>
             <CircleAlert />
-            <AlertTitle>Read only</AlertTitle>
+            <AlertTitle>只读</AlertTitle>
             <AlertDescription>{editBlocked}</AlertDescription>
           </Alert>
         )}
         <Tabs value={tab} onValueChange={(v) => setTab(v as ElectricalTypesTab)}>
           <TabsList>
-            <TabsTrigger value="connection">Connection types</TabsTrigger>
-            <TabsTrigger value="feeder">Feeder types</TabsTrigger>
-            <TabsTrigger value="template">Room templates</TabsTrigger>
-            <TabsTrigger value="drafting">Drafting</TabsTrigger>
+            <TabsTrigger value="connection">连接类型</TabsTrigger>
+            <TabsTrigger value="feeder">馈线类型</TabsTrigger>
+            <TabsTrigger value="template">房间模板</TabsTrigger>
+            <TabsTrigger value="drafting">制图规范</TabsTrigger>
           </TabsList>
           <TabsContent value="connection">
             <ConnectionTypesTab model={model} canEdit={canEdit} editBlocked={editBlocked} submit={submit} selectedDevices={selectedDevices} />

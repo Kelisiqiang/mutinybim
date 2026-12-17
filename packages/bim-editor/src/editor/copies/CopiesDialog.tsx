@@ -46,7 +46,7 @@ type Notice = { readonly tone: 'ok' | 'error'; readonly text: string } | null
 async function answerOf<T extends LineageServerMessage['type']>(ask: CopiesDialogProps['ask'], msg: LineageRequest, type: T): Promise<Extract<LineageServerMessage, { type: T }>> {
   const answer = await ask(msg)
   if (answer.type === type) return answer as Extract<LineageServerMessage, { type: T }>
-  throw new Error(answer.type === 'request_refused' ? answer.reason : "The model server's answer didn't match the question. Try again.")
+  throw new Error(answer.type === 'request_refused' ? answer.reason : '模型服务器的回答与问题不匹配，请重试。')
 }
 
 function errorText(err: unknown, fallback: string): string {
@@ -71,7 +71,7 @@ export function CopiesDialog({ open, onOpenChange, projectId, ask }: CopiesDialo
       })
       .catch((err: unknown) => {
         console.error('[Copies] listing the copies failed', err)
-        if (live) setCopies({ state: 'error', text: errorText(err, 'The copies didn’t load. Try again.') })
+        if (live) setCopies({ state: 'error', text: errorText(err, '副本未加载，请重试。') })
       })
     return () => {
       live = false
@@ -79,18 +79,18 @@ export function CopiesDialog({ open, onOpenChange, projectId, ask }: CopiesDialo
   }, [open, ask, listAttempt])
 
   const copy = copies.state === 'ready' ? (copies.list.find((l) => l.id === chosen) ?? null) : null
-  const parentName = copy?.parent && copies.state === 'ready' ? (copies.all.find((l) => l.id === copy.parent?.lineageId)?.name ?? 'the design') : 'the design'
+  const parentName = copy?.parent && copies.state === 'ready' ? (copies.all.find((l) => l.id === copy.parent?.lineageId)?.name ?? '设计模型') : '设计模型'
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-3xl" data-testid="copies-dialog">
         <DialogHeader>
-          <DialogTitle>Copies</DialogTitle>
-          <DialogDescription>Contractors and shops work in their own copy of the model. Name who works in each, review what they changed, and accept chosen records back.</DialogDescription>
+          <DialogTitle>副本</DialogTitle>
+          <DialogDescription>承包商和车间在模型各自的副本中工作。为每个副本登记人员，审查他们的修改，并接受选定的记录返回。</DialogDescription>
         </DialogHeader>
         {copies.state === 'loading' && (
           <p className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Spinner /> Loading the copies…
+            <Spinner /> 正在加载副本…
           </p>
         )}
         {copies.state === 'error' && (
@@ -114,7 +114,7 @@ export function CopiesDialog({ open, onOpenChange, projectId, ask }: CopiesDialo
               <div>
                 <Button size="sm" variant="outline" onClick={() => setCreating(true)} data-testid="copies-new">
                   <Plus data-icon="inline-start" />
-                  New copy
+                  新建副本
                 </Button>
               </div>
             )}
@@ -123,14 +123,14 @@ export function CopiesDialog({ open, onOpenChange, projectId, ask }: CopiesDialo
         {copies.state === 'ready' && copies.list.length === 0 && !creating && (
           <Empty>
             <EmptyHeader>
-              <EmptyTitle>No copies yet</EmptyTitle>
-              <EmptyDescription>Start one with New copy for a contractor’s shop drawings, coordination or a submittal. You can then name who works in it.</EmptyDescription>
+              <EmptyTitle>暂无副本</EmptyTitle>
+              <EmptyDescription>用“新建副本”为承包商的图纸、深化、协调或提交单创建一个副本，然后可以登记在其中工作的人员。</EmptyDescription>
             </EmptyHeader>
           </Empty>
         )}
         {copies.state === 'ready' && copies.list.length > 0 && (
           <div className="grid gap-4 sm:grid-cols-[14rem_1fr]">
-            <ul className="flex flex-col gap-1" aria-label="Copies">
+            <ul className="flex flex-col gap-1" aria-label="副本">
               {copies.list.map((l) => (
                 <li key={l.id}>
                   <Button variant={l.id === chosen ? 'secondary' : 'ghost'} className="h-auto w-full justify-start py-2 text-left" onClick={() => setChosen(l.id)} data-testid="copies-item">
@@ -146,9 +146,9 @@ export function CopiesDialog({ open, onOpenChange, projectId, ask }: CopiesDialo
             {copy && (
               <Tabs defaultValue="people" key={copy.id}>
                 <TabsList>
-                  <TabsTrigger value="people">People</TabsTrigger>
-                  <TabsTrigger value="review">Review</TabsTrigger>
-                  <TabsTrigger value="accept">Accept back</TabsTrigger>
+                  <TabsTrigger value="people">人员</TabsTrigger>
+                  <TabsTrigger value="review">审查</TabsTrigger>
+                  <TabsTrigger value="accept">接受返回</TabsTrigger>
                 </TabsList>
                 <TabsContent value="people">
                   <PeopleTab projectId={projectId} copyId={copy.id} />
@@ -193,7 +193,7 @@ function PeopleTab({ projectId, copyId }: { readonly projectId: string; readonly
       .catch((err: unknown) => {
         if (ctrl.signal.aborted) return
         console.error('[Copies] People didn’t load', err)
-        setPeople({ state: 'error', text: errorText(err, 'People didn’t load. Try again.') })
+        setPeople({ state: 'error', text: errorText(err, '人员未加载，请重试。') })
       })
     return () => ctrl.abort()
   }, [port, projectId, copyId, attempt])
@@ -205,7 +205,7 @@ function PeopleTab({ projectId, copyId }: { readonly projectId: string; readonly
         const res = await run()
         if (!res.ok) {
           const body = await res.text()
-          let words = 'That didn’t save. Try again.'
+          let words = '保存失败，请重试。'
           try {
             const parsed: unknown = JSON.parse(body)
             if (typeof parsed === 'object' && parsed !== null && 'error' in parsed && typeof parsed.error === 'string') words = parsed.error
@@ -220,30 +220,30 @@ function PeopleTab({ projectId, copyId }: { readonly projectId: string; readonly
         setAttempt((n) => n + 1)
       } catch (err) {
         console.error('[Copies] People change failed', err)
-        setNotice({ tone: 'error', text: 'The app didn’t answer. Check your connection and try again.' })
+        setNotice({ tone: 'error', text: '应用没有响应，请检查连接后重试。' })
       }
     },
     [],
   )
 
-  if (!port) return <p className="text-sm text-muted-foreground">This app doesn’t keep who is named on copies, so People can’t be shown here.</p>
-  if (people.state === 'loading') return <p className="flex items-center gap-2 text-sm text-muted-foreground"><Spinner /> Loading People…</p>
+  if (!port) return <p className="text-sm text-muted-foreground">此应用不记录副本上登记的人员，因此“人员”无法在此显示。</p>
+  if (people.state === 'loading') return <p className="flex items-center gap-2 text-sm text-muted-foreground"><Spinner /> 正在加载人员…</p>
   if (people.state === 'error') return <NoticeLine notice={{ tone: 'error', text: people.text }} />
   const { rows, candidates } = people.value
   const whoLabel = candidates?.find((c) => c.userId === who)?.label ?? ''
   return (
     <div className="flex flex-col gap-3">
       {rows.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Nobody is named on this copy yet besides whoever started it.</p>
+        <p className="text-sm text-muted-foreground">除发起人外，暂无其他人员登记在此副本上。</p>
       ) : (
-        <ul className="flex flex-col gap-1" aria-label="People on this copy">
+        <ul className="flex flex-col gap-1" aria-label="此副本上的人员">
           {rows.map((p) => (
             <li key={p.grantId} className="flex items-center justify-between gap-2 rounded-md border px-3 py-2" data-testid="copies-person">
               <span>{p.label}</span>
               <span className="flex items-center gap-2">
                 <Badge variant="secondary">{CAPABILITY_WORDS[p.capability]}</Badge>
-                <ConfirmAction title={`Take ${p.label} off this copy?`} description="They lose what they could do on the copy. What they already changed stays." confirmLabel="Take off" destructive onConfirm={() => act(() => port.remove({ projectId, grantId: p.grantId }), `${p.label} is off this copy.`)}>
-                  <Button size="icon-sm" variant="ghost" aria-label={`Take ${p.label} off this copy`}>
+                <ConfirmAction title={`将 ${p.label} 从此副本移除？`} description="他们将失去在副本上的操作权限，他们已做的修改保留。" confirmLabel="移除" destructive onConfirm={() => act(() => port.remove({ projectId, grantId: p.grantId }), `${p.label} 已从此副本移除。`)}>
+                  <Button size="icon-sm" variant="ghost" aria-label={`将 ${p.label} 从此副本移除`}>
                     <UserMinus />
                   </Button>
                 </ConfirmAction>
@@ -253,14 +253,14 @@ function PeopleTab({ projectId, copyId }: { readonly projectId: string; readonly
         </ul>
       )}
       {candidates === null ? (
-        <p className="text-sm text-muted-foreground">Only the project team can see everyone on the project. Ask them to name someone on this copy.</p>
+        <p className="text-sm text-muted-foreground">只有项目团队能看到项目上的所有人，请他们在此副本上登记一名人员。</p>
       ) : (
         <div className="flex flex-wrap items-end gap-2">
           <Field className="w-56">
-            <FieldLabel htmlFor="copies-who">Person</FieldLabel>
+            <FieldLabel htmlFor="copies-who">人员</FieldLabel>
             <Select value={who} onValueChange={setWho}>
               <SelectTrigger id="copies-who" size="sm" data-testid="copies-who">
-                <SelectValue placeholder="Someone on the project" />
+                <SelectValue placeholder="项目中的某个人" />
               </SelectTrigger>
               <SelectContent>
                 {candidates.map((c) => (
@@ -272,7 +272,7 @@ function PeopleTab({ projectId, copyId }: { readonly projectId: string; readonly
             </Select>
           </Field>
           <Field className="w-36">
-            <FieldLabel htmlFor="copies-capability">May</FieldLabel>
+            <FieldLabel htmlFor="copies-capability">可</FieldLabel>
             <Select value={capability} onValueChange={(v) => setCapability(v as keyof typeof CAPABILITY_WORDS)}>
               <SelectTrigger id="copies-capability" size="sm">
                 <SelectValue />
@@ -286,8 +286,8 @@ function PeopleTab({ projectId, copyId }: { readonly projectId: string; readonly
               </SelectContent>
             </Select>
           </Field>
-          <Button size="sm" disabled={!who} title={who ? undefined : 'Pick someone first'} onClick={() => act(() => port.name({ projectId, copyId, userId: who, capability }), `${whoLabel} is named on this copy (${CAPABILITY_WORDS[capability]}).`)} data-testid="copies-name">
-            Name on this copy
+          <Button size="sm" disabled={!who} title={who ? undefined : '请先选择人员'} onClick={() => act(() => port.name({ projectId, copyId, userId: who, capability }), `${whoLabel} 已登记到此副本（${CAPABILITY_WORDS[capability]}）。`)} data-testid="copies-name">
+            登记到此副本
           </Button>
         </div>
       )}
@@ -307,7 +307,7 @@ function useCopyDelta(ask: CopiesDialogProps['ask'], copyId: string) {
       .then((value) => live && setDelta({ state: 'ready', value }))
       .catch((err: unknown) => {
         console.error('[Copies] the copy’s changes didn’t load', err)
-        if (live) setDelta({ state: 'error', text: errorText(err, 'The copy’s changes didn’t load. Try again.') })
+        if (live) setDelta({ state: 'error', text: errorText(err, '副本的修改未加载，请重试。') })
       })
     return () => {
       live = false
@@ -322,7 +322,7 @@ function ReviewTab({ ask, copy, parentName }: { readonly ask: CopiesDialogProps[
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<Notice>(null)
-  if (delta.state === 'loading') return <p className="flex items-center gap-2 text-sm text-muted-foreground"><Spinner /> Loading what the copy changed…</p>
+  if (delta.state === 'loading') return <p className="flex items-center gap-2 text-sm text-muted-foreground"><Spinner /> 正在加载副本的修改…</p>
   if (delta.state === 'error') return <NoticeLine notice={{ tone: 'error', text: delta.text }} />
   const changed = delta.value.changedIds.length
   async function record(d: Delta) {
@@ -330,10 +330,10 @@ function ReviewTab({ ask, copy, parentName }: { readonly ask: CopiesDialogProps[
     setNotice(null)
     try {
       const done = await answerOf(ask, { type: 'lineage_review', lineageId: copy.id, outcome, ...(reason.trim() ? { reason: reason.trim() } : {}), deltaDigest: d.deltaDigest }, 'lineage_act_recorded')
-      setNotice({ tone: 'ok', text: `${REVIEW_OUTCOME_LABELS[outcome]} recorded and signed${done.seq ? ` (sign-off #${done.seq})` : ''}. Nothing changed on ${parentName}.` })
+      setNotice({ tone: 'ok', text: `${REVIEW_OUTCOME_LABELS[outcome]} 已记录并签名${done.seq ? `（签核 #${done.seq}）` : ''}。${parentName} 未发生任何变化。` })
     } catch (err) {
       console.error('[Copies] the review wasn’t recorded', err)
-      setNotice({ tone: 'error', text: errorText(err, 'The review wasn’t recorded. Try again.') })
+      setNotice({ tone: 'error', text: errorText(err, '审查未记录，请重试。') })
       reload()
     } finally {
       setBusy(false)
@@ -342,10 +342,10 @@ function ReviewTab({ ask, copy, parentName }: { readonly ask: CopiesDialogProps[
   return (
     <div className="flex flex-col gap-3">
       <p className="text-sm" data-testid="copies-review-changed">
-        {changed === 0 ? `${copy.name} hasn’t changed anything since it was made from ${parentName}.` : `${copy.name} changed ${changed} record${changed === 1 ? '' : 's'} since it was made from ${parentName}. Your review covers all of them.`}
+        {changed === 0 ? `${copy.name} 自创建以来未做任何修改。` : `${copy.name} 自创建以来修改了 ${changed} 条记录，您的审查覆盖全部修改。`}
       </p>
       <Field className="w-60">
-        <FieldLabel htmlFor="copies-outcome">Outcome</FieldLabel>
+        <FieldLabel htmlFor="copies-outcome">结果</FieldLabel>
         <Select value={outcome} onValueChange={(v) => setOutcome(v as (typeof REVIEW_OUTCOMES)[number])}>
           <SelectTrigger id="copies-outcome" size="sm">
             <SelectValue />
@@ -360,13 +360,13 @@ function ReviewTab({ ask, copy, parentName }: { readonly ask: CopiesDialogProps[
         </Select>
       </Field>
       <Field>
-        <FieldLabel htmlFor="copies-reason">Notes (optional)</FieldLabel>
+        <FieldLabel htmlFor="copies-reason">备注（可选）</FieldLabel>
         <Textarea id="copies-reason" value={reason} maxLength={2000} onChange={(e) => setReason(e.target.value)} />
       </Field>
       <div>
-        <Button size="sm" disabled={busy || changed === 0} title={changed === 0 ? 'Nothing to review yet' : undefined} onClick={() => void record(delta.value)} data-testid="copies-review">
+        <Button size="sm" disabled={busy || changed === 0} title={changed === 0 ? '暂无待审查内容' : undefined} onClick={() => void record(delta.value)} data-testid="copies-review">
           {busy ? <Spinner data-icon="inline-start" /> : null}
-          Record review
+          记录审查
         </Button>
       </div>
       <NoticeLine notice={notice} />
@@ -379,7 +379,7 @@ function AcceptBackTab({ ask, copy, parentName }: { readonly ask: CopiesDialogPr
   const [picked, setPicked] = useState<readonly string[]>([])
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<Notice>(null)
-  if (delta.state === 'loading') return <p className="flex items-center gap-2 text-sm text-muted-foreground"><Spinner /> Loading what the copy changed…</p>
+  if (delta.state === 'loading') return <p className="flex items-center gap-2 text-sm text-muted-foreground"><Spinner /> 正在加载副本的修改…</p>
   if (delta.state === 'error') return <NoticeLine notice={{ tone: 'error', text: delta.text }} />
   const ids = delta.value.changedIds
   async function accept(d: Delta) {
@@ -389,21 +389,21 @@ function AcceptBackTab({ ask, copy, parentName }: { readonly ask: CopiesDialogPr
       // The digest of exactly these records at the copy's head you looked at: a copy that moved since is refused in words.
       const some = await answerOf(ask, { type: 'lineage_delta', lineageId: copy.id, recordIds: [...picked], atRevision: d.headRevision }, 'lineage_delta_result')
       const done = await answerOf(ask, { type: 'lineage_accept_back', from: copy.id, recordIds: [...some.changedIds], deltaDigest: some.deltaDigest }, 'lineage_act_recorded')
-      setNotice({ tone: 'ok', text: `${picked.length} record${picked.length === 1 ? '' : 's'} accepted back onto ${parentName}${done.revision !== undefined ? ` (version ${done.revision})` : ''}, signed as you.` })
+      setNotice({ tone: 'ok', text: `${picked.length} 条记录已接受返回到 ${parentName}${done.revision !== undefined ? `（版本 ${done.revision}）` : ''}，以您的身份签名。` })
       setPicked([])
     } catch (err) {
       console.error('[Copies] the accept back didn’t land', err)
-      setNotice({ tone: 'error', text: errorText(err, 'Nothing was accepted back. Try again.') })
+      setNotice({ tone: 'error', text: errorText(err, '没有记录被接受返回，请重试。') })
     } finally {
       setBusy(false)
       reload()
     }
   }
-  if (ids.length === 0) return <p className="text-sm text-muted-foreground">{copy.name} hasn’t changed anything since it was made, so there is nothing to accept back.</p>
+  if (ids.length === 0) return <p className="text-sm text-muted-foreground">{copy.name} 自创建以来未做任何修改，没有可接受返回的记录。</p>
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-sm">Pick the records to land on {parentName}. Anything both copies changed is refused, with the records named.</p>
-      <ul className="flex max-h-64 flex-col gap-1 overflow-y-auto" aria-label="Records the copy changed">
+      <p className="text-sm">选择要落到 {parentName} 上的记录。两个副本都修改过的记录会被拒绝，并列出相关记录。</p>
+      <ul className="flex max-h-64 flex-col gap-1 overflow-y-auto" aria-label="副本修改的记录">
         {ids.map((id) => (
           <li key={id} className="flex items-center gap-2">
             <Checkbox id={`copies-rec-${id}`} checked={picked.includes(id)} onCheckedChange={(on) => setPicked((p) => (on === true ? [...p, id] : p.filter((x) => x !== id)))} data-testid="copies-record" />
@@ -414,10 +414,10 @@ function AcceptBackTab({ ask, copy, parentName }: { readonly ask: CopiesDialogPr
         ))}
       </ul>
       <div>
-        <ConfirmAction title={`Accept ${picked.length} record${picked.length === 1 ? '' : 's'} back onto ${parentName}?`} description={`They land on ${parentName} as one change you can undo there, and the accept back is signed as you on the project’s sign-off chain.`} confirmLabel="Accept back" onConfirm={() => accept(delta.value)}>
-          <Button size="sm" disabled={busy || picked.length === 0} title={picked.length === 0 ? 'Pick at least one record' : undefined} data-testid="copies-accept">
+        <ConfirmAction title={`接受 ${picked.length} 条记录返回到 ${parentName}？`} description={`这些记录将作为 ${parentName} 上的一处可撤销的修改落地，接受返回以您的身份在项目的签核链上签名。`} confirmLabel="接受返回" onConfirm={() => accept(delta.value)}>
+          <Button size="sm" disabled={busy || picked.length === 0} title={picked.length === 0 ? '至少选择一条记录' : undefined} data-testid="copies-accept">
             {busy ? <Spinner data-icon="inline-start" /> : null}
-            Accept back
+            接受返回
           </Button>
         </ConfirmAction>
       </div>
@@ -443,7 +443,7 @@ function NewCopyForm({ ask, onCancel, onMade }: { readonly ask: CopiesDialogProp
       onMade(saved.lineage.id)
     } catch (err) {
       console.error('[Copies] the copy wasn’t made', err)
-      setNotice({ tone: 'error', text: errorText(err, 'The copy wasn’t made. Try again.') })
+      setNotice({ tone: 'error', text: errorText(err, '副本未创建，请重试。') })
     } finally {
       setBusy(false)
     }
@@ -452,11 +452,11 @@ function NewCopyForm({ ask, onCancel, onMade }: { readonly ask: CopiesDialogProp
     <div className="flex flex-col gap-2 rounded-md border p-3" data-testid="copies-new-form">
       <div className="flex flex-wrap items-end gap-2">
         <Field className="w-60">
-          <FieldLabel htmlFor="copies-new-name">Copy name</FieldLabel>
-          <Input id="copies-new-name" value={name} maxLength={80} placeholder="Acme shop drawings" onChange={(e) => setName(e.target.value)} />
+          <FieldLabel htmlFor="copies-new-name">副本名称</FieldLabel>
+          <Input id="copies-new-name" value={name} maxLength={80} placeholder="Acme 车间图纸" onChange={(e) => setName(e.target.value)} />
         </Field>
         <Field className="w-44">
-          <FieldLabel htmlFor="copies-new-role">For</FieldLabel>
+          <FieldLabel htmlFor="copies-new-role">用途</FieldLabel>
           <Select value={role} onValueChange={(v) => setRole(v as (typeof COPY_ROLES)[number])}>
             <SelectTrigger id="copies-new-role" size="sm">
               <SelectValue />
@@ -471,17 +471,17 @@ function NewCopyForm({ ask, onCancel, onMade }: { readonly ask: CopiesDialogProp
           </Select>
         </Field>
         <Field className="w-52">
-          <FieldLabel htmlFor="copies-new-company">Company (optional)</FieldLabel>
-          <Input id="copies-new-company" value={company} maxLength={200} placeholder="Acme Contracting" onChange={(e) => setCompany(e.target.value)} />
+          <FieldLabel htmlFor="copies-new-company">公司（可选）</FieldLabel>
+          <Input id="copies-new-company" value={company} maxLength={200} placeholder="Acme 承包公司" onChange={(e) => setCompany(e.target.value)} />
         </Field>
       </div>
       <div className="flex gap-2">
-        <Button size="sm" disabled={busy || !name.trim()} title={name.trim() ? undefined : 'Give the copy a name'} onClick={() => void make()} data-testid="copies-new-make">
+        <Button size="sm" disabled={busy || !name.trim()} title={name.trim() ? undefined : '请为副本命名'} onClick={() => void make()} data-testid="copies-new-make">
           {busy ? <Spinner data-icon="inline-start" /> : null}
-          Make the copy
+          创建副本
         </Button>
         <Button size="sm" variant="ghost" onClick={onCancel}>
-          Cancel
+          取消
         </Button>
       </div>
       <NoticeLine notice={notice} />

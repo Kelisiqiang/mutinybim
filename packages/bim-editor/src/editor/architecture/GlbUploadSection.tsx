@@ -92,25 +92,25 @@ interface StagedGlbFile {
 }
 
 const DOMAIN_OPTIONS: readonly DomainOption[] = [
-  { id: 'architecture', label: 'Architecture' },
-  { id: 'electrical', label: 'Electrical' },
-  { id: 'mechanical', label: 'Mechanical' },
-  { id: 'plumbing', label: 'Plumbing' },
-  { id: 'civil', label: 'Civil' },
-  { id: 'structural', label: 'Structural' },
+  { id: 'architecture', label: '建筑' },
+  { id: 'electrical', label: '电气' },
+  { id: 'mechanical', label: '暖通机械' },
+  { id: 'plumbing', label: '给排水' },
+  { id: 'civil', label: '市政' },
+  { id: 'structural', label: '结构' },
 ]
 
 const SCOPE_OPTIONS: readonly ScopeOption[] = [
-  { id: 'personal', label: 'Personal' },
-  { id: 'firm', label: 'Firm Library' },
-  { id: 'community', label: 'Community Catalog' },
+  { id: 'personal', label: '个人' },
+  { id: 'firm', label: '事务所库' },
+  { id: 'community', label: '社区目录' },
 ]
 
 const LICENSE_OPTIONS: readonly LicenseOption[] = [
-  { id: 'CC0-1.0', label: 'CC0-1.0 (Public Domain)' },
-  { id: 'CC-BY-4.0', label: 'CC-BY-4.0 (Attribution)' },
+  { id: 'CC0-1.0', label: 'CC0-1.0（公共领域）' },
+  { id: 'CC-BY-4.0', label: 'CC-BY-4.0（署名）' },
   { id: 'Apache-2.0', label: 'Apache-2.0' },
-  { id: 'Proprietary-Firm', label: 'Proprietary-Firm' },
+  { id: 'Proprietary-Firm', label: 'Proprietary-Firm（事务所专有）' },
 ]
 
 const BASE64_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
@@ -214,10 +214,10 @@ function readFileBytes(file: File): Promise<Uint8Array> {
       if (result instanceof ArrayBuffer) {
         resolve(new Uint8Array(result))
       } else {
-        reject(new Error('Could not read file bytes'))
+        reject(new Error('无法读取文件字节'))
       }
     }
-    reader.onerror = () => reject(reader.error ?? new Error('Could not read file'))
+    reader.onerror = () => reject(reader.error ?? new Error('无法读取文件'))
     reader.readAsArrayBuffer(file)
   })
 }
@@ -259,7 +259,7 @@ export function GlbUploadSection({
     if (file.size > MAX_GLB_UPLOAD_BYTES) {
       setStagedFile(null)
       setError(
-        `File "${file.name}" exceeds the 16 MB maximum size (${formatFileSize(file.size)}).`,
+        `文件「${file.name}」超过 16 MB 大小上限（${formatFileSize(file.size)}）。`,
       )
       return
     }
@@ -271,14 +271,14 @@ export function GlbUploadSection({
       if (bytes.byteLength > MAX_GLB_UPLOAD_BYTES) {
         setStagedFile(null)
         setError(
-          `File "${file.name}" exceeds the 16 MB maximum size (${formatFileSize(bytes.byteLength)}).`,
+          `文件「${file.name}」超过 16 MB 大小上限（${formatFileSize(bytes.byteLength)}）。`,
         )
         return
       }
       if (!isValidGlbMagic(bytes)) {
         setStagedFile(null)
         setError(
-          `File "${file.name}" is not a valid binary .glb file (missing glTF magic header).`,
+          `文件「${file.name}」不是有效的二进制 .glb 文件（缺少 glTF 魔数头）。`,
         )
         return
       }
@@ -291,7 +291,7 @@ export function GlbUploadSection({
       setAssetName((prev) => (prev.trim().length > 0 ? prev : defaultNameFromFilename(file.name)))
     } catch (err: unknown) {
       setStagedFile(null)
-      setError(errorMessageOf(err, 'Could not read the selected .glb file.'))
+      setError(errorMessageOf(err, '无法读取所选的 .glb 文件。'))
     } finally {
       setReadingFile(false)
     }
@@ -356,7 +356,7 @@ export function GlbUploadSection({
 
     const problems = visualAssetRowProblems([asset])
     if (problems.length > 0) {
-      setError(problems[0] ?? 'Invalid visual asset definition.')
+      setError(problems[0] ?? '无效的立体资产定义。')
       setSubmitting(false)
       return
     }
@@ -384,7 +384,7 @@ export function GlbUploadSection({
             resetAfterSave()
           })
           .catch((err: unknown) => {
-            setError(errorMessageOf(err, 'Could not upload and save visual asset.'))
+            setError(errorMessageOf(err, '无法上传并保存立体资产。'))
           })
           .finally(() => {
             setSubmitting(false)
@@ -394,7 +394,7 @@ export function GlbUploadSection({
         setSubmitting(false)
       }
     } catch (err: unknown) {
-      setError(errorMessageOf(err, 'Could not upload and save visual asset.'))
+      setError(errorMessageOf(err, '无法上传并保存立体资产。'))
       setSubmitting(false)
     }
   }
@@ -404,13 +404,13 @@ export function GlbUploadSection({
     if (busy) return
 
     if (!stagedFile) {
-      setError('Select or drop a valid binary .glb file before uploading.')
+      setError('请先选择或拖入有效的二进制 .glb 文件。')
       return
     }
 
     const trimmedName = assetName.trim()
     if (trimmedName.length === 0) {
-      setError('Enter an asset name before saving.')
+      setError('请先输入资产名称。')
       return
     }
 
@@ -423,7 +423,7 @@ export function GlbUploadSection({
           finalizeSubmission(uri, currentStaged, trimmedName)
         })
         .catch((err: unknown) => {
-          setError(errorMessageOf(err, 'Could not upload the .glb binary file.'))
+          setError(errorMessageOf(err, '无法上传 .glb 二进制文件。'))
           setSubmitting(false)
         })
       return
@@ -446,10 +446,10 @@ export function GlbUploadSection({
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5">
           <Box className="size-4 text-muted-foreground" />
-          <span className="text-sm font-medium text-foreground">Upload 3D Visual Asset (.glb)</span>
+          <span className="text-sm font-medium text-foreground">上传 3D 立体资产（.glb）</span>
         </div>
         <Badge variant="secondary" className="px-1.5 py-0 text-[10px]">
-          Max 16 MB
+          上限 16 MB
         </Badge>
       </div>
 
@@ -470,10 +470,10 @@ export function GlbUploadSection({
         <FileUp className="size-5 text-muted-foreground" />
         <div className="flex flex-col gap-0.5">
           <span className="text-xs font-medium text-foreground">
-            Drop a binary .glb file here, or choose from disk
+            将二进制 .glb 文件拖放到此处，或从磁盘选择
           </span>
           <span className="text-[11px] text-muted-foreground">
-            Binary glTF 2.0 (.glb) verified locally before upload
+            上传前在本地校验二进制 glTF 2.0 (.glb)
           </span>
         </div>
 
@@ -481,7 +481,7 @@ export function GlbUploadSection({
           ref={fileInputRef}
           type="file"
           accept=".glb,model/gltf-binary"
-          aria-label="Choose .glb file"
+          aria-label="选择 .glb 文件"
           data-testid="glb-upload-input"
           disabled={busy}
           onChange={handleFileInputChange}
@@ -500,7 +500,7 @@ export function GlbUploadSection({
           ) : (
             <Upload data-icon="inline-start" />
           )}
-          {readingFile ? 'Validating…' : stagedFile ? 'Replace .glb' : 'Choose .glb'}
+          {readingFile ? '校验中…' : stagedFile ? '替换 .glb' : '选择 .glb'}
         </Button>
 
         {stagedFile ? (
@@ -524,7 +524,7 @@ export function GlbUploadSection({
               variant="ghost"
               size="icon-xs"
               disabled={busy}
-              aria-label="Remove staged .glb file"
+              aria-label="移除暂存的 .glb 文件"
               onClick={() => setStagedFile(null)}
             >
               <X />
@@ -536,7 +536,7 @@ export function GlbUploadSection({
       {error ? (
         <Alert variant="destructive" data-testid="glb-upload-error">
           <CircleAlert />
-          <AlertTitle>Invalid visual asset</AlertTitle>
+          <AlertTitle>无效的立体资产</AlertTitle>
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       ) : null}
@@ -545,7 +545,7 @@ export function GlbUploadSection({
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
           <Field className="gap-1">
             <FieldLabel htmlFor="glb-upload-name" className="text-xs font-medium text-foreground">
-              Asset Name
+              资产名称
             </FieldLabel>
             <Input
               id="glb-upload-name"
@@ -555,7 +555,7 @@ export function GlbUploadSection({
                 setAssetName(e.target.value)
                 if (error) setError(null)
               }}
-              placeholder="e.g. Executive Task Chair"
+              placeholder="如：行政办公椅"
               disabled={busy}
               className="h-8 text-xs"
             />
@@ -566,7 +566,7 @@ export function GlbUploadSection({
               htmlFor="glb-upload-domain"
               className="text-xs font-medium text-foreground"
             >
-              Domain
+              专业
             </FieldLabel>
             <Select
               value={domain}
@@ -578,7 +578,7 @@ export function GlbUploadSection({
               <SelectTrigger
                 id="glb-upload-domain"
                 size="sm"
-                aria-label="Asset domain"
+                aria-label="资产专业"
                 data-testid="glb-upload-domain"
               >
                 <SelectValue />
@@ -602,14 +602,14 @@ export function GlbUploadSection({
               htmlFor="glb-upload-category"
               className="text-xs font-medium text-foreground"
             >
-              Category
+              类别
             </FieldLabel>
             <Input
               id="glb-upload-category"
               data-testid="glb-upload-category"
               value={category}
               onChange={(e) => setCategory(e.target.value)}
-              placeholder="e.g. seating, lighting, foliage"
+              placeholder="如：座椅、灯具、绿化"
               disabled={busy}
               className="h-8 text-xs"
             />
@@ -617,7 +617,7 @@ export function GlbUploadSection({
 
           <Field className="gap-1">
             <FieldLabel htmlFor="glb-upload-scope" className="text-xs font-medium text-foreground">
-              Scope
+              范围
             </FieldLabel>
             <Select
               value={scope}
@@ -629,7 +629,7 @@ export function GlbUploadSection({
               <SelectTrigger
                 id="glb-upload-scope"
                 size="sm"
-                aria-label="Asset scope"
+                aria-label="资产范围"
                 data-testid="glb-upload-scope"
               >
                 <SelectValue />
@@ -653,7 +653,7 @@ export function GlbUploadSection({
               htmlFor="glb-upload-license"
               className="text-xs font-medium text-foreground"
             >
-              License
+              许可
             </FieldLabel>
             <Select
               value={license}
@@ -665,7 +665,7 @@ export function GlbUploadSection({
               <SelectTrigger
                 id="glb-upload-license"
                 size="sm"
-                aria-label="Asset license"
+                aria-label="资产许可"
                 data-testid="glb-upload-license"
               >
                 <SelectValue />
@@ -684,14 +684,14 @@ export function GlbUploadSection({
 
           <Field className="gap-1">
             <FieldLabel htmlFor="glb-upload-tags" className="text-xs font-medium text-foreground">
-              Tags
+              标签
             </FieldLabel>
             <Input
               id="glb-upload-tags"
               data-testid="glb-upload-tags"
               value={tagsInput}
               onChange={(e) => setTagsInput(e.target.value)}
-              placeholder="office, ergonomic, pbr"
+              placeholder="如：办公、人体工学、pbr"
               disabled={busy}
               className="h-8 text-xs"
             />
@@ -699,8 +699,7 @@ export function GlbUploadSection({
         </div>
 
         <FieldDescription className="text-[11px] text-muted-foreground">
-          Uploaded meshes render as visual geometry only; analytical solids stay deterministic for
-          clashes, schedules, and 2D drawings.
+          上传的网格仅作为视觉几何渲染；用于碰撞检查、明细表和 2D 图纸的分析体保持确定性。
         </FieldDescription>
       </FieldGroup>
 
@@ -719,7 +718,7 @@ export function GlbUploadSection({
           ) : (
             <Upload data-icon="inline-start" />
           )}
-          {submitting ? 'Uploading…' : 'Upload & Save Asset'}
+          {submitting ? '上传中…' : '上传并保存资产'}
         </Button>
       </div>
     </form>

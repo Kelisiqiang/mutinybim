@@ -84,7 +84,7 @@ export function LevelLinesLayer({
       if (e.key !== 'Escape') return
       e.stopPropagation()
       setDrag(null)
-      bridge.hint('Level move cancelled; nothing changed.')
+      bridge.hint('楼层移动已取消，未做任何更改。')
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
@@ -111,7 +111,7 @@ export function LevelLinesLayer({
       if (hover !== id) {
         setHover(id)
         const level = lines.find((l) => l.level.id === id)?.level
-        if (level) bridge.hint(`${level.name} at ${levelHeightLabel(level.elevationMm, units)}. Drag it up or down to move the level; double-click to rename it.`)
+        if (level) bridge.hint(`${level.name}，标高 ${levelHeightLabel(level.elevationMm, units)}。上下拖动以移动楼层，双击以重命名。`)
       }
       return
     }
@@ -131,7 +131,7 @@ export function LevelLinesLayer({
     if (!level) return
     const elevationMm = draggedElevation(view, level, d.from, d.to)
     if (Math.abs(elevationMm - level.elevationMm) < 0.5) return
-    const refused = bridge.submit({ type: 'update_level', levelId: level.id, elevationMm }, `${level.name} moved to ${levelHeightLabel(elevationMm, units)}`)
+    const refused = bridge.submit({ type: 'update_level', levelId: level.id, elevationMm }, `${level.name} 已移至 ${levelHeightLabel(elevationMm, units)}`)
     if (refused) toast.error(refused)
   }
 
@@ -147,7 +147,7 @@ export function LevelLinesLayer({
             {hot && <line x1={from.x} y1={from.y + dy} x2={to.x} y2={to.y + dy} stroke={PRIMARY} strokeWidth={0.45} strokeDasharray={active ? '1.5 1' : undefined} pointerEvents="none" />}
             {target !== null && (
               <text x={to.x - 2} y={to.y + dy - 1.5} textAnchor="end" fontSize={fontSize} fill={PRIMARY} paintOrder="stroke" stroke="white" strokeWidth={0.6} pointerEvents="none" data-testid="level-drag-readout">
-                {`${level.name} to ${levelHeightLabel(target, units)} (${target > level.elevationMm ? 'up' : 'down'} ${levelHeightLabel(Math.abs(target - level.elevationMm), units)}). Release to move, Esc to cancel.`}
+                {`${level.name} → ${levelHeightLabel(target, units)}（${target > level.elevationMm ? '上移' : '下移'} ${levelHeightLabel(Math.abs(target - level.elevationMm), units)}）。松开以移动，Esc 取消。`}
               </text>
             )}
             <line
@@ -173,7 +173,7 @@ export function LevelLinesLayer({
               }}
               data-testid="level-line-grab"
             >
-              <title>{`${level.name} at ${levelHeightLabel(level.elevationMm, units)}: drag to move the level, double-click to rename it`}</title>
+              <title>{`${level.name}，标高 ${levelHeightLabel(level.elevationMm, units)}：拖动以移动楼层，双击以重命名`}</title>
             </line>
           </g>
         )
@@ -206,12 +206,12 @@ export function LevelEditDialog({ level, existing, onCancel, onSave }: { readonl
     e.preventDefault()
     const ft = Number(elevation)
     if (name.trim() === '' || elevation.trim() === '' || !Number.isFinite(ft)) {
-      setError('Give the level a name and a floor elevation in feet.')
+      setError('请输入楼层名称和以英尺为单位的标高。')
       return
     }
     const clash = existing.find((l) => l.id !== level.id && l.name.toLowerCase() === name.trim().toLowerCase())
     if (clash) {
-      setError(`There is already a level called ${clash.name}. Pick another name.`)
+      setError(`已存在名为 ${clash.name} 的楼层，请另选名称。`)
       return
     }
     const refusal = onSave(name.trim(), ft * MM_PER_FT)
@@ -223,20 +223,20 @@ export function LevelEditDialog({ level, existing, onCancel, onSave }: { readonl
       <DialogContent className="sm:max-w-sm" data-testid="level-edit-dialog">
         <form onSubmit={submit} className="flex flex-col gap-4">
           <DialogHeader>
-            <DialogTitle>Level {level.name}</DialogTitle>
-            <DialogDescription>Everything on the level moves with it. Plans and schedules for it follow a new name. You can undo this.</DialogDescription>
+            <DialogTitle>楼层 {level.name}</DialogTitle>
+            <DialogDescription>楼层上的所有内容会随标高移动。图纸和明细表会跟随新名称。此操作可撤销。</DialogDescription>
           </DialogHeader>
           <FieldGroup className="grid grid-cols-2 gap-2">
             <Field>
-              <FieldLabel htmlFor="bm-level-edit-name">Name</FieldLabel>
+              <FieldLabel htmlFor="bm-level-edit-name">名称</FieldLabel>
               <Input id="bm-level-edit-name" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
             </Field>
             <Field>
-              <FieldLabel htmlFor="bm-level-edit-elev">Floor (ft)</FieldLabel>
+              <FieldLabel htmlFor="bm-level-edit-elev">标高（英尺）</FieldLabel>
               <Input id="bm-level-edit-elev" inputMode="decimal" value={elevation} onChange={(e) => setElevation(e.target.value)} />
             </Field>
           </FieldGroup>
-          {level.source && <FieldDescription>Made from the linked model&apos;s {level.source.storeyName}. A rename here stays when the levels are synced again.</FieldDescription>}
+          {level.source && <FieldDescription>取自关联模型的 {level.source.storeyName}。楼层重新同步时，此处的重命名会保留。</FieldDescription>}
           {error && (
             <FieldDescription className="text-danger-600" role="alert">
               {error}
@@ -244,11 +244,11 @@ export function LevelEditDialog({ level, existing, onCancel, onSave }: { readonl
           )}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onCancel}>
-              Cancel
+              取消
             </Button>
             <Button type="submit" data-testid="level-edit-save">
               <Pencil data-icon="inline-start" />
-              Save level
+              保存楼层
             </Button>
           </DialogFooter>
         </form>

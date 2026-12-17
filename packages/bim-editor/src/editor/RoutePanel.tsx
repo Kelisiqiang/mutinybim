@@ -114,15 +114,15 @@ export function RoutePanel({ choices, onChange, systems, levels, levelId, onLeve
   // A run other than pipe rises on the slopes its elbow families are made for, read from the families in force.
   const otherSlopes = choices.kind === 'pipe' ? [] : runSlopeAngles(choices.kind, kindNow ?? undefined, typeof size === 'string' ? undefined : size)
   const riseMade = choices.kind === 'pipe' ? riseStylesFor(turnAngles) : riseStylesFor([...otherSlopes, 90])
-  const pipeName = typeNow?.name ?? 'This pipe'
-  const riseWhyNot = (s: RiseStyle): string | null => (riseMade.includes(s) ? null : choices.kind === 'pipe' ? `${pipeName} has no ${riseStyleLabel(s).replace(' slope', '')} bend, so it can't rise on that slope` : `No ${choices.kind} elbow here is made for ${riseStyleLabel(s).replace(' slope', '')}, so it can't rise on that slope`)
+  const pipeName = typeNow?.name ?? '此管道'
+  const riseWhyNot = (s: RiseStyle): string | null => (riseMade.includes(s) ? null : choices.kind === 'pipe' ? `${pipeName} 没有 ${riseStyleLabel(s).replace(' slope', '')} 弯头，因此无法在该坡度上升高` : `此处的 ${choices.kind === 'duct' ? '风管' : '管道'} 弯头没有适配 ${riseStyleLabel(s).replace(' slope', '')} 的，因此无法在该坡度上升高`)
   const riseNow = riseWhyNot(choices.riseStyle)
   const newKind = choices.system.startsWith('new:') ? (kinds.find((k) => `new:${k.kind}` === choices.system)?.kind ?? null) : null
   return (
     <div className="flex flex-col gap-3" data-testid="route-panel">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-sm font-medium">Route {choices.kind}</span>
-        <Button variant="ghost" size="icon-sm" aria-label="Stop routing" onClick={onStop}>
+        <span className="text-sm font-medium">绘制{choices.kind === 'duct' ? '风管' : '管道'}</span>
+        <Button variant="ghost" size="icon-sm" aria-label="停止绘制" onClick={onStop}>
           <X />
         </Button>
       </div>
@@ -136,17 +136,17 @@ export function RoutePanel({ choices, onChange, systems, levels, levelId, onLeve
           const first = systemKindsFor(v)[0]?.kind ?? 'other'
           chooseSystem({ ...choices, kind: v, system: `new:${first}`, systemName: '' })
         }}
-        aria-label="What to route"
+        aria-label="要绘制的内容"
       >
-        <ToggleGroupItem value="duct" aria-label="Duct" data-testid="route-kind-duct">
-          Duct
+        <ToggleGroupItem value="duct" aria-label="风管" data-testid="route-kind-duct">
+          风管
         </ToggleGroupItem>
-        <ToggleGroupItem value="pipe" aria-label="Pipe" data-testid="route-kind-pipe">
-          Pipe
+        <ToggleGroupItem value="pipe" aria-label="管道" data-testid="route-kind-pipe">
+          管道
         </ToggleGroupItem>
       </ToggleGroup>
       <Field>
-        <FieldLabel htmlFor="bm-route-system">System</FieldLabel>
+        <FieldLabel htmlFor="bm-route-system">系统</FieldLabel>
         <Select value={choices.system} onValueChange={(v) => chooseSystem({ ...choices, system: v, systemName: '' })}>
           <SelectTrigger id="bm-route-system" size="sm" data-testid="route-system">
             <SelectValue />
@@ -154,7 +154,7 @@ export function RoutePanel({ choices, onChange, systems, levels, levelId, onLeve
           <SelectContent className={CLOSES_AT_ONCE}>
             {mine.length > 0 && (
               <SelectGroup>
-                <SelectLabel>In this model</SelectLabel>
+                <SelectLabel>本模型中</SelectLabel>
                 {mine.map((s) => (
                   <SelectItem key={s.id} value={s.id}>
                     {s.name}
@@ -163,44 +163,44 @@ export function RoutePanel({ choices, onChange, systems, levels, levelId, onLeve
               </SelectGroup>
             )}
             <SelectGroup>
-              <SelectLabel>New system</SelectLabel>
+              <SelectLabel>新建系统</SelectLabel>
               {kinds.map((k) => (
                 <SelectItem key={k.kind} value={`new:${k.kind}`}>
-                  New {k.label.toLowerCase()}
+                  新建{k.label}
                 </SelectItem>
               ))}
             </SelectGroup>
           </SelectContent>
         </Select>
-        <FieldDescription>Starting on an existing run continues its system. Choosing a system loads its pipe type.</FieldDescription>
+        <FieldDescription>从已有管段开始即沿用其系统。选定系统会加载其管道类型。</FieldDescription>
       </Field>
       {newKind && (
         <Field>
-          <FieldLabel htmlFor="bm-route-system-name">Name of the new system</FieldLabel>
+          <FieldLabel htmlFor="bm-route-system-name">新系统名称</FieldLabel>
           <Input id="bm-route-system-name" value={choices.systemName} placeholder={proposedSystemName(newKind, systems)} onChange={(e) => set({ systemName: e.target.value })} data-testid="route-system-name" />
-          <FieldDescription>Leave it empty for {proposedSystemName(newKind, systems)}.</FieldDescription>
+          <FieldDescription>留空则使用 {proposedSystemName(newKind, systems)}。</FieldDescription>
         </Field>
       )}
       {choices.kind === 'duct' ? (
         <FieldGroup className="flex flex-col gap-2">
-          <ToggleGroup type="single" variant="outline" size="sm" value={choices.shape} onValueChange={(v) => (v === 'rect' || v === 'round') && set({ shape: v })} aria-label="Duct shape">
-            <ToggleGroupItem value="rect">Rectangular</ToggleGroupItem>
-            <ToggleGroupItem value="round">Round</ToggleGroupItem>
+          <ToggleGroup type="single" variant="outline" size="sm" value={choices.shape} onValueChange={(v) => (v === 'rect' || v === 'round') && set({ shape: v })} aria-label="风管形状">
+            <ToggleGroupItem value="rect">矩形</ToggleGroupItem>
+            <ToggleGroupItem value="round">圆形</ToggleGroupItem>
           </ToggleGroup>
           {choices.shape === 'rect' ? (
             <div className="grid grid-cols-2 gap-2">
               <Field>
-                <FieldLabel htmlFor="bm-route-w">Width (in)</FieldLabel>
+                <FieldLabel htmlFor="bm-route-w">宽度（英寸）</FieldLabel>
                 <Input id="bm-route-w" inputMode="decimal" value={choices.widthIn} onChange={(e) => set({ widthIn: e.target.value })} />
               </Field>
               <Field>
-                <FieldLabel htmlFor="bm-route-h">Height (in)</FieldLabel>
+                <FieldLabel htmlFor="bm-route-h">高度（英寸）</FieldLabel>
                 <Input id="bm-route-h" inputMode="decimal" value={choices.heightIn} onChange={(e) => set({ heightIn: e.target.value })} />
               </Field>
             </div>
           ) : (
             <Field>
-              <FieldLabel htmlFor="bm-route-d">Diameter (in)</FieldLabel>
+              <FieldLabel htmlFor="bm-route-d">直径（英寸）</FieldLabel>
               <Input id="bm-route-d" inputMode="decimal" value={choices.diameterIn} onChange={(e) => set({ diameterIn: e.target.value })} />
             </Field>
           )}
@@ -209,7 +209,7 @@ export function RoutePanel({ choices, onChange, systems, levels, levelId, onLeve
         <div className="grid grid-cols-2 gap-2">
           {typesHere.length > 0 && (
             <Field className="col-span-2">
-              <FieldLabel htmlFor="bm-route-pipe-type">Pipe type</FieldLabel>
+              <FieldLabel htmlFor="bm-route-pipe-type">管道类型</FieldLabel>
               <Select
                 value={typeNow?.name ?? BY_MATERIAL}
                 onValueChange={(v) => {
@@ -229,19 +229,19 @@ export function RoutePanel({ choices, onChange, systems, levels, levelId, onLeve
                         {t.description ? ` — ${t.description}` : ''}
                       </SelectItem>
                     ))}
-                    <SelectItem value={BY_MATERIAL}>No pipe type: pick the material</SelectItem>
+                    <SelectItem value={BY_MATERIAL}>无管道类型：选择材料</SelectItem>
                   </SelectGroup>
                 </SelectContent>
               </Select>
-              <FieldDescription>Fittings follow the type&apos;s material and any fitting picked on it in {pipeTypes?.home ?? 'Pipe types'}.</FieldDescription>
+              <FieldDescription>管件跟随所选类型的材料，以及在{pipeTypes?.home ?? '管道类型'}中选的管件。</FieldDescription>
             </Field>
           )}
           <Field>
-            <FieldLabel htmlFor="bm-route-n">Size (in)</FieldLabel>
+            <FieldLabel htmlFor="bm-route-n">尺寸（英寸）</FieldLabel>
             <Input id="bm-route-n" inputMode="decimal" value={choices.nominalIn} onChange={(e) => set({ nominalIn: e.target.value })} />
           </Field>
           <Field className="col-span-2">
-            <FieldLabel htmlFor="bm-route-mat">Material</FieldLabel>
+            <FieldLabel htmlFor="bm-route-mat">材料</FieldLabel>
             <Select value={materialValue(choices)} onValueChange={(v) => set({ ...(fromMaterialValue(v) ?? {}), pipeType: '' })}>
               <SelectTrigger id="bm-route-mat" size="sm" data-testid="route-material">
                 <SelectValue />
@@ -266,10 +266,10 @@ export function RoutePanel({ choices, onChange, systems, levels, levelId, onLeve
       {levels.length === 0 && onAddLevel && <AddLevel what="Routes" idPrefix="route-level" onAddLevel={onAddLevel} onUseArchitectLevels={onUseArchitectLevels} />}
       <div className="grid grid-cols-2 gap-2">
         <Field>
-          <FieldLabel htmlFor="bm-route-level">Level</FieldLabel>
+          <FieldLabel htmlFor="bm-route-level">楼层</FieldLabel>
           <Select value={levelId ?? undefined} onValueChange={onLevel} disabled={levels.length === 0}>
             <SelectTrigger id="bm-route-level" size="sm">
-              <SelectValue placeholder={levels.length === 0 ? 'No levels yet' : 'Choose'} />
+              <SelectValue placeholder={levels.length === 0 ? '还没有楼层' : '选择'} />
             </SelectTrigger>
             <SelectContent className={CLOSES_AT_ONCE}>
               <SelectGroup>
@@ -283,13 +283,13 @@ export function RoutePanel({ choices, onChange, systems, levels, levelId, onLeve
           </Select>
         </Field>
         <Field>
-          <FieldLabel htmlFor="bm-route-elev">Height (ft)</FieldLabel>
+          <FieldLabel htmlFor="bm-route-elev">高度（英尺）</FieldLabel>
           <Input id="bm-route-elev" inputMode="decimal" value={choices.elevationFt} onChange={(e) => set({ elevationFt: e.target.value })} data-testid="route-elevation" />
         </Field>
       </div>
       <Field>
-        <FieldLabel htmlFor="bm-route-rise">Rises and drops</FieldLabel>
-        <ToggleGroup id="bm-route-rise" type="single" variant="outline" size="sm" className="flex-wrap" value={choices.riseStyle} onValueChange={(v) => isRiseStyle(v) && !riseWhyNot(v) && set({ riseStyle: v })} aria-label="Rises and drops" data-testid="route-rise-style">
+        <FieldLabel htmlFor="bm-route-rise">升高与下降</FieldLabel>
+        <ToggleGroup id="bm-route-rise" type="single" variant="outline" size="sm" className="flex-wrap" value={choices.riseStyle} onValueChange={(v) => isRiseStyle(v) && !riseWhyNot(v) && set({ riseStyle: v })} aria-label="升高与下降" data-testid="route-rise-style">
           {riseOffered.map((s) => {
             const why = riseWhyNot(s)
             return (
@@ -301,27 +301,27 @@ export function RoutePanel({ choices, onChange, systems, levels, levelId, onLeve
         </ToggleGroup>
         {riseNow && (
           <FieldDescription className="text-destructive" data-testid="route-rise-unavailable">
-            {riseNow}. Pick another slope or Straight.
+            {riseNow}。改选其他坡度或直线。
           </FieldDescription>
         )}
-        <FieldDescription>Change the height while drawing (or press ] and [) and the run rises or drops at the current point. In 3D, Z, Shift or the vertical line through the last point draws straight up or down.</FieldDescription>
+        <FieldDescription>绘制中改变高度（或按 ] 和 [），管段会在当前点升高或下降。在 3D 视图中按 Z、Shift 或沿最后一点垂直线绘制垂直向上或向下。</FieldDescription>
         {angles.length > 0 && (
           <FieldDescription data-testid="route-bend-angles">
-            {typeNow?.name} bends: {angles.map(angleText).join(', ')}. Turns are drawn at {turnAngles.map(angleText).join(', ')}.
+            {typeNow?.name} 的弯头角度：{angles.map(angleText).join('、')}。转角按 {turnAngles.map(angleText).join('、')} 绘制。
           </FieldDescription>
         )}
       </Field>
       {gravity && kindNow && (
         <FieldGroup className="flex flex-col gap-2" data-testid="route-slope">
           <Field>
-            <FieldLabel htmlFor="bm-route-slope">Slope</FieldLabel>
+            <FieldLabel htmlFor="bm-route-slope">坡度</FieldLabel>
             <Select value={choices.slopeInPerFt || SYSTEM_DEFAULT} onValueChange={(v) => set({ slopeInPerFt: v === SYSTEM_DEFAULT ? '' : v })}>
               <SelectTrigger id="bm-route-slope" size="sm" data-testid="route-slope-value">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent className={CLOSES_AT_ONCE}>
                 <SelectGroup>
-                  <SelectItem value={SYSTEM_DEFAULT}>System rule ({systemSlopeText(choices, kindNow, systems)})</SelectItem>
+                  <SelectItem value={SYSTEM_DEFAULT}>系统规则（{systemSlopeText(choices, kindNow, systems)}）</SelectItem>
                   {SLOPE_CHOICES.map((s) => (
                     <SelectItem key={s.value} value={s.value}>
                       {s.label}
@@ -333,18 +333,18 @@ export function RoutePanel({ choices, onChange, systems, levels, levelId, onLeve
             </Select>
           </Field>
           <Field>
-            <FieldLabel htmlFor="bm-route-fall">Falls</FieldLabel>
-            <ToggleGroup id="bm-route-fall" type="single" variant="outline" size="sm" value={choices.slopeDirection ?? 'auto'} onValueChange={(v) => (v === 'auto' || v === 'down' || v === 'up') && set({ slopeDirection: v })} aria-label="Which way the drain falls" data-testid="route-slope-direction">
-              <ToggleGroupItem value="auto">Toward the main</ToggleGroupItem>
-              <ToggleGroupItem value="down">Down as drawn</ToggleGroupItem>
-              <ToggleGroupItem value="up">Up as drawn</ToggleGroupItem>
+            <FieldLabel htmlFor="bm-route-fall">走向</FieldLabel>
+            <ToggleGroup id="bm-route-fall" type="single" variant="outline" size="sm" value={choices.slopeDirection ?? 'auto'} onValueChange={(v) => (v === 'auto' || v === 'down' || v === 'up') && set({ slopeDirection: v })} aria-label="排水方向" data-testid="route-slope-direction">
+              <ToggleGroupItem value="auto">朝向干管</ToggleGroupItem>
+              <ToggleGroupItem value="down">按绘制方向下降</ToggleGroupItem>
+              <ToggleGroupItem value="up">按绘制方向上升</ToggleGroupItem>
             </ToggleGroup>
-            <FieldDescription>Toward the main: a branch falls into the pipe it joins, whichever way you draw it; a run on its own falls the way you draw it.</FieldDescription>
+            <FieldDescription>朝向干管：分支汇入所接管道，无论如何绘制都朝干管下降；独立管段按绘制方向下降。</FieldDescription>
           </Field>
         </FieldGroup>
       )}
       <Field>
-        <FieldLabel htmlFor="bm-route-snap">Snap increment</FieldLabel>
+        <FieldLabel htmlFor="bm-route-snap">吸附增量</FieldLabel>
         <ToggleGroup
           id="bm-route-snap"
           type="single"
@@ -357,7 +357,7 @@ export function RoutePanel({ choices, onChange, systems, levels, levelId, onLeve
             const opt = SNAP_GRID_OPTIONS.find((o) => o.shortLabel === val)
             if (opt) setSnapGridMm(opt.mm)
           }}
-          aria-label="Route snap grid increment"
+          aria-label="管路网格吸附增量"
           data-testid="route-snap-grid"
         >
           {SNAP_GRID_OPTIONS.map((opt) => (
@@ -366,10 +366,10 @@ export function RoutePanel({ choices, onChange, systems, levels, levelId, onLeve
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
-        <FieldDescription>Hold Alt while dragging or routing to override temporarily to Off (1 mm free move).</FieldDescription>
+        <FieldDescription>拖动或绘制时按住 Alt 可临时切换为关闭（1 毫米自由移动）。</FieldDescription>
       </Field>
       <Field>
-        <FieldLabel htmlFor="bm-route-angle-snap">Angle snap</FieldLabel>
+        <FieldLabel htmlFor="bm-route-angle-snap">角度吸附</FieldLabel>
         <ToggleGroup
           id="bm-route-angle-snap"
           type="single"
@@ -380,7 +380,7 @@ export function RoutePanel({ choices, onChange, systems, levels, levelId, onLeve
           onValueChange={(val) => {
             if (isAngleSnapMode(val)) setAngleSnap(val)
           }}
-          aria-label="Route angle snap"
+          aria-label="管路角度吸附"
           data-testid="route-angle-snap"
         >
           {ANGLE_SNAP_OPTIONS.map((opt) => (
@@ -389,42 +389,42 @@ export function RoutePanel({ choices, onChange, systems, levels, levelId, onLeve
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
-        <FieldDescription>Snaps horizontal route turns to 90°, 45°, or Free (any angle). Hold Alt for temporary Free.</FieldDescription>
+        <FieldDescription>将水平管路的转角吸到 90°、45° 或自由（任意角度）。按住 Alt 可临时切换为自由。</FieldDescription>
       </Field>
       {onInherit && (
         <Field>
           <Button size="sm" variant={inheritArmed ? 'default' : 'outline'} aria-pressed={inheritArmed} onClick={onInherit} data-testid="route-inherit">
             <Pipette data-icon="inline-start" />
-            {inheritArmed ? 'Click a pipe, fitting or part…' : 'Inherit from a pipe or part'}
+            {inheritArmed ? '点击管道、管件或零件…' : '从管道或零件继承'}
           </Button>
-          <FieldDescription>Takes the height there, and the size, system and slope of what you click. Esc or press it again to stop.</FieldDescription>
+          <FieldDescription>取用所点击处的高度，以及其尺寸、系统和坡度。按 Esc 或再次点击可停止。</FieldDescription>
         </Field>
       )}
       {(choices.kind === 'duct' || elbowFamiliesFor(choices).length > 0 || takeoffFamiliesFor(choices).length > 0) && (
         <div className="grid grid-cols-1 gap-2">
           {elbowFamiliesFor(choices).length > 0 && (
-            <FamilySelect id="bm-route-elbow" label="Elbows" value={choices.elbowFamily} families={elbowFamiliesFor(choices)} onChange={(v) => set({ elbowFamily: v })} testId="route-elbow" />
+            <FamilySelect id="bm-route-elbow" label="弯头" value={choices.elbowFamily} families={elbowFamiliesFor(choices)} onChange={(v) => set({ elbowFamily: v })} testId="route-elbow" />
           )}
           {takeoffFamiliesFor(choices).length > 0 && (
-            <FamilySelect id="bm-route-takeoff" label="Branch takeoffs" value={choices.takeoffFamily} families={takeoffFamiliesFor(choices)} onChange={(v) => set({ takeoffFamily: v })} testId="route-takeoff" />
+            <FamilySelect id="bm-route-takeoff" label="分支接出" value={choices.takeoffFamily} families={takeoffFamiliesFor(choices)} onChange={(v) => set({ takeoffFamily: v })} testId="route-takeoff" />
           )}
           {!gravity && (
             <Field>
-              <FieldLabel>Branch face</FieldLabel>
+              <FieldLabel>分支面</FieldLabel>
               <ToggleGroup
                 type="single"
                 variant="outline"
                 size="sm"
                 value={choices.tapFace ?? 'side'}
                 onValueChange={(v) => (v === 'side' || v === 'top' || v === 'bottom') && set({ tapFace: v })}
-                aria-label="Branch takeoff face"
+                aria-label="分支接出面"
                 data-testid="route-tap-face"
               >
-                <ToggleGroupItem value="side" data-testid="route-tap-face-side">Side</ToggleGroupItem>
-                <ToggleGroupItem value="top" data-testid="route-tap-face-top">Top</ToggleGroupItem>
-                <ToggleGroupItem value="bottom" data-testid="route-tap-face-bottom">Bottom</ToggleGroupItem>
+                <ToggleGroupItem value="side" data-testid="route-tap-face-side">侧面</ToggleGroupItem>
+                <ToggleGroupItem value="top" data-testid="route-tap-face-top">顶部</ToggleGroupItem>
+                <ToggleGroupItem value="bottom" data-testid="route-tap-face-bottom">底部</ToggleGroupItem>
               </ToggleGroup>
-              <FieldDescription>Top or Bottom taps a level trunk straight up or down in 2D plan views.</FieldDescription>
+              <FieldDescription>顶部或底部用于在 2D 平面图中从干管向上或向下垂直接出。</FieldDescription>
             </Field>
           )}
         </div>
@@ -434,7 +434,7 @@ export function RoutePanel({ choices, onChange, systems, levels, levelId, onLeve
           {size}
         </FieldDescription>
       )}
-      {levels.length === 0 && <FieldDescription>Runs sit on a level and this model has none yet: use Add level in the message over the view, or Model › Add level.</FieldDescription>}
+      {levels.length === 0 && <FieldDescription>管段位于楼层上，而本模型还没有楼层：在视图上方的提示中使用添加楼层，或通过模型菜单 › 添加楼层。</FieldDescription>}
       {myDefaults && (
         <>
           <Separator />
@@ -444,11 +444,11 @@ export function RoutePanel({ choices, onChange, systems, levels, levelId, onLeve
       <Separator />
       {checks && checks.length > 0 && <RouteChecks checks={checks} />}
       <FieldDescription>
-        Click (or press and drag) from a connector, an open end, a run or a point; click or drag to each next point; click a connector or run to finish there. Enter finishes at the last point, Esc cancels. O then click offsets around what is in the way.
+        从连接件、开放端、管段或点开始点击（或按下拖动）；点击或拖到下一个点；点击连接件或管段即在此结束。Enter 在最后一点结束，Esc 取消。按 O 再点击可绕开障碍物。
       </FieldDescription>
       <Button size="sm" variant="outline" onClick={onFinish} disabled={finishBlocked !== null} title={finishBlocked ?? undefined} data-testid="route-finish">
         <Check data-icon="inline-start" />
-        {pointCount > 0 ? `Finish here (${pointCount} point${pointCount === 1 ? '' : 's'})` : 'Finish here'}
+        {pointCount > 0 ? `在此处结束（${pointCount} 点）` : '在此处结束'}
       </Button>
       {finishBlocked && <FieldDescription>{finishBlocked}</FieldDescription>}
     </div>
@@ -461,7 +461,7 @@ export function RouteChecks({ checks }: { checks: readonly RouteCheckLine[] }) {
     <Alert variant="destructive" data-testid="route-checks" aria-live="polite">
       <CircleAlert />
       <AlertTitle>
-        Along this route ({checks.length} {checks.length === 1 ? 'place' : 'places'})
+        沿此管路（{checks.length} 处）
       </AlertTitle>
       <AlertDescription>
         <ul className="flex flex-col gap-1">
@@ -471,7 +471,7 @@ export function RouteChecks({ checks }: { checks: readonly RouteCheckLine[] }) {
             </li>
           ))}
         </ul>
-        <p>Finish places what each crossing needs where this model has a type for it; anything else stays on the Checklist with Select and Fix. Esc cancels the route.</p>
+        <p>结束绘制时会在本模型有对应类型的地方放置每处交叉所需的内容；其余内容保留在明细表中，可选择并修复。按 Esc 取消管段。</p>
       </AlertDescription>
     </Alert>
   )
@@ -487,7 +487,7 @@ function FamilySelect({ id, label, value, families, onChange, testId }: { id: st
         </SelectTrigger>
         <SelectContent className={CLOSES_AT_ONCE}>
           <SelectGroup>
-            <SelectItem value={SYSTEM_DEFAULT}>The system&apos;s default</SelectItem>
+            <SelectItem value={SYSTEM_DEFAULT}>系统默认</SelectItem>
             {families.map((f) => (
               <SelectItem key={f.id} value={f.id}>
                 {f.name}

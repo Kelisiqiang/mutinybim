@@ -48,7 +48,7 @@ class ScheduleErrorBoundary extends Component<{ readonly onRetry: () => void; re
     if (this.state.message === null) return this.props.children
     return (
       <Alert variant="destructive" className="m-3 w-auto" data-testid="schedule-tab-error">
-        <AlertTitle>This schedule couldn&apos;t be drawn</AlertTitle>
+        <AlertTitle>无法绘制该明细表</AlertTitle>
         <AlertDescription>
           <p>{this.state.message}</p>
           <Button
@@ -61,7 +61,7 @@ class ScheduleErrorBoundary extends Component<{ readonly onRetry: () => void; re
             }}
           >
             <RotateCw data-icon="inline-start" />
-            Retry
+            重试
           </Button>
         </AlertDescription>
       </Alert>
@@ -80,20 +80,20 @@ export function ScheduleTab({ title, besideProperties, loading, readOnly, onClos
         <h2 className="truncate text-sm font-medium" data-testid="schedule-tab-title">
           {title}
         </h2>
-        <Button variant="ghost" size="icon-sm" aria-label="Close the schedule" onClick={onClose} data-testid="schedule-tab-close">
+        <Button variant="ghost" size="icon-sm" aria-label="关闭明细表" onClick={onClose} data-testid="schedule-tab-close">
           <X />
         </Button>
       </header>
       {readOnly && (
         <p className="border-b bg-muted/50 px-3 py-1.5 text-xs text-muted-foreground" data-testid="schedule-tab-read-only">
-          Read only: {readOnly}
+          只读：{readOnly}
         </p>
       )}
       <div className="flex min-h-0 flex-1 flex-col overflow-auto">
         {loading ? (
           <div className="flex items-center gap-2 p-3 text-sm text-muted-foreground" role="status" data-testid="schedule-tab-loading">
             <Spinner />
-            Loading the schedule…
+            正在加载明细表…
           </div>
         ) : unavailable ? (
           <Empty data-testid="schedule-tab-unavailable">

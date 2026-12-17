@@ -16,32 +16,32 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import type { SubmitCommand } from '../../views-sheets/types'
 
 type Align = (typeof FORM_ALIGNS)[number]
-const ALIGN_LABEL: Record<Align, string> = { left: 'Left', center: 'Centre', right: 'Right' }
-const STARTS_FROM: Record<FieldPathInfo['on'], string> = { panel: 'The panel', device: 'A device on a circuit', circuit: 'A circuit', feeder: 'A feeder', pipe: 'A pipe', load_point: 'A load point', any: 'Any part' }
+const ALIGN_LABEL: Record<Align, string> = { left: '左', center: '中', right: '右' }
+const STARTS_FROM: Record<FieldPathInfo['on'], string> = { panel: '配电箱', device: '回路上的设备', circuit: '回路', feeder: '馈线', pipe: '管道', load_point: '负荷点', any: '任意构件' }
 
 /** A first schema issue in plain words: "Column 3 value: A { has no closing }". */
 export function templateIssue(template: FormTemplate): string | null {
   const parsed = formTemplateSchema.safeParse(template)
   if (parsed.success) return null
   const issue = parsed.error.issues[0]
-  if (!issue) return 'The template doesn’t fit.'
+  if (!issue) return '模板不匹配。'
   const [a, b, c, d] = issue.path
   const where =
     a === 'title'
-      ? 'Title'
+      ? '标题'
       : a === 'name'
-        ? 'Template name'
+        ? '模板名称'
         : a === 'supplyFrom'
-          ? 'Supply from wording'
+          ? '供电来源措辞'
           : a === 'header' && b === 'fields' && typeof c === 'number'
-            ? `Header field ${c + 1} ${d === 'label' ? 'label' : 'value'}`
+            ? `表头字段 ${c + 1} ${d === 'label' ? '标签' : '取值'}`
             : a === 'body' && b === 'columns' && typeof c === 'number'
-              ? `Column ${c + 1} ${d === 'heading' ? 'heading' : 'value'}`
+              ? `列 ${c + 1} ${d === 'heading' ? '标题' : '取值'}`
               : a === 'body' && b === 'columns'
-                ? 'Columns'
+                ? '列'
                 : a === 'notes' && typeof b === 'number'
-                  ? `Note ${b + 1} ${typeof c === 'string' ? c : ''}`.trim()
-                  : 'The template'
+                  ? `注释 ${b + 1} ${typeof c === 'string' ? c : ''}`.trim()
+                  : '模板'
   return `${where}: ${issue.message}`
 }
 
@@ -75,12 +75,12 @@ function TemplateInput({
       </InputGroup>
       {!parsed.ok ? (
         <FieldError data-testid={testId ? `${testId}-error` : undefined}>
-          {parsed.error} (at character {parsed.at + 1})
+          {parsed.error}（第 {parsed.at + 1} 个字符处）
         </FieldError>
       ) : (
         reads !== null && (
           <FieldDescription className="text-xs" data-testid={testId ? `${testId}-preview` : undefined}>
-            Reads: {reads || '(empty here)'}
+            读取：{reads || '（此处为空）'}
           </FieldDescription>
         )
       )}
@@ -93,7 +93,7 @@ function FieldPathMenu({ onPick, label }: { onPick: (path: string) => void; labe
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <InputGroupButton aria-label={label} title="Insert a field">
+        <InputGroupButton aria-label={label} title="插入字段">
           <Braces />
         </InputGroupButton>
       </DropdownMenuTrigger>
@@ -187,53 +187,53 @@ export function ScheduleTemplateEditor({
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl" data-testid="schedule-template-editor">
         <form onSubmit={save} className="flex flex-col gap-4">
           <DialogHeader>
-            <DialogTitle>Edit template</DialogTitle>
+            <DialogTitle>编辑模板</DialogTitle>
             <DialogDescription>
-              Braces read the model: {'{bus}'} prints {boundName ? `${boundName}’s` : 'the'} bus rating. Square brackets drop when a field inside is empty: [ via {'{feeder.type}'}]. This changes this schedule only.
+              花括号读取模型：{'{bus}'} 打印出{boundName ? `${boundName}的` : '该'}母线额定值。方括号在内部字段为空时省略：[ via {'{feeder.type}'}]。此更改仅影响本明细表。
             </DialogDescription>
           </DialogHeader>
           <FieldGroup className="gap-3">
             <div className="grid grid-cols-3 gap-3">
               <Field>
-                <FieldLabel htmlFor="ste-name">Template name</FieldLabel>
+                <FieldLabel htmlFor="ste-name">模板名称</FieldLabel>
                 <Input id="ste-name" value={draft.name} maxLength={80} onChange={(e) => set({ name: e.target.value })} />
               </Field>
               <div className="col-span-2">
                 <TemplateInput id="ste-title" label="Title" value={draft.title} onChange={(title) => set({ title })} preview={preview} testId="ste-title" />
               </div>
             </div>
-            <Section title="Header" count={header.length} defaultOpen>
+            <Section title="表头" count={header.length} defaultOpen>
               {header.map((f, i) => (
                 <div key={i} className="grid grid-cols-[8rem_1fr_auto] items-start gap-2" data-testid={`ste-header-${i}`}>
                   <Field>
                     <FieldLabel htmlFor={`ste-hl-${i}`} className="sr-only">
-                      Header label {i + 1}
+                      表头标签 {i + 1}
                     </FieldLabel>
                     <Input id={`ste-hl-${i}`} value={f.label} maxLength={40} onChange={(e) => setHeader(header.map((h, j) => (j === i ? { ...h, label: e.target.value } : h)))} />
                   </Field>
-                  <TemplateInput id={`ste-hv-${i}`} label={`${f.label || `Header field ${i + 1}`} value`} value={f.value} onChange={(value) => setHeader(header.map((h, j) => (j === i ? { ...h, value } : h)))} preview={preview} testId={`ste-header-value-${i}`} />
-                  <Button type="button" variant="ghost" size="icon-sm" aria-label={`Remove header field ${f.label || i + 1}`} onClick={() => setHeader(header.filter((_, j) => j !== i))}>
+                  <TemplateInput id={`ste-hv-${i}`} label={`${f.label || `表头字段 ${i + 1}`} 取值`} value={f.value} onChange={(value) => setHeader(header.map((h, j) => (j === i ? { ...h, value } : h)))} preview={preview} testId={`ste-header-value-${i}`} />
+                  <Button type="button" variant="ghost" size="icon-sm" aria-label={`移除表头字段 ${f.label || i + 1}`} onClick={() => setHeader(header.filter((_, j) => j !== i))}>
                     <Trash2 />
                   </Button>
                 </div>
               ))}
               <Button type="button" variant="outline" size="sm" className="self-start" onClick={() => setHeader([...header, { label: 'NEW', value: '' }])} disabled={header.length >= 24}>
                 <Plus data-icon="inline-start" />
-                Add header field
+                添加表头字段
               </Button>
             </Section>
-            <Section title={draft.body.layout === 'slots' ? 'Columns (each half of the slot grid)' : 'Columns'} count={columns.length}>
+            <Section title={draft.body.layout === 'slots' ? '列（每半行空位网格）' : '列'} count={columns.length}>
               {columns.map((c, i) => (
                 <div key={i} className="grid grid-cols-[7rem_1fr_6rem_auto] items-start gap-2" data-testid={`ste-column-${i}`}>
                   <Field>
                     <FieldLabel htmlFor={`ste-ch-${i}`} className="sr-only">
-                      Column {i + 1} heading
+                      列 {i + 1} 标题
                     </FieldLabel>
                     <Input id={`ste-ch-${i}`} value={c.heading} maxLength={40} onChange={(e) => editColumn(i, { heading: e.target.value })} />
                   </Field>
-                  <TemplateInput id={`ste-cv-${i}`} label={`${c.heading || `Column ${i + 1}`} value`} value={c.value} onChange={(value) => editColumn(i, { value })} preview={null} testId={`ste-column-value-${i}`} />
+                  <TemplateInput id={`ste-cv-${i}`} label={`${c.heading || `列 ${i + 1}`} 取值`} value={c.value} onChange={(value) => editColumn(i, { value })} preview={null} testId={`ste-column-value-${i}`} />
                   <Select value={c.align ?? 'left'} onValueChange={(v) => editColumn(i, { align: FORM_ALIGNS.find((a) => a === v) ?? 'left' })}>
-                    <SelectTrigger size="sm" aria-label={`Column ${c.heading || i + 1} alignment`}>
+                    <SelectTrigger size="sm" aria-label={`列 ${c.heading || i + 1} 对齐`}>
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -247,13 +247,13 @@ export function ScheduleTemplateEditor({
                     </SelectContent>
                   </Select>
                   <div className="flex">
-                    <Button type="button" variant="ghost" size="icon-sm" aria-label={`Move column ${c.heading || i + 1} up`} disabled={i === 0} onClick={() => setColumns(moved(columns, i, i - 1))}>
+                    <Button type="button" variant="ghost" size="icon-sm" aria-label={`上移列 ${c.heading || i + 1}`} disabled={i === 0} onClick={() => setColumns(moved(columns, i, i - 1))}>
                       <ArrowUp />
                     </Button>
-                    <Button type="button" variant="ghost" size="icon-sm" aria-label={`Move column ${c.heading || i + 1} down`} disabled={i === columns.length - 1} onClick={() => setColumns(moved(columns, i, i + 1))}>
+                    <Button type="button" variant="ghost" size="icon-sm" aria-label={`下移列 ${c.heading || i + 1}`} disabled={i === columns.length - 1} onClick={() => setColumns(moved(columns, i, i + 1))}>
                       <ArrowDown />
                     </Button>
-                    <Button type="button" variant="ghost" size="icon-sm" aria-label={`Remove column ${c.heading || i + 1}`} disabled={columns.length <= 1} onClick={() => setColumns(columns.filter((_, j) => j !== i))}>
+                    <Button type="button" variant="ghost" size="icon-sm" aria-label={`移除列 ${c.heading || i + 1}`} disabled={columns.length <= 1} onClick={() => setColumns(columns.filter((_, j) => j !== i))}>
                       <Trash2 />
                     </Button>
                   </div>
@@ -261,18 +261,18 @@ export function ScheduleTemplateEditor({
               ))}
               <Button type="button" variant="outline" size="sm" className="self-start" onClick={() => setColumns([...columns, { heading: 'NEW', value: '' }])} disabled={columns.length >= (draft.body.layout === 'slots' ? 8 : 16)}>
                 <Plus data-icon="inline-start" />
-                Add column
+                添加列
               </Button>
             </Section>
-            <Section title="Notes legend" count={draft.notes.length}>
-              <FieldDescription className="text-xs">A mark prints in brackets ([G]) beside each circuit it applies to. “Applies when” is a part setting that is on (gfci) or field=value (load_class=Motor); leave it empty for a general note.</FieldDescription>
+            <Section title="注释图例" count={draft.notes.length}>
+              <FieldDescription className="text-xs">标记以方括号（[G]）打印在所适用的每个回路上。“适用条件”可以是构件开关（gfci）或字段=值（load_class=Motor）；留空则为通用注释。</FieldDescription>
               {draft.notes.map((n, i) => (
                 <div key={i} className="grid grid-cols-[4rem_1fr_9rem_auto] items-start gap-2" data-testid={`ste-note-${i}`}>
-                  <Input aria-label={`Note ${i + 1} mark`} value={n.mark} maxLength={4} onChange={(e) => setNotes(draft.notes.map((x, j) => (j === i ? { ...x, mark: e.target.value } : x)))} />
-                  <Input aria-label={`Note ${i + 1} text`} value={n.text} maxLength={120} onChange={(e) => setNotes(draft.notes.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)))} />
+                  <Input aria-label={`注释 ${i + 1} 标记`} value={n.mark} maxLength={4} onChange={(e) => setNotes(draft.notes.map((x, j) => (j === i ? { ...x, mark: e.target.value } : x)))} />
+                  <Input aria-label={`注释 ${i + 1} 文本`} value={n.text} maxLength={120} onChange={(e) => setNotes(draft.notes.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)))} />
                   <Input
-                    aria-label={`Note ${i + 1} applies when`}
-                    placeholder="Applies when"
+                    aria-label={`注释 ${i + 1} 适用条件`}
+                    placeholder="适用条件"
                     value={n.when ?? ''}
                     maxLength={60}
                     onChange={(e) => {
@@ -280,21 +280,21 @@ export function ScheduleTemplateEditor({
                       setNotes(draft.notes.map((x, j) => (j === i ? (when.trim() ? { ...x, when } : { mark: x.mark, text: x.text }) : x)))
                     }}
                   />
-                  <Button type="button" variant="ghost" size="icon-sm" aria-label={`Remove note ${n.mark || i + 1}`} onClick={() => setNotes(draft.notes.filter((_, j) => j !== i))}>
+                  <Button type="button" variant="ghost" size="icon-sm" aria-label={`移除注释 ${n.mark || i + 1}`} onClick={() => setNotes(draft.notes.filter((_, j) => j !== i))}>
                     <Trash2 />
                   </Button>
                 </div>
               ))}
-              <Button type="button" variant="outline" size="sm" className="self-start" onClick={() => setNotes([...draft.notes, { mark: String.fromCharCode(65 + (draft.notes.length % 26)), text: 'Note' }])} disabled={draft.notes.length >= 16}>
+              <Button type="button" variant="outline" size="sm" className="self-start" onClick={() => setNotes([...draft.notes, { mark: String.fromCharCode(65 + (draft.notes.length % 26)), text: '注释' }])} disabled={draft.notes.length >= 16}>
                 <Plus data-icon="inline-start" />
-                Add note
+                添加注释
               </Button>
             </Section>
             {(def.kind === 'panel' || def.kind === 'switchboard') && (
-              <Section title="Supply from wording">
+              <Section title="供电来源措辞">
                 <TemplateInput
                   id="ste-supply"
-                  label="Supply from"
+                  label="供电来源"
                   value={draft.supplyFrom ?? DEFAULT_SUPPLY_FROM_TEMPLATE}
                   onChange={(v) => {
                     if (v.trim() === '' || v === DEFAULT_SUPPLY_FROM_TEMPLATE) {
@@ -305,23 +305,23 @@ export function ScheduleTemplateEditor({
                   preview={preview}
                   testId="ste-supply"
                 />
-                <FieldDescription className="text-xs">Where {'{supply_from}'} is used, it prints this: the default reads “MDP via 225A/3P via F225”.</FieldDescription>
+                <FieldDescription className="text-xs">在用到 {'{supply_from}'} 的地方打印此内容：默认读作“MDP via 225A/3P via F225”。</FieldDescription>
               </Section>
             )}
           </FieldGroup>
           {refusal && (
             <Alert variant="destructive" data-testid="ste-refusal">
               <CircleAlert />
-              <AlertTitle>Not saved</AlertTitle>
+              <AlertTitle>未保存</AlertTitle>
               <AlertDescription>{refusal}</AlertDescription>
             </Alert>
           )}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>
-              Cancel
+              取消
             </Button>
             <Button type="submit" data-testid="ste-save">
-              Save to this schedule
+              保存到本明细表
             </Button>
           </DialogFooter>
         </form>

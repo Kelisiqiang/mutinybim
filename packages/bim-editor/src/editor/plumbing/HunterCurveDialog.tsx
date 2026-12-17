@@ -20,25 +20,25 @@ export function HunterCurveDialog({ open, onOpenChange, model }: { open: boolean
       <DialogContent className="sm:max-w-3xl" data-testid="hunter-curve-dialog">
         <DialogHeader>
           <DialogTitle>{chart.title}</DialogTitle>
-          <DialogDescription>Estimated water demand from fixture units on each curve, and each water system&apos;s design point: the fixture units at its source and the gpm its curve reads there.</DialogDescription>
+          <DialogDescription>各曲线按洁具当量估算的需水量，以及每个给水系统的设计点：源头处的洁具当量和曲线在此读取的 gpm。</DialogDescription>
         </DialogHeader>
         <HunterCurveChart chart={chart} />
         {chart.points.length === 0 ? (
           <Empty className="border py-3">
             <EmptyHeader>
-              <EmptyTitle>No design points yet</EmptyTitle>
-              <EmptyDescription>Route domestic water pipe to fixtures or load points with water supply fixture units, and each system&apos;s point appears on its curve.</EmptyDescription>
+              <EmptyTitle>暂无设计点</EmptyTitle>
+              <EmptyDescription>将生活给水管道以水供给洁具当量路由到洁具或负荷点，每个系统的点就会出现在其曲线上。</EmptyDescription>
             </EmptyHeader>
           </Empty>
         ) : (
           <Table data-testid="hunter-curve-points">
-            <TableCaption className="sr-only">Design points</TableCaption>
+            <TableCaption className="sr-only">设计点</TableCaption>
             <TableHeader>
               <TableRow>
-                <TableHead>System</TableHead>
-                <TableHead>Curve</TableHead>
-                <TableHead className="text-right">Total WSFU</TableHead>
-                <TableHead className="text-right">Total gpm</TableHead>
+                <TableHead>系统</TableHead>
+                <TableHead>曲线</TableHead>
+                <TableHead className="text-right">洁具当量合计</TableHead>
+                <TableHead className="text-right">流量合计 gpm</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -56,11 +56,11 @@ export function HunterCurveDialog({ open, onOpenChange, model }: { open: boolean
         {chart.missing.map((m) => (
           <Alert key={m.systemName}>
             <CircleAlert />
-            <AlertTitle>{m.systemName} has no demand curve</AlertTitle>
+            <AlertTitle>{m.systemName} 没有需求曲线</AlertTitle>
             <AlertDescription>{m.reason}</AlertDescription>
           </Alert>
         ))}
-        <FieldDescription className="text-xs">{chart.source}. Choose the curve in Plumbing › Analyze › Demand curve, or per system in Plumbing › Systems.</FieldDescription>
+        <FieldDescription className="text-xs">{chart.source}。在「管道 › 分析 › 需求曲线」中选择曲线，或在「管道 › 系统」中按系统选择。</FieldDescription>
       </DialogContent>
     </Dialog>
   )

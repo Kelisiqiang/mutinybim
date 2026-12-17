@@ -33,6 +33,16 @@ type CompareTarget =
   | { readonly kind: 'main'; readonly label: string }
   | { readonly kind: 'branch'; readonly branchId: string; readonly label: string }
 
+const STATUS_LABELS: Record<string, string> = {
+  added: '新增',
+  modified: '修改',
+  removed: '删除',
+}
+
+function statusLabel(status: string): string {
+  return STATUS_LABELS[status] ?? status
+}
+
 type CompareLoadState =
   | { readonly status: 'idle' }
   | { readonly status: 'loading' }
@@ -48,9 +58,9 @@ type CompareLoadState =
 
 const MAIN_VALUE = '__main__'
 const SIDES = [
-  { side: 'both', label: 'Both' },
-  { side: 'before', label: 'Base' },
-  { side: 'after', label: 'Target' },
+  { side: 'both', label: '双显' },
+  { side: 'before', label: '基础' },
+  { side: 'after', label: '目标' },
 ] as const
 
 export interface VisualBranchDiffProps {
@@ -91,7 +101,7 @@ export function VisualBranchDiff({
   initialCompareBranchId = null,
 }: VisualBranchDiffProps) {
   const allTargets = useMemo<readonly { readonly value: string; readonly target: CompareTarget }[]>(() => {
-    const list: { value: string; target: CompareTarget }[] = [{ value: MAIN_VALUE, target: { kind: 'main', label: 'Main' } }]
+    const list: { value: string; target: CompareTarget }[] = [{ value: MAIN_VALUE, target: { kind: 'main', label: '主干' } }]
     const openBranches = branches.filter((b) => b.state === 'open')
     // Put branches with actual edits (headRevision > baseRevision) first so opening Compare shows a real diff immediately.
     openBranches.sort((a, b) => {
@@ -261,7 +271,7 @@ export function VisualBranchDiff({
       })
       .catch((err: unknown) => {
         if (!live) return
-        setLoad({ status: 'error', message: err instanceof Error ? err.message : 'Could not compare branches.' })
+        setLoad({ status: 'error', message: err instanceof Error ? err.message : '无法比较分支。' })
       })
     return () => {
       live = false
@@ -324,14 +334,14 @@ export function VisualBranchDiff({
   const frameAllChanges = useCallback(() => {
     if (load.status !== 'ready' || load.diff.changedIds.length === 0) return
     setActiveSheetId(null)
-    onShowInModel(load.diff.changedIds, `Branch diff (${load.diff.counts.total})`)
+    onShowInModel(load.diff.changedIds, `分支差异（共 ${load.diff.counts.total} 项）`)
     if (viewer) void viewer.frameElements(load.diff.changedIds, true)
   }, [load, onShowInModel, viewer])
 
   if (!open) return null
 
-  const baseLabel = activeBase?.target.label ?? 'Main'
-  const targetLabel = activeOption?.target.label ?? 'Branch'
+  const baseLabel = activeBase?.target.label ?? '主干'
+  const targetLabel = activeOption?.target.label ?? '分支'
   const allRows = load.status === 'ready' ? [...load.diff.added, ...load.diff.modified, ...load.diff.removed] : []
 
   const sheetOverlay =
@@ -371,7 +381,7 @@ export function VisualBranchDiff({
       {sheetOverlay ? (overlayHost ? createPortal(sheetOverlay, overlayHost) : sheetOverlay) : null}
 
       <aside
-        aria-label="Visual branch comparison"
+        aria-label="分支可视化对比"
         data-testid="visual-branch-diff-drawer"
         className={
           docked
@@ -382,24 +392,24 @@ export function VisualBranchDiff({
         <div className={docked ? 'flex items-center justify-between gap-2 border-b border-border pb-2' : 'flex items-center justify-between gap-2 border-b border-border px-3 py-2'}>
           <div className="flex items-center gap-1.5 text-sm font-medium">
             <GitCompare className="size-4 text-muted-foreground" aria-hidden />
-            <span>Compare branches</span>
+            <span>比较分支</span>
           </div>
-          <Button type="button" size="sm" variant="ghost" onClick={() => onOpenChange(false)} aria-label="Close branch comparison">
+          <Button type="button" size="sm" variant="ghost" onClick={() => onOpenChange(false)} aria-label="关闭分支对比">
             <X className="size-4" />
           </Button>
         </div>
 
         <div className={docked ? 'flex flex-col gap-2 border-b border-border py-2 text-xs' : 'flex flex-col gap-2 border-b border-border px-3 py-2 text-xs'}>
           {allTargets.length < 2 ? (
-            <p className="text-muted-foreground">No other open working copies to compare yet. Create a branch to compare changes.</p>
+            <p className="text-muted-foreground">暂无可比较的其他开放副本。创建分支即可比较变更。</p>
           ) : (
             <>
               <div className="flex flex-col gap-1.5">
                 <div className="flex items-center gap-1.5">
-                  <span className="w-14 shrink-0 text-[11px] text-muted-foreground">Base</span>
+                  <span className="w-14 shrink-0 text-[11px] text-muted-foreground">基础</span>
                   <Select value={activeBase?.value ?? ''} onValueChange={handleSelectBase}>
                     <SelectTrigger className="h-7 flex-1 text-xs" data-testid="visual-branch-diff-base">
-                      <SelectValue placeholder="Choose base" />
+                      <SelectValue placeholder="选择基础" />
                     </SelectTrigger>
                     <SelectContent>
                       {allTargets.map((opt) => (
@@ -415,18 +425,18 @@ export function VisualBranchDiff({
                     variant="ghost"
                     className="h-7 w-7 shrink-0 px-0"
                     onClick={handleSwapSides}
-                    title="Swap base and compare branches"
-                    aria-label="Swap base and compare branches"
+                    title="交换基础与对比分支"
+                    aria-label="交换基础与对比分支"
                     data-testid="visual-branch-diff-swap"
                   >
                     <ArrowLeftRight className="size-3.5" aria-hidden />
                   </Button>
                 </div>
                 <div className="flex items-center gap-1.5">
-                  <span className="w-14 shrink-0 text-[11px] text-muted-foreground">Compare</span>
+                  <span className="w-14 shrink-0 text-[11px] text-muted-foreground">对比</span>
                   <Select value={activeOption?.value ?? ''} onValueChange={handleSelectOption}>
                     <SelectTrigger className="h-7 flex-1 text-xs" data-testid="visual-branch-diff-select">
-                      <SelectValue placeholder="Choose branch" />
+                      <SelectValue placeholder="选择分支" />
                     </SelectTrigger>
                     <SelectContent>
                       {options.map((opt) => (
@@ -442,10 +452,10 @@ export function VisualBranchDiff({
                 <span className="truncate">
                   {baseLabel} → <strong className="font-medium text-foreground">{targetLabel}</strong>
                 </span>
-                {load.status === 'ready' ? <span>Rev {load.targetRevision}</span> : null}
+                {load.status === 'ready' ? <span>版本 {load.targetRevision}</span> : null}
               </div>
               <div className="flex flex-wrap items-center justify-between gap-1">
-                <div className="flex items-center gap-1" role="group" aria-label="Comparison outlines">
+                <div className="flex items-center gap-1" role="group" aria-label="对比轮廓">
                   {SIDES.map(({ side: value, label }) => (
                     <Button
                       key={value}
@@ -476,7 +486,7 @@ export function VisualBranchDiff({
                     data-testid="visual-branch-diff-frame"
                   >
                     <Focus className="mr-1 size-3" aria-hidden />
-                    Frame
+                    聚焦全部
                   </Button>
                   <Button
                     type="button"
@@ -495,18 +505,18 @@ export function VisualBranchDiff({
                     data-testid="visual-branch-diff-isolate"
                   >
                     <Eye className="mr-1 size-3" aria-hidden />
-                    {isolate ? 'Showing changed' : 'Isolate'}
+                    {isolate ? '显示变更' : '隔离'}
                   </Button>
                 </div>
               </div>
               <div className="flex items-center gap-3 text-[11px] text-muted-foreground">
                 <span className="inline-flex items-center gap-1">
-                  <span className="inline-block size-2 rounded-xs bg-danger-600" /> Base
+                  <span className="inline-block size-2 rounded-xs bg-danger-600" /> 基础
                 </span>
                 <span className="inline-flex items-center gap-1">
-                  <span className="inline-block size-2 rounded-xs bg-success-600" /> Target
+                  <span className="inline-block size-2 rounded-xs bg-success-600" /> 目标
                 </span>
-                <span className="ml-auto text-[10px]">3D overlays · Click a sheet below for sheet diff</span>
+                <span className="ml-auto text-[10px]">3D 叠加 · 点击下方图纸查看图纸差异</span>
               </div>
             </>
           )}
@@ -517,31 +527,31 @@ export function VisualBranchDiff({
             {load.status === 'loading' ? (
               <div className="flex items-center gap-2 py-4 text-muted-foreground">
                 <Spinner />
-                <span>Comparing model records…</span>
+                <span>正在比较模型记录…</span>
               </div>
             ) : load.status === 'error' ? (
               <Alert variant="destructive">
-                <AlertTitle>Comparison unavailable</AlertTitle>
+                <AlertTitle>无法进行对比</AlertTitle>
                 <AlertDescription>{load.message}</AlertDescription>
                 <AlertAction>
                   <Button type="button" size="sm" variant="outline" onClick={retry}>
-                    Retry
+                    重试
                   </Button>
                 </AlertAction>
               </Alert>
             ) : load.status === 'ready' && load.diff.counts.total === 0 ? (
               <Empty>
                 <EmptyHeader>
-                  <EmptyTitle>No differences</EmptyTitle>
-                  <EmptyDescription>Both copies currently match on every compared element.</EmptyDescription>
+                  <EmptyTitle>没有差异</EmptyTitle>
+                  <EmptyDescription>两份副本在被比较的每个构件上当前一致。</EmptyDescription>
                 </EmptyHeader>
               </Empty>
             ) : load.status === 'ready' ? (
               <>
                 <div className="flex flex-wrap items-center gap-1.5" data-testid="visual-branch-diff-counts">
-                  <Badge variant="secondary">+{load.diff.counts.added} added</Badge>
-                  <Badge variant="outline">~{load.diff.counts.modified} modified</Badge>
-                  <Badge variant="destructive">-{load.diff.counts.removed} removed</Badge>
+                  <Badge variant="secondary">+{load.diff.counts.added} 新增</Badge>
+                  <Badge variant="outline">~{load.diff.counts.modified} 修改</Badge>
+                  <Badge variant="destructive">-{load.diff.counts.removed} 删除</Badge>
                 </div>
 
                 {/* Impacted Sheets — engineering legal documents affected by this diff */}
@@ -549,17 +559,17 @@ export function VisualBranchDiff({
                   <div className="flex items-center justify-between text-[11px] font-medium text-muted-foreground">
                     <span className="inline-flex items-center gap-1">
                       <FileText className="size-3.5" aria-hidden />
-                      Impacted sheets ({impactedSheets.length})
+                      受影响图纸（{impactedSheets.length}）
                     </span>
                     {activeSheet ? (
                       <Button type="button" size="sm" variant="ghost" className="h-5 px-1.5 text-[11px]" onClick={() => setActiveSheetId(null)}>
-                        Exit sheet diff
+                        退出图纸差异
                       </Button>
                     ) : null}
                   </div>
                   {impactedSheets.length === 0 ? (
                     <p className="rounded-md border border-dashed border-border px-2 py-1.5 text-[11px] text-muted-foreground">
-                      No placed sheets reference these changed elements.
+                      没有已放置的图纸引用这些变更的构件。
                     </p>
                   ) : (
                     <div className="flex flex-col gap-1">
@@ -583,11 +593,11 @@ export function VisualBranchDiff({
                                 <span className="font-mono">{s.number}</span> · {s.name}
                               </span>
                               <Badge variant={isOpenSheet ? 'default' : 'secondary'} className="shrink-0 text-[10px]">
-                                {isOpenSheet ? 'Viewing diff' : 'Sheet diff'}
+                                {isOpenSheet ? '查看差异' : '图纸差异'}
                               </Badge>
                             </div>
                             <span className="w-full truncate text-[11px] font-normal text-muted-foreground">
-                              {s.reasons[0] ?? `${s.changedElementIds.length} changed element(s)`}
+                              {s.reasons[0] ?? `${s.changedElementIds.length} 个变更构件`}
                             </span>
                           </Button>
                         )
@@ -597,12 +607,12 @@ export function VisualBranchDiff({
                 </div>
 
                 {load.truncated ? (
-                  <p className="text-[11px] text-muted-foreground">Showing the first {STATE_AT_MAX_IDS.toLocaleString('en-US')} changed records.</p>
+                  <p className="text-[11px] text-muted-foreground">显示前 {STATE_AT_MAX_IDS.toLocaleString('zh-CN')} 条变更记录。</p>
                 ) : null}
 
                 <div className="flex flex-col gap-1.5">
                   <div className="text-[11px] font-medium text-muted-foreground">
-                    Changed records ({allRows.length})
+                    变更记录（{allRows.length}）
                   </div>
                   {allRows.map((row) => (
                     <div key={row.id} className="rounded-md border border-border p-2" data-testid="visual-branch-diff-row">
@@ -616,14 +626,14 @@ export function VisualBranchDiff({
                             if (activeSheetId) {
                               setFocusRequest((prev) => ({ elementId: row.id, nonce: (prev?.nonce ?? 0) + 1 }))
                             } else {
-                              onShowInModel([row.id], `${row.label} (${row.status})`)
+                              onShowInModel([row.id], `${row.label}（${statusLabel(row.status)}）`)
                             }
                           }}
                         >
                           <span className="truncate">{row.label}</span>
                         </Button>
                         <Badge variant={row.status === 'removed' ? 'destructive' : row.status === 'added' ? 'secondary' : 'outline'}>
-                          {row.status}
+                          {statusLabel(row.status)}
                         </Badge>
                       </div>
                       <div className="px-1 text-[11px] text-muted-foreground">

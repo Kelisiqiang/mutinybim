@@ -144,8 +144,8 @@ export function LinkedModelsPanel({ projectId, linkOpen, onLinkOpenChange, onVie
     fetchLinkedModelsFrom(linked, projectId, controller.signal)
       .then((next) => {
         for (const done of finishedUpdates(previousRef.current, next)) {
-          if (done.status === 'ready') toast.success(`${done.label} is updated (version ${done.versionNumber}).`)
-          else toast.error(`${done.label} didn't update${done.error ? `: ${done.error}` : '.'}`)
+          if (done.status === 'ready') toast.success(`${done.label} 已更新（版本 ${done.versionNumber}）。`)
+          else toast.error(`${done.label} 更新失败${done.error ? `：${done.error}` : '。'}`)
         }
         previousRef.current = next
         setData(next)
@@ -159,7 +159,7 @@ export function LinkedModelsPanel({ projectId, linkOpen, onLinkOpenChange, onVie
       .catch((err: unknown) => {
         if (controller.signal.aborted) return
         console.error('[LinkedModelsPanel] load failed', err)
-        setLoadError(err instanceof Error ? err.message : "Couldn't load the linked models.")
+        setLoadError(err instanceof Error ? err.message : '无法加载关联模型。')
       })
     return () => controller.abort()
   }, [linked, projectId, refreshTick, onViewChange, onCanEditChange])
@@ -192,7 +192,7 @@ export function LinkedModelsPanel({ projectId, linkOpen, onLinkOpenChange, onVie
       .catch((err: unknown) => {
         if (controller.signal.aborted) return
         console.error('[LinkedModelsPanel] checking for new versions failed', err)
-        setFreshnessError(err instanceof Error ? err.message : "Couldn't check Autodesk Docs for new versions.")
+        setFreshnessError(err instanceof Error ? err.message : '无法检查 Autodesk Docs 中的新版本。')
       })
     return () => controller.abort()
   }, [linked, projectId, hasReferences, busy, freshTick, checksFreshness])
@@ -201,7 +201,7 @@ export function LinkedModelsPanel({ projectId, linkOpen, onLinkOpenChange, onVie
   const exportRunning = data?.autodeskExport ? isInProgress(data.autodeskExport.status) : false
   const projectModel = data?.references.find((r) => r.isProjectModel) ?? null
   const projectModelReadyAt = projectModel?.versions.find((v) => v.id === projectModel.currentVersionId)?.readyAt ?? null
-  const hostName = data?.revitModel?.name ?? "our Revit model"
+  const hostName = data?.revitModel?.name ?? '我们的 Revit 模型'
   // The project's Revit model is connected but has never been exported here.
   const hostNeverExported = sources.revitExport && data !== null && data.revitModel !== null && projectModel === null && data.autodeskExport === null
   const startHostExport = useCallback(async () => {
@@ -209,7 +209,7 @@ export function LinkedModelsPanel({ projectId, linkOpen, onLinkOpenChange, onVie
       await startAutodeskExportFrom(linked, projectId)
     } catch (err) {
       console.error('[LinkedModelsPanel] starting the export of our Revit model failed', err)
-      toast.error(err instanceof Error ? err.message : `${hostName} couldn't be exported.`)
+      toast.error(err instanceof Error ? err.message : `${hostName} 无法导出。`)
     }
     refresh()
   }, [linked, projectId, refresh, hostName])
@@ -222,19 +222,19 @@ export function LinkedModelsPanel({ projectId, linkOpen, onLinkOpenChange, onVie
     autoStartedFor.current = projectId
     void startHostExport()
   }, [hostNeverExported, canEdit, projectId, startHostExport])
-  const editReason = canEdit ? null : "You can view linked models. Linking and unlinking need edit access to this project's model."
-  const docsReason = editReason ?? (data && !data.revitModel ? "Connect this project's Revit model first; its Autodesk Docs project is where models are picked from." : null)
+  const editReason = canEdit ? null : '你可以查看关联模型。关联与取消关联需要本项目的模型编辑权限。'
+  const docsReason = editReason ?? (data && !data.revitModel ? '请先连接本项目的 Revit 模型；Autodesk Docs 项目是选取模型的地方。' : null)
 
   async function refreshFromDocs(ref: Pick<LinkedReferenceView, 'id' | 'label'>, mode: 'check' | 'relink') {
     try {
       const result = await refreshDocsReferenceFrom(linked, projectId, ref.id, mode)
-      if (result.outcome === 'up_to_date') toast.success(`${ref.label} is up to date${result.versionNumber !== null ? ` (Docs version ${result.versionNumber})` : ''}.`)
-      else if (result.outcome === 'already_running') toast(`${ref.label} is already coming in from Autodesk Docs.`)
-      else toast.success(mode === 'check' ? `A newer version of ${ref.label} is in Docs. Bringing it in…` : `Bringing ${ref.label} in again from Autodesk Docs…`)
+      if (result.outcome === 'up_to_date') toast.success(`${ref.label} 已是最新的${result.versionNumber !== null ? `（Docs 版本 ${result.versionNumber}）` : ''}。`)
+      else if (result.outcome === 'already_running') toast(`${ref.label} 正在从 Autodesk Docs 导入。`)
+      else toast.success(mode === 'check' ? `Docs 中有 ${ref.label} 的更新版本，正在导入…` : `正在从 Autodesk Docs 再次导入 ${ref.label}…`)
       refresh()
     } catch (err) {
       console.error(`[LinkedModelsPanel] Docs ${mode} failed`, err)
-      toast.error(err instanceof Error ? err.message : "Autodesk Docs didn't answer.")
+      toast.error(err instanceof Error ? err.message : 'Autodesk Docs 无响应。')
     }
   }
 
@@ -248,7 +248,7 @@ export function LinkedModelsPanel({ projectId, linkOpen, onLinkOpenChange, onVie
       setFreshTick((t) => t + 1)
     } catch (err) {
       console.error('[LinkedModelsPanel] Update from Revit failed', err)
-      toast.error(err instanceof Error ? err.message : `${ref.label} couldn't be updated.`)
+      toast.error(err instanceof Error ? err.message : `${ref.label} 无法更新。`)
     }
   }
 
@@ -259,14 +259,14 @@ export function LinkedModelsPanel({ projectId, linkOpen, onLinkOpenChange, onVie
       refresh()
     } catch (err) {
       console.error(`[LinkedModelsPanel] ${what} failed`, err)
-      toast.error(err instanceof Error ? err.message : `${what} didn't work.`)
+      toast.error(err instanceof Error ? err.message : `${what} 未能完成。`)
     }
   }
 
   return (
     <div className="flex flex-col gap-2" data-testid="linked-models-panel" data-busy={busy ? 'true' : 'false'}>
       <div className={headerless ? 'flex items-center justify-end gap-2' : 'flex items-center justify-between gap-2'}>
-        {!headerless && <span className="text-sm font-medium">Linked models</span>}
+        {!headerless && <span className="text-sm font-medium">关联模型</span>}
         <div className="flex flex-wrap items-center justify-end gap-1">
         {sources.autodeskDocs && (
         <Tooltip>
@@ -274,11 +274,11 @@ export function LinkedModelsPanel({ projectId, linkOpen, onLinkOpenChange, onVie
             <span>
               <Button size="sm" variant="outline" onClick={() => setDocsOpen(true)} disabled={docsReason !== null} data-testid="docs-picker-open">
                 <CloudDownload data-icon="inline-start" />
-                Add from Autodesk Docs…
+                从 Autodesk Docs 添加…
               </Button>
             </span>
           </TooltipTrigger>
-          <TooltipContent>{docsReason ?? "Pick the architect's (or anyone's) Revit or IFC files in this project's Autodesk Docs"}</TooltipContent>
+          <TooltipContent>{docsReason ?? '在本项目的 Autodesk Docs 中选择建筑师（或任何人）的 Revit 或 IFC 文件'}</TooltipContent>
         </Tooltip>
         )}
         {canLinkFrom(sources) && (
@@ -287,7 +287,7 @@ export function LinkedModelsPanel({ projectId, linkOpen, onLinkOpenChange, onVie
             <span>
               <Button size="sm" variant="outline" onClick={() => onLinkOpenChange(true)} disabled={!canEdit} data-testid="link-model-open">
                 <Link2 data-icon="inline-start" />
-                Link
+                关联
               </Button>
             </span>
           </TooltipTrigger>
@@ -308,7 +308,7 @@ export function LinkedModelsPanel({ projectId, linkOpen, onLinkOpenChange, onVie
           <AlertDescription>
             {loadError}{' '}
             <Button variant="link" size="sm" className="h-auto p-0" onClick={refresh}>
-              Try again
+              重试
             </Button>
           </AlertDescription>
         </Alert>
@@ -318,7 +318,7 @@ export function LinkedModelsPanel({ projectId, linkOpen, onLinkOpenChange, onVie
         <Alert variant={data.autodeskExport.status === 'failed' ? 'destructive' : 'default'} data-testid="linked-models-export-status">
           {isInProgress(data.autodeskExport.status) && <Spinner />}
           <AlertDescription className="text-xs">
-            <span className="block font-medium">{hostName} · this project&apos;s Revit model</span>
+            <span className="block font-medium">{hostName} · 本项目的 Revit 模型</span>
             {exportStatusLabel(data.autodeskExport)}
             {data.autodeskExport.status === 'failed' && data.autodeskExport.details && (
               <ExportFailureDetails
@@ -334,9 +334,9 @@ export function LinkedModelsPanel({ projectId, linkOpen, onLinkOpenChange, onVie
       {freshnessError && (
         <Alert data-testid="linked-models-freshness-error">
           <AlertDescription className="text-xs">
-            Couldn&apos;t check Autodesk Docs for newer versions: {freshnessError}{' '}
+            无法检查 Autodesk Docs 中的新版本：{freshnessError}{' '}
             <Button variant="link" size="sm" className="h-auto p-0" onClick={() => setFreshTick((t) => t + 1)}>
-              Check again
+              重新检查
             </Button>
           </AlertDescription>
         </Alert>
@@ -344,8 +344,8 @@ export function LinkedModelsPanel({ projectId, linkOpen, onLinkOpenChange, onVie
       {data?.autodeskExport?.leftLocks && (
         <Alert variant="destructive" data-testid="linked-models-left-locks">
           <AlertDescription className="text-xs">
-            <span className="block font-medium">The last export left elements borrowed in a Revit model</span>
-            {data.autodeskExport.leftLocks} The button is on the Autodesk Revit card: project menu → Setup → Links.
+            <span className="block font-medium">上一次导出在 Revit 模型中留下了被借用的构件</span>
+            {data.autodeskExport.leftLocks} 按钮位于 Autodesk Revit 卡片上：项目菜单 → Setup → Links。
           </AlertDescription>
         </Alert>
       )}
@@ -357,21 +357,21 @@ export function LinkedModelsPanel({ projectId, linkOpen, onLinkOpenChange, onVie
       {data?.autodeskExport && data.autodeskExport.status === 'done' && data.autodeskExport.foundNoRevitLinks && (
         <Alert data-testid="linked-models-no-revit-links">
           <AlertDescription className="text-xs">
-            {data.revitModel?.name ?? 'The Revit model'} has no Revit links, so only the project&apos;s own model came in. If the
-            architect&apos;s model is a separate file in Autodesk Docs, use Add from Autodesk Docs; otherwise upload its IFC with Link.
+            {data.revitModel?.name ?? 'Revit 模型'} 没有 Revit 关联，因此只有项目自身的模型被导入。如果
+            建筑师的模型在 Autodesk Docs 中是独立文件，请使用"从 Autodesk Docs 添加"；否则用"关联"上传其 IFC。
           </AlertDescription>
         </Alert>
       )}
       {data?.autodeskExport && data.autodeskExport.status === 'done' && data.autodeskExport.missingLinks.length > 0 && (
         <Alert data-testid="linked-models-missing-links">
           <AlertDescription className="text-xs">
-            <span className="block font-medium">Not brought in from Revit:</span>
+            <span className="block font-medium">未能从 Revit 导入：</span>
             {data.autodeskExport.missingLinks.map((m) => (
               <span key={m.title} className="block">
-                {m.title}: {m.reason}
+                {m.title}：{m.reason}
                 {m.detail && (
                   <span className="block break-words text-muted-foreground" data-testid="linked-models-missing-detail">
-                    What Revit reported: {m.detail}
+                    Revit 报告：{m.detail}
                   </span>
                 )}
               </span>
@@ -389,10 +389,10 @@ export function LinkedModelsPanel({ projectId, linkOpen, onLinkOpenChange, onVie
         >
           {isInProgress(job.status) && <Spinner />}
           <AlertDescription className="text-xs">
-            <span className="block font-medium">{job.label} · from Autodesk Docs</span>
+            <span className="block font-medium">{job.label} · 来自 Autodesk Docs</span>
             {job.status === 'done' && job.notice ? <span data-testid="docs-import-notice">{job.notice}</span> : docsImportStatusLabel(job)}
             {job.status === 'failed' && job.details && (
-              <ExportFailureDetails title={`${job.label} (${job.fileName}) from Autodesk Docs`} jobId={job.jobId} error={job.error} details={job.details} />
+              <ExportFailureDetails title={`${job.label}（${job.fileName}）来自 Autodesk Docs`} jobId={job.jobId} error={job.error} details={job.details} />
             )}
             {job.status === 'failed' && canEdit && (
               <Button
@@ -408,7 +408,7 @@ export function LinkedModelsPanel({ projectId, linkOpen, onLinkOpenChange, onVie
                 }
               >
                 <RefreshCw data-icon="inline-start" />
-                Try again
+                重试
               </Button>
             )}
           </AlertDescription>
@@ -419,12 +419,12 @@ export function LinkedModelsPanel({ projectId, linkOpen, onLinkOpenChange, onVie
         {linked && data === null && !loadError && (
           <span className="flex items-center gap-2 text-xs text-muted-foreground">
             <Spinner className="size-3" />
-            Loading…
+            正在加载…
           </span>
         )}
         {data?.references.length === 0 && fixtureReferences.length === 0 && (
           <span className="text-xs text-muted-foreground" data-testid="linked-models-empty">
-            None linked yet. Linking is optional: start modeling now and bring in the architect&apos;s model with Link whenever you have it.
+            尚未关联。关联是可选的：现在即可开始建模，之后随时用"关联"导入建筑师模型。
           </span>
         )}
         {data?.revitModel && projectModel === null && (
@@ -432,28 +432,28 @@ export function LinkedModelsPanel({ projectId, linkOpen, onLinkOpenChange, onVie
             <ItemContent>
               <ItemTitle className="text-xs">{data.revitModel.name}</ItemTitle>
               <ItemDescription className="text-xs">
-                This project&apos;s Revit model
+                本项目的 Revit 模型
                 {exportRunning ? (
                   <span className="flex items-center gap-1">
                     <Spinner className="size-3" />
-                    Coming in from Revit (usually 2–5 minutes)…
+                    正在从 Revit 导入（通常需 2–5 分钟）…
                   </span>
                 ) : data.autodeskExport?.status === 'failed' ? (
-                  <span className="block text-destructive">Not in yet: the last export didn&apos;t finish (details above).</span>
+                  <span className="block text-destructive">尚未导入：上一次导出未完成（详情见上）。</span>
                 ) : data.autodeskExport?.status === 'done' ? (
-                  <span className="block">The last export finished without bringing it in. Export it again.</span>
+                  <span className="block">上一次导出已完成但未将其导入。请再次导出。</span>
                 ) : (
-                  <span className="block">Connected but not in the Building Model yet.</span>
+                  <span className="block">已连接，但尚未进入建筑模型。</span>
                 )}
               </ItemDescription>
               {canEdit && !exportRunning && (
                 <Button size="sm" className="mt-1 h-7 self-start" data-testid="project-model-export" onClick={() => void startHostExport()}>
                   <RefreshCw data-icon="inline-start" />
-                  {data.autodeskExport ? 'Export it again' : 'Bring it in'}
+                  {data.autodeskExport ? '再次导出' : '导入'}
                 </Button>
               )}
               {!canEdit && !exportRunning && (
-                <span className="text-xs text-muted-foreground">Someone with edit access to this project&apos;s model can bring it in.</span>
+                <span className="text-xs text-muted-foreground">拥有本项目模型编辑权限的人可以将其导入。</span>
               )}
             </ItemContent>
           </Item>
@@ -463,7 +463,7 @@ export function LinkedModelsPanel({ projectId, linkOpen, onLinkOpenChange, onVie
             <ItemContent>
               <ItemTitle className="text-xs">{ref.label}</ItemTitle>
               {displayControl?.(ref)}
-              <ItemDescription className="text-xs">From this project&apos;s test export · read-only here</ItemDescription>
+              <ItemDescription className="text-xs">来自本项目的测试导出 · 此处只读</ItemDescription>
             </ItemContent>
           </Item>
         ))}
@@ -496,13 +496,13 @@ export function LinkedModelsPanel({ projectId, linkOpen, onLinkOpenChange, onVie
                 <ItemTitle className="text-xs">{ref.label}</ItemTitle>
                 {current && isUsable(current) && displayControl?.(ref)}
                 <ItemDescription className="text-xs">
-                  {ref.isProjectModel ? "This project's Revit model" : linkedDisciplinesLabel(disciplinesOf(ref), disciplines)}
+                  {ref.isProjectModel ? '本项目的 Revit 模型' : linkedDisciplinesLabel(disciplinesOf(ref), disciplines)}
                   {!ref.isProjectModel && linkedContributorLabel(ref.contributor ?? null) ? ` · from ${linkedContributorLabel(ref.contributor ?? null)}` : ''}
                   {current ? ` · version ${current.number}` : ''}
                   {ref.docsItem && (
                     <span className="block" data-testid="linked-model-docs">
-                      From Autodesk Docs · {ref.docsItem.fileName}
-                      {ref.docsItem.versionNumber !== null ? ` · Docs version ${ref.docsItem.versionNumber}` : ''}
+                      来自 Autodesk Docs · {ref.docsItem.fileName}
+                      {ref.docsItem.versionNumber !== null ? ` · Docs 版本 ${ref.docsItem.versionNumber}` : ''}
                     </span>
                   )}
                   {current?.placementBasis && !ref.isProjectModel && <span className="block">{PLACEMENT_BASIS_LABEL[current.placementBasis]}</span>}
@@ -533,7 +533,7 @@ export function LinkedModelsPanel({ projectId, linkOpen, onLinkOpenChange, onVie
                     </span>
                   )}
                   {!fresh && kind !== 'upload' && freshness === null && !freshnessError && (
-                    <span className="block text-muted-foreground">Checking Autodesk Docs for a newer version…</span>
+                    <span className="block text-muted-foreground">正在检查 Autodesk Docs 中的更新版本…</span>
                   )}
                 </ItemDescription>
                 {canEdit && kind !== 'upload' && (
@@ -543,11 +543,11 @@ export function LinkedModelsPanel({ projectId, linkOpen, onLinkOpenChange, onVie
                     className="mt-1 h-7 self-start"
                     disabled={updating}
                     data-testid="linked-model-update"
-                    title={kind === 'docs_item' ? `Brings in ${ref.label}'s newest version from Autodesk Docs` : `Exports ${hostName} from Revit; it and every model linked in it update together`}
+                    title={kind === 'docs_item' ? `从 Autodesk Docs 导入 ${ref.label} 的最新版本` : `从 Revit 导出 ${hostName}；它及其中的每个关联模型会一起更新`}
                     onClick={() => void updateModel(ref, false)}
                   >
                     {updating ? <Spinner data-icon="inline-start" /> : <RefreshCw data-icon="inline-start" />}
-                    {updating ? 'Updating…' : 'Update from Revit'}
+                    {updating ? '正在更新…' : '从 Revit 更新'}
                   </Button>
                 )}
                 {canEdit && (waitingOnOurModel || offerLineUp || needsAttention) && (
@@ -555,7 +555,7 @@ export function LinkedModelsPanel({ projectId, linkOpen, onLinkOpenChange, onVie
                     {waitingOnOurModel && exportRunning && (
                       <span className="flex items-center gap-1 text-xs text-muted-foreground" data-testid="linked-model-waiting-host">
                         <Spinner className="size-3" />
-                        Waiting for {hostName} to finish exporting; then choose Line up with the project model.
+                        等待 {hostName} 完成导出；然后选择"与项目模型对齐"。
                       </span>
                     )}
                     {waitingOnOurModel && !exportRunning && (
@@ -563,17 +563,17 @@ export function LinkedModelsPanel({ projectId, linkOpen, onLinkOpenChange, onVie
                         size="sm"
                         className="h-7"
                         data-testid="linked-model-reexport-host"
-                        title={`Exports ${hostName} (this project's model), not ${ref.label}`}
+                        title={`导出 ${hostName}（本项目的模型），而非 ${ref.label}`}
                         onClick={() =>
                           void act(
-                            'Re-exporting our Revit model',
+                            '重新导出我们的 Revit 模型',
                             () => startAutodeskExportFrom(linked, projectId),
-                            `Exporting ${hostName}… When it's in, choose Line up with the project model on ${ref.label}.`,
+                            `正在导出 ${hostName}… 完成后，请在 ${ref.label} 上选择"与项目模型对齐"。`,
                           )
                         }
                       >
                         <RefreshCw data-icon="inline-start" />
-                        Re-export {hostName} to line this up
+                        重新导出 {hostName} 以对齐此模型
                       </Button>
                     )}
                     {offerLineUp && (
@@ -582,16 +582,16 @@ export function LinkedModelsPanel({ projectId, linkOpen, onLinkOpenChange, onVie
                         className="h-7"
                         disabled={converting}
                         data-testid="linked-model-line-up"
-                        onClick={() => void act('Lining up', () => lineUpDocsReferenceFrom(linked, projectId, ref.id), `Lining ${ref.label} up with the project model…`)}
+                        onClick={() => void act('对齐', () => lineUpDocsReferenceFrom(linked, projectId, ref.id), `正在将 ${ref.label} 与项目模型对齐…`)}
                       >
                         {converting ? <Spinner data-icon="inline-start" /> : <Link2 data-icon="inline-start" />}
-                        {converting ? 'Lining up…' : 'Line up with the project model'}
+                        {converting ? '正在对齐…' : '与项目模型对齐'}
                       </Button>
                     )}
                     {needsAttention && (
                       <Button size="sm" variant="outline" className="h-7" onClick={() => setAdjusting(ref)}>
                         <Move data-icon="inline-start" />
-                        Adjust position
+                        调整位置
                       </Button>
                     )}
                   </div>
@@ -607,7 +607,7 @@ export function LinkedModelsPanel({ projectId, linkOpen, onLinkOpenChange, onVie
                     }}
                   >
                     <Upload data-icon="inline-start" />
-                    Upload again
+                    重新上传
                   </Button>
                 )}
                 {shown?.status === 'failed' && canEdit && (
@@ -615,17 +615,17 @@ export function LinkedModelsPanel({ projectId, linkOpen, onLinkOpenChange, onVie
                     size="sm"
                     variant="outline"
                     className="mt-1 h-7 self-start"
-                    onClick={() => void act('Trying again', () => retryVersionFrom(linked, projectId, shown.id), 'Trying the conversion again…')}
+                    onClick={() => void act('重试', () => retryVersionFrom(linked, projectId, shown.id), '正在重新转换…')}
                   >
                     <RefreshCw data-icon="inline-start" />
-                    Try again
+                    重试
                   </Button>
                 )}
               </ItemContent>
               <ItemActions>
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="icon" className="size-7" aria-label={`Options for ${ref.label}`}>
+                    <Button variant="ghost" size="icon" className="size-7" aria-label={`${ref.label} 的选项`}>
                       <MoreHorizontal />
                     </Button>
                   </DropdownMenuTrigger>
@@ -633,58 +633,58 @@ export function LinkedModelsPanel({ projectId, linkOpen, onLinkOpenChange, onVie
                     <DropdownMenuLabel className="text-xs">{ref.label}</DropdownMenuLabel>
                     <DropdownMenuSub>
                       <DropdownMenuSubTrigger disabled={readyVersions.length < 2 || !canEdit}>
-                        {readyVersions.length < 2 ? 'Only one version so far' : 'Show version'}
+                        {readyVersions.length < 2 ? '目前只有一个版本' : '显示版本'}
                       </DropdownMenuSubTrigger>
                       <DropdownMenuSubContent>
                         <DropdownMenuRadioGroup
                           value={ref.currentVersionId ?? ''}
                           onValueChange={(versionId) =>
                             void act(
-                              'Switching version',
+                              '切换版本',
                               () =>
                                 updateLinkedReferenceFrom(linked, projectId, ref.id, {
                                   currentVersionId: versionId,
                                 }),
-                              'Switched version',
+                              '已切换版本',
                             )
                           }
                         >
                           {readyVersions.map((v) => (
                             <DropdownMenuRadioItem key={v.id} value={v.id}>
-                              Version {v.number} · {new Date(v.createdAt).toLocaleDateString()} · {v.originalFileName}
+                              版本 {v.number} · {new Date(v.createdAt).toLocaleDateString()} · {v.originalFileName}
                             </DropdownMenuRadioItem>
                           ))}
                         </DropdownMenuRadioGroup>
                       </DropdownMenuSubContent>
                     </DropdownMenuSub>
                     <DropdownMenuItem disabled={!canEdit || !current} onSelect={() => setAdjusting(ref)}>
-                      Adjust position…
+                      调整位置…
                     </DropdownMenuItem>
                     {!ref.isProjectModel && (
                       <DropdownMenuItem disabled={!canEdit} onSelect={() => setIdentifying(ref)} data-testid="linked-model-identity">
-                        What it shows and who sent it…
+                        它显示什么、由谁发送…
                       </DropdownMenuItem>
                     )}
                     {!ref.isProjectModel && (
                       <DropdownMenuItem disabled={current?.status !== 'ready'} onSelect={() => setProposing(ref)} data-testid="linked-model-propose">
-                        {current?.status === 'ready' ? `${PROPOSE_WORDS.button}…` : `${PROPOSE_WORDS.button} (once this version is ready)`}
+                        {current?.status === 'ready' ? `${PROPOSE_WORDS.button}…` : `${PROPOSE_WORDS.button}（此版本就绪后）`}
                       </DropdownMenuItem>
                     )}
                     {ref.source === 'autodesk_docs_item' ? (
                       <>
                         <DropdownMenuItem
                           disabled={!canEdit || !current || converting}
-                          onSelect={() => void act('Lining up', () => lineUpDocsReferenceFrom(linked, projectId, ref.id), `Lining ${ref.label} up with the project model…`)}
+                          onSelect={() => void act('对齐', () => lineUpDocsReferenceFrom(linked, projectId, ref.id), `正在将 ${ref.label} 与项目模型对齐…`)}
                         >
-                          {converting ? 'Lining up…' : 'Line up with the project model'}
+                          {converting ? '正在对齐…' : '与项目模型对齐'}
                         </DropdownMenuItem>
                         <DropdownMenuItem disabled={!canEdit} onSelect={() => void refreshFromDocs(ref, 'relink')}>
-                          Export again from Autodesk Docs (even if nothing changed)
+                          再次从 Autodesk Docs 导出（即使没有变化）
                         </DropdownMenuItem>
                       </>
                     ) : ref.source === 'autodesk_docs' ? (
                       <DropdownMenuItem disabled={!canEdit || updating} onSelect={() => void updateModel(ref, true)} data-testid="linked-model-force-update">
-                        Export {hostName} again (even if nothing changed)
+                        再次导出 {hostName}（即使没有变化）
                       </DropdownMenuItem>
                     ) : (
                       <DropdownMenuItem
@@ -694,12 +694,12 @@ export function LinkedModelsPanel({ projectId, linkOpen, onLinkOpenChange, onVie
                           onLinkOpenChange(true)
                         }}
                       >
-                        Upload a new version…
+                        上传新版本…
                       </DropdownMenuItem>
                     )}
                     <DropdownMenuSeparator />
                     <DropdownMenuItem className="text-destructive focus:text-destructive" disabled={!canEdit} onSelect={() => setUnlinking(ref)}>
-                      Unlink…
+                      取消关联…
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
@@ -747,21 +747,21 @@ export function LinkedModelsPanel({ projectId, linkOpen, onLinkOpenChange, onVie
       <AlertDialog open={unlinking !== null} onOpenChange={(open) => !open && setUnlinking(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Unlink {unlinking?.label}?</AlertDialogTitle>
+            <AlertDialogTitle>取消关联 {unlinking?.label}？</AlertDialogTitle>
             <AlertDialogDescription>
-              It disappears from this project&apos;s Building Model for everyone. Its files and versions are kept, so linking it again is quick.
+              它会从所有人的本项目的建筑模型中消失。其文件和版本会保留，因此重新关联很快。
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Keep it</AlertDialogCancel>
+            <AlertDialogCancel>保留</AlertDialogCancel>
             <AlertDialogAction
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               onClick={() => {
                 const target = unlinking
-                if (target) void act('Unlinking', () => unlinkReferenceFrom(linked, projectId, target.id), `${target.label} unlinked`)
+                if (target) void act('取消关联', () => unlinkReferenceFrom(linked, projectId, target.id), `${target.label} 已取消关联`)
               }}
             >
-              Unlink
+              取消关联
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -774,7 +774,7 @@ export function LinkedModelsPanel({ projectId, linkOpen, onLinkOpenChange, onVie
           const target = adjusting
           if (!target) return
           setAdjusting(null)
-          void act('Saving the position', () => updateLinkedReferenceFrom(linked, projectId, target.id, { adjustment }), 'Position saved')
+          void act('保存位置', () => updateLinkedReferenceFrom(linked, projectId, target.id, { adjustment }), '位置已保存')
         }}
       />
       <LinkedIdentityDialog projectId={projectId} reference={identifying} set={disciplines} onClose={() => setIdentifying(null)} onSaved={refresh} />
@@ -817,33 +817,33 @@ function AdjustPositionForm({ reference, onSave }: { reference: LinkedReferenceV
   const fields: { key: keyof typeof values; label: string; hint: string }[] = [
     {
       key: 'x',
-      label: 'Move east (m)',
-      hint: "Along the model's east axis; negative moves west",
+      label: '东向移动（米）',
+      hint: '沿模型的东向轴；负值向西移动',
     },
     {
       key: 'y',
-      label: 'Move north (m)',
-      hint: "Along the model's north axis; negative moves south",
+      label: '北向移动（米）',
+      hint: '沿模型的北向轴；负值向南移动',
     },
-    { key: 'z', label: 'Move up (m)', hint: 'Negative moves down' },
+    { key: 'z', label: '向上移动（米）', hint: '负值向下移动' },
     {
       key: 'rotationDeg',
-      label: 'Turn (degrees)',
-      hint: "Counter-clockwise seen from above, about where the file's own origin sits; less than 360",
+      label: '旋转（度）',
+      hint: '从上方看为逆时针，围绕文件自身的原点；小于 360',
     },
   ]
   return (
     <>
       <DialogHeader>
-        <DialogTitle>Adjust {reference.label}</DialogTitle>
+        <DialogTitle>调整 {reference.label}</DialogTitle>
         <DialogDescription>
           {reference.isProjectModel
-            ? "This is the project's own Revit model; its links are placed around it. Only adjust it if it doesn't line up with the new ductwork."
+            ? '这是项目自身的 Revit 模型；它的关联模型围绕它定位。仅当它与新风管对不齐时才调整。'
             : reference.source === 'autodesk_docs' || (reference.source === 'autodesk_docs_item' && reference.versions[0]?.placementBasis === 'revit_link')
-            ? "This model already sits where it's linked in Revit. Only adjust it if it still doesn't line up."
+            ? '该模型已位于 Revit 中的关联位置。仅当它仍然对不齐时才调整。'
             : reference.source === 'autodesk_docs_item' && reference.versions[0]?.placementBasis === 'revit_shared_coordinates'
-            ? "This model is placed by Revit shared coordinates. Only adjust it if the architect's coordinates don't match ours."
-            : 'Line the uploaded model up with the building. Set everything to 0 to put it back where the file places it.'}
+            ? '该模型按 Revit 共享坐标定位。仅当建筑师的坐标与我们的不一致时才调整。'
+            : '将上传的模型与大楼对齐。将所有值设为 0 可恢复到文件中的原始位置。'}
         </DialogDescription>
       </DialogHeader>
       <FieldGroup className="grid grid-cols-2 gap-3">
@@ -862,10 +862,10 @@ function AdjustPositionForm({ reference, onSave }: { reference: LinkedReferenceV
       </FieldGroup>
       <DialogFooter>
         <Button variant="outline" onClick={() => setValues({ x: '0', y: '0', z: '0', rotationDeg: '0' })}>
-          Reset to 0
+          重置为 0
         </Button>
-        <Button onClick={() => onSave(parsed)} disabled={invalid} title={invalid ? 'Enter numbers only; the turn must be less than 360 degrees' : undefined}>
-          Save position
+        <Button onClick={() => onSave(parsed)} disabled={invalid} title={invalid ? '请只输入数字；旋转必须小于 360 度' : undefined}>
+          保存位置
         </Button>
       </DialogFooter>
     </>

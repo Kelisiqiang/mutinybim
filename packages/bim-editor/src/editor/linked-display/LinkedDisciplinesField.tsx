@@ -39,11 +39,11 @@ export function LinkedDisciplinesField({
   const primary = main ?? 'architecture'
   const left = linkedDisciplineChoices(set).filter((c) => !value.includes(c.value))
   const full = value.length >= MAX_LINKED_DISCIPLINES
-  const addBlocked = disabled ? null : full ? `A linked model can show up to ${MAX_LINKED_DISCIPLINES} disciplines.` : left.length === 0 ? 'Every discipline is already picked.' : null
+  const addBlocked = disabled ? null : full ? `关联模型最多可显示 ${MAX_LINKED_DISCIPLINES} 个专业。` : left.length === 0 ? '所有专业均已选择。' : null
   return (
     <>
       <Field>
-        <FieldLabel htmlFor={id}>What it shows</FieldLabel>
+        <FieldLabel htmlFor={id}>显示内容</FieldLabel>
         <Select value={primary} onValueChange={(v) => isLinkedDiscipline(v) && onChange([v, ...more.filter((d) => d !== v)])} disabled={disabled}>
           <SelectTrigger id={id}>
             <SelectValue />
@@ -54,7 +54,7 @@ export function LinkedDisciplinesField({
         </Select>
       </Field>
       <Field>
-        <FieldLabel htmlFor={`${id}-more`}>Also shows (optional)</FieldLabel>
+        <FieldLabel htmlFor={`${id}-more`}>同时显示（可选）</FieldLabel>
         {more.length > 0 && (
           <div className="flex flex-wrap gap-1.5" data-testid={`${id}-more-list`}>
             {more.map((d) => {
@@ -62,7 +62,7 @@ export function LinkedDisciplinesField({
               return (
                 <Badge key={d} variant="secondary" className="gap-1 pr-0.5">
                   {label}
-                  <Button type="button" variant="ghost" size="icon-xs" aria-label={`Remove ${label}`} disabled={disabled} onClick={() => onChange([primary, ...more.filter((x) => x !== d)])}>
+                  <Button type="button" variant="ghost" size="icon-xs" aria-label={`移除 ${label}`} disabled={disabled} onClick={() => onChange([primary, ...more.filter((x) => x !== d)])}>
                     <X />
                   </Button>
                 </Badge>
@@ -72,7 +72,7 @@ export function LinkedDisciplinesField({
         )}
         <Select value="" onValueChange={(v) => isLinkedDiscipline(v) && !value.includes(v) && onChange([primary, ...more, v])} disabled={disabled || addBlocked !== null}>
           <SelectTrigger id={`${id}-more`} title={addBlocked ?? undefined}>
-            <SelectValue placeholder={addBlocked ?? 'Add another discipline…'} />
+            <SelectValue placeholder={addBlocked ?? '添加其他专业…'} />
           </SelectTrigger>
           <SelectContent>
             <SelectGroup>
@@ -84,7 +84,7 @@ export function LinkedDisciplinesField({
             </SelectGroup>
           </SelectContent>
         </Select>
-        <FieldDescription>One firm&apos;s model can carry several disciplines; pick each one it shows.</FieldDescription>
+        <FieldDescription>一家公司的模型可以包含多个专业；请选择它显示的每一个。</FieldDescription>
       </Field>
     </>
   )
@@ -107,12 +107,12 @@ export function LinkedContributorFields({
   return (
     <div className="grid grid-cols-2 gap-3">
       <Field>
-        <FieldLabel htmlFor={`${id}-company`}>Company (optional)</FieldLabel>
-        <Input id={`${id}-company`} value={organization} maxLength={MAX_CONTRIBUTOR_CHARS} disabled={disabled} placeholder="e.g. Acme Engineering" onChange={(e) => onChange({ organization: e.target.value, contact })} />
+        <FieldLabel htmlFor={`${id}-company`}>公司（可选）</FieldLabel>
+        <Input id={`${id}-company`} value={organization} maxLength={MAX_CONTRIBUTOR_CHARS} disabled={disabled} placeholder="例如：Acme Engineering" onChange={(e) => onChange({ organization: e.target.value, contact })} />
       </Field>
       <Field>
-        <FieldLabel htmlFor={`${id}-contact`}>Contact (optional)</FieldLabel>
-        <Input id={`${id}-contact`} value={contact} maxLength={MAX_CONTRIBUTOR_CHARS} disabled={disabled} placeholder="e.g. J. Rao" onChange={(e) => onChange({ organization, contact: e.target.value })} />
+        <FieldLabel htmlFor={`${id}-contact`}>联系人（可选）</FieldLabel>
+        <Input id={`${id}-contact`} value={contact} maxLength={MAX_CONTRIBUTOR_CHARS} disabled={disabled} placeholder="例如：J. Rao" onChange={(e) => onChange({ organization, contact: e.target.value })} />
       </Field>
     </div>
   )

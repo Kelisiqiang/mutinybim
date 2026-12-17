@@ -34,27 +34,27 @@ export function ReopenedAgainstMain({ channel, requirements, onSelect }: { reado
       <Button variant="ghost" size="sm" className="h-auto justify-start gap-2 px-1 py-1 text-left" aria-expanded={open} onClick={() => setOpen((v) => !v)} data-testid="reopened-toggle">
         {open ? <ChevronDown data-icon="inline-start" /> : <ChevronRight data-icon="inline-start" />}
         <span className="flex min-w-0 flex-col items-start">
-          <span className="text-sm font-medium">Re-opened against Main</span>
-          <span className="text-xs font-normal text-muted-foreground">What this branch leaves open on things it changed</span>
+          <span className="text-sm font-medium">相对主干重新打开的</span>
+          <span className="text-xs font-normal text-muted-foreground">此分支在其修改过的事项上遗留的未决要求</span>
         </span>
         {open && compare.state.status === 'loading' ? <Spinner className="ml-auto" /> : null}
       </Button>
       {!open ? null : compare.state.status === 'error' ? (
         <Alert variant="destructive">
-          <AlertTitle>Couldn&apos;t compare with Main</AlertTitle>
+          <AlertTitle>无法与主干比较</AlertTitle>
           <AlertDescription>{compare.state.message}</AlertDescription>
           <AlertAction>
             <Button size="sm" variant="outline" onClick={compare.retry}>
-              Retry
+              重试
             </Button>
           </AlertAction>
         </Alert>
       ) : reopened === null ? null : reopened.length === 0 ? (
         <p className="px-1 text-xs text-muted-foreground" data-testid="reopened-empty">
-          Nothing this branch changed has an open requirement.
+          本分支改动的对象都没有开启中的需求。
         </p>
       ) : (
-        <ItemGroup className="gap-1" aria-label="Requirements re-opened against Main">
+        <ItemGroup className="gap-1" aria-label="相对主干重新开启的需求">
           {reopened.slice(0, 50).map((r) => (
             <Item key={r.id} variant="outline" size="sm" className="p-1" data-testid="reopened-row">
               <Button variant="ghost" size="sm" className="h-auto w-full justify-start px-2 py-1 text-left" onClick={() => r.anchor.id && onSelect([r.anchor.id])}>
@@ -65,7 +65,7 @@ export function ReopenedAgainstMain({ channel, requirements, onSelect }: { reado
               </Button>
             </Item>
           ))}
-          {reopened.length > 50 ? <p className="px-1 text-xs text-muted-foreground">and {(reopened.length - 50).toLocaleString('en-US')} more</p> : null}
+          {reopened.length > 50 ? <p className="px-1 text-xs text-muted-foreground">以及 {(reopened.length - 50).toLocaleString('en-US')} 项更多</p> : null}
         </ItemGroup>
       )}
     </section>

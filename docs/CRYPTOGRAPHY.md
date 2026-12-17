@@ -1,58 +1,45 @@
-# MutinyBIM Cryptography & Post-Quantum Policy
+# MutinyBIM 密码学与后量子策略（Cryptography & Post-Quantum Policy）
 
-> **Urgent Policy (December 2026):** Aligned with **NSA Cybersecurity Advisory
-> PP-26-4956** (*Immediate Actions to Push Toward Post-Quantum*, Dec. 2026
-> Ver. 1.0, EO 14412) and **CNSS Policy 15 (CNSA 2.0 / CNSA 1.0)**. Algorithms
-> not approved in either CNSA 2.0 or CNSA 1.0 — specifically **`P-256` (`ES256`),
-> `Ed25519` (`EdDSA`), `X25519`, `DSA`, and `RSA-2048`** — are **forbidden for
-> new designs** and slated for immediate remediation across existing surfaces.
+> **紧急策略（2026 年 12 月）：** 与 **NSA 网络安全公告 PP-26-4956**（*Immediate Actions to Push Toward Post-Quantum*，2026 年 12 月 Ver. 1.0，EO 14412）及 **CNSS Policy 15（CNSA 2.0 / CNSA 1.0）**对齐。未在 CNSA 2.0 或 CNSA 1.0 中获批的算法——具体为 **`P-256` (`ES256`)、`Ed25519` (`EdDSA`)、`X25519`、`DSA` 和 `RSA-2048`**——**禁止用于新设计**，并将在现有面上立即进行整改。
 
-## Scope: Issued Record Drawings & Formal Deliverables Only
+## 范围：仅限已签发的记录图纸与正式交付物
 
-In real AEC practice, licensed professionals sign and seal **issued record
-drawings, formal calculations, and signed engineering reports** — **never** a
-live, editable BIM model and **never** Git commits or pull requests.
+在真实的 AEC（AEC，即建筑、工程与施工）实践中，持照专业人士对**已签发的记录图纸（record drawings）、正式计算书和已签署的工程报告**进行签署与盖章——**绝不**对实时、可编辑的 BIM 模型签署，也**绝不**对 Git 提交或拉取请求签署。
 
-- **Professional signing / sealing:** Applies strictly to immutable issued
-  record deliverables (issued PDF drawing sets, sealed calculation packages,
-  and formal engineering reports).
-- **Working BIM model records:** Authorship, provenance, and review records on
-  the editable BIM model (`packages/bim-kernel/src/authorship/`) are internal
-  design-history and QA attribution — not a PE seal on the model.
-- **Git `Signed-off-by` (`git commit -s`):** Purely the Apache-2.0 Developer
-  Certificate of Origin (DCO) contributor attestation — never an engineering
-  stamp or professional sign-off.
+- **专业签署/盖章：** 仅适用于不可变的已签发记录交付物（已签发的 PDF 图纸集、封装的计算书包和正式工程报告）。
+- **工作 BIM 模型记录：** 可编辑 BIM 模型（`packages/bim-kernel/src/authorship/`）上的作者、来源和审查记录是内部设计历史与质量保证（QA）归属信息——不是对模型的专业工程师（PE）签章。
+- **Git `Signed-off-by`（`git commit -s`）：** 纯粹是 Apache-2.0 开发者原产地证书（DCO）贡献者声明——绝非工程印章或专业签署。
 
 ---
 
-## Mandatory Algorithm Rules (NSA PP-26-4956 / CNSA 2.0 & Interim CNSA 1.0)
+## 强制性算法规则（NSA PP-26-4956 / CNSA 2.0 及过渡期 CNSA 1.0）
 
-| Purpose | CNSA 2.0 Target (Preferred) | Approved Interim Fallback (CNSA 1.0 — PKI/CA Roots & Legacy Hardware Only) | Forbidden for New Code (Neither CNSA 2.0 nor 1.0) |
+| 用途 | CNSA 2.0 目标（首选） | 已获批的过渡期备选（CNSA 1.0——仅限 PKI/CA 根与旧硬件） | 禁止用于新代码（既不在 CNSA 2.0 也不在 CNSA 1.0 中） |
 | --- | --- | --- | --- |
-| **Digital signatures** (issued record drawings, formal calc/report deliverables, key-log checkpoints) | **NIST FIPS 204 `ML-DSA-87`** (or `ML-DSA-65` / `SLH-DSA` where constrained; **LMS/XMSS** per NIST SP 800-208 for software/firmware signing) | **ECDSA `P-384` (`ES384`)** or **`RSA-3072+` ("RSA 3K")** only where pure PQC is not yet supported by browser/CA hardware, paired with server-side `ML-DSA-87` counter-signing | Standalone `Ed25519` (`EdDSA`), `ECDSA P-256` (`ES256`), `secp256k1`, `DSA`, `RSA-2048` |
-| **Certificate Authorities & roots of trust** (Step 3 of PP-26-4956) | PQC-capable CAs issuing `ML-DSA-87` chains | Verify **`RSA 3K` (≥ 3072-bit)** or **`P-384`** as the minimum base root size when updating CA/TLS providers | `RSA-2048` (legacy-only exception), `P-256` roots |
-| **TLS & key establishment** (Step 2 of PP-26-4956) | **TLS 1.3** with **NIST FIPS 203 `ML-KEM-1024`** or **IETF RFC 10024** PQ/T hybrid (`SecP384r1MLKEM1024` / `X25519MLKEM768`) | **ECDH `P-384`** / **DH ≥ 3072-bit** (remove weaker curves & deprecated DH groups) | Classical-only `X25519`, `P-256 ECDH`, `RSA-2048`, TLS < 1.2 |
-| **Symmetric encryption & content hashing** (evidence anchors, deliverables, cost snapshots) | **`AES-256`** (FIPS 197); **`SHA-384` or `SHA-512`** (FIPS 180-4, algorithm-agile `<alg>:<hex>`) | `sha256` accepted for legacy content-addressed digests during transition | `md5`, `sha1`, unprefixed bare hashes |
+| **数字签名**（已签发的记录图纸、正式计算/报告交付物、密钥日志检查点） | **NIST FIPS 204 `ML-DSA-87`**（受限时可用 `ML-DSA-65` / `SLH-DSA`；软件/固件签名按 NIST SP 800-208 使用 **LMS/XMSS**） | **仅当浏览器/CA 硬件尚不支持纯后量子时**，使用 **ECDSA `P-384` (`ES384`)** 或 **`RSA-3072+`（"RSA 3K"）**，并与服务器端 `ML-DSA-87` 交叉签名配对 | 独立 `Ed25519` (`EdDSA`)、`ECDSA P-256` (`ES256`)、`secp256k1`、`DSA`、`RSA-2048` |
+| **证书机构与信任根**（PP-26-4956 第 3 步） | 支持后量子的 CA 签发 `ML-DSA-87` 链 | 更新 CA/TLS 提供商时，验证 **`RSA 3K`（≥ 3072 位）** 或 **`P-384`** 作为最低基础根尺寸 | `RSA-2048`（仅限旧例外的遗留例外）、`P-256` 根 |
+| **TLS 与密钥建立**（PP-26-4956 第 2 步） | **TLS 1.3** 配合 **NIST FIPS 203 `ML-KEM-1024`** 或 **IETF RFC 10024** 后量子/传统混合（`SecP384r1MLKEM1024` / `X25519MLKEM768`） | **ECDH `P-384`** / **DH ≥ 3072 位**（移除较弱曲线与已弃用的 DH 组） | 仅传统的 `X25519`、`P-256 ECDH`、`RSA-2048`、TLS < 1.2 |
+| **对称加密与内容哈希**（证据锚点、交付物、成本快照） | **`AES-256`**（FIPS 197）；**`SHA-384` 或 `SHA-512`**（FIPS 180-4，算法敏捷的 `<alg>:<hex>`） | 过渡期间，`sha256` 可用于遗留内容寻址摘要 | `md5`、`sha1`、无前缀的裸哈希 |
 
 ---
 
-## Codebase Inventory & Immediate Migration Status (PP-26-4956 Steps 1–6)
+## 代码库清单与即时迁移状态（PP-26-4956 第 1–6 步）
 
-| Surface | File(s) | Current Algorithm | Status & Action |
+| 面 | 文件 | 当前算法 | 状态与行动 |
 | --- | --- | --- | --- |
-| **Canonical hashing & digest parser** | `packages/bim-kernel/src/authorship/canonical.ts` | `contentDigestOf()` computes `sha256`, `sha384`, or `sha512` and defaults to `sha512` for new archival pins. `matchesContentDigest()` uses the pin’s recorded algorithm. | **Compatible.** `payloadDigest()` keeps the historical synchronous `sha256` envelope format. `parseDigest()` still reads arbitrary wire names without claiming they are supported. |
-| **Evidence anchors, deliverables & cost pins** | `packages/bim-kernel/src/graph/document-evidence.ts`, `drawing/deliverable-matrix.ts`, `cost/reconciliation.ts` | Shared `CONTENT_DIGEST_RE` accepts SHA-256/384/512 pins. `resolvePinnedDocumentEvidence()` computes the recorded digest against host-authorized source bytes and checks the locator. | **Document evidence byte verification is algorithm-agile.** Historical callers can keep the synchronous SHA-256 opener. SHA-384/512 verification requires Web Crypto and has no SHA-256 fallback. Other pins accepting this syntax does not, by itself, verify their bytes. |
-| **Signature envelope wire format** | `packages/bim-kernel/src/authorship/envelope.ts` | Open `alg` token, up to 65,536 base64url signature characters, and exact `sha256`/`sha384`/`sha512` digest formats | **Wire format accepts stronger digests.** This does not enable signers or grant acceptance. The identity registry still reports stronger payload digests as unverifiable until hashing and provider verification are migrated. Existing SHA-256 envelopes can still be read and written. |
-| **Host key-log checkpoints** | `packages/bim-kernel/src/authorship/checkpoint.ts` | `CHECKPOINT_ALG = "ed25519"` *(not approved in CNSA 1.0 or 2.0)* | **HIGH PRIORITY MIGRATION:** Add native **FIPS 204 `ml-dsa-87`** (supported natively in Node 26 / OpenSSL 3.5+) checkpoint signing & verification and deprecate standalone `ed25519`. |
-| **Browser passkey sign-off** | `packages/bim-kernel/src/authorship/webauthn.ts`, `packages/bim-editor/src/contracts/bim/signing/client.ts` | `webauthn-es256` (`COSE -7`, `P-256` — *not approved in CNSA 1.0 or 2.0*) | **HIGH PRIORITY MIGRATION:** Prefer **`ES384` (`COSE -35`, `P-384`)** where authenticator hardware supports it, pair passkey assertions with mandatory **server-side `ML-DSA-87` counter-signing / timestamped PQC envelopes** immediately, and adopt PQC WebAuthn algorithms as OS/browser support ships. |
-| **Add-on bundle verification** | `docs/ADD-ON-CONTRACT.md`, `packages/bim-kernel/src/packs/` | `sha256` content digests + envelope signatures | **Migrate verifier** to require `ML-DSA-87` (or NIST SP 800-208 `LMS`/`XMSS`) + `sha384`/`sha512` for newly signed packages. |
-| **TLS, CAs & infrastructure** | Hosted deployment (`app.mutinybim.com`, sync servers, CI/CDN providers) | Provider-managed TLS/PKI | **PP-26-4956 Steps 2–5:** Enforce **TLS 1.3** with PQC / RFC 10024 hybrid key exchange, verify **`RSA 3K` (≥ 3072-bit) or `P-384`** CA roots with infrastructure providers, disable non-PQC weak curve defaults, and monitor for residual weak crypto (Step 6). |
+| **规范哈希与摘要解析器** | `packages/bim-kernel/src/authorship/canonical.ts` | `contentDigestOf()` 计算 `sha256`、`sha384` 或 `sha512`，新归档固定默认使用 `sha512`。`matchesContentDigest()` 使用固定值中记录的算法。 | **兼容。** `payloadDigest()` 保留历史上的同步 `sha256` 信封格式。`parseDigest()` 仍能读取任意线缆名称，但不声称它们受支持。 |
+| **证据锚点、交付物与成本固定** | `packages/bim-kernel/src/graph/document-evidence.ts`、`drawing/deliverable-matrix.ts`、`cost/reconciliation.ts` | 共享的 `CONTENT_DIGEST_RE` 接受 SHA-256/384/512 固定。`resolvePinnedDocumentEvidence()` 针对宿主授权来源字节计算记录的摘要并检查定位器。 | **文档证据字节验证是算法敏捷的。** 历史调用方可继续使用同步的 SHA-256 打开器。SHA-384/512 验证需要 Web Crypto，且没有 SHA-256 回退。其他接受此语法的固定本身并不验证其字节。 |
+| **签名信封线缆格式** | `packages/bim-kernel/src/authorship/envelope.ts` | 开放 `alg` 标记，至多 65,536 个 base64url 签名字符，以及精确的 `sha256`/`sha384`/`sha512` 摘要格式 | **线缆格式接受更强的摘要。** 这并不启用签名者，也不授予接受。身份注册表在哈希与提供商验证迁移之前，仍将更强的负载摘要报告为不可验证。现有的 SHA-256 信封仍可读可写。 |
+| **宿主密钥日志检查点** | `packages/bim-kernel/src/authorship/checkpoint.ts` | `CHECKPOINT_ALG = "ed25519"` *（未在 CNSA 1.0 或 2.0 中获批）* | **高优先级迁移：** 增加原生 **FIPS 204 `ml-dsa-87`**（在 Node 26 / OpenSSL 3.5+ 中原生支持）检查点签名与验证，并弃用独立 `ed25519`。 |
+| **浏览器通行密钥（passkey）签署** | `packages/bim-kernel/src/authorship/webauthn.ts`、`packages/bim-editor/src/contracts/bim/signing/client.ts` | `webauthn-es256`（`COSE -7`，`P-256`——*未在 CNSA 1.0 或 2.0 中获批*） | **高优先级迁移：** 在认证器硬件支持时优先使用 **`ES384` (`COSE -35`，`P-384`)**，立即将通行密钥断言与强制的**服务器端 `ML-DSA-87` 交叉签名 / 带时间戳的后量子信封**配对，并在操作系统/浏览器支持推出时采用后量子 WebAuthn 算法。 |
+| **插件包验证** | `docs/ADD-ON-CONTRACT.md`、`packages/bim-kernel/src/packs/` | `sha256` 内容摘要 + 信封签名 | **迁移验证器**，对新签名的包要求 `ML-DSA-87`（或 NIST SP 800-208 `LMS`/`XMSS`）+ `sha384`/`sha512`。 |
+| **TLS、CA 与基础设施** | 托管部署（`app.mutinybim.com`、同步服务器、CI/CDN 提供商） | 提供商管理的 TLS/PKI | **PP-26-4956 第 2–5 步：** 强制 **TLS 1.3** 配合后量子 / RFC 10024 混合密钥交换，与基础设施提供商验证 **`RSA 3K`（≥ 3072 位）或 `P-384`** CA 根，禁用非后量子的弱曲线默认值，并监控残留的弱加密（第 6 步）。 |
 
 ---
 
-## Rules for Contributors & Coding Agents
+## 贡献者与编码代理的规则
 
-1. **Never add new standalone `Ed25519`, `P-256` (`ES256`), `X25519`, `DSA`, or `RSA-2048` primitives** anywhere in `packages/`, `services/`, or `apps/` — none of them are approved under CNSA 2.0 or CNSA 1.0.
-2. **Default to CNSA 2.0 (`ML-DSA-87`, `ML-KEM-1024`, `SHA-384`/`SHA-512`, `AES-256`)** for all new signing, key-exchange, and archival integrity code; use **`P-384` / `RSA-3072+`** only as a documented CNSA 1.0 interim fallback for PKI/CA roots or browser/hardware endpoints that do not yet expose PQC.
-3. **Always keep digests and signature algorithms agile:** validate `<alg>:<hex>` digests with `CONTENT_DIGEST_RE` / `parseDigest()` rather than hardcoding a single hash algorithm, and route all signatures through `SignatureEnvelope` so PQC algorithms (`ml-dsa-87`, `ml-dsa-65`, `slh-dsa-*`) work without schema changes.
-4. **Treat `checkpoint.ts` (`ed25519`) and `webauthn.ts` (`ES256`) as active PQC remediation items**, not acceptable templates to copy for new features.
+1. **绝不在 `packages/`、`services/` 或 `apps/` 中的任何地方添加新的独立 `Ed25519`、`P-256` (`ES256`)、`X25519`、`DSA` 或 `RSA-2048` 原语**——它们在 CNSA 2.0 或 CNSA 1.0 下均未获批。
+2. **所有新的签名、密钥交换和归档完整性代码默认使用 CNSA 2.0**（`ML-DSA-87`、`ML-KEM-1024`、`SHA-384`/`SHA-512`、`AES-256`）；仅当作为 PKI/CA 根或尚未暴露后量子的浏览器/硬件端点的**有文档记录的 CNSA 1.0 过渡期备选**时，才使用 **`P-384` / `RSA-3072+`**。
+3. **始终保持摘要与签名算法的敏捷性：** 用 `CONTENT_DIGEST_RE` / `parseDigest()` 而非硬编码单一哈希算法来验证 `<alg>:<hex>` 摘要，并将所有签名路由通过 `SignatureEnvelope`，使后量子算法（`ml-dsa-87`、`ml-dsa-65`、`slh-dsa-*`）无需模式变更即可工作。
+4. **将 `checkpoint.ts`（`ed25519`）和 `webauthn.ts`（`ES256`）视为正在进行中的后量子整改项**，而不是可以照搬用于新功能的可接受模板。

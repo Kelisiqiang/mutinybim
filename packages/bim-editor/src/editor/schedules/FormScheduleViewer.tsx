@@ -79,19 +79,19 @@ export function formCellEditCommand(binding: EditableFormBinding, draft: string)
   }
   const name = binding.paramName
   const def = binding.paramDef
-  if (!name || !def) return 'This field cannot be edited here.'
+  if (!name || !def) return '此字段无法在此编辑。'
   let value: ParamValue | null
   if (trimmed === '') {
     value = null
   } else if (def.kind === 'number' || def.kind === 'length' || def.kind === 'angle') {
     const n = Number(trimmed.replace(/,/g, ''))
-    if (!Number.isFinite(n)) return `${def.label} must be a number.`
+    if (!Number.isFinite(n)) return `${def.label} 必须为数字。`
     value = n
   } else if (def.kind === 'boolean') {
     const lower = trimmed.toLowerCase()
     if (lower === 'true' || lower === 'yes' || lower === '1' || lower === 'on') value = true
     else if (lower === 'false' || lower === 'no' || lower === '0' || lower === 'off') value = false
-    else return `${def.label} must be yes/no or true/false.`
+    else return `${def.label} 必须为是/否或 true/false。`
   } else {
     value = trimmed
   }
@@ -204,8 +204,8 @@ export function FormScheduleViewer({
             <Input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Filter rows…"
-              aria-label="Filter schedule rows"
+              placeholder="筛选行…"
+              aria-label="筛选明细表行"
               className="h-7 w-44 pl-7 text-xs"
               data-testid="form-schedule-filter"
             />
@@ -213,19 +213,19 @@ export function FormScheduleViewer({
           {canOpenFormEditor && (
             <Button size="sm" variant="default" onClick={() => onOpenFormEditor!(form.kind, form.elementId!)} data-testid="model-schedule-open-form">
               <SlidersHorizontal data-icon="inline-start" />
-              Edit circuits / form
+              编辑回路 / 表单
             </Button>
           )}
           {onTogglePrintPreview && (
             <Button size="sm" variant="outline" onClick={onTogglePrintPreview} data-testid="schedule-print-preview-toggle">
               <Printer data-icon="inline-start" />
-              Print preview
+              打印预览
             </Button>
           )}
           {sheet && onOpenSheet && (
             <Button size="sm" variant="ghost" onClick={() => onOpenSheet(sheet.id)} data-testid="model-schedule-open-sheet">
               <FileText data-icon="inline-start" />
-              Sheet {sheet.number}
+              图纸 {sheet.number}
             </Button>
           )}
         </div>
@@ -235,7 +235,7 @@ export function FormScheduleViewer({
         <div className="mx-auto flex max-w-6xl flex-col gap-4">
           {evaluated.problem && (
             <Alert variant="destructive" data-testid="form-schedule-problem">
-              <AlertTitle>Schedule notice</AlertTitle>
+              <AlertTitle>明细表提示</AlertTitle>
               <AlertDescription>{evaluated.problem}</AlertDescription>
             </Alert>
           )}
@@ -273,7 +273,7 @@ export function FormScheduleViewer({
                         size="xs"
                         className="h-auto px-1 py-0.5 text-right font-medium"
                         onClick={() => startEdit(editKey, binding, field.label)}
-                        title={`Edit ${field.label}`}
+                        title={`编辑 ${field.label}`}
                         data-testid={`form-header-edit-${idx}`}
                       >
                         <span>{field.value || '—'}</span>
@@ -290,7 +290,7 @@ export function FormScheduleViewer({
 
           <div className="overflow-x-auto rounded-md border">
             <Table className="text-xs" data-testid="form-schedule-table">
-              <TableCaption className="sr-only">{view.name} schedule items</TableCaption>
+              <TableCaption className="sr-only">{view.name} 明细表条目</TableCaption>
               {evaluated.grid.headings.length > 0 && (
                 <TableHeader className="bg-muted/50 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
                   <TableRow>
@@ -303,7 +303,7 @@ export function FormScheduleViewer({
                       </TableHead>
                     ))}
                     <TableHead className="h-auto w-10 px-2 py-2 text-right">
-                      <span className="sr-only">Locate</span>
+                      <span className="sr-only">定位</span>
                     </TableHead>
                   </TableRow>
                 </TableHeader>
@@ -312,7 +312,7 @@ export function FormScheduleViewer({
                 {visibleRowIndices.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={Math.max(1, evaluated.grid.headings.length + 1)} className="px-4 py-6 text-center text-muted-foreground">
-                      {query.trim() ? `No rows match "${query.trim()}".` : form.emptyText || 'No items in this schedule yet.'}
+                      {query.trim() ? `没有匹配“${query.trim()}”的行。` : form.emptyText || '明细表中暂无条目。'}
                     </TableCell>
                   </TableRow>
                 ) : (
@@ -364,7 +364,7 @@ export function FormScheduleViewer({
                                     e.stopPropagation()
                                     startEdit(editKey, binding, evaluated.grid.headings[colIdx] ?? 'field')
                                   }}
-                                  title={`Click to edit ${evaluated.grid.headings[colIdx] ?? 'value'}`}
+                                  title={`点击编辑 ${evaluated.grid.headings[colIdx] ?? '值'}`}
                                   data-testid={`form-cell-edit-${rowIdx}-${colIdx}`}
                                 >
                                   <span className="truncate">{shownText || '—'}</span>
@@ -385,8 +385,8 @@ export function FormScheduleViewer({
                             <Button
                               size="icon-xs"
                               variant="ghost"
-                              title="Show in 3D model"
-                              aria-label="Show row in model"
+                              title="在 3D 模型中显示"
+                              aria-label="在模型中显示此行"
                               onClick={(e) => {
                                 e.stopPropagation()
                                 onShowInModel(rowIds)
@@ -410,7 +410,7 @@ export function FormScheduleViewer({
               {evaluated.summary && evaluated.summary.rows.length > 0 && (
                 <div className="overflow-x-auto rounded-md border">
                   <Table className="text-xs">
-                    <TableCaption className="sr-only">{view.name} summary</TableCaption>
+                    <TableCaption className="sr-only">{view.name} 汇总</TableCaption>
                     <TableHeader className="bg-muted/50 text-[11px] font-semibold text-muted-foreground uppercase">
                       <TableRow>
                         {evaluated.summary.headings.map((h, i) => (
@@ -451,7 +451,7 @@ export function FormScheduleViewer({
 
           {evaluated.notes.length > 0 && (
             <div className="rounded-md border p-3 text-xs text-muted-foreground">
-              <div className="mb-1 font-medium text-foreground">Notes</div>
+              <div className="mb-1 font-medium text-foreground">备注</div>
               <ul className="list-disc space-y-0.5 pl-4">
                 {evaluated.notes.map((n, i) => (
                   <li key={i}>{n}</li>

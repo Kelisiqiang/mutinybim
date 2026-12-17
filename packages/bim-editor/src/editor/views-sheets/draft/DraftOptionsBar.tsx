@@ -27,31 +27,31 @@ import { CLOSES_AT_ONCE, handKeyboardToDrawing } from '../../menu-close'
  */
 
 const SNAP_LABEL: Record<SnapKind, string> = {
-  endpoint: 'Endpoints',
-  midpoint: 'Midpoints',
-  center: 'Centres',
-  quadrant: 'Quadrants',
-  tangent: 'Tangents',
-  intersection: 'Intersections',
-  perpendicular: 'Perpendicular',
-  nearest: 'Nearest point',
+  endpoint: '端点',
+  midpoint: '中点',
+  center: '圆心',
+  quadrant: '象限点',
+  tangent: '切点',
+  intersection: '交点',
+  perpendicular: '垂足',
+  nearest: '最近点',
 }
 const POLAR_STEPS = [15, 30, 45, 90] as const
 
 /** Snaps, Ortho and polar tracking: beside the drawing whichever drawing tool is in hand. */
 function DrawingAids({ settings, set }: { settings: DraftSettings; set: (patch: Partial<DraftSettings>) => void }) {
   return (
-    <div className="flex items-center gap-1" role="group" aria-label="Drawing aids" data-testid="draft-aids">
+    <div className="flex items-center gap-1" role="group" aria-label="绘图辅助" data-testid="draft-aids">
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="sm" className="h-7" title={`Clicks snap to: ${settings.snaps.length > 0 ? settings.snaps.map((k) => SNAP_LABEL[k].toLowerCase()).join(', ') : 'nothing (turn some on)'}`} data-testid="draft-snaps">
+          <Button variant="ghost" size="sm" className="h-7" title={`点击捕捉：${settings.snaps.length > 0 ? settings.snaps.map((k) => SNAP_LABEL[k]).join('、') : '无（请启用一些）'}`} data-testid="draft-snaps">
             <Magnet data-icon="inline-start" />
-            Snaps
+            捕捉
             <ChevronDown data-icon="inline-end" />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className={CLOSES_AT_ONCE} onCloseAutoFocus={handKeyboardToDrawing}>
-          <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">Clicks snap to</DropdownMenuLabel>
+          <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">点击捕捉</DropdownMenuLabel>
           <DropdownMenuGroup>
             {SNAP_KINDS.map((k) => (
               <DropdownMenuCheckboxItem
@@ -67,26 +67,26 @@ function DrawingAids({ settings, set }: { settings: DraftSettings; set: (patch: 
           </DropdownMenuGroup>
         </DropdownMenuContent>
       </DropdownMenu>
-      <Toggle size="sm" className="h-7" pressed={settings.ortho} onPressedChange={(ortho) => set({ ortho, ...(ortho ? { polarDeg: null } : {}) })} aria-label="Ortho (F8)" title="Keep lines square to the paper (F8)" data-testid="draft-ortho">
+      <Toggle size="sm" className="h-7" pressed={settings.ortho} onPressedChange={(ortho) => set({ ortho, ...(ortho ? { polarDeg: null } : {}) })} aria-label="正交 (F8)" title="线条与图纸保持正交 (F8)" data-testid="draft-ortho">
         <Crosshair data-icon="inline-start" />
-        Ortho
+        正交
       </Toggle>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="sm" className="h-7" title={settings.polarDeg ? `Tracking every ${settings.polarDeg}° from the last point` : 'Track to set angles from the last point'} data-testid="draft-polar">
+          <Button variant="ghost" size="sm" className="h-7" title={settings.polarDeg ? `自上一点起每 ${settings.polarDeg}° 追踪` : '追踪以从上一点设定角度'} data-testid="draft-polar">
             <RotateCw data-icon="inline-start" />
-            {settings.polarDeg ? `Polar ${settings.polarDeg}°` : 'Polar'}
+            {settings.polarDeg ? `极轴 ${settings.polarDeg}°` : '极轴'}
             <ChevronDown data-icon="inline-end" />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className={CLOSES_AT_ONCE} onCloseAutoFocus={handKeyboardToDrawing}>
           <DropdownMenuRadioGroup value={settings.polarDeg ? String(settings.polarDeg) : 'off'} onValueChange={(v) => { const deg = POLAR_STEPS.find((d) => String(d) === v) ?? null; set({ polarDeg: deg, ...(deg ? { ortho: false } : {}) }) }}>
             <DropdownMenuRadioItem value="off" data-testid="draft-polar-off">
-              Off
+              关闭
             </DropdownMenuRadioItem>
             {POLAR_STEPS.map((deg) => (
               <DropdownMenuRadioItem key={deg} value={String(deg)} data-testid={`draft-polar-${deg}`}>
-                Every {deg}°
+                每 {deg}°
               </DropdownMenuRadioItem>
             ))}
           </DropdownMenuRadioGroup>
@@ -97,40 +97,40 @@ function DrawingAids({ settings, set }: { settings: DraftSettings; set: (patch: 
 }
 
 const HATCH_LABEL: Record<HatchPattern, string> = {
-  solid: 'Solid fill',
-  diagonal: 'Diagonal',
-  diagonal_reverse: 'Diagonal (reverse)',
-  crosshatch: 'Crosshatch',
-  horizontal: 'Horizontal',
-  vertical: 'Vertical',
-  dots: 'Dots',
-  concrete: 'Concrete',
-  earth: 'Earth',
-  insulation_rigid: 'Rigid insulation',
-  masonry: 'Masonry / CMU',
-  steel_section: 'Steel section',
-  gravel: 'Gravel',
-  sand: 'Sand / plaster',
-  gypsum: 'Gypsum board',
-  wood_grain: 'Wood grain',
-  metal_deck: 'Metal deck',
-  roofing_membrane: 'Roofing membrane',
-  acoustic: 'Acoustic liner',
+  solid: '实心填充',
+  diagonal: '斜线',
+  diagonal_reverse: '反向斜线',
+  crosshatch: '网格线',
+  horizontal: '水平线',
+  vertical: '垂直线',
+  dots: '点',
+  concrete: '混凝土',
+  earth: '土',
+  insulation_rigid: '硬保温',
+  masonry: '砌体 / 加气块',
+  steel_section: '型钢截面',
+  gravel: '碎石',
+  sand: '砂 / 抹灰',
+  gypsum: '石膏板',
+  wood_grain: '木纹',
+  metal_deck: '金属屋面板',
+  roofing_membrane: '屋面卷材',
+  acoustic: '吸音内衬',
 }
 const TONE_LABEL: Record<RegionTone, string> = {
-  ink: 'Ink (black)',
-  halftone: 'Halftone (50%)',
-  screened: 'Screened (32%)',
+  ink: '墨色（黑色）',
+  halftone: '半调色（50%）',
+  screened: '筛色（32%）',
 }
 const CATEGORY_LABEL: Record<string, string> = {
-  insulation: 'Insulation',
-  duct: 'Duct',
-  pipe: 'Pipe',
-  supports: 'Hangers and supports',
-  valves: 'Valves',
-  anchors: 'Anchors',
-  structure: 'Structure',
-  annotation: 'Annotation',
+  insulation: '保温',
+  duct: '风管',
+  pipe: '管道',
+  supports: '支吊架',
+  valves: '阀门',
+  anchors: '锚固件',
+  structure: '结构',
+  annotation: '注释',
 }
 const LINEWORK = new Set(['line', 'rect', 'arc', 'arc_radius', 'arc_tangent', 'circle', 'polyline', 'polygon', 'spline', 'region'])
 
@@ -140,7 +140,7 @@ function LineStylePicker({ settings, set }: { settings: DraftSettings; set: (pat
   return (
     <div className="flex items-center gap-1.5">
       <Label htmlFor="draft-line-style" className="whitespace-nowrap text-xs text-muted-foreground">
-        Line style
+        线型
       </Label>
       <Select
         value={current}
@@ -278,22 +278,22 @@ export function DraftOptionsBar({
         {sketch.onSketchNew && (
           <Button size="sm" variant="outline" onClick={sketch.onSketchNew} data-testid="boundary-sketch-new">
             <PenTool data-icon="inline-start" />
-            Sketch new P-line
+            绘制新 P 线
           </Button>
         )}
         {sketch.onResetRect && (
           <Button size="sm" variant="outline" onClick={sketch.onResetRect} data-testid="boundary-reset-rect">
             <RotateCcw data-icon="inline-start" />
-            Reset rectangle
+            重置矩形
           </Button>
         )}
         <Button size="sm" onClick={sketch.onFinish} data-testid="boundary-finish">
           <Check data-icon="inline-start" />
-          {sketch.finishLabel ?? 'Finish edit (Enter)'}
+          {sketch.finishLabel ?? '完成编辑（Enter）'}
         </Button>
         <Button size="sm" variant="ghost" onClick={sketch.onCancel} data-testid="boundary-cancel">
           <X data-icon="inline-start" />
-          Cancel (Esc)
+          取消（Esc）
         </Button>
       </div>
     )
@@ -302,28 +302,28 @@ export function DraftOptionsBar({
   if (!pending && !drawing && !prompt && !aids && calloutActions) {
     return (
       <div className={frame} data-testid="draft-options">
-        <span className="text-xs font-medium text-muted-foreground">{calloutActions.isPolygon ? 'Custom P-Line Callout' : 'Callout Boundary'}</span>
+        <span className="text-xs font-medium text-muted-foreground">{calloutActions.isPolygon ? '自定义 P 线引出标注' : '引出标注边界'}</span>
         {calloutActions.canEdit && (
           <>
             <Button size="sm" variant="outline" onClick={calloutActions.onEditBoundary} data-testid="callout-bar-edit-boundary">
               <Pencil data-icon="inline-start" />
-              Edit Boundary (P-Line)
+              编辑边界（P 线）
             </Button>
             <Button size="sm" variant="outline" onClick={calloutActions.onSketchNew} data-testid="callout-bar-sketch-pline">
               <PenTool data-icon="inline-start" />
-              Sketch P-Line
+              绘制 P 线
             </Button>
             {calloutActions.isPolygon && calloutActions.onResetRect && (
               <Button size="sm" variant="ghost" onClick={calloutActions.onResetRect} data-testid="callout-bar-reset-rect">
                 <RotateCcw data-icon="inline-start" />
-                Reset Rectangle
+                重置矩形
               </Button>
             )}
           </>
         )}
         {calloutActions.onOpenView && (
           <Button size="sm" variant="secondary" onClick={calloutActions.onOpenView} data-testid="callout-bar-open-view">
-            Open View
+            打开视图
           </Button>
         )}
       </div>
@@ -337,12 +337,12 @@ export function DraftOptionsBar({
         </span>
       )}
       {isCalloutTool && calloutMode && onCalloutMode && (
-        <ToggleGroup type="single" size="sm" variant="outline" value={calloutMode} onValueChange={(v) => v && onCalloutMode(v === 'pline' ? 'pline' : 'rect')} aria-label="Callout shape" data-testid="callout-shape-mode">
-          <ToggleGroupItem value="rect" className="h-7 px-2 text-xs" title="Drag a rectangular enlarged callout (snaps to walls & grids)">
-            Rectangle
+        <ToggleGroup type="single" size="sm" variant="outline" value={calloutMode} onValueChange={(v) => v && onCalloutMode(v === 'pline' ? 'pline' : 'rect')} aria-label="引出标注形状" data-testid="callout-shape-mode">
+          <ToggleGroupItem value="rect" className="h-7 px-2 text-xs" title="拖出矩形放大详图（捕捉墙体与网格）">
+            矩形
           </ToggleGroupItem>
-          <ToggleGroupItem value="pline" className="h-7 px-2 text-xs" title="Sketch a custom L-shape or P-line callout snapping to walls & grids">
-            Sketch P-Line
+          <ToggleGroupItem value="pline" className="h-7 px-2 text-xs" title="绘制自定义 L 形或 P 线引出标注，捕捉墙体与网格">
+            绘制 P 线
           </ToggleGroupItem>
         </ToggleGroup>
       )}
@@ -353,13 +353,13 @@ export function DraftOptionsBar({
       )}
       {drawing && tool === 'polygon' && (
         <>
-          <Typed id="draft-polygon-sides" label="Sides" value={settings.polygonSides} width="w-14" onChange={(polygonSides) => set({ polygonSides })} />
-          <ToggleGroup type="single" size="sm" variant="outline" value={settings.polygonInscribed ? 'inscribed' : 'circumscribed'} onValueChange={(v) => v && set({ polygonInscribed: v === 'inscribed' })} aria-label="Polygon fit" data-testid="draft-polygon-fit">
-            <ToggleGroupItem value="inscribed" className="h-7 px-2 text-xs" title="The click is a corner">
-              Inscribed
+          <Typed id="draft-polygon-sides" label="边数" value={settings.polygonSides} width="w-14" onChange={(polygonSides) => set({ polygonSides })} />
+          <ToggleGroup type="single" size="sm" variant="outline" value={settings.polygonInscribed ? 'inscribed' : 'circumscribed'} onValueChange={(v) => v && set({ polygonInscribed: v === 'inscribed' })} aria-label="多边形贴合方式" data-testid="draft-polygon-fit">
+            <ToggleGroupItem value="inscribed" className="h-7 px-2 text-xs" title="点击处为角点">
+              内接
             </ToggleGroupItem>
-            <ToggleGroupItem value="circumscribed" className="h-7 px-2 text-xs" title="The click is the middle of a side">
-              Circumscribed
+            <ToggleGroupItem value="circumscribed" className="h-7 px-2 text-xs" title="点击处为边的中点">
+              外切
             </ToggleGroupItem>
           </ToggleGroup>
         </>
@@ -369,13 +369,13 @@ export function DraftOptionsBar({
           <div className="flex items-center gap-1.5">
             <Switch id="draft-masking" checked={settings.masking} onCheckedChange={(masking) => set({ masking })} data-testid="draft-masking" />
             <Label htmlFor="draft-masking" className="text-xs">
-              Masking (hides what&apos;s under it)
+              遮罩（隐藏其下内容）
             </Label>
           </div>
           {!settings.masking && (
             <>
-              <Choice id="draft-hatch" label="Hatch" value={settings.hatch} options={HATCH_PATTERNS} labels={HATCH_LABEL} onChange={(hatch) => set({ hatch })} />
-              <Choice id="draft-region-tone" label="Tone" value={settings.regionTone} options={REGION_TONES} labels={TONE_LABEL} onChange={(regionTone) => set({ regionTone })} />
+              <Choice id="draft-hatch" label="填充图案" value={settings.hatch} options={HATCH_PATTERNS} labels={HATCH_LABEL} onChange={(hatch) => set({ hatch })} />
+              <Choice id="draft-region-tone" label="填充色调" value={settings.regionTone} options={REGION_TONES} labels={TONE_LABEL} onChange={(regionTone) => set({ regionTone })} />
             </>
           )}
         </>
@@ -383,7 +383,7 @@ export function DraftOptionsBar({
       {drawing && (tool === 'component' || tool === 'repeat') && (
         <div className="flex items-center gap-1.5">
           <Label htmlFor="draft-symbol" className="whitespace-nowrap text-xs text-muted-foreground">
-            Component
+            构件
           </Label>
           <Select value={settings.symbolId} onValueChange={(symbolId) => set({ symbolId })}>
             <SelectTrigger id="draft-symbol" size="sm" className="h-7 min-w-40" data-testid="draft-symbol">
@@ -404,27 +404,27 @@ export function DraftOptionsBar({
           </Select>
         </div>
       )}
-      {drawing && tool === 'batt' && <Typed id="draft-batt" label="Thickness" value={settings.battThickness} onChange={(battThickness) => set({ battThickness })} />}
-      {(op === 'rotate' || op === 'polar_array') && <Typed id="draft-angle" label={op === 'rotate' ? 'Angle (°, counter-clockwise)' : 'Spans (°)'} value={params.angle} width="w-16" onChange={(angle) => setP({ angle })} />}
-      {(op === 'array' || op === 'polar_array') && <Typed id="draft-count" label="Copies, counting the original" value={params.count} width="w-14" onChange={(count) => setP({ count })} />}
-      {op === 'scale' && <Typed id="draft-factor" label="Factor" value={params.factor} width="w-14" onChange={(factor) => setP({ factor })} />}
+      {drawing && tool === 'batt' && <Typed id="draft-batt" label="厚度" value={settings.battThickness} onChange={(battThickness) => set({ battThickness })} />}
+      {(op === 'rotate' || op === 'polar_array') && <Typed id="draft-angle" label={op === 'rotate' ? '角度（°，逆时针）' : '跨度（°）'} value={params.angle} width="w-16" onChange={(angle) => setP({ angle })} />}
+      {(op === 'array' || op === 'polar_array') && <Typed id="draft-count" label="副本数（含原件）" value={params.count} width="w-14" onChange={(count) => setP({ count })} />}
+      {op === 'scale' && <Typed id="draft-factor" label="比例系数" value={params.factor} width="w-14" onChange={(factor) => setP({ factor })} />}
       {op === 'offset' && (
         <>
-          <ToggleGroup type="single" size="sm" variant="outline" value={params.offsetMode} onValueChange={(v) => v && setP({ offsetMode: v === 'graphical' ? 'graphical' : 'numerical' })} aria-label="Offset by" data-testid="draft-offset-mode">
-            <ToggleGroupItem value="numerical" className="h-7 px-2 text-xs" title="Type the distance, then click the side">
-              Numerical
+          <ToggleGroup type="single" size="sm" variant="outline" value={params.offsetMode} onValueChange={(v) => v && setP({ offsetMode: v === 'graphical' ? 'graphical' : 'numerical' })} aria-label="偏移方式" data-testid="draft-offset-mode">
+            <ToggleGroupItem value="numerical" className="h-7 px-2 text-xs" title="输入距离，然后点击一侧">
+              数值
             </ToggleGroupItem>
-            <ToggleGroupItem value="graphical" className="h-7 px-2 text-xs" title="Click two points to show the distance">
-              Graphical
+            <ToggleGroupItem value="graphical" className="h-7 px-2 text-xs" title="点击两点以显示距离">
+              图形
             </ToggleGroupItem>
           </ToggleGroup>
-          {params.offsetMode === 'numerical' && <Typed id="draft-distance" label="Distance" value={params.distance} onChange={(distance) => setP({ distance })} />}
-          <Check2 id="draft-offset-copy" label="Copy" checked={params.offsetCopy} onChange={(offsetCopy) => setP({ offsetCopy })} />
+          {params.offsetMode === 'numerical' && <Typed id="draft-distance" label="距离" value={params.distance} onChange={(distance) => setP({ distance })} />}
+          <Check2 id="draft-offset-copy" label="复制" checked={params.offsetCopy} onChange={(offsetCopy) => setP({ offsetCopy })} />
         </>
       )}
-      {op === 'split' && <Check2 id="draft-delete-inner" label="Delete inner segment" checked={params.deleteInner} onChange={(deleteInner) => setP({ deleteInner })} />}
-      {op === 'split_gap' && <Typed id="draft-gap" label="Gap" value={params.gap} width="w-16" onChange={(gap) => setP({ gap })} />}
-      {op === 'fillet_arc' && <Typed id="draft-arc-radius" label="Radius" value={params.arcRadius} width="w-16" onChange={(arcRadius) => setP({ arcRadius })} />}
+      {op === 'split' && <Check2 id="draft-delete-inner" label="删除内部线段" checked={params.deleteInner} onChange={(deleteInner) => setP({ deleteInner })} />}
+      {op === 'split_gap' && <Typed id="draft-gap" label="间隙" value={params.gap} width="w-16" onChange={(gap) => setP({ gap })} />}
+      {op === 'fillet_arc' && <Typed id="draft-arc-radius" label="半径" value={params.arcRadius} width="w-16" onChange={(arcRadius) => setP({ arcRadius })} />}
       {op === 'chamfer' && (
         <>
           <Typed id="draft-chamfer-d1" label="D1" value={params.chamferD1} width="w-16" onChange={(chamferD1) => setP({ chamferD1 })} />
@@ -435,7 +435,7 @@ export function DraftOptionsBar({
         <div className="flex items-center gap-1.5">
           <Switch id="draft-copy" checked={params.copy} onCheckedChange={(copy) => setP({ copy })} />
           <Label htmlFor="draft-copy" className="text-xs">
-            Keep the original
+            保留原件
           </Label>
         </div>
       )}
@@ -443,7 +443,7 @@ export function DraftOptionsBar({
         {aids && <DrawingAids settings={settings} set={set} />}
         {(pending || prompt) && (
           <Button size="sm" variant="ghost" onClick={onCancel} data-testid="draft-cancel">
-            Cancel (Esc)
+            取消（Esc）
           </Button>
         )}
       </div>

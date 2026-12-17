@@ -71,7 +71,7 @@ export function DrawingContextMenu({ at, menu, onClose, onRun }: Props) {
             <AlertDialogDescription>{confirming?.confirm?.description}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>取消</AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
               onClick={() => {
@@ -79,7 +79,7 @@ export function DrawingContextMenu({ at, menu, onClose, onRun }: Props) {
                 setConfirming(null)
               }}
             >
-              {confirming?.confirm?.confirmLabel ?? 'Confirm'}
+              {confirming?.confirm?.confirmLabel ?? '确认'}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

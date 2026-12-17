@@ -60,11 +60,11 @@ function highlightColor(status: SheetImpactHighlight['status']): { stroke: strin
 }
 
 const MODES: readonly { readonly id: SheetDiffMode; readonly label: string }[] = [
-  { id: 'overlay', label: 'Overlay' },
-  { id: 'swipe', label: 'Swipe' },
-  { id: 'side-by-side', label: 'Side-by-side' },
-  { id: 'before', label: 'Before' },
-  { id: 'after', label: 'After' },
+  { id: 'overlay', label: '叠加' },
+  { id: 'swipe', label: '滑动' },
+  { id: 'side-by-side', label: '并排' },
+  { id: 'before', label: '旧版' },
+  { id: 'after', label: '新版' },
 ]
 
 const SPREAD_GAP_MM = 24
@@ -243,7 +243,7 @@ export function SheetDiffViewer({
       <svg
         viewBox={`0 0 ${paper.x} ${paper.y}`}
         className="pointer-events-none absolute inset-0 h-full w-full"
-        aria-label="Sheet change callouts"
+        aria-label="图纸变更标注"
       >
         {visibleHighlights.map((h, i) => {
           const { stroke, fill } = highlightColor(h.status)
@@ -321,12 +321,12 @@ export function SheetDiffViewer({
           </Badge>
           <span className="min-w-0 truncate font-medium">{sheet.name}</span>
           <span className="hidden shrink-0 text-muted-foreground xl:inline">
-            ({baseLabel} → {targetLabel})
+            （{baseLabel} → {targetLabel}）
           </span>
         </div>
 
         <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1.5">
-          <div className="flex items-center gap-1" role="group" aria-label="Sheet comparison mode">
+          <div className="flex items-center gap-1" role="group" aria-label="图纸对比模式">
             {MODES.map((m) => (
               <Button
                 key={m.id}
@@ -356,11 +356,11 @@ export function SheetDiffViewer({
             className="h-6 px-2 text-xs"
             aria-pressed={halftoneContext}
             onClick={() => setHalftoneContext((v) => !v)}
-            title="Dim unchanged linework to halftone so changes stand out"
+            title="将未变化的线稿压暗为半调色，使变更更突出"
             data-testid="sheet-diff-halftone"
           >
             <Contrast className="mr-1 size-3" aria-hidden />
-            Halftone
+            半调
           </Button>
 
           <Button
@@ -373,22 +373,22 @@ export function SheetDiffViewer({
             data-testid="sheet-diff-callouts"
           >
             <Eye className="mr-1 size-3" aria-hidden />
-            Callouts ({visibleHighlights.length})
+            标注（{visibleHighlights.length}）
           </Button>
 
           <div className="flex items-center gap-1 border-l border-border pl-1.5">
-            <Button type="button" size="sm" variant="outline" className="h-6 px-1.5" onClick={zoomControl.zoomOut} aria-label="Zoom out">
+            <Button type="button" size="sm" variant="outline" className="h-6 px-1.5" onClick={zoomControl.zoomOut} aria-label="缩小">
               <ZoomOut className="size-3" />
             </Button>
             <span className="min-w-10 text-center font-mono text-[11px]" data-testid="sheet-diff-zoom-pct">
               {zoomControl.percent}%
             </span>
-            <Button type="button" size="sm" variant="outline" className="h-6 px-1.5" onClick={zoomControl.zoomIn} aria-label="Zoom in">
+            <Button type="button" size="sm" variant="outline" className="h-6 px-1.5" onClick={zoomControl.zoomIn} aria-label="放大">
               <ZoomIn className="size-3" />
             </Button>
             <Button type="button" size="sm" variant="outline" className="h-6 px-2 text-xs" onClick={fit}>
               <Maximize2 className="mr-1 size-3" aria-hidden />
-              Fit
+              适应
             </Button>
             {sheet.highlights.length > 0 ? (
               <Button
@@ -400,7 +400,7 @@ export function SheetDiffViewer({
                 data-testid="sheet-diff-zoom-changes"
               >
                 <Focus className="mr-1 size-3" aria-hidden />
-                Zoom to changes
+                聚焦变更
               </Button>
             ) : null}
           </div>
@@ -408,13 +408,13 @@ export function SheetDiffViewer({
           {onOpenSheet ? (
             <Button type="button" size="sm" variant="outline" className="h-6 px-2 text-xs" onClick={() => onOpenSheet(sheet.sheetId)}>
               <ExternalLink className="mr-1 size-3" aria-hidden />
-              Open sheet
+              打开图纸
             </Button>
           ) : null}
 
           <Button type="button" size="sm" variant="ghost" className="h-6 px-2 text-xs" onClick={onClose} data-testid="sheet-diff-close">
             <X className="mr-1 size-3" aria-hidden />
-            Back to model
+            返回模型
           </Button>
         </div>
       </div>
@@ -423,13 +423,13 @@ export function SheetDiffViewer({
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-background/85 px-3 py-1 text-[11px] text-muted-foreground">
         <div className="flex flex-wrap items-center gap-3">
           <span className="inline-flex items-center gap-1">
-            <span className="inline-block size-2.5 rounded-xs bg-zinc-400" /> Unchanged (halftone)
+            <span className="inline-block size-2.5 rounded-xs bg-zinc-400" /> 未变更（半调）
           </span>
           <span className="inline-flex items-center gap-1">
-            <span className="inline-block size-2.5 rounded-xs bg-danger-600" /> Before / Removed ({baseLabel})
+            <span className="inline-block size-2.5 rounded-xs bg-danger-600" /> 旧版 / 已删除（{baseLabel}）
           </span>
           <span className="inline-flex items-center gap-1">
-            <span className="inline-block size-2.5 rounded-xs bg-success-700" /> After / Added ({targetLabel})
+            <span className="inline-block size-2.5 rounded-xs bg-success-700" /> 新版 / 已新增（{targetLabel}）
           </span>
           <span className="hidden truncate text-muted-foreground/80 lg:inline">· {sheet.reasons.join(' · ')}</span>
         </div>
@@ -450,7 +450,7 @@ export function SheetDiffViewer({
                 setSwipePct(v)
               }}
               className="h-auto w-40 border-0 bg-transparent p-0 accent-primary shadow-none"
-              aria-label="Swipe between base and target sheet"
+              aria-label="滑动切换基础版与目标版图纸"
               data-testid="sheet-diff-swipe-slider"
             />
             <span>
@@ -472,23 +472,23 @@ export function SheetDiffViewer({
               <div className="grid h-full w-full grid-cols-2 gap-3">
                 <div className="relative h-full w-full overflow-hidden rounded-xs border border-border bg-white shadow-md">
                   <div className="pointer-events-none absolute left-2 top-2 z-10 rounded bg-danger-600/90 px-1.5 py-0.5 text-[10px] font-medium text-white shadow-xs">
-                    Before: {baseLabel}
+                    旧版：{baseLabel}
                   </div>
                   {beforeDisplaySvg ? (
                     <div className="absolute inset-0 [&>svg]:h-full [&>svg]:w-full" dangerouslySetInnerHTML={{ __html: beforeDisplaySvg }} />
                   ) : (
-                    <div className="flex h-full items-center justify-center text-xs text-muted-foreground">Sheet did not exist in {baseLabel}</div>
+                    <div className="flex h-full items-center justify-center text-xs text-muted-foreground">{baseLabel} 中不存在此图纸</div>
                   )}
                   {calloutOverlay}
                 </div>
                 <div className="relative h-full w-full overflow-hidden rounded-xs border border-border bg-white shadow-md">
                   <div className="pointer-events-none absolute left-2 top-2 z-10 rounded bg-success-700/90 px-1.5 py-0.5 text-[10px] font-medium text-white shadow-xs">
-                    After: {targetLabel}
+                    新版：{targetLabel}
                   </div>
                   {afterDisplaySvg ? (
                     <div className="absolute inset-0 [&>svg]:h-full [&>svg]:w-full" dangerouslySetInnerHTML={{ __html: afterDisplaySvg }} />
                   ) : (
-                    <div className="flex h-full items-center justify-center text-xs text-muted-foreground">Sheet removed in {targetLabel}</div>
+                    <div className="flex h-full items-center justify-center text-xs text-muted-foreground">{targetLabel} 中已移除此图纸</div>
                   )}
                   {calloutOverlay}
                 </div>
@@ -520,7 +520,7 @@ export function SheetDiffViewer({
                       ref={handleRef}
                       role="slider"
                       tabIndex={0}
-                      aria-label="Drag to swipe between before and after sheet"
+                      aria-label="拖动滑动对比前后图纸"
                       aria-valuemin={0}
                       aria-valuemax={100}
                       aria-valuenow={Math.round(swipePct)}
@@ -588,7 +588,7 @@ export function SheetDiffViewer({
                     {beforeDisplaySvg ? (
                       <div className="absolute inset-0 [&>svg]:h-full [&>svg]:w-full" dangerouslySetInnerHTML={{ __html: beforeDisplaySvg }} />
                     ) : (
-                      <div className="flex h-full items-center justify-center text-xs text-muted-foreground">Sheet did not exist in {baseLabel}</div>
+                      <div className="flex h-full items-center justify-center text-xs text-muted-foreground">{baseLabel} 中不存在此图纸</div>
                     )}
                     {calloutOverlay}
                   </>
@@ -597,7 +597,7 @@ export function SheetDiffViewer({
                     {afterDisplaySvg ? (
                       <div className="absolute inset-0 [&>svg]:h-full [&>svg]:w-full" dangerouslySetInnerHTML={{ __html: afterDisplaySvg }} />
                     ) : (
-                      <div className="flex h-full items-center justify-center text-xs text-muted-foreground">Sheet removed in {targetLabel}</div>
+                      <div className="flex h-full items-center justify-center text-xs text-muted-foreground">{targetLabel} 中已移除此图纸</div>
                     )}
                     {calloutOverlay}
                   </>

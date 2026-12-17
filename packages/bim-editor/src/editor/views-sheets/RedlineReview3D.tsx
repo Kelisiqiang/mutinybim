@@ -18,9 +18,9 @@ interface Props {
 }
 
 const SIDES = [
-  { side: 'both', label: 'Both outlines' },
-  { side: 'before', label: 'Previous outline' },
-  { side: 'after', label: 'Applied outline' },
+  { side: 'both', label: '两侧轮廓' },
+  { side: 'before', label: '变更前轮廓' },
+  { side: 'after', label: '已应用轮廓' },
 ] as const
 
 export function RedlineReview3D({ model, request, channel, viewer, onBack }: Props) {
@@ -49,21 +49,21 @@ export function RedlineReview3D({ model, request, channel, viewer, onBack }: Pro
     <div className="pointer-events-none absolute inset-x-3 top-3 z-20 flex justify-center" data-testid="redline-3d-review">
       <div className="pointer-events-auto flex w-fit max-w-xl flex-col gap-2 rounded-md border bg-background p-3 text-xs shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <strong className="font-medium text-foreground">Redline comparison in 3D</strong>
-          <Button type="button" size="sm" variant="outline" onClick={onBack}>Back to sheet</Button>
+          <strong className="font-medium text-foreground">3D 中的红线条对比</strong>
+          <Button type="button" size="sm" variant="outline" onClick={onBack}>返回图纸</Button>
         </div>
         <p className="text-muted-foreground" aria-live="polite">
-          {!viewer ? 'Waiting for the 3D viewer.' : !model ? 'Waiting for the saved model before showing historical outlines.' : state.kind === 'loading' ? 'Checking the saved geometry…'
-            : !selected ? 'This redline is no longer available for comparison on the current model.'
-              : !solids ? 'A 3D comparison could not be verified. The saved history or drawable geometry may be unavailable, or the targets may have changed since this redline was applied.'
-                : <>Revision {request.at - 1} (dashed) and {request.at} (solid) · {solids.targetCount} changed {solids.targetCount === 1 ? 'target' : 'targets'}. The live model stays visible.</>}
+          {!viewer ? '正在等待 3D 视图。' : !model ? '正在等待已保存的模型以显示历史轮廓。' : state.kind === 'loading' ? '正在检查已保存的几何…'
+            : !selected ? '此红线条在当前模型上已无法用于对比。'
+              : !solids ? '无法验证 3D 对比。保存的历史或可绘制几何可能不可用，或目标自该红线条应用以来已发生变化。'
+                : <>修订 {request.at - 1}（虚线）与 {request.at}（实线）· {solids.targetCount} 个目标已变更。实时模型保持可见。</>}
         </p>
-        {solids && <div className="flex flex-wrap gap-1" role="group" aria-label="Visible comparison outlines">
+        {solids && <div className="flex flex-wrap gap-1" role="group" aria-label="可见的对比轮廓">
           {SIDES.map(({ side: value, label }) => (
             <Button key={value} type="button" size="sm" variant={side === value ? 'secondary' : 'outline'} aria-pressed={side === value} onClick={() => setSide(value)}>{label}</Button>
           ))}
         </div>}
-        {missingSide && <p className="text-muted-foreground" role="status">No drawable geometry on this side of the change.</p>}
+        {missingSide && <p className="text-muted-foreground" role="status">此变更一侧没有可绘制的几何。</p>}
       </div>
     </div>
   )

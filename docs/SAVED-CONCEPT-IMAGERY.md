@@ -1,47 +1,15 @@
-# Review a concept image against its saved native option
+# 审核已保存的概念图与原生选项
 
-Keep illustrative imagery separate from sheets and native 3D geometry. Use
-an authorized connection to the exact model or option branch and save a
-named version of an actual native 3D view. Pass that named version, the
-revision and view ID to `prepareConceptImageReceipt` with a local PNG.
-Keep the returned JSON beside the exact image bytes. The view must already
-have a saved camera and crop box. A default inferred live view is not enough.
+把示意性图像（illustrative imagery）与图纸和原生 3D 几何体分开。使用对确切模型或选项分支（option branch）的授权连接，保存某个实际原生 3D 视图的具名版本。把这个具名版本、修订号和视图 ID，连同本地 PNG 传给 `prepareConceptImageReceipt`。把返回的 JSON 与确切的图像字节放在一起。该视图必须已经保存了相机和裁剪框（crop box）。仅有一个默认推断的实时视图是不够的。
 
-When reopening, pass the PNG and JSON to `reviewConceptImageReceipt` on the
-same authorized model. Present `label` below the image **even when the source
-revision matches**. Present `detail` alongside it. If the saved model has
-advanced, `detail` identifies both revisions. This is intentionally
-conservative and does not infer that a revision was only a rename or note.
-An unavailable pin, mismatched camera, malformed receipt, or modified image
-does not produce a matching review.
+重新打开时，把 PNG 和 JSON 传给同一个已授权模型上的 `reviewConceptImageReceipt`。在图片**下方**呈现 `label`——**即使**源修订号一致也是如此。同时呈现其旁边的 `detail`。如果保存的模型已越过各自阶段，`detail` 会同时标识两个修订号。这是刻意保守的做法，并不推断某个修订号只是一次改名或备注。缺失的绑定（pin）、相机不匹配、收据（receipt）格式错误或图像被修改，都不会产生匹配的审核结果。
 
-The receipt records an association with a saved camera and file, not how the
-pixels were generated or what they faithfully represent. It accepts a bounded
-PNG header and hashes the entire file. It does not decode or attest the pixels,
-fetch URLs, invoke an image provider, save a native model record, share the
-image, or publish anything into an issued set. Store both files with the
-normal workspace access controls. Reading a receipt does not grant option
-access. This is a sync API for an existing authorized host, not a new viewer
-or approval flow.
+该收据记录的是与保存的相机和文件的关联，而不是像素是如何生成的、它们忠实地代表了什么。它接受一个受控大小的 PNG 头部，并对整个文件计算哈希。它不会解码或为像素作证、抓取 URL、调用图像提供方、保存原生模型记录、分享图像，也不会把任何内容发布到出图集合中。请按照常规工作区访问控制存储这两个文件。读取收据不会授予选项访问权限。这是针对现有已授权宿主的同步 API，而不是新的查看器或审批流程。
 
-## Keep feedback on the original concept pixel
+## 把反馈保留在原始概念像素上
 
-Use `prepareConceptPixelFeedback` with the checked current image and its
-receipt. Coordinates are zero-based integer pixels in the original image,
-from its top-left. Keep the returned feedback JSON beside the source pair.
-It is caller-owned text. Store it privately unless an existing permission
-and sharing workflow explicitly allows sharing it.
+使用 `prepareConceptPixelFeedback`，配合已核验的当前图像及其收据。坐标是原始图像中从零开始的整数像素，以左上角为原点。把返回的反馈 JSON 与源文件对放在一起。它是调用方拥有的文本。除非现有的权限与分享工作流明确允许分享，否则请私密存储。
 
-`readConceptPixelFeedback` checks the same authorized native history, full
-image bytes and exact image receipt again. Its marker is at the pixel centre,
-relative to the full original image. Use the actual image content rectangle,
-not any surrounding letterbox. Even if a replacement has the same size or
-pixels, a different receipt cannot pick up the old marker. A historical
-marker appears only when reopening its original, older image.
+`readConceptPixelFeedback` 会再次校验同一个已授权的原生历史、完整的图像字节和精确的图像收据。它的标记位于像素中心，相对于完整的原始图像。使用实际的图像内容矩形，而不是任何周围的黑边（letterbox）。即使替换图像的大小或像素完全相同，不同的收据也无法拾取旧标记。历史标记只有在重新打开其原始的旧图像时才会出现。
 
-Use `request_native_review` to flag a concern for someone to revisit. It
-never creates a question anchor or edit from an image coordinate. A reviewer
-must separately select a current element or drawing region using native
-review. The receipt contains no actor assertion, permission, phase change
-or issue disposition. It does not publish to a review queue or add an editor
-panel.
+使用 `request_native_review` 标记一个需要他人复核的问题。它永远不会从图像坐标创建问题锚点或编辑。审核者必须使用原生审核另行选中一个当前构件（element）或图纸区域。收据不包含身份断言、权限、阶段变更或问题处置。它也不会发布到审核队列或添加编辑面板。

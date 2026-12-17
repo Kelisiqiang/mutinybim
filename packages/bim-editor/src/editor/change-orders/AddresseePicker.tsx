@@ -34,7 +34,7 @@ export function AddresseePicker({ projectId, value, onChange }: { readonly proje
         .catch((err: unknown) => {
           if (controller.signal.aborted) return
           console.error('[AddresseePicker] search failed', err)
-          setAnswer({ key, search: { state: 'error', message: err instanceof Error ? err.message : "The contact list didn't load." } })
+          setAnswer({ key, search: { state: 'error', message: err instanceof Error ? err.message : '通讯录未能加载。' } })
         })
     }, 200)
     return () => {
@@ -52,7 +52,7 @@ export function AddresseePicker({ projectId, value, onChange }: { readonly proje
           {value.detail ? <ItemDescription>{value.detail}</ItemDescription> : null}
         </ItemContent>
         <Button size="sm" variant="outline" onClick={() => onChange(null)}>
-          Change
+          更换
         </Button>
       </Item>
     )
@@ -61,22 +61,22 @@ export function AddresseePicker({ projectId, value, onChange }: { readonly proje
   const search: Search = answer && answer.key === key ? answer.search : { state: 'loading' }
   return (
     <div className="flex flex-col gap-2">
-      <Input aria-label="Search contacts and companies" placeholder="Search a name, an email or a company" value={q} maxLength={100} onChange={(e) => setQ(e.target.value)} />
+      <Input aria-label="搜索联系人和公司" placeholder="搜索姓名、邮箱或公司" value={q} maxLength={100} onChange={(e) => setQ(e.target.value)} />
       {search.state === 'loading' ? (
         <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Spinner aria-hidden /> Searching the contact list…
+          <Spinner aria-hidden /> 正在搜索通讯录…
         </p>
       ) : search.state === 'error' ? (
         <p className="flex flex-wrap items-center gap-2 text-sm text-destructive">
           {search.message}
           <Button size="sm" variant="outline" onClick={() => setAttempt((n) => n + 1)}>
-            Retry
+            重试
           </Button>
         </p>
       ) : search.options.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{search.note ?? 'Nothing matches.'}</p>
+        <p className="text-sm text-muted-foreground">{search.note ?? '没有匹配项。'}</p>
       ) : (
-        <ItemGroup aria-label="Contacts and companies" className="max-h-56 overflow-y-auto">
+        <ItemGroup aria-label="联系人和公司" className="max-h-56 overflow-y-auto">
           {search.options.map((o) => (
             <Item key={`${o.kind}:${o.id}`} size="sm">
               <ItemMedia>{o.kind === 'organization' ? <Building2Icon aria-hidden /> : <UserIcon aria-hidden />}</ItemMedia>
@@ -85,8 +85,8 @@ export function AddresseePicker({ projectId, value, onChange }: { readonly proje
                 {o.detail ? <ItemDescription>{o.detail}</ItemDescription> : null}
               </ItemContent>
               <ItemActions>
-                <Button size="sm" variant="outline" aria-label={`Address to ${o.label}`} onClick={() => onChange(o)}>
-                  Pick
+                <Button size="sm" variant="outline" aria-label={`收件人：${o.label}`} onClick={() => onChange(o)}>
+                  选择
                 </Button>
               </ItemActions>
             </Item>

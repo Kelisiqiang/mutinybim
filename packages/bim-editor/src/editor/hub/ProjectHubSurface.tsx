@@ -265,26 +265,26 @@ export function ProjectHubSurface({
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="outline" className="gap-1 font-mono text-[11px]" data-testid="hub-lineage-badge">
               <GitBranch className="size-3 text-primary" aria-hidden />
-              lineage: {activeLineageLabel} · rev {activeLineageRev}
+              谱系：{activeLineageLabel} · rev {activeLineageRev}
             </Badge>
             <span className="text-muted-foreground">
-              {projectName} · Commercial firewall active (prices &amp; Change Orders stay separate from engineering records)
+              {projectName} · 商业防火墙生效（价格与变更单与记录工程数据相互隔离）
             </span>
           </div>
           <div className="flex items-center gap-2">
             <span className="flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
               {readerPartyId ? <Lock className="size-3" aria-hidden /> : <Globe className="size-3" aria-hidden />}
-              Privacy View:
+              隐私视图：
             </span>
             <Select value={privacyParty} onValueChange={setPrivacyParty}>
               <SelectTrigger className="h-7 w-52 text-xs" data-testid="hub-privacy-perspective-select">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="__public__">Public External (0 private notes)</SelectItem>
-                <SelectItem value="firm:mep-eor">Firm: MEP EOR (firm:mep-eor)</SelectItem>
-                <SelectItem value="firm:gc">Firm: General Contractor (firm:gc)</SelectItem>
-                <SelectItem value="*">All Internal Parties (Demo)</SelectItem>
+                <SelectItem value="__public__">公开外部（0 条私有备注）</SelectItem>
+                <SelectItem value="firm:mep-eor">事务所：MEP EOR（firm:mep-eor）</SelectItem>
+                <SelectItem value="firm:gc">事务所：总承包商（firm:gc）</SelectItem>
+                <SelectItem value="*">所有内部方（演示）</SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -293,22 +293,22 @@ export function ProjectHubSurface({
           <section className="flex flex-col gap-5" data-testid="hub-section-schedule">
             <div className="flex flex-wrap items-start justify-between gap-3 border-b pb-4">
               <div>
-                <h1 className="text-lg font-semibold">4D Schedule, CPM Gantt &amp; Project Phases</h1>
+                <h1 className="text-lg font-semibold">4D 进度计划、CPM 甘特图与项目阶段</h1>
                 <p className="text-xs text-muted-foreground">
-                  Drag bars to reschedule, drag edges to resize, drag rows to reorder, or click any bar to edit FS/SS/FF/SF links, baseline, and recorded progress.
+                  拖动条形重排程，拖动边缘调整时长，拖动行重排，或点击任意条形编辑 FS/SS/FF/SF 依赖、基准与已记录进度。
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <Button size="sm" variant="outline" onClick={() => onOpenDialog('phases')}>
-                  Edit Phases ({org?.phases.length ?? 0})
+                  编辑阶段（{org?.phases.length ?? 0}）
                 </Button>
                 <Button size="sm" variant="outline" onClick={() => onOpenDialog('filters')}>
-                  Phase Filters ({org?.filters.length ?? 0})
+                  阶段过滤器（{org?.filters.length ?? 0}）
                 </Button>
                 {g721 && (
                   <Button size="sm" variant="outline" onClick={() => onOpenSheet(g721)}>
                     <FileSpreadsheet className="size-3.5" data-icon="inline-start" />
-                    Open Sheet G-721
+                    打开图纸 G-721
                   </Button>
                 )}
               </div>
@@ -332,22 +332,22 @@ export function ProjectHubSurface({
           <section className="flex flex-col gap-4" data-testid="hub-section-pricing">
             <div className="flex flex-wrap items-start justify-between gap-3 border-b pb-4">
               <div>
-                <h1 className="text-lg font-semibold">5D Estimating, Bid Leveling &amp; Pricing Integrity</h1>
+                <h1 className="text-lg font-semibold">5D 估算、投标比价与价格完整性</h1>
                 <p className="text-xs text-muted-foreground">
-                  Live quantities come straight from the 3D model; prices stay strictly private in party-scoped books and are never written to the model.
+                  实时数量直接来自 3D 模型；价格严格保留在各方私有价格书中，绝不写入模型。
                 </p>
               </div>
               <div className="flex items-center gap-2">
                 {qtoScheduleId && (
                   <Button size="sm" variant="outline" onClick={() => onOpenView(qtoScheduleId)}>
                     <ExternalLink className="size-3.5" data-icon="inline-start" />
-                    Open Takeoff Schedule
+                    打开算量明细表
                   </Button>
                 )}
                 {g901 && (
                   <Button size="sm" variant="outline" onClick={() => onOpenSheet(g901)}>
                     <FileSpreadsheet className="size-3.5" data-icon="inline-start" />
-                    Open Sheet G-901
+                    打开图纸 G-901
                   </Button>
                 )}
               </div>
@@ -362,17 +362,17 @@ export function ProjectHubSurface({
               <div>
                 <h1 className="flex items-center gap-2 text-lg font-semibold">
                   <BookOpen className="size-4 text-primary" aria-hidden />
-                  Unified Storybook, Engineering Decisions &amp; PE Sign-Offs
+                  统一 Storybook、工程决策与 PE 签章
                 </h1>
                 <p className="text-xs text-muted-foreground">
-                  One cross-linked timeline across Basis-of-Design decisions, RFIs, submittals, divergences, 4D stages, PE-sealed deliverables, and your Firm Decision Library — with fail-closed party-scoped privacy.
+                  一条跨关联的单一时间线，涵盖设计依据决策、RFI、提交单、偏差、4D 阶段、PE 签章交付成果以及贵事务所决策库——采用 fail-closed 的按方隔离隐私。
                 </p>
               </div>
               <div className="flex items-center gap-2">
                 {g902 && (
                   <Button size="sm" variant="outline" onClick={() => onOpenSheet(g902)}>
                     <FileSpreadsheet className="size-3.5" data-icon="inline-start" />
-                    Open Sheet G-902 (BEP)
+                    打开图纸 G-902（BEP）
                   </Button>
                 )}
               </div>
@@ -440,19 +440,19 @@ export function ProjectHubSurface({
           <section className="flex flex-col gap-6" data-testid="hub-section-versions">
             <div className="flex flex-wrap items-start justify-between gap-3 border-b pb-4">
               <div>
-                <h1 className="text-lg font-semibold">Branches, Versions &amp; Work Groups</h1>
+                <h1 className="text-lg font-semibold">分支、版本与工作组</h1>
                 <p className="text-xs text-muted-foreground">
-                  Inspect live revision history, branch lanes, and saved version checkpoints in the graph below; manage model visibility &amp; edit-lock Work Groups separately.
+                  在下方图中查看实时版本历史、分支泳道与已保存的版本检查点；模型可见性与编辑锁定工作组单独管理。
                 </p>
               </div>
               <div className="flex items-center gap-2">
                 <Button size="sm" variant="outline" onClick={() => onOpenDialog('versions')}>
                   <GitBranch className="size-3.5" data-icon="inline-start" />
-                  Versions &amp; Issued Sets
+                  版本与发布集
                 </Button>
                 <Button size="sm" variant="outline" onClick={() => onOpenDialog('groups')}>
                   <Layers3 className="size-3.5" data-icon="inline-start" />
-                  Manage Work Groups
+                  管理工作组
                 </Button>
               </div>
             </div>
@@ -478,23 +478,23 @@ export function ProjectHubSurface({
               <div className="rounded-lg border p-4">
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <h2 className="text-sm font-semibold">Work Groups (Visibility &amp; Edit-Lock Buckets)</h2>
+                    <h2 className="text-sm font-semibold">工作组（可见性与编辑锁定桶）</h2>
                     <p className="text-xs text-muted-foreground">
-                      Scope buckets for hiding or locking parts of the model independently of Git branches and 4D project phases.
+                      用于隐藏或锁定模型部分的范围桶，与 Git 分支和 4D 项目阶段相互独立。
                     </p>
                   </div>
                   <Button size="sm" variant="outline" onClick={() => onOpenDialog('groups')}>
                     <Layers3 className="size-3.5" data-icon="inline-start" />
-                    Configure groups
+                    配置工作组
                   </Button>
                 </div>
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Group</TableHead>
-                      <TableHead>Description</TableHead>
-                      <TableHead>Lock State</TableHead>
-                      <TableHead className="text-right">Action</TableHead>
+                      <TableHead>工作组</TableHead>
+                      <TableHead>描述</TableHead>
+                      <TableHead>锁定状态</TableHead>
+                      <TableHead className="text-right">操作</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -504,7 +504,7 @@ export function ProjectHubSurface({
                         <TableCell className="text-xs text-muted-foreground">{g.entry.description ?? '—'}</TableCell>
                         <TableCell>
                           <Badge variant={g.entry.locked ? 'destructive' : 'secondary'}>
-                            {g.entry.locked ? 'Locked' : 'Unlocked'}
+                            {g.entry.locked ? '已锁定' : '未锁定'}
                           </Badge>
                         </TableCell>
                         <TableCell className="text-right">
@@ -520,7 +520,7 @@ export function ProjectHubSurface({
                             }
                           >
                             {g.entry.locked ? <Unlock className="size-3.5" data-icon="inline-start" /> : <Lock className="size-3.5" data-icon="inline-start" />}
-                            {g.entry.locked ? 'Unlock' : 'Lock'}
+                            {g.entry.locked ? '解锁' : '锁定'}
                           </Button>
                         </TableCell>
                       </TableRow>
@@ -592,7 +592,7 @@ function CoordinationHubSection({
       `promote ${q.number} to Storybook decision`,
     )
     if (!err) {
-      setBoardMessage(`Promoted ${q.number} → linked Storybook decision.`)
+      setBoardMessage(`已提升 ${q.number} → 关联的 Storybook 决策。`)
       onFocusRecord('storybook', detId)
     } else {
       setBoardMessage(err)
@@ -609,12 +609,12 @@ function CoordinationHubSection({
         type: 'review_submittal',
         submittalId: subId,
         state: targetState,
-        notes: `Status updated via Project Hub Kanban board (${targetState.replace(/_/g, ' ')}).`,
+        notes: `状态已通过项目枢纽看板更新（${targetState.replace(/_/g, ' ')}）。`,
         at: new Date().toISOString(),
       },
-      `move submittal ${subId} to ${targetState.replace(/_/g, ' ')}`,
+      `将提交单 ${subId} 移至 ${targetState.replace(/_/g, ' ')}`,
     )
-    setBoardMessage(err ? err : `Moved submittal to ${targetState.replace(/_/g, ' ')}.`)
+    setBoardMessage(err ? err : `已移动提交单至 ${targetState.replace(/_/g, ' ')}。`)
   }
 
   const splitIds = (ids: readonly string[]) => {
@@ -634,14 +634,14 @@ function CoordinationHubSection({
     if (matchedSheets.length === 0) return null
     return (
       <div className="mt-1.5 flex flex-wrap items-center gap-1">
-        <span className="text-[10px] font-medium text-muted-foreground">Sheets:</span>
+        <span className="text-[10px] font-medium text-muted-foreground">图纸：</span>
         {matchedSheets.map((s) => (
           <Button
             key={s.sheetId}
             size="sm"
             variant="secondary"
             className="h-5 px-1.5 font-mono text-[10px]"
-            title={`Open Sheet ${s.sheetNumber} — ${s.sheetTitle}`}
+            title={`打开图纸 ${s.sheetNumber} — ${s.sheetTitle}`}
             onClick={() => onOpenSheet(s.sheetId)}
             data-testid={`hub-coord-sheet-${recordId}-${s.sheetId}`}
           >
@@ -656,9 +656,9 @@ function CoordinationHubSection({
     <section className="flex flex-col gap-6" data-testid="hub-section-coordination">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b pb-4">
         <div>
-          <h1 className="text-lg font-semibold">RFIs, Submittals, Divergences &amp; Coordination</h1>
+          <h1 className="text-lg font-semibold">RFI、提交单、偏差与协调</h1>
           <p className="text-xs text-muted-foreground">
-            Construction administration records anchored directly to live 3D model elements, sheets, and specification sections.
+            施工管理记录直接锚定到实时 3D 模型构件、图纸与规范条文。
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -671,7 +671,7 @@ function CoordinationHubSection({
               data-testid="coord-view-board"
             >
               <Kanban className="size-3.5" data-icon="inline-start" />
-              DnD Board
+              拖放看板
             </Button>
             <Button
               size="sm"
@@ -681,12 +681,12 @@ function CoordinationHubSection({
               data-testid="coord-view-table"
             >
               <Table2 className="size-3.5" data-icon="inline-start" />
-              Table
+              表格
             </Button>
           </div>
           <Button size="sm" variant="outline" onClick={() => onOpenDialog('coordination')}>
             <ShieldCheck className="size-3.5" data-icon="inline-start" />
-            Open Clashes &amp; Checklist
+            打开碰撞与清单
           </Button>
           {g902 && (
             <Button size="sm" variant="outline" onClick={() => onOpenSheet(g902)}>
@@ -710,9 +710,9 @@ function CoordinationHubSection({
           <div className="rounded-lg border p-4">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h2 className="text-sm font-semibold">Submittal Review Board (Drag &amp; Drop)</h2>
+                <h2 className="text-sm font-semibold">提交单审查看板（拖放）</h2>
                 <p className="text-[11px] text-muted-foreground">
-                  Drag any submittal card across review lanes to record an auditable `review_submittal` state transition.
+                  将提交单卡片拖到不同审查泳道，即可记录可审计的 `review_submittal` 状态流转。
                 </p>
               </div>
               <Badge variant="secondary">{submittals.length}</Badge>
@@ -720,10 +720,10 @@ function CoordinationHubSection({
             <div className="grid gap-3 md:grid-cols-4">
               {(
                 [
-                  { id: 'pending', label: 'Pending Review' },
-                  { id: 'approved_as_noted', label: 'Approved as Noted' },
-                  { id: 'approved', label: 'Approved' },
-                  { id: 'revise_and_resubmit', label: 'Revise & Resubmit' },
+                  { id: 'pending', label: '待审查' },
+                  { id: 'approved_as_noted', label: '按备注批准' },
+                  { id: 'approved', label: '已批准' },
+                  { id: 'revise_and_resubmit', label: '退回重报' },
                 ] as const
               ).map((lane) => {
                 const cards = submittals.filter((s) => (s.state ?? 'pending') === lane.id)
@@ -754,7 +754,7 @@ function CoordinationHubSection({
                     </div>
                     {cards.length === 0 ? (
                       <div className="flex flex-1 items-center justify-center rounded border border-dashed p-3 text-[11px] text-muted-foreground">
-                        Drop submittal here
+                        拖放提交单至此
                       </div>
                     ) : (
                       cards.map((sub) => {
@@ -795,7 +795,7 @@ function CoordinationHubSection({
                                 className="h-6 px-1.5 text-[10px]"
                                 onClick={() => onFocusRecord('storybook', sub.id)}
                               >
-                                Storybook
+                                Storybook 记录
                               </Button>
                             </div>
                           </div>
@@ -813,20 +813,20 @@ function CoordinationHubSection({
       {/* RFIs & Questions */}
       <div className="rounded-lg border p-4">
         <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-sm font-semibold">RFIs &amp; Model Questions</h2>
+          <h2 className="text-sm font-semibold">RFI 与模型问题</h2>
           <Badge variant="secondary">{questions.length}</Badge>
         </div>
         {questions.length === 0 ? (
-          <p className="text-xs text-muted-foreground">No open questions or RFIs recorded on this model.</p>
+          <p className="text-xs text-muted-foreground">此模型上没有待处理的问题或 RFI。</p>
         ) : (
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Number</TableHead>
-                <TableHead>Question / RFI &amp; Linked Sheets</TableHead>
-                <TableHead>Asked Of</TableHead>
-                <TableHead>Due / Status</TableHead>
-                <TableHead className="text-right">3D Focus</TableHead>
+                <TableHead>编号</TableHead>
+                <TableHead>问题 / RFI 与关联图纸</TableHead>
+                <TableHead>提问对象</TableHead>
+                <TableHead>截止 / 状态</TableHead>
+                <TableHead className="text-right">3D 聚焦</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -842,15 +842,15 @@ function CoordinationHubSection({
                   >
                     <TableCell className="font-medium">
                       <div>{q.number}</div>
-                      {q.blocksIssue && <Badge variant="destructive" className="mt-1 text-[10px]">Blocks issue</Badge>}
-                      {focused && <Badge variant="default" className="mt-1 text-[10px]">Linked from sheet</Badge>}
+                      {q.blocksIssue && <Badge variant="destructive" className="mt-1 text-[10px]">阻断发布</Badge>}
+                      {focused && <Badge variant="default" className="mt-1 text-[10px]">来自图纸的关联</Badge>}
                     </TableCell>
                     <TableCell className="max-w-xl text-xs">
                       <div>{q.text}</div>
                       {orphaned.length > 0 && (
                         <Badge variant="destructive" className="mt-1 gap-1 text-[10px]">
                           <AlertTriangle className="size-2.5" aria-hidden />
-                          {orphaned.length} orphaned anchor{orphaned.length === 1 ? '' : 's'} (deleted)
+                          {orphaned.length} 个孤立锚点（已删除）
                         </Badge>
                       )}
                       {renderSheetChips(live, q.id)}
@@ -866,16 +866,16 @@ function CoordinationHubSection({
                           size="sm"
                           variant="ghost"
                           disabled={!canEdit}
-                          title={canEdit ? 'Promote this RFI into a linked Storybook engineering decision' : blockedReason}
+                          title={canEdit ? '将此 RFI 提升为关联的 Storybook 工程决策' : blockedReason}
                           onClick={() => promoteRfiToDecision(q)}
                         >
                           <BookOpen className="size-3.5" data-icon="inline-start" />
-                          Promote → Decision
+                          提升为决策
                         </Button>
                         {live.length > 0 && (
                           <Button size="sm" variant="outline" onClick={() => onShowInModel(live, q.number ?? q.id)}>
                             <Focus className="size-3.5" data-icon="inline-start" />
-                            Focus {live.length} in 3D
+                            在 3D 中聚焦 {live.length} 个
                           </Button>
                         )}
                       </div>
@@ -891,19 +891,19 @@ function CoordinationHubSection({
       {/* Submittals */}
       <div className="rounded-lg border p-4">
         <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-sm font-semibold">Vendor Submittals</h2>
+          <h2 className="text-sm font-semibold">供应商提交单</h2>
           <Badge variant="secondary">{submittals.length}</Badge>
         </div>
         {submittals.length === 0 ? (
-          <p className="text-xs text-muted-foreground">No submittals recorded yet.</p>
+          <p className="text-xs text-muted-foreground">尚未记录提交单。</p>
         ) : (
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Submittal &amp; Linked Sheets</TableHead>
-                <TableHead>Spec Refs</TableHead>
-                <TableHead>Review State</TableHead>
-                <TableHead className="text-right">3D Focus</TableHead>
+                <TableHead>提交单与关联图纸</TableHead>
+                <TableHead>规范引用</TableHead>
+                <TableHead>审查状态</TableHead>
+                <TableHead className="text-right">3D 聚焦</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -921,13 +921,13 @@ function CoordinationHubSection({
                         <span>
                           {sub.title} {sub.revision ? <span className="text-xs text-muted-foreground">({sub.revision})</span> : null}
                         </span>
-                        {focused && <Badge variant="default" className="text-[10px]">Linked from sheet</Badge>}
+                        {focused && <Badge variant="default" className="text-[10px]">来自图纸的关联</Badge>}
                       </div>
                       {sub.notes && <div className="mt-0.5 text-xs font-normal text-muted-foreground">{sub.notes}</div>}
                       {orphaned.length > 0 && (
                         <Badge variant="destructive" className="mt-1 gap-1 text-[10px]">
                           <AlertTriangle className="size-2.5" aria-hidden />
-                          {orphaned.length} orphaned anchor{orphaned.length === 1 ? '' : 's'} (deleted)
+                          {orphaned.length} 个孤立锚点（已删除）
                         </Badge>
                       )}
                       {renderSheetChips(live, sub.id)}
@@ -958,11 +958,11 @@ function CoordinationHubSection({
       {/* Cut-Sheet Divergences */}
       <div className="rounded-lg border p-4">
         <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-sm font-semibold">Approved Product / Cut-Sheet Divergences</h2>
+          <h2 className="text-sm font-semibold">已批产品 / 样本偏差</h2>
           <Badge variant={divergences.length > 0 ? 'destructive' : 'secondary'}>{divergences.length}</Badge>
         </div>
         {divergences.length === 0 ? (
-          <p className="text-xs text-muted-foreground">No cut-sheet divergences from basis of design recorded.</p>
+          <p className="text-xs text-muted-foreground">尚未记录与设计依据的样本偏差。</p>
         ) : (
           <div className="flex flex-col gap-3">
             {divergences.map((div) => {
@@ -977,12 +977,12 @@ function CoordinationHubSection({
                   <div className="flex max-w-2xl flex-col gap-1">
                     <div className="flex flex-wrap items-center gap-1.5 text-sm font-semibold">
                       <span>{div.approvedLabel}</span>
-                      {focused && <Badge variant="default" className="text-[10px]">Linked from sheet</Badge>}
+                      {focused && <Badge variant="default" className="text-[10px]">来自图纸的关联</Badge>}
                     </div>
                     <p className="text-xs text-muted-foreground">{div.notes}</p>
                     {div.responsibleParty && (
                       <div className="text-xs">
-                        <strong>Responsible party:</strong> {div.responsibleParty}
+                        <strong>责任方：</strong> {div.responsibleParty}
                         {div.responsibilityNote ? ` — ${div.responsibilityNote}` : ''}
                       </div>
                     )}

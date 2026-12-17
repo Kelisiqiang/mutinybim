@@ -1,17 +1,17 @@
-# Compare a budget with its detailed estimate
+# 将预算与其详细估算进行比较
 
-Run the synthetic worked example with `npm run example -- budget-reconciliation`. It prints the reconciled report and saves no model. An assistant can load it with `bim_script_reference({ example: "budget-reconciliation" })` and run it with the existing script tool. There are no edits to apply.
+使用 `npm run example -- budget-reconciliation` 运行合成工作示例。它打印对账后的报告且不保存模型。助手可以用 `bim_script_reference({ example: "budget-reconciliation" })` 加载它，并使用现有的脚本工具运行它。没有需要应用的编辑。
 
-In the Showcase project (`npm run demo`), open General sheet **G-901, Budget and estimate review**. It shows standings and exact source rows derived by the same comparison, without publishing any amounts on the sheet. Use the script example for a full synthetic report.
+在 Showcase 项目中（`npm run demo`），打开 General 图纸 **G-901, Budget and estimate review**。它显示由相同比较得出的状况和精确来源行，不在图纸上发布任何金额。使用脚本示例获取完整的合成报告。
 
-Prepare structured records for the two reports. Keep the approved original and the detailed export intact. Each structured record defines its own `id`, `revision`, `kind`, a common `scope`, and `lines`. Use `approved_budget` for the budget and `detail_estimate` for the estimate. The two scopes must explicitly agree on `projectId`, `scopeId`, `basis` and `currency`. Use the same amount basis, for example direct costs before tax and before contingency. The role of each report is separate from that common basis.
+为两份报告准备结构化记录。保持批准的原件和详细导出完整。每个结构化记录定义其自己的 `id`、`revision`、`kind`、共同的 `scope` 和 `lines`。预算使用 `approved_budget`，估算使用 `detail_estimate`。两个范围必须在 `projectId`、`scopeId`、`basis` 和 `currency` 上显式一致。使用相同的金额口径，例如税前、税前应急费用之前的直接成本。每份报告的角色与该共同口径分离。
 
-For each additive line, supply a stable `category` and `line` key, a precise original `sourceLine` such as `Budget!B12:F12`, and an amount in whole currency minor units. One approved budget line can match many detailed object rows. Include their exact source rows and any available native `objectIds`. Don't pass spreadsheet subtotals as leaves or match two scopes by similar labels. This workflow does not parse a spreadsheet, verify that a named object still has the same geometry, or fetch prices from a model.
+对于每个可加行，提供稳定的 `category` 和 `line` 键、精确的原始 `sourceLine`（如 `Budget!B12:F12`），以及以整币种最小单位表示的金额。一条已批准的预算行可以匹配多个详细对象行。包含它们的精确来源行和任何可用的原生 `objectIds`。不要将电子表格小计作为叶子传入，也不要按相似标签匹配两个范围。此工作流不解析电子表格、不验证具名对象是否仍有相同的几何、不从模型中获取价格。
 
-Retain the digest of each structured source when you make the copy. `cost.reportDigest(report)` returns SHA-256 over the canonical structured content. It does not prove a PDF or spreadsheet was approved, and doesn't authenticate a signer. The caller must be allowed to read both sources and supply the approved copy. When comparing later, give `cost.reconcile` the structured inputs and their separately retained digests. A different amount, source reference, or revision does not match the pin.
+在制作副本时保留每个结构化来源的摘要。`cost.reportDigest(report)` 返回对规范结构化内容的 SHA-256。它不证明 PDF 或电子表格已被批准，也不验证签署者。调用者必须被允许读取两个来源，并提供批准的副本。在稍后比较时，向 `cost.reconcile` 提供结构化输入及其单独保留的摘要。不同的金额、来源引用或修订不会与锁定匹配。
 
-Choose an explicit `roundingTolerance` in the same currency. For USD, `minor: 1` is one cent. Use zero if even one cent should be treated as a disagreement. A nonzero difference inside this threshold is `within_rounding`, which does not establish that rounding caused it. `material_difference` means the estimate minus budget exceeds the tolerance in either direction. A missing side has no delta, even when the amount on the other side is zero.
+在同一币种中选择显式的 `roundingTolerance`。对于 USD，`minor: 1` 是一美分。如果连一美分都应视为不一致，使用零。此阈值内的非零差异为 `within_rounding`，这不建立舍入导致了它的结论。`material_difference` 表示估算减去预算在任一方向上超过容差。缺失的一侧没有差值，即使另一侧的金额为零。
 
-Categories and the overall row show available amounts. If any constituent line is missing, their net status is `incomplete` and no delta is reported. Even when the net matches, check `materialLines` for offsetting line disagreements. No currency is converted. Reconciliation does not store money in the model, update a price book, approve either report, or send a report anywhere by itself. Use the script only with inputs and on a host you are authorized to review.
+类别和整体行显示可用金额。如果任何组成行缺失，它们的净状态为 `incomplete`，不报告差值。即使净额匹配，也要检查 `materialLines` 中的互相抵销的行差异。不进行币种转换。对账不在模型中存储金钱、不更新价格表、不批准任何报告、也不自行向任何地方发送报告。仅在你被授权审查的宿主上，使用带有输入的脚本。
 
-The script tool limits how much a run may print. For larger inputs, report the overall rollup and one category's source rows at a time instead of printing the entire result with `ctx.report`.
+脚本工具限制一次运行可以打印的内容。对于较大的输入，一次报告整体汇总和一个类别的来源行，不要用 `ctx.report` 打印整个结果。

@@ -9,7 +9,7 @@ import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldLegen
 import { ParameterInput } from './ParameterInput'
 import type { SubmitCommand } from './types'
 
-const GROUP_TITLE: Record<ProjectParameterGroup, string> = { project: 'Project', people: 'People', issue: 'Issue' }
+const GROUP_TITLE: Record<ProjectParameterGroup, string> = { project: '项目', people: '人员', issue: '发布' }
 
 /** What the host fills in when the project states nothing (its own name and number). */
 export interface HostProjectFacts {
@@ -45,7 +45,7 @@ export function ProjectInfoDialog({ model, host, canEdit, blockedReason, submit,
       setError(refusal)
       return
     }
-    toast.success(`Project information saved: every sheet shows ${changed.length === 1 ? 'the change' : `the ${changed.length} changes`}.`)
+    toast.success(`项目信息已保存：每张图纸显示${changed.length === 1 ? '该变更' : `这 ${changed.length} 处变更`}。`)
     onClose()
   }
 
@@ -54,8 +54,8 @@ export function ProjectInfoDialog({ model, host, canEdit, blockedReason, submit,
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl" data-testid="project-info-dialog">
         <form onSubmit={save} className="flex flex-col gap-4">
           <DialogHeader>
-            <DialogTitle>Project information</DialogTitle>
-            <DialogDescription>Filled in once, printed in every sheet&apos;s title block. A sheet can still say something else in its own Title block.</DialogDescription>
+            <DialogTitle>项目信息</DialogTitle>
+            <DialogDescription>填写一次，打印在每张图纸的图框中。图纸仍可在自己的图框中另行填写。</DialogDescription>
           </DialogHeader>
           {PROJECT_PARAMETER_GROUPS.map((group) => {
             const defs = params.defs.filter((d) => d.group === group)
@@ -79,10 +79,10 @@ export function ProjectInfoDialog({ model, host, canEdit, blockedReason, submit,
           {error && <FieldError>{error}</FieldError>}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>
-              Cancel
+              取消
             </Button>
             <Button type="submit" disabled={!canEdit} data-testid="project-info-save">
-              {changed.length > 1 ? `Save ${changed.length} changes` : 'Save'}
+              {changed.length > 1 ? `保存 ${changed.length} 处更改` : '保存'}
             </Button>
           </DialogFooter>
         </form>

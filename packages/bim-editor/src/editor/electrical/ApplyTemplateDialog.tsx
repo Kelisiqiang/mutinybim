@@ -40,11 +40,11 @@ export function ApplyTemplateDialog({ model, initialTemplate, selectedIds, submi
   const missingPanel = chosen.find((u) => !panelFor[u.unit])
   const units = useMemo<TemplateUnit[]>(() => suggested.filter((u) => include.has(u.unit)).flatMap((u) => (panelFor[u.unit] ? [{ panelId: panelFor[u.unit] as string, roomIds: u.roomIds, label: `Unit ${u.unit}` }] : [])), [suggested, include, panelFor])
   const plan = useMemo(() => (template && units.length > 0 && !missingPanel ? planCircuitTemplate(model, template, units) : null), [model, template, units, missingPanel])
-  const why = !template ? 'Choose a room template (make one in Electrical types › Room templates).' : chosen.length === 0 ? 'Tick the units to circuit.' : missingPanel ? `Choose the panel for unit ${missingPanel.unit}.` : plan && !plan.command ? plan.message : null
+  const why = !template ? '请选择房间模板（在“电气类型 › 房间模板”中创建）。' : chosen.length === 0 ? '勾选需要接入回路的单元。' : missingPanel ? `请为单元 ${missingPanel.unit} 选择配电箱。` : plan && !plan.command ? plan.message : null
 
   const apply = () => {
     if (!plan?.command) return
-    const refusal = submit(plan.command, `apply room template ${templateName}`)
+    const refusal = submit(plan.command, `应用房间模板 ${templateName}`)
     if (refusal) return setError(refusal)
     onDone(units[0]?.panelId ?? null)
   }
@@ -53,14 +53,14 @@ export function ApplyTemplateDialog({ model, initialTemplate, selectedIds, submi
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="sm:max-w-3xl" data-testid="apply-template-dialog">
         <DialogHeader>
-          <DialogTitle>Circuit units by a room template</DialogTitle>
-          <DialogDescription>The devices inside each room go on the circuit its rule names, on the panel you choose for the unit. Devices already on a circuit are left alone. You can undo this.</DialogDescription>
+          <DialogTitle>按房间模板为单位接入回路</DialogTitle>
+          <DialogDescription>每个房间内的设备接入其规则指明的回路上，接入您为该单元选择的配电箱。已在回路上的设备保持不变。此操作可撤销。</DialogDescription>
         </DialogHeader>
         <Field>
-          <FieldLabel htmlFor="bm-template">Room template</FieldLabel>
+          <FieldLabel htmlFor="bm-template">房间模板</FieldLabel>
           <Select value={templateName} onValueChange={setTemplateName}>
             <SelectTrigger id="bm-template" data-testid="apply-template-select">
-              <SelectValue placeholder="Choose a template" />
+              <SelectValue placeholder="选择模板" />
             </SelectTrigger>
             <SelectContent>
               <SelectGroup>
@@ -76,38 +76,38 @@ export function ApplyTemplateDialog({ model, initialTemplate, selectedIds, submi
         {suggested.length === 0 ? (
           <Empty className="border py-4">
             <EmptyHeader>
-              <EmptyTitle>No rooms in this model</EmptyTitle>
-              <EmptyDescription>Rooms come from the architectural model. Link or import it, then come back.</EmptyDescription>
+              <EmptyTitle>本模型中没有房间</EmptyTitle>
+              <EmptyDescription>房间来自建筑模型。请链接或导入后再回来。</EmptyDescription>
             </EmptyHeader>
           </Empty>
         ) : (
           <div className="max-h-52 overflow-auto rounded-md border">
             <Table data-testid="apply-template-units">
-              <TableCaption className="sr-only">Units to circuit</TableCaption>
+              <TableCaption className="sr-only">接入回路的单元</TableCaption>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Circuit</TableHead>
-                  <TableHead>Unit</TableHead>
-                  <TableHead>Rooms</TableHead>
-                  <TableHead>Panel</TableHead>
+                  <TableHead>接入回路</TableHead>
+                  <TableHead>单元</TableHead>
+                  <TableHead>房间</TableHead>
+                  <TableHead>配电箱</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {suggested.map((u) => (
                   <TableRow key={u.unit}>
                     <TableCell>
-                      <Checkbox aria-label={`Circuit unit ${u.unit}`} checked={include.has(u.unit)} onCheckedChange={(v) => setInclude(new Set(v === true ? [...include, u.unit] : [...include].filter((x) => x !== u.unit)))} />
+                      <Checkbox aria-label={`为单元 ${u.unit} 接入回路`} checked={include.has(u.unit)} onCheckedChange={(v) => setInclude(new Set(v === true ? [...include, u.unit] : [...include].filter((x) => x !== u.unit)))} />
                     </TableCell>
                     <TableCell className="text-xs font-medium">{u.unit}</TableCell>
                     <TableCell className="text-xs">{u.roomIds.map((r) => { const el = els[r]; return el?.kind === 'room' ? el.name || el.number : r }).join(', ')}</TableCell>
                     <TableCell>
                       <Select value={panelFor[u.unit] ?? NO_PANEL} onValueChange={(v) => setPanelFor({ ...panelFor, [u.unit]: v === NO_PANEL ? '' : v })}>
-                        <SelectTrigger size="sm" aria-label={`Panel for unit ${u.unit}`}>
+                        <SelectTrigger size="sm" aria-label={`单元 ${u.unit} 的配电箱`}>
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
                           <SelectGroup>
-                            <SelectItem value={NO_PANEL}>Choose the unit&apos;s panel</SelectItem>
+                            <SelectItem value={NO_PANEL}>选择该单元的配电箱</SelectItem>
                             {panels.map((p) => (
                               <SelectItem key={p.id} value={p.id}>
                                 {p.name}
@@ -126,13 +126,13 @@ export function ApplyTemplateDialog({ model, initialTemplate, selectedIds, submi
         {plan && (
           <div className="max-h-56 overflow-auto rounded-md border">
             <Table data-testid="apply-template-preview">
-              <TableCaption className="sr-only">Circuits it makes</TableCaption>
+              <TableCaption className="sr-only">它生成的回路</TableCaption>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Unit</TableHead>
-                  <TableHead>Rooms</TableHead>
-                  <TableHead>Circuit</TableHead>
-                  <TableHead>Devices</TableHead>
+                  <TableHead>单元</TableHead>
+                  <TableHead>房间</TableHead>
+                  <TableHead>回路</TableHead>
+                  <TableHead>设备</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -148,13 +148,13 @@ export function ApplyTemplateDialog({ model, initialTemplate, selectedIds, submi
                 )}
               </TableBody>
             </Table>
-            {plan.units.some((u) => u.unmatchedRooms.length > 0) && <FieldDescription className="p-2 text-xs">No rule matched: {plan.units.flatMap((u) => u.unmatchedRooms.map((r) => `${r} (${u.label})`)).join(', ')}.</FieldDescription>}
+            {plan.units.some((u) => u.unmatchedRooms.length > 0) && <FieldDescription className="p-2 text-xs">无匹配规则：{plan.units.flatMap((u) => u.unmatchedRooms.map((r) => `${r} (${u.label})`)).join(', ')}。</FieldDescription>}
           </div>
         )}
         {why ? (
           <Alert data-testid="apply-template-why">
             <CircleAlert />
-            <AlertTitle>Not ready</AlertTitle>
+            <AlertTitle>尚未就绪</AlertTitle>
             <AlertDescription>{why}</AlertDescription>
           </Alert>
         ) : (
@@ -167,14 +167,14 @@ export function ApplyTemplateDialog({ model, initialTemplate, selectedIds, submi
         )}
         <DialogFooter>
           <Button variant="ghost" className="mr-auto" onClick={onEditTemplates}>
-            Edit templates
+            编辑模板
           </Button>
           <Button variant="outline" onClick={onClose}>
-            Cancel
+            取消
           </Button>
           <Button onClick={apply} disabled={why !== null} title={why ?? undefined} data-testid="apply-template-apply">
             <SquareStack data-icon="inline-start" />
-            Make {plan?.made ?? 0} circuit{plan?.made === 1 ? '' : 's'}
+            生成 {plan?.made ?? 0} 条回路{plan?.made === 1 ? '' : '条'}
           </Button>
         </DialogFooter>
       </DialogContent>

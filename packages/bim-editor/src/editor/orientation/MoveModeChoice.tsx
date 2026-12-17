@@ -124,7 +124,7 @@ export function MoveModeChoice(
       <div
         className="flex flex-col gap-1.5"
         role="group"
-        aria-label="How the origin moves"
+        aria-label="原点移动方式"
       >
         {MODES.map((m) => (
           <Button
@@ -153,7 +153,7 @@ export function MoveModeChoice(
       onValueChange={(v) =>
         (v === "move_point" || v === "relocate_project") && props.onChange(v)
       }
-      aria-label="How the origin moves"
+      aria-label="原点移动方式"
     >
       {MODES.map((m) => (
         <ToggleGroupItem

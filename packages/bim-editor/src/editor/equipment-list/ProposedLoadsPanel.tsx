@@ -16,9 +16,9 @@ interface Props {
 
 function what(p: RowLoadProposal): string {
   const l = p.load
-  if (l.kind === 'gas') return `Gas ${l.mbh ?? 0} MBH (${l.cfh ?? 0} CFH)`
+  if (l.kind === 'gas') return `燃气 ${l.mbh ?? 0} MBH（${l.cfh ?? 0} CFH）`
   const parts = [l.wsfuTotal !== null ? `${l.wsfuTotal} WSFU` : null, l.dfu !== null ? `${l.dfu} DFU` : null].filter(Boolean)
-  return parts.length > 0 ? `Water and drain: ${parts.join(', ')}` : 'Water and drain connections'
+  return parts.length > 0 ? `给水与排水：${parts.join('、')}` : '给水与排水连接'
 }
 
 /**
@@ -30,18 +30,18 @@ export function ProposedLoadsPanel({ proposals, declined, onToggle, disabledReas
   if (proposals.length === 0) {
     return (
       <p className="text-xs text-muted-foreground" data-testid="equipment-list-loads-none">
-        No plumbing or gas loads in this list: no row gives gas MBH, fixture units or water and waste sizes, or names a fixture such as a dishwasher, sink or gas fryer.
+        此清单中没有给排水或燃气负荷：没有任何行给出燃气 MBH、洁具当量或给水/排水尺寸，或指明如洗碗机、水槽、燃气炸炉等洁具。
       </p>
     )
   }
   const accepted = new Set(proposals.filter((p) => !declined.has(p.key)).map((p) => p.key))
   const t = proposalTotals(proposals, accepted)
   return (
-    <section className="flex flex-col gap-2" data-testid="equipment-list-loads" aria-label="Plumbing and gas loads">
+    <section className="flex flex-col gap-2" data-testid="equipment-list-loads" aria-label="给排水与燃气负荷">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 className="text-sm font-medium">Plumbing and gas loads</h3>
+        <h3 className="text-sm font-medium">给排水与燃气负荷</h3>
         <span className="text-xs text-muted-foreground" data-testid="equipment-list-loads-total">
-          {accepted.size === 0 ? 'None ticked: the items are added without plumbing or gas loads' : `Adds ${t.count} load${t.count === 1 ? '' : 's'}: ${t.cfh} CFH gas, ${t.wsfu} WSFU, ${t.dfu} DFU`}
+          {accepted.size === 0 ? '均未勾选：条目将不带给排水或燃气负荷添加' : `添加 ${t.count} 个负荷：${t.cfh} CFH 燃气、${t.wsfu} WSFU、${t.dfu} DFU`}
         </span>
       </div>
       <ItemGroup className="max-h-56 overflow-auto rounded-md border">
@@ -54,14 +54,14 @@ export function ProposedLoadsPanel({ proposals, declined, onToggle, disabledReas
               <ItemContent>
                 <ItemTitle>
                   <Label htmlFor={id} className="font-medium">
-                    {p.mark || 'No mark'} {p.description ? `· ${p.description}` : ''} — {what(p)}
-                    {p.quantity > 1 ? ` each, ×${p.quantity}` : ''}
+                    {p.mark || '无编号'} {p.description ? `· ${p.description}` : ''} — {what(p)}
+                    {p.quantity > 1 ? `，每个 ×${p.quantity}` : ''}
                   </Label>
                 </ItemTitle>
                 <ItemDescription>{p.load.basis}</ItemDescription>
               </ItemContent>
               <ItemActions>
-                <Checkbox id={id} checked={on} onCheckedChange={(v) => onToggle(p.key, v === true)} disabled={disabledReason !== null} title={disabledReason ?? undefined} aria-label={`Add the ${p.load.kind === 'gas' ? 'gas' : 'plumbing'} load for ${p.mark || 'this row'}`} data-testid={`equipment-list-load-toggle-${p.load.kind}`} />
+                <Checkbox id={id} checked={on} onCheckedChange={(v) => onToggle(p.key, v === true)} disabled={disabledReason !== null} title={disabledReason ?? undefined} aria-label={`添加${p.load.kind === 'gas' ? '燃气' : '给排水'}负荷：${p.mark || '此行'}`} data-testid={`equipment-list-load-toggle-${p.load.kind}`} />
               </ItemActions>
             </Item>
           )

@@ -49,7 +49,7 @@ export function PipingDiagramProperties({ model, view, selectedIds, canEdit, blo
     if (on) next.add(id)
     else next.delete(id)
     // Sizes always print; the rest in the order they read.
-    set({ pipeLabels: ['size', ...PIPE_LABEL_CHOICES.map((c) => c.id).filter((c) => next.has(c))] }, `${on ? 'show' : 'hide'} ${label.toLowerCase()} on ${view.name}`)
+    set({ pipeLabels: ['size', ...PIPE_LABEL_CHOICES.map((c) => c.id).filter((c) => next.has(c))] }, `${on ? '显示' : '隐藏'}${view.name} 上的${label}`)
   }
   const selectedId = selectedIds.length === 1 ? (selectedIds[0] ?? null) : null
   const station = selectedId ? nodes.find((n) => n.elementId === selectedId && (n.role === 'terminal' || n.role === 'device')) : undefined
@@ -58,25 +58,25 @@ export function PipingDiagramProperties({ model, view, selectedIds, canEdit, blo
   const disabledReason = canEdit ? undefined : blockedReason
 
   return (
-    <section className="flex flex-col gap-3" aria-label="Diagram" data-testid="diagram-properties">
+    <section className="flex flex-col gap-3" aria-label="图例" data-testid="diagram-properties">
       <Separator />
       <div className="flex flex-col gap-1">
         <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{DIAGRAM_KIND_LABELS[def.kind]}</span>
         <p className="text-xs text-muted-foreground" data-testid="diagram-summary">
           {fixtures === 0
-            ? 'Drawn from the model: nothing to draw yet. Route pipe with Route and connect fixtures to it; the riser draws itself.'
-            : `Drawn from the model: ${fixtures} fixture${fixtures === 1 ? '' : 's'} on ${systems} system${systems === 1 ? '' : 's'}, redrawn whenever the model changes.`}{' '}
-          Click a pipe or fixture to select it in the model; whatever is selected in the model lights up here.
+            ? '依据模型绘制：尚无可绘制的内容。用“路由”布设管道并连接洁具，立管将自动绘制。'
+            : `依据模型绘制：${fixtures} 个洁具、${systems} 个系统，模型变化时重新绘制。`}{' '}
+          点击管道或洁具可在模型中选中它；模型中选中的内容会在此高亮显示。
         </p>
       </div>
 
       <Field>
-        <FieldLabel htmlFor="diagram-systems">Systems</FieldLabel>
+        <FieldLabel htmlFor="diagram-systems">系统</FieldLabel>
         <Select
           value={preset}
           onValueChange={(v) => {
             const p = PIPING_SYSTEM_PRESETS.find((x) => x.id === (v as PipingSystemPreset))
-            if (p) set({ systemKinds: p.kinds ? [...p.kinds] : undefined }, `draw ${p.label.toLowerCase()} on ${view.name}`)
+            if (p) set({ systemKinds: p.kinds ? [...p.kinds] : undefined }, `在 ${view.name} 上绘制${p.label}`)
           }}
           disabled={!canEdit}
         >
@@ -90,7 +90,7 @@ export function PipingDiagramProperties({ model, view, selectedIds, canEdit, blo
                   {p.label}
                 </SelectItem>
               ))}
-              {preset === 'custom' && <SelectItem value="custom">As set by an agent: {(hints.systemKinds ?? []).join(', ').replace(/_/g, ' ')}</SelectItem>}
+              {preset === 'custom' && <SelectItem value="custom">由智能体设置：{(hints.systemKinds ?? []).join(', ').replace(/_/g, ' ')}</SelectItem>}
             </SelectGroup>
           </SelectContent>
         </Select>
@@ -108,10 +108,10 @@ export function PipingDiagramProperties({ model, view, selectedIds, canEdit, blo
           id="diagram-show-capacity"
           checked={hints.showCapacity === true}
           disabled={!canEdit}
-          onCheckedChange={(on) => set({ showCapacity: on }, `${on ? 'show' : 'hide'} capacity on ${view.name}`)}
+          onCheckedChange={(on) => set({ showCapacity: on }, `${on ? '显示' : '隐藏'}${view.name} 上的容量`)}
           data-testid="diagram-show-capacity"
         />
-        <FieldLabel htmlFor="diagram-show-capacity">Show capacity / load (CFH, GPM/WSFU, DFU)</FieldLabel>
+        <FieldLabel htmlFor="diagram-show-capacity">显示容量/负荷 (CFH, GPM/WSFU, DFU)</FieldLabel>
       </Field>
 
       {nodes.some((n) => n.service === 'domestic_cold_water' || n.service === 'domestic_hot_water') && (
@@ -120,39 +120,39 @@ export function PipingDiagramProperties({ model, view, selectedIds, canEdit, blo
             id="diagram-highlight-critical-path"
             checked={hints.highlightCriticalPath === true}
             disabled={!canEdit}
-            onCheckedChange={(on) => set({ highlightCriticalPath: on }, `${on ? 'highlight' : 'clear'} critical path on ${view.name}`)}
+            onCheckedChange={(on) => set({ highlightCriticalPath: on }, `${on ? '高亮' : '清除'}${view.name} 上的关键路径`)}
             data-testid="diagram-highlight-critical-path"
           />
-          <FieldLabel htmlFor="diagram-highlight-critical-path">Highlight critical hydraulic path</FieldLabel>
+          <FieldLabel htmlFor="diagram-highlight-critical-path">高亮关键水力路径</FieldLabel>
         </Field>
       )}
 
       {station && selectedId && (
         <div className="flex flex-col gap-2 rounded-md border p-2" data-testid="diagram-selected">
-          <span className="text-xs font-medium">{station.name} on this diagram</span>
-          <Button variant="ghost" size="sm" className="self-start" disabled={!canEdit} title={disabledReason} onClick={() => set({ hidden: [...hidden, station.id] }, `leave ${station.name} off ${view.name}`)} data-testid="diagram-hide">
+          <span className="text-xs font-medium">{station.name} 在本图上</span>
+          <Button variant="ghost" size="sm" className="self-start" disabled={!canEdit} title={disabledReason} onClick={() => set({ hidden: [...hidden, station.id] }, `将 ${station.name} 从 ${view.name} 上移除`)} data-testid="diagram-hide">
             <EyeOff data-icon="inline-start" />
-            Leave off this diagram
+            从本图中排除
           </Button>
         </div>
       )}
 
       {hidden.length > 0 && (
         <Field>
-          <FieldLabel>Left off this diagram</FieldLabel>
+          <FieldLabel>从本图中排除</FieldLabel>
           <div className="flex flex-wrap gap-1">
             {hidden.map((id) => (
-              <Button key={id} variant="outline" size="sm" disabled={!canEdit} onClick={() => set({ hidden: hidden.filter((h) => h !== id) }, `show ${id} on ${view.name} again`)}>
-                Show {resolveField(model.elements, id, 'name').text || id} again
+              <Button key={id} variant="outline" size="sm" disabled={!canEdit} onClick={() => set({ hidden: hidden.filter((h) => h !== id) }, `在 ${view.name} 上重新显示 ${id}`)}>
+                重新显示 {resolveField(model.elements, id, 'name').text || id}
               </Button>
             ))}
           </div>
         </Field>
       )}
 
-      <Button variant="outline" size="sm" className="self-start" disabled={!canEdit || pins === 0} title={pins === 0 ? 'Nothing has been moved on this diagram' : disabledReason} onClick={() => set({ pins: undefined, textOffsets: undefined }, `reset positions on ${view.name}`)} data-testid="diagram-reset-pins">
+      <Button variant="outline" size="sm" className="self-start" disabled={!canEdit || pins === 0} title={pins === 0 ? '本图上尚未移动任何内容' : disabledReason} onClick={() => set({ pins: undefined, textOffsets: undefined }, `重置 ${view.name} 上的位置`)} data-testid="diagram-reset-pins">
         <RotateCcw data-icon="inline-start" />
-        Reset positions{pins > 0 ? ` (${pins} moved)` : ''}
+        重置位置{pins > 0 ? ` (${pins} 项移动)` : ''}
       </Button>
       {error && <FieldDescription className="text-danger-600">{error}</FieldDescription>}
     </section>

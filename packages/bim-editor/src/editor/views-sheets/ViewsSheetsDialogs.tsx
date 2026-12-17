@@ -29,27 +29,27 @@ import { PAPER_NAMES, builtInTitleBlockLabel, isoSheetPaperLabel } from './sheet
 import { TitleBlockGraphicDialog, createStarterGraphicTitleBlock } from './TitleBlockGraphicDialog'
 
 const SHEET_FIELDS: ReadonlyArray<{ key: string; label: string; hint?: string }> = [
-  { key: 'project_name', label: 'Project' },
-  { key: 'project_number', label: 'Project no.' },
-  { key: 'client', label: 'Client' },
-  { key: 'address', label: 'Project address' },
-  { key: 'drawn_by', label: 'Drawn by' },
-  { key: 'checked_by', label: 'Checked by' },
-  { key: 'date', label: 'Date' },
-  { key: 'status', label: 'Status' },
+  { key: 'project_name', label: '项目' },
+  { key: 'project_number', label: '项目编号' },
+  { key: 'client', label: '业主' },
+  { key: 'address', label: '项目地址' },
+  { key: 'drawn_by', label: '绘图' },
+  { key: 'checked_by', label: '校核' },
+  { key: 'date', label: '日期' },
+  { key: 'status', label: '状态' },
 ]
 
 /** What a firm (library) title block adds to the strip: owner and consultants, the seal, the issue purpose. */
 const LIBRARY_SHEET_FIELDS: ReadonlyArray<{ key: string; label: string; hint?: string }> = [
-  { key: 'project_state', label: 'Project state', hint: "Two letters (VA); prints the firm's registration number for it" },
-  { key: 'owner', label: 'Owner', hint: 'Name, city' },
-  { key: 'architect', label: 'Architect', hint: 'Name, city' },
-  { key: 'structural', label: 'Structural', hint: 'Name, city' },
-  { key: 'civil', label: 'Civil', hint: 'Name, city' },
-  { key: 'engineer_name', label: 'Engineer of record' },
-  { key: 'engineer_license', label: 'Licence no.' },
-  { key: 'engineer_state', label: 'Licence state' },
-  { key: 'issue_purpose', label: 'Issue purpose', hint: 'Blank: the status' },
+  { key: 'project_state', label: '项目状态', hint: '两个字母（VA）；打印事务所的注册编号' },
+  { key: 'owner', label: '业主', hint: '名称、城市' },
+  { key: 'architect', label: '建筑师', hint: '名称、城市' },
+  { key: 'structural', label: '结构', hint: '名称、城市' },
+  { key: 'civil', label: '岩土', hint: '名称、城市' },
+  { key: 'engineer_name', label: '注册工程师' },
+  { key: 'engineer_license', label: '执照编号' },
+  { key: 'engineer_state', label: '执照州' },
+  { key: 'issue_purpose', label: '用途', hint: '留空则打印状态' },
 ]
 
 /** A sheet field's type: the project parameter of the same key (a date picker for Date, a list for Status), else text. */
@@ -75,7 +75,7 @@ function useLibraryTitleBlocks(): { readonly choices: readonly TitleBlockChoice[
       .then((list) => live && setState({ choices: list.choices, note: null, loading: false }))
       .catch((err: unknown) => {
         console.error('[SheetDialog] library title blocks failed to load', err)
-        if (live) setState({ choices: [], note: `The firm's title blocks couldn't be loaded (${err instanceof Error ? err.message : 'unknown error'}); the built-in ones still work.`, loading: false })
+        if (live) setState({ choices: [], note: `事务所标题栏无法加载（${err instanceof Error ? err.message : '未知错误'}）；内置标题栏仍可用。`, loading: false })
       })
     return () => {
       live = false
@@ -99,7 +99,7 @@ function useSave(onDone: () => void) {
       else onDone()
     } catch (err) {
       console.error('[ViewsSheetsDialogs] save failed', err)
-      setError(err instanceof Error ? err.message : "That couldn't be saved. Try again.")
+      setError(err instanceof Error ? err.message : '无法保存。请重试。')
     } finally {
       setBusy(false)
     }
@@ -130,7 +130,7 @@ const ALL_DISCIPLINES = '__all__'
 
 function newViewDisciplineChoices(): ReadonlyArray<{ readonly value: string; readonly label: string }> {
   return [
-    { value: ALL_DISCIPLINES, label: 'Coordination / All' },
+    { value: ALL_DISCIPLINES, label: '协调 / 全部' },
     ...listDisciplines()
       .filter((d) => d.id !== 'documentation' && d.id !== 'general')
       .map((d) => ({ value: d.id, label: d.parent ? `${disciplineLabel(d.parent)} › ${d.label}` : d.label })),
@@ -154,10 +154,10 @@ export function NewViewDialog({
   const [discipline, setDiscipline] = useState<string>(ALL_DISCIPLINES)
   const suggested = (lvl: string, disc: string) => {
     const discWord = disc !== ALL_DISCIPLINES ? disciplineLabel(disc) : null
-    if (viewType === 'floor_plan') return `${lvl || 'Level'} ${discWord ?? 'Mechanical'} plan`
-    if (viewType === 'ceiling_plan') return `${lvl || 'Level'} ${discWord ? `${discWord} ` : ''}Ceiling plan`
-    if (viewType === 'three_d') return discWord ? `3D - ${discWord}` : '3D - Coordination'
-    return discWord ? `${discWord} Detail` : 'Detail'
+    if (viewType === 'floor_plan') return `${lvl || '楼层'} ${discWord ?? '机械'}平面图`
+    if (viewType === 'ceiling_plan') return `${lvl || '楼层'} ${discWord ? `${discWord} ` : ''}天花平面图`
+    if (viewType === 'three_d') return discWord ? `3D - ${discWord}` : '3D - 协调'
+    return discWord ? `${discWord} 详图` : '详图'
   }
   const [name, setName] = useState(suggested(levels[0] ?? '', ALL_DISCIPLINES))
   const [nameTouched, setNameTouched] = useState(false)
@@ -180,19 +180,19 @@ export function NewViewDialog({
       <DialogContent>
         <form onSubmit={submit} className="flex flex-col gap-4">
           <DialogHeader>
-            <DialogTitle>New {VIEW_TYPE_LABEL[viewType].toLowerCase()}</DialogTitle>
+            <DialogTitle>新建{VIEW_TYPE_LABEL[viewType].toLowerCase()}</DialogTitle>
             <DialogDescription>
               {viewType === 'detail'
-                ? 'A drawing-only view: draw lines, text and dimensions, then place it on a sheet.'
+                ? '仅用于绘图的视图：绘制线条、文字和尺寸，然后放置到图纸上。'
                 : viewType === 'three_d'
-                  ? 'A saved 3D view of the work. On a sheet it prints as an isometric outline.'
-                  : 'Shows one level, cut at the height you set, with the linked models underneath.'}
+                  ? '工作成果保存的 3D 视图。放在图纸上时以轴测轮廓线打印。'
+                  : '显示一个楼层，按你设置的高度切口，下方是链接模型。'}
             </DialogDescription>
           </DialogHeader>
           <FieldGroup>
             {needsLevel && (
               <Field>
-                <FieldLabel htmlFor="nv-level">Level</FieldLabel>
+                <FieldLabel htmlFor="nv-level">楼层</FieldLabel>
                 {levels.length > 0 ? (
                   <Select
                     value={level}
@@ -202,7 +202,7 @@ export function NewViewDialog({
                     }}
                   >
                     <SelectTrigger id="nv-level">
-                      <SelectValue placeholder="Pick a level" />
+                      <SelectValue placeholder="选择楼层" />
                     </SelectTrigger>
                     <SelectContent>
                       <SelectGroup>
@@ -217,11 +217,11 @@ export function NewViewDialog({
                 ) : (
                   <Input id="nv-level" value={level} onChange={(e) => setLevel(e.target.value)} placeholder="L1" required />
                 )}
-                <FieldDescription>{levels.length > 0 ? "Levels come from the linked architect's model." : 'No linked model levels yet; type the level name your ductwork uses (L1).'}</FieldDescription>
+                <FieldDescription>{levels.length > 0 ? '楼层来自链接的建筑师模型。' : '尚无链接模型楼层；请输入你的管线系统使用的楼层名称（如 L1）。'}</FieldDescription>
               </Field>
             )}
             <Field>
-              <FieldLabel htmlFor="nv-discipline">Discipline</FieldLabel>
+              <FieldLabel htmlFor="nv-discipline">专业</FieldLabel>
               <Select
                 value={discipline}
                 onValueChange={(v) => {
@@ -230,7 +230,7 @@ export function NewViewDialog({
                 }}
               >
                 <SelectTrigger id="nv-discipline" data-testid="new-view-discipline">
-                  <SelectValue placeholder="Pick a discipline" />
+                  <SelectValue placeholder="选择专业" />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectGroup>
@@ -242,10 +242,10 @@ export function NewViewDialog({
                   </SelectGroup>
                 </SelectContent>
               </Select>
-              <FieldDescription>Organizes the view in the browser and highlights this discipline in ink.</FieldDescription>
+              <FieldDescription>在浏览器中组织视图，并以墨色突出显示本专业的内容。</FieldDescription>
             </Field>
             <Field>
-              <FieldLabel htmlFor="nv-name">Name</FieldLabel>
+              <FieldLabel htmlFor="nv-name">名称</FieldLabel>
               <Input
                 id="nv-name"
                 value={name}
@@ -260,7 +260,7 @@ export function NewViewDialog({
             </Field>
             {viewType !== 'three_d' && (
               <Field>
-                <FieldLabel htmlFor="nv-scale">Scale</FieldLabel>
+                <FieldLabel htmlFor="nv-scale">比例</FieldLabel>
                 <ScaleSelect id="nv-scale" value={scale} onChange={setScale} />
               </Field>
             )}
@@ -268,11 +268,11 @@ export function NewViewDialog({
           </FieldGroup>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onCancel}>
-              Cancel
+              取消
             </Button>
             <Button type="submit" disabled={busy || !name.trim() || (needsLevel && !level.trim())}>
               {busy && <Spinner data-icon="inline-start" />}
-              Create and open
+              创建并打开
             </Button>
           </DialogFooter>
         </form>
@@ -301,7 +301,7 @@ export function SheetDialog({
   onSave: (input: { number: string; name: string; titleBlock: TitleBlockType; titleBlockRow: TitleBlockRow | null; fields: Record<string, string>; discipline: string | null; group: string | null }) => string | null | Promise<string | null>
 }) {
   const [number, setNumber] = useState(sheet?.number ?? suggestedNumber)
-  const [name, setName] = useState(sheet?.title ?? 'Mechanical plan')
+  const [name, setName] = useState(sheet?.title ?? '机械平面图')
   const [disciplineTouched, setDisciplineTouched] = useState(sheet != null)
   const [discipline, setDiscipline] = useState(() => {
     const stored = sheet?.props?.discipline?.trim()
@@ -374,23 +374,23 @@ export function SheetDialog({
       <DialogContent className="max-h-[90vh] overflow-y-auto">
         <form onSubmit={submit} className="flex flex-col gap-4">
           <DialogHeader>
-            <DialogTitle>{sheet ? `Sheet ${sheet.number}` : 'New sheet'}</DialogTitle>
-            <DialogDescription>{sheet ? 'Number, name, category and title block.' : 'After it opens, drag views from the panel onto it. Category follows the sheet number (E, M, P…) until you pick one.'}</DialogDescription>
+            <DialogTitle>{sheet ? `图纸 ${sheet.number}` : '新建图纸'}</DialogTitle>
+            <DialogDescription>{sheet ? '编号、名称、类别和标题栏。' : '打开后，从面板拖入视图。类别跟随图纸编号（E、M、P…），直到你选择一个。'}</DialogDescription>
           </DialogHeader>
           <FieldGroup>
             <div className="grid grid-cols-3 gap-3">
               <Field>
-                <FieldLabel htmlFor="sh-number">Number</FieldLabel>
+                <FieldLabel htmlFor="sh-number">编号</FieldLabel>
                 <Input id="sh-number" value={number} onChange={(e) => onNumber(e.target.value)} required maxLength={40} autoFocus={!sheet} />
               </Field>
               <Field className="col-span-2">
-                <FieldLabel htmlFor="sh-name">Name</FieldLabel>
+                <FieldLabel htmlFor="sh-name">名称</FieldLabel>
                 <Input id="sh-name" value={name} onChange={(e) => setName(e.target.value)} required maxLength={200} />
               </Field>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <Field>
-                <FieldLabel htmlFor="sh-discipline">Discipline</FieldLabel>
+                <FieldLabel htmlFor="sh-discipline">专业</FieldLabel>
                 <Select
                   value={discipline}
                   onValueChange={(value) => {
@@ -399,12 +399,12 @@ export function SheetDialog({
                   }}
                 >
                   <SelectTrigger id="sh-discipline" data-testid="sheet-discipline" data-value={discipline}>
-                    <SelectValue placeholder="None (Other)" />
+                    <SelectValue placeholder="无（其他）" />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectGroup>
                       <SelectItem value={SHEET_DISCIPLINE_NONE} data-testid="sheet-discipline-none">
-                        None (Other)
+                        无（其他）
                       </SelectItem>
                       {choices.map((d) => (
                         <SelectItem key={d.value} value={d.value} data-testid={`sheet-discipline-${d.value}`}>
@@ -414,41 +414,41 @@ export function SheetDialog({
                     </SelectGroup>
                   </SelectContent>
                 </Select>
-                <FieldDescription>Groups this sheet in the Sheets sidebar. None leaves it under Other unless a browser group is set.</FieldDescription>
+                <FieldDescription>在图纸侧边栏中为本图纸分组。无则在浏览器组设置前归入「其他」。</FieldDescription>
               </Field>
               <Field>
-                <FieldLabel htmlFor="sh-group">Browser group</FieldLabel>
-                <Input id="sh-group" data-testid="sheet-browser-group" value={group} onChange={(e) => setGroup(e.target.value)} maxLength={80} placeholder="Optional" />
-                <FieldDescription>When this is filled in, it is the sidebar heading. Leave it blank to group by Discipline, or under Other when neither is set.</FieldDescription>
+                <FieldLabel htmlFor="sh-group">浏览器组</FieldLabel>
+                <Input id="sh-group" data-testid="sheet-browser-group" value={group} onChange={(e) => setGroup(e.target.value)} maxLength={80} placeholder="可选" />
+                <FieldDescription>填写后即为侧边栏标题。留空则按专业分组；当两者都未设置时归入「其他」。</FieldDescription>
               </Field>
             </div>
             <Field>
-              <FieldLabel htmlFor="sh-tb">Title block</FieldLabel>
+              <FieldLabel htmlFor="sh-tb">标题栏</FieldLabel>
               <Select value={choice ?? undefined} onValueChange={pick} disabled={choice === null}>
                 <SelectTrigger id="sh-tb">
-                  <SelectValue placeholder="Loading the firm's title blocks…" />
+                  <SelectValue placeholder="正在加载事务所标题栏…" />
                 </SelectTrigger>
                 <SelectContent>
-                  {graphic && <SelectItem value={SHEET_GRAPHIC}>{graphic.name} (sheet copy)</SelectItem>}
+                  {graphic && <SelectItem value={SHEET_GRAPHIC}>{graphic.name}（本图纸副本）</SelectItem>}
                   {library.choices.length > 0 && (
                     <SelectGroup>
-                      <SelectLabel>Firm library</SelectLabel>
+                      <SelectLabel>事务所库</SelectLabel>
                       {library.choices.map((c) => (
                         <SelectItem key={c.id} value={`${LIBRARY}${c.id}`}>
                           {c.name}
-                          {c.isDefault ? ' (default)' : ''}
+                          {c.isDefault ? '（默认）' : ''}
                         </SelectItem>
                       ))}
                     </SelectGroup>
                   )}
                   {keptRow && !library.choices.some((c) => c.id === keptRow.id) && (
                     <SelectGroup>
-                      <SelectLabel>On this sheet</SelectLabel>
+                      <SelectLabel>本图纸</SelectLabel>
                       <SelectItem value={`${LIBRARY}${keptRow.id}`}>{keptRow.name}</SelectItem>
                     </SelectGroup>
                   )}
                   <SelectGroup>
-                    <SelectLabel>Built in</SelectLabel>
+                    <SelectLabel>内置</SelectLabel>
                     {TITLE_BLOCK_TYPES.map((t) => (
                       <SelectItem key={t} value={`${BUILT_IN}${t}`}>
                         {builtInTitleBlockLabel(t)}
@@ -470,22 +470,22 @@ export function SheetDialog({
                   },
                 })}
               >
-                {row ? 'Edit title block graphics' : 'New graphic title block'}
+                {row ? '编辑标题栏图形' : '新建图形标题栏'}
               </Button>
-              {library.note ? <FieldDescription>{library.note}</FieldDescription> : <FieldDescription>Firm title blocks and the default: Settings › MutinyBIM library › Title blocks.</FieldDescription>}
+              {library.note ? <FieldDescription>{library.note}</FieldDescription> : <FieldDescription>事务所标题栏和默认项：设置 › MutinyBIM 库 › 标题栏。</FieldDescription>}
             </Field>
             <FieldDescription>
-              A blank field prints the project&apos;s information, filled in once for every sheet
+              字段留空时打印项目信息，一次填写供所有图纸使用
               {onProjectInfo ? (
                 <>
                   {' '}
-                  in{' '}
+                  在{' '}
                   <Button type="button" variant="link" className="h-auto p-0" onClick={onProjectInfo} data-testid="sheet-dialog-project-info">
-                    Project information
+                    项目信息
                   </Button>
                 </>
               ) : null}
-              .
+              中。
             </FieldDescription>
             <div className="grid grid-cols-2 gap-3">
               {shownFields.map((f) => {
@@ -505,11 +505,11 @@ export function SheetDialog({
           </FieldGroup>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onCancel}>
-              Cancel
+              取消
             </Button>
-            <Button type="submit" disabled={busy || !number.trim() || !name.trim() || choice === null} title={choice === null ? "Waiting for the firm's title blocks to load" : undefined}>
+            <Button type="submit" disabled={busy || !number.trim() || !name.trim() || choice === null} title={choice === null ? '正在等待事务所标题栏加载' : undefined}>
               {busy && <Spinner data-icon="inline-start" />}
-              {sheet ? 'Save' : 'Create and open'}
+              {sheet ? '保存' : '创建并打开'}
             </Button>
           </DialogFooter>
         </form>
@@ -532,20 +532,20 @@ export function RenameViewDialog({ view, onCancel, onRename }: { view: ViewEleme
           }}
         >
           <DialogHeader>
-            <DialogTitle>Rename view</DialogTitle>
-            <DialogDescription>The new name shows on every sheet this view is placed on.</DialogDescription>
+            <DialogTitle>重命名视图</DialogTitle>
+            <DialogDescription>新名称显示在放置此视图的每张图纸上。</DialogDescription>
           </DialogHeader>
           <Field>
-            <FieldLabel htmlFor="rv-name">Name</FieldLabel>
+            <FieldLabel htmlFor="rv-name">名称</FieldLabel>
             <Input id="rv-name" value={name} onChange={(e) => setName(e.target.value)} required maxLength={120} autoFocus />
             {error && <FieldError>{error}</FieldError>}
           </Field>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onCancel}>
-              Cancel
+              取消
             </Button>
             <Button type="submit" disabled={busy || !name.trim() || name.trim() === view.name}>
-              Rename
+              重命名
             </Button>
           </DialogFooter>
         </form>
@@ -577,7 +577,7 @@ export function DeleteDialog({
         </AlertDialogHeader>
         {error && <p className="text-sm text-danger-600" role="alert">{error}</p>}
         <AlertDialogFooter>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogCancel>取消</AlertDialogCancel>
           <AlertDialogAction
             className="bg-destructive text-white hover:bg-destructive/90"
             onClick={(e) => {
@@ -621,39 +621,39 @@ export function PrintDialog({
     <Dialog open onOpenChange={(open) => !open && !busy && onCancel()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Print {sheet.number} to PDF</DialogTitle>
-          <DialogDescription>A vector PDF at true scale, {isoSheetPaperLabel(sheet) ?? paperWords(sheetPaperSize(sheet))}. Printing doesn&apos;t issue the sheet.</DialogDescription>
+          <DialogTitle>打印 {sheet.number} 为 PDF</DialogTitle>
+          <DialogDescription>按真实比例的矢量 PDF，{isoSheetPaperLabel(sheet) ?? paperWords(sheetPaperSize(sheet))}。打印不会签发图纸。</DialogDescription>
         </DialogHeader>
         {pendingOnSheet > 0 ? (
           <RadioGroup value={choice} onValueChange={(v) => setChoice(v === 'saved' ? 'saved' : 'wait')} className="gap-3">
             <div className="flex items-start gap-2">
               <RadioGroupItem id="pr-wait" value="wait" />
               <Label htmlFor="pr-wait" className="flex flex-col items-start gap-0.5 font-normal">
-                <span className="font-medium">Wait for my pending edits, then print</span>
+                <span className="font-medium">等待我未保存的编辑，然后打印</span>
                 <span className="text-xs text-muted-foreground">
-                  {pendingOnSheet} of your changes on this sheet {pendingOnSheet === 1 ? "isn't" : "aren't"} saved yet. If one is refused, nothing prints and you&apos;ll see why.
+                  本图纸上 {pendingOnSheet} 项更改尚未保存。若有一项被拒绝，则不会打印并显示原因。
                 </span>
               </Label>
             </div>
             <div className="flex items-start gap-2">
               <RadioGroupItem id="pr-saved" value="saved" />
               <Label htmlFor="pr-saved" className="flex flex-col items-start gap-0.5 font-normal">
-                <span className="font-medium">Print the last saved revision (Rev {savedRevision})</span>
-                <span className="text-xs text-muted-foreground">Leaves out your changes still on their way.</span>
+                <span className="font-medium">打印最后保存的版本（第 {savedRevision} 版）</span>
+                <span className="text-xs text-muted-foreground">不含仍在处理中的更改。</span>
               </Label>
             </div>
           </RadioGroup>
         ) : (
-          <p className="text-sm">Everything on this sheet is saved. It prints from Rev {savedRevision}.</p>
+          <p className="text-sm">本图纸上的内容已全部保存。打印自第 {savedRevision} 版开始。</p>
         )}
         {error && <p className="text-sm text-danger-600" role="alert">{error}</p>}
         <DialogFooter>
           <Button variant="outline" onClick={onCancel} disabled={busy}>
-            Cancel
+            取消
           </Button>
           <Button onClick={() => void run(() => onPrint(choice))} disabled={busy} data-testid="print-pdf-confirm">
             {busy && <Spinner data-icon="inline-start" />}
-            {busy ? (choice === 'wait' && pendingOnSheet > 0 ? 'Waiting for edits to save…' : 'Drawing the PDF…') : 'Print PDF'}
+            {busy ? (choice === 'wait' && pendingOnSheet > 0 ? '等待编辑保存…' : '正在绘制 PDF…') : '打印 PDF'}
           </Button>
         </DialogFooter>
       </DialogContent>

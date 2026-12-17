@@ -29,8 +29,17 @@ const FIRE = 'fire_resistance'
 
 /** What one selected wall, door, window or floor is called here. */
 function noun(el: BimElement): string {
-  if (el.kind === 'opening') return el.openingType === 'door' || el.openingType === 'window' ? el.openingType : 'opening'
-  return el.kind === 'slab' ? 'floor' : el.kind
+  if (el.kind === 'opening') {
+    if (el.openingType === 'door') return '门'
+    if (el.openingType === 'window') return '窗'
+    return '洞口'
+  }
+  if (el.kind === 'slab') return '楼板'
+  if (el.kind === 'wall') return '墙体'
+  if (el.kind === 'column') return '柱'
+  if (el.kind === 'beam') return '梁'
+  if (el.kind === 'ceiling') return '天花'
+  return el.kind
 }
 
 function typeIdOf(el: BimElement): string | null {
@@ -76,7 +85,7 @@ export function ArchitectureProperties({ model, selectedIds, submit, editBlocked
   return (
     <FieldGroup data-testid="architecture-properties">
       <Field>
-        <FieldLabel htmlFor="architecture-type">Type</FieldLabel>
+        <FieldLabel htmlFor="architecture-type">类型</FieldLabel>
         <Select
           value={current ?? NO_TYPE}
           disabled={blocked}
@@ -85,18 +94,18 @@ export function ArchitectureProperties({ model, selectedIds, submit, editBlocked
               setMaking({ kind: el.kind, noun: what, from: v === DUPLICATE_TYPE ? ownType : null, assignTo: el.id })
               return
             }
-            const err = submit({ type: 'set_element_type', elementIds: [el.id], typeId: v === NO_TYPE ? null : v }, `Change the ${what}'s type`)
+            const err = submit({ type: 'set_element_type', elementIds: [el.id], typeId: v === NO_TYPE ? null : v }, `更改${what}的类型`)
             if (err) {
               console.error('[ArchitectureProperties] type change refused', { elementId: el.id, err })
               notify(err, 'error')
             }
           }}
         >
-          <SelectTrigger id="architecture-type" aria-label={`The ${what}'s type`}>
-            <SelectValue placeholder="No type" />
+          <SelectTrigger id="architecture-type" aria-label={`${what}的类型`}>
+            <SelectValue placeholder="无类型" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value={NO_TYPE}>No type</SelectItem>
+            <SelectItem value={NO_TYPE}>无类型</SelectItem>
             {types.map((t) => (
               <SelectItem key={t.id} value={t.id}>
                 {t.name}
@@ -109,11 +118,11 @@ export function ArchitectureProperties({ model, selectedIds, submit, editBlocked
             ))}
             <SelectSeparator />
             <SelectItem value={NEW_TYPE} data-testid="architecture-new-type">
-              New type…
+              新建类型…
             </SelectItem>
             {ownType ? (
               <SelectItem value={DUPLICATE_TYPE} data-testid="architecture-duplicate-type">
-                Duplicate type…
+                复制类型…
               </SelectItem>
             ) : null}
           </SelectContent>
@@ -121,11 +130,11 @@ export function ArchitectureProperties({ model, selectedIds, submit, editBlocked
         {blocked ? (
           <FieldDescription>{editBlocked}</FieldDescription>
         ) : ownType ? (
-          <FieldDescription data-testid="architecture-type-words">{typeDescription(ownType.id) ?? `${ownType.name}: a type made in this model. Edit type… shows what it is made of.`}</FieldDescription>
+          <FieldDescription data-testid="architecture-type-words">{typeDescription(ownType.id) ?? `${ownType.name}：本模型中创建的类型。点「编辑类型…」查看其构成。`}</FieldDescription>
         ) : types.length === 0 && starters.length === 0 ? (
-          <FieldDescription>No {what} types in this model yet. A type is what the {what} is built as (its fire rating and the rest); pick New type… in this menu to make one.</FieldDescription>
+          <FieldDescription>本模型中还没有{what}类型。类型是{what}的构成依据（耐火等级等）；在此菜单中选择「新建类型…」即可创建。</FieldDescription>
         ) : (
-          <FieldDescription data-testid="architecture-type-words">No type yet. A type is what the {what} is built as: choose a starter type, or pick New type… in this menu to make your own.</FieldDescription>
+          <FieldDescription data-testid="architecture-type-words">尚无类型。类型是{what}的构成依据：可选择起始类型，或在此菜单中选择「新建类型…」创建自己的类型。</FieldDescription>
         )}
       </Field>
       {el.kind === 'wall' ? <WallTopField key={`top-${el.id}`} model={model} el={el} submit={submit} editBlocked={editBlocked} notify={notify} tiesStored={tiesStored} surfacesStored={surfacesStored} /> : null}
@@ -139,14 +148,14 @@ export function ArchitectureProperties({ model, selectedIds, submit, editBlocked
             checked={bounding}
             disabled={blocked}
             onCheckedChange={(on) => {
-              const err = submit({ type: 'set_element_values', elementIds: [el.id], values: { [ROOM_BOUNDING_INSTANCE_KEY]: on } }, on ? 'Let the wall bound rooms' : 'Stop the wall bounding rooms')
+              const err = submit({ type: 'set_element_values', elementIds: [el.id], values: { [ROOM_BOUNDING_INSTANCE_KEY]: on } }, on ? '让墙体围合房间' : '停止墙体围合房间')
               if (err) {
                 console.error('[ArchitectureProperties] room bounding refused', { elementId: el.id, err })
                 notify(err, 'error')
               }
             }}
           />
-          <FieldLabel htmlFor="architecture-room-bounding">Bounds rooms</FieldLabel>
+          <FieldLabel htmlFor="architecture-room-bounding">围合房间</FieldLabel>
         </Field>
       ) : null}
       {el.kind === 'opening' && (el.openingType === 'door' || el.openingType === 'window') ? <OpeningSillField key={`sill-${el.id}`} model={model} el={el} submit={submit} editBlocked={editBlocked} notify={notify} /> : null}
@@ -179,15 +188,15 @@ function FireRatingField({ model, el, type, what, submit, editBlocked, notify }:
   if (!row || !source || !field || !ownKey) {
     return (
       <Field orientation="horizontal">
-        <FieldLabel>Fire rating</FieldLabel>
+        <FieldLabel>耐火等级</FieldLabel>
         <Badge variant="outline" data-testid="architecture-fire-rating">
-          Not rated
+          未评级
         </Badge>
       </Field>
     )
   }
-  const words = (v: number | null) => (v === null ? 'Not rated' : formatRating(row, v))
-  const typeWords = type ? `${type.name}: ${words(source.typeValue)}` : null
+  const words = (v: number | null) => (v === null ? '未评级' : formatRating(row, v))
+  const typeWords = type ? `${type.name}：${words(source.typeValue)}` : null
 
   const write = (values: Record<string, ParamValue | null>, label: string): boolean => {
     const err = submit({ type: 'set_element_values', elementIds: [el.id], values }, label)
@@ -206,20 +215,20 @@ function FireRatingField({ model, el, type, what, submit, editBlocked, notify }:
     if (t === shown) return setWhy(null)
     if (t === '') {
       setWhy(null)
-      if (source.ownKeys.length > 0) write(clearOwn(), `Use the ${what}'s type's fire rating`)
+      if (source.ownKeys.length > 0) write(clearOwn(), `改用${what}类型的耐火等级`)
       return
     }
     let value: ParamValue
     if (field.control === 'number') {
       const n = Number(t)
-      if (!Number.isFinite(n) || n < 0) return setWhy(`Fire rating needs a number of hours; "${t}" isn't one.`)
+      if (!Number.isFinite(n) || n < 0) return setWhy(`耐火等级需要输入小时数；"${t}" 不是有效数值。`)
       value = n
     } else value = t
     // Read it the way every check will before writing it, so a typo never lands as "not rated".
     const trial = { ...el, values: { ...('values' in el ? el.values : {}), [ownKey]: value } } as BimElement
-    if (ratingOf(model.elements, trial, FIRE) === null && t !== '0') return setWhy(`"${t}" doesn't read as a fire rating. Type hours or minutes: 1, 1 hr, 90 min.`)
+    if (ratingOf(model.elements, trial, FIRE) === null && t !== '0') return setWhy(`"${t}" 无法识别为耐火等级。请输入小时或分钟，如：1、1 hr、90 min。`)
     setWhy(null)
-    write({ ...clearOwn(), [ownKey]: value }, `Set the ${what}'s fire rating`)
+    write({ ...clearOwn(), [ownKey]: value }, `设置${what}的耐火等级`)
   }
   const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter') {
@@ -233,14 +242,14 @@ function FireRatingField({ model, el, type, what, submit, editBlocked, notify }:
 
   return (
     <Field data-testid="architecture-fire-rating-field" data-overrides-type={source.differsFromType ? 'true' : 'false'}>
-      <FieldLabel htmlFor="architecture-fire-rating-input">Fire rating</FieldLabel>
+      <FieldLabel htmlFor="architecture-fire-rating-input">耐火等级</FieldLabel>
       <div className="flex items-center gap-2">
         <Input
           id="architecture-fire-rating-input"
           className="h-8 w-28"
           value={text}
           disabled={editBlocked !== null}
-          placeholder={source.typeValue !== null ? words(source.typeValue) : 'Not rated'}
+          placeholder={source.typeValue !== null ? words(source.typeValue) : '未评级'}
           onChange={(e) => setText(e.target.value)}
           onBlur={commit}
           onKeyDown={onKey}
@@ -253,12 +262,12 @@ function FireRatingField({ model, el, type, what, submit, editBlocked, notify }:
       <FieldDescription id="architecture-fire-rating-words" data-testid="architecture-fire-rating-source">
         {why ??
           (source.differsFromType
-            ? `Differs from its type${typeWords ? ` (${typeWords})` : ''}: this ${what}'s own rating wins.`
+            ? `与其类型不同${typeWords ? `（${typeWords}）` : ''}：此${what}的耐火等级优先。`
             : source.ownKeys.length > 0
-              ? `This ${what}'s own rating.`
+              ? `此${what}自身的耐火等级。`
               : typeWords
-                ? `From its type (${typeWords}). Type a rating to set this ${what}'s own.`
-                : `Type hours or minutes (1, 1 hr, 90 min) to rate this ${what}.`)}
+                ? `来自其类型（${typeWords}）。输入耐火等级可设置此${what}自身的等级。`
+                : `输入小时或分钟（1、1 hr、90 min）为此${what}评级。`)}
       </FieldDescription>
       {source.ownKeys.length > 0 && type ? (
         <Button
@@ -269,10 +278,10 @@ function FireRatingField({ model, el, type, what, submit, editBlocked, notify }:
           data-testid="architecture-fire-rating-reset"
           disabled={editBlocked !== null}
           onClick={() => {
-            write(clearOwn(), `Use the ${what}'s type's fire rating`)
+            write(clearOwn(), `改用${what}类型的耐火等级`)
           }}
         >
-          Use the type&apos;s rating
+          改用类型的耐火等级
         </Button>
       ) : null}
     </Field>
@@ -287,7 +296,7 @@ function DoorFlips({ model, el, submit, editBlocked, notify }: { readonly model:
       notify(command, 'error')
       return
     }
-    const err = submit(command, which === 'hinge' ? "Flip the door's hinge" : "Flip the door's swing")
+    const err = submit(command, which === 'hinge' ? '翻转门的铰链' : '翻转门的开启方向')
     if (err) {
       console.error('[ArchitectureProperties] door flip refused', { elementId: el.id, which, err })
       notify(err, 'error')
@@ -296,31 +305,31 @@ function DoorFlips({ model, el, submit, editBlocked, notify }: { readonly model:
   const op = resolveDoorOperation(el, model.elements)
   const glazing = elementValueSource(model.elements, el, GLAZED_LEAF_KEY)
   const setGlazing = (value: boolean | null) => {
-    const err = submit({ type: 'set_element_values', elementIds: [el.id], values: { [GLAZED_LEAF_KEY]: value } }, 'Change door leaf glazing')
+    const err = submit({ type: 'set_element_values', elementIds: [el.id], values: { [GLAZED_LEAF_KEY]: value } }, '更改门扇玻璃')
     if (err) notify(err, 'error')
   }
-  const hingeWhy = typeof doorFlipCommand(model.elements, el, 'hinge') === 'string' ? 'This door has a leaf on each jamb, or slides: no hinge side to flip' : null
+  const hingeWhy = typeof doorFlipCommand(model.elements, el, 'hinge') === 'string' ? '此门两侧门框均有门扇或为推拉门：没有可翻转的合页侧' : null
   return (
     <Field data-testid="architecture-door-flips">
-      <FieldLabel>Door</FieldLabel>
+      <FieldLabel>门</FieldLabel>
       <div className="flex items-center gap-2">
         <Button type="button" size="sm" variant="outline" data-testid="architecture-flip-hinge" disabled={editBlocked !== null || hingeWhy !== null} title={hingeWhy ?? undefined} onClick={() => flip('hinge')}>
-          Flip hinge
+          翻转合页
         </Button>
         <Button type="button" size="sm" variant="outline" data-testid="architecture-flip-swing" disabled={editBlocked !== null} onClick={() => flip('swing')}>
-          Flip swing
+          翻转开启方向
         </Button>
       </div>
       {op === 'SINGLE_SWING_LEFT' || op === 'SINGLE_SWING_RIGHT' ? (
         <div className="flex items-center gap-2">
           <Switch id="architecture-glazed-leaf" disabled={editBlocked !== null} checked={glazing.value === true} onCheckedChange={setGlazing} />
-          <FieldLabel htmlFor="architecture-glazed-leaf">Glazed leaf</FieldLabel>
+          <FieldLabel htmlFor="architecture-glazed-leaf">玻璃门扇</FieldLabel>
           {glazing.from === 'instance' ? (
-            <Button type="button" size="sm" variant="ghost" disabled={editBlocked !== null} onClick={() => setGlazing(null)}>Reset</Button>
+            <Button type="button" size="sm" variant="ghost" disabled={editBlocked !== null} onClick={() => setGlazing(null)}>重置</Button>
           ) : null}
         </div>
       ) : null}
-      <FieldDescription>{editBlocked ?? hingeWhy ?? 'Hinge: the jamb it hangs on. Swing: the side of the wall it opens to.'}</FieldDescription>
+      <FieldDescription>{editBlocked ?? hingeWhy ?? '合页：门扇悬挂的门框一侧。开启方向：门扇向墙体哪一侧开启。'}</FieldDescription>
     </Field>
   )
 }
@@ -339,7 +348,7 @@ function MaterialField({ model, el, what, submit, editBlocked, notify }: { reado
       />
       {el.kind === 'ceiling' ? (
         <FieldDescription>
-          Form: <strong className="capitalize">{((el as { readonly form?: string }).form ?? 'flat').replace(/_/g, ' ')}</strong> — switch between ACT ceiling tile, painted gypsum, or wood slats above.
+          形式：<strong className="capitalize">{((el as { readonly form?: string }).form ?? 'flat').replace(/_/g, ' ')}</strong> —— 在 ACT 矿棉天花、涂装石膏或木格栅之间切换（上方）。
         </FieldDescription>
       ) : null}
     </div>
@@ -374,69 +383,69 @@ function ArchAddonInspector({ model, el, submit, editBlocked, notify }: { readon
     return (
       <FieldGroup data-testid="architecture-railing-properties">
         <Field>
-          <FieldLabel htmlFor="architecture-railing-style">Railing style</FieldLabel>
+          <FieldLabel htmlFor="architecture-railing-style">栏杆样式</FieldLabel>
           <Select
             value={currentStyle}
             disabled={blocked}
             onValueChange={(v) => {
-              const err = submit({ type: 'set_element_values', elementIds: [el.id], values: { 'architecture.railing_style': v } }, 'Change railing style')
+              const err = submit({ type: 'set_element_values', elementIds: [el.id], values: { 'architecture.railing_style': v } }, '更改栏杆样式')
               if (err) notify(err, 'error')
             }}
           >
-            <SelectTrigger id="architecture-railing-style" aria-label="Railing style">
+            <SelectTrigger id="architecture-railing-style" aria-label="栏杆样式">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="glass">Glass panel (tempered Low-E)</SelectItem>
-              <SelectItem value="picket">Metal picket (4&quot; sphere)</SelectItem>
-              <SelectItem value="cable">Horizontal stainless cable</SelectItem>
-              <SelectItem value="horizontal_bar">Horizontal bars</SelectItem>
-              <SelectItem value="solid">Solid knee-wall guard</SelectItem>
+              <SelectItem value="glass">玻璃栏板（钢化 Low-E）</SelectItem>
+              <SelectItem value="picket">金属竖杆（4&quot; 球体）</SelectItem>
+              <SelectItem value="cable">水平不锈钢缆</SelectItem>
+              <SelectItem value="horizontal_bar">水平横杆</SelectItem>
+              <SelectItem value="solid">实体矮墙护栏</SelectItem>
             </SelectContent>
           </Select>
         </Field>
         <Field>
-          <FieldLabel htmlFor="architecture-railing-height">Guard height</FieldLabel>
+          <FieldLabel htmlFor="architecture-railing-height">防护栏高度</FieldLabel>
           <Select
             value={heightPreset}
             disabled={blocked}
             onValueChange={(v) => {
-              const err = submit({ type: 'set_element_values', elementIds: [el.id], values: { 'architecture.railing_height_mm': Number(v) } }, 'Change railing height')
+              const err = submit({ type: 'set_element_values', elementIds: [el.id], values: { 'architecture.railing_height_mm': Number(v) } }, '更改栏杆高度')
               if (err) notify(err, 'error')
             }}
           >
-            <SelectTrigger id="architecture-railing-height" aria-label="Guard height">
+            <SelectTrigger id="architecture-railing-height" aria-label="防护栏高度">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="1067">42&quot; — IBC commercial guard</SelectItem>
-              <SelectItem value="914">36&quot; — Residential / stair handrail</SelectItem>
+              <SelectItem value="1067">42&quot; —— IBC 商业防护栏</SelectItem>
+              <SelectItem value="914">36&quot; —— 住宅 / 楼梯扶手</SelectItem>
             </SelectContent>
           </Select>
         </Field>
         <Field orientation="horizontal">
-          <FieldLabel htmlFor="architecture-railing-handrail">ADA secondary handrail (36&quot;)</FieldLabel>
+          <FieldLabel htmlFor="architecture-railing-handrail">ADA 辅助扶手（36&quot;）</FieldLabel>
           <Switch
             id="architecture-railing-handrail"
             checked={hasHandrail}
             disabled={blocked}
             onCheckedChange={(checked) => {
-              const err = submit({ type: 'set_element_values', elementIds: [el.id], values: { 'architecture.rail_handrail': checked } }, 'Toggle secondary handrail')
+              const err = submit({ type: 'set_element_values', elementIds: [el.id], values: { 'architecture.rail_handrail': checked } }, '切换辅助扶手')
               if (err) notify(err, 'error')
             }}
           />
         </Field>
         <Field orientation="horizontal">
-          <FieldLabel>Total length</FieldLabel>
+          <FieldLabel>总长度</FieldLabel>
           <Badge variant="outline">{feetText(lenMm, unitSystemOf(model))}</Badge>
         </Field>
         <Field orientation="horizontal">
           <FieldLabel>IBC 1015.3</FieldLabel>
-          <Badge variant={ibcGuardOk ? 'outline' : 'destructive'}>{ibcGuardOk ? '42" Commercial OK' : 'Below 42" commercial'}</Badge>
+          <Badge variant={ibcGuardOk ? 'outline' : 'destructive'}>{ibcGuardOk ? '42&quot; 商业防护达标' : '低于 42&quot; 商业标准'}</Badge>
         </Field>
-        <MaterialField key={`mat-${el.id}`} model={model} el={el} what="railing" submit={submit} editBlocked={editBlocked} notify={notify} />
+        <MaterialField key={`mat-${el.id}`} model={model} el={el} what="栏杆" submit={submit} editBlocked={editBlocked} notify={notify} />
         <FieldDescription>
-          Railings render posts, cap rails, and infill in 2D plan, building sections, and 3D, and export as <code>IfcRailing</code>.
+          栏杆在 2D 平面图、建筑剖面和 3D 视图中渲染立柱、扶手和填充，并以 <code>IfcRailing</code> 导出。
         </FieldDescription>
       </FieldGroup>
     )
@@ -444,20 +453,20 @@ function ArchAddonInspector({ model, el, submit, editBlocked, notify }: { readon
   if (String(el.kind) === 'architecture.roof') {
     const r = el as unknown as { readonly form?: string; readonly slopeRise?: number; readonly thicknessMm?: number; readonly baseOffsetMm?: number }
     const form = r.form ?? ((r.slopeRise ?? 0) > 0 ? 'shed' : 'flat')
-    const pitch = typeof r.slopeRise === 'number' && r.slopeRise > 0 ? `${Math.round(r.slopeRise * 120) / 10} in 12` : 'Flat (0 in 12)'
+    const pitch = typeof r.slopeRise === 'number' && r.slopeRise > 0 ? `${(Math.round(r.slopeRise * 120) / 10)} in 12` : '平顶（0 in 12）'
     return (
       <FieldGroup data-testid="architecture-roof-properties">
         <Field orientation="horizontal">
-          <FieldLabel>Roof form</FieldLabel>
+          <FieldLabel>屋顶形式</FieldLabel>
           <Badge variant="outline" className="capitalize">{form}</Badge>
         </Field>
         <Field orientation="horizontal">
-          <FieldLabel>Pitch</FieldLabel>
+          <FieldLabel>坡度</FieldLabel>
           <Badge variant="outline">{pitch}</Badge>
         </Field>
-        <MaterialField key={`mat-${el.id}`} model={model} el={el} what="roof" submit={submit} editBlocked={editBlocked} notify={notify} />
+        <MaterialField key={`mat-${el.id}`} model={model} el={el} what="屋顶" submit={submit} editBlocked={editBlocked} notify={notify} />
         <FieldDescription>
-          To trim exterior walls cleanly to this roof&apos;s underside, select any wall and set <strong>Wall top → Roof</strong>.
+          要将外墙干净地修剪至本屋顶底面，请选择任一墙体并设置 <strong>墙顶 → 屋顶</strong>。
         </FieldDescription>
       </FieldGroup>
     )
@@ -477,59 +486,59 @@ function ArchAddonInspector({ model, el, submit, editBlocked, notify }: { readon
   return (
     <FieldGroup data-testid="architecture-stair-properties">
       <Field>
-        <FieldLabel htmlFor="architecture-stair-form">Configuration</FieldLabel>
+        <FieldLabel htmlFor="architecture-stair-form">梯段形式</FieldLabel>
         <Select
           value={currentForm}
           disabled={blocked}
           onValueChange={(v) => {
-            const err = submit({ type: 'set_element_values', elementIds: [el.id], values: { 'architecture.stair_form': v } }, 'Change stair configuration')
+            const err = submit({ type: 'set_element_values', elementIds: [el.id], values: { 'architecture.stair_form': v } }, '更改楼梯形式')
             if (err) notify(err, 'error')
           }}
         >
-          <SelectTrigger id="architecture-stair-form" aria-label="Stair configuration">
+          <SelectTrigger id="architecture-stair-form" aria-label="楼梯形式">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="straight">Straight run</SelectItem>
-            <SelectItem value="l_shape">L-Shape (90° turn + landing)</SelectItem>
-            <SelectItem value="u_shape">U-Shape (180° switchback + landing)</SelectItem>
+            <SelectItem value="straight">直跑梯段</SelectItem>
+            <SelectItem value="l_shape">L 形（90° 转角 + 平台）</SelectItem>
+            <SelectItem value="u_shape">U 形（180° 折返 + 平台）</SelectItem>
           </SelectContent>
         </Select>
       </Field>
       {currentForm !== 'straight' ? (
         <Field>
-          <FieldLabel htmlFor="architecture-stair-turn">Turn direction</FieldLabel>
+          <FieldLabel htmlFor="architecture-stair-turn">转向方向</FieldLabel>
           <Select
             value={currentTurn}
             disabled={blocked}
             onValueChange={(v) => {
-              const err = submit({ type: 'set_element_values', elementIds: [el.id], values: { 'architecture.stair_turn': v } }, 'Change stair turn direction')
+              const err = submit({ type: 'set_element_values', elementIds: [el.id], values: { 'architecture.stair_turn': v } }, '更改楼梯转向')
               if (err) notify(err, 'error')
             }}
           >
-            <SelectTrigger id="architecture-stair-turn" aria-label="Stair turn direction">
+            <SelectTrigger id="architecture-stair-turn" aria-label="楼梯转向方向">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="right">Right (clockwise)</SelectItem>
-              <SelectItem value="left">Left (counter-clockwise)</SelectItem>
+              <SelectItem value="right">右转（顺时针）</SelectItem>
+              <SelectItem value="left">左转（逆时针）</SelectItem>
             </SelectContent>
           </Select>
         </Field>
       ) : null}
       <Field orientation="horizontal">
-        <FieldLabel>Flight span</FieldLabel>
+        <FieldLabel>梯段长度</FieldLabel>
         <Badge variant="outline">{feetText(runMm, unitSystemOf(model))}</Badge>
       </Field>
       {typeof s.widthMm === 'number' ? (
         <Field orientation="horizontal">
-          <FieldLabel>Clear width</FieldLabel>
+          <FieldLabel>净宽</FieldLabel>
           <Badge variant="outline">{feetText(s.widthMm, unitSystemOf(model))}</Badge>
         </Field>
       ) : null}
-      <MaterialField key={`mat-${el.id}`} model={model} el={el} what="stair" submit={submit} editBlocked={editBlocked} notify={notify} />
+      <MaterialField key={`mat-${el.id}`} model={model} el={el} what="楼梯" submit={submit} editBlocked={editBlocked} notify={notify} />
       <FieldDescription>
-        IBC/IRC code-compliant stair (min 11&quot; treads, waisted 3D steps + steel guardrails, intermediate landing platforms, AIA cut-break plan graphics).
+        符合 IBC/IRC 规范的楼梯（踏步不小于 11&quot;，收腰 3D 梯段 + 钢质护栏，中间楼梯平台，AIA 断线式平面图）。
       </FieldDescription>
     </FieldGroup>
   )

@@ -41,19 +41,19 @@ export function VersionsList({ state, onRetry, cantEditReason, onNewBranchFrom, 
     try {
       await onSaveVersion(trimmed)
       setName('')
-      setSaved(`Saved “${trimmed}”.`)
+      setSaved(`已保存“${trimmed}”。`)
     } catch (err) {
       console.error('[VersionsList] saving the version failed', err)
-      setSaveError(err instanceof Error ? err.message : "Couldn't save the version. Try again.")
+      setSaveError(err instanceof Error ? err.message : '保存版本失败，请重试。')
     } finally {
       setSaving(false)
     }
   }
 
-  const saveBlocked = cantEditReason ?? (name.trim().length === 0 ? 'Name the version first.' : null)
+  const saveBlocked = cantEditReason ?? (name.trim().length === 0 ? '请先为版本命名。' : null)
 
   return (
-    <section aria-label="Versions" className="flex flex-col gap-3">
+    <section aria-label="版本" className="flex flex-col gap-3">
       <form
         className="flex items-start gap-2"
         onSubmit={(e) => {
@@ -62,7 +62,7 @@ export function VersionsList({ state, onRetry, cantEditReason, onNewBranchFrom, 
         }}
       >
         <div className="flex flex-1 flex-col gap-1">
-          <Input aria-label="Version name" placeholder="Name this version (e.g. Before VE)" value={name} maxLength={80} disabled={cantEditReason !== null} onChange={(e) => setName(e.target.value)} />
+          <Input aria-label="版本名称" placeholder="为此版本命名（如：VE 改造前）" value={name} maxLength={80} disabled={cantEditReason !== null} onChange={(e) => setName(e.target.value)} />
           {cantEditReason ? <p className="text-xs text-muted-foreground">{cantEditReason}</p> : null}
           {saveError ? <FieldError>{saveError}</FieldError> : null}
           {saved ? (
@@ -73,23 +73,23 @@ export function VersionsList({ state, onRetry, cantEditReason, onNewBranchFrom, 
         </div>
         <Button type="submit" size="sm" disabled={saveBlocked !== null || saving} title={saveBlocked ?? undefined}>
           {saving ? <Spinner aria-hidden /> : <SaveIcon aria-hidden />}
-          Save version
+          保存版本
         </Button>
       </form>
 
       {state.status === 'loading' ? (
         <div role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Spinner aria-hidden /> Loading versions…
+          <Spinner aria-hidden /> 正在加载版本…
         </div>
       ) : null}
 
       {state.status === 'error' ? (
         <Alert variant="destructive">
-          <AlertTitle>Couldn&apos;t load versions</AlertTitle>
+          <AlertTitle>无法加载版本</AlertTitle>
           <AlertDescription>
             {state.message}
             <Button size="sm" variant="outline" className="mt-2" onClick={onRetry}>
-              <RotateCwIcon aria-hidden /> Retry
+              <RotateCwIcon aria-hidden /> 重试
             </Button>
           </AlertDescription>
         </Alert>
@@ -99,7 +99,7 @@ export function VersionsList({ state, onRetry, cantEditReason, onNewBranchFrom, 
         <>
           {state.issuedError ? (
             <Alert>
-              <AlertTitle>Issued sets aren&apos;t listed</AlertTitle>
+              <AlertTitle>已发布的图纸集未列出</AlertTitle>
               <AlertDescription>{state.issuedError}</AlertDescription>
             </Alert>
           ) : null}
@@ -109,8 +109,8 @@ export function VersionsList({ state, onRetry, cantEditReason, onNewBranchFrom, 
                 <EmptyMedia variant="icon">
                   <HistoryIcon aria-hidden />
                 </EmptyMedia>
-                <EmptyTitle>No saved versions yet</EmptyTitle>
-                <EmptyDescription>Save a version to come back to it or start a branch from it. Issued drawing sets appear here too.</EmptyDescription>
+                <EmptyTitle>暂无已保存的版本</EmptyTitle>
+                <EmptyDescription>保存版本以便日后回到该版本或从它创建分支。已发布的图纸集也会显示在这里。</EmptyDescription>
               </EmptyHeader>
             </Empty>
           ) : null}

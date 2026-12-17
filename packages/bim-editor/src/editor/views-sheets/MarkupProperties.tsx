@@ -17,9 +17,9 @@ interface Props {
 }
 
 const STATUS_OPTIONS: ReadonlyArray<{ readonly value: MarkupStatus; readonly label: string; readonly hint: string }> = [
-  { value: 'open', label: 'Open', hint: 'Active redline for the agent or reviewer' },
-  { value: 'addressed', label: 'Yellow-lined', hint: 'Addressed — highlighted yellow for backcheck' },
-  { value: 'resolved', label: 'Resolved', hint: 'Hidden from active review renders' },
+  { value: 'open', label: '未处理', hint: '供智能体或审阅者处理的活跃红线条' },
+  { value: 'addressed', label: '已回复（黄线）', hint: '已回复 — 黄线高亮以便复核' },
+  { value: 'resolved', label: '已解决', hint: '在活跃审阅渲染中隐藏' },
 ]
 
 /** Right-rail inspector when a single sheet review markup stroke is selected. */
@@ -37,14 +37,14 @@ export function MarkupProperties({ item, geometry, onCompare3D, canEdit, blocked
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 font-medium">
           {tool === 'highlighter' ? <Highlighter className="size-3.5" /> : <PenTool className="size-3.5" />}
-          <span>Sheet markup</span>
+          <span>图纸批注</span>
         </div>
-        <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">Non-printing</span>
+        <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">不打印</span>
       </div>
 
       {spec.note && (
         <div className="rounded-md border bg-muted/40 p-2 text-xs text-foreground">
-          <div className="mb-0.5 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">Note</div>
+          <div className="mb-0.5 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">备注</div>
           {spec.note}
         </div>
       )}
@@ -53,7 +53,7 @@ export function MarkupProperties({ item, geometry, onCompare3D, canEdit, blocked
         <div className="rounded-md border border-warning-300 bg-warning-50 p-2 text-xs text-foreground">
           <div className="mb-0.5 flex items-center gap-1 text-[10px] font-medium uppercase tracking-wide text-warning-700">
             <CheckCircle2 className="size-3" />
-            Addressed note
+            已回复备注
           </div>
           {spec.addressedNote}
         </div>
@@ -61,19 +61,19 @@ export function MarkupProperties({ item, geometry, onCompare3D, canEdit, blocked
 
       {(geometry?.before || geometry?.after) && (
         <p className="text-pretty text-muted-foreground" data-testid="redline-geometry-key">
-          {geometry.before && geometry.after ? 'Dashed lines show the previous geometry. Solid highlighted lines show the applied geometry.'
-            : geometry.before ? 'Dashed lines show the previous geometry.' : 'Solid highlighted lines show the applied geometry.'}
+          {geometry.before && geometry.after ? '虚线显示之前的几何。实线高亮显示已应用的几何。'
+            : geometry.before ? '虚线显示之前的几何。' : '实线高亮显示已应用的几何。'}
         </p>
       )}
 
       {onCompare3D && (
         <Button type="button" size="sm" variant="outline" onClick={onCompare3D}>
-          Compare change in 3D
+          在 3D 中对比变更
         </Button>
       )}
 
       <div className="flex flex-col gap-1.5">
-        <span className="text-[11px] font-medium text-muted-foreground">Review status</span>
+        <span className="text-[11px] font-medium text-muted-foreground">审阅状态</span>
         <div className="grid grid-cols-3 gap-1">
           {STATUS_OPTIONS.map((opt) => (
             <Button
@@ -97,7 +97,7 @@ export function MarkupProperties({ item, geometry, onCompare3D, canEdit, blocked
       <Separator />
 
       <div className="flex flex-col gap-1.5">
-        <span className="text-[11px] font-medium text-muted-foreground">Ink colour</span>
+        <span className="text-[11px] font-medium text-muted-foreground">墨水颜色</span>
         <div className="flex flex-wrap items-center gap-1.5">
           {MARKUP_COLOR_SWATCHES.map((swatch) => {
             const active = color.toLowerCase() === swatch.color.toLowerCase()
@@ -119,7 +119,7 @@ export function MarkupProperties({ item, geometry, onCompare3D, canEdit, blocked
       </div>
 
       <div className="flex flex-col gap-1.5">
-        <span className="text-[11px] font-medium text-muted-foreground">Tip &amp; thickness</span>
+        <span className="text-[11px] font-medium text-muted-foreground">笔尖与粗细</span>
         <div className="flex gap-1">
           {presets.map((p) => (
             <Button
@@ -151,12 +151,12 @@ export function MarkupProperties({ item, geometry, onCompare3D, canEdit, blocked
         size="sm"
         className="h-7 text-xs"
         disabled={!canEdit}
-        title={!canEdit ? blockedReason : 'Delete this markup stroke'}
+        title={!canEdit ? blockedReason : '删除此批注笔触'}
         data-testid="markup-delete"
         onClick={onDelete}
       >
         <Trash2 className="mr-1.5 size-3.5" />
-        Delete stroke
+        删除笔触
       </Button>
     </div>
   )

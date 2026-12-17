@@ -10,10 +10,10 @@ type PhotometricsOverlayMode = 'off' | 'normal' | 'egress' | 'site'
 type PhotometricsViewProps = NonNullable<NonNullable<ViewElement['props']>['photometrics']>
 
 const MODES: ReadonlyArray<{ readonly value: PhotometricsOverlayMode; readonly label: string; readonly hint: string }> = [
-  { value: 'off', label: 'Off', hint: 'No photometric grid or contours on this plan.' },
-  { value: 'normal', label: 'Normal', hint: 'Interior workplane illuminance (30" AFF) and space LPD.' },
-  { value: 'egress', label: 'Egress', hint: 'NFPA 101 / IBC emergency egress path illuminance (0" AFF).' },
-  { value: 'site', label: 'Site', hint: 'Exterior parking/drive illuminance, isolux contours, and property-line spill light.' },
+  { value: 'off', label: '关闭', hint: '此平面图上没有光效网格或等值线。' },
+  { value: 'normal', label: '常规', hint: '室内工作面照度（30" AFF）和空间功率密度。' },
+  { value: 'egress', label: '疏散', hint: 'NFPA 101 / IBC 紧急疏散路径照度（0" AFF）。' },
+  { value: 'site', label: '场地', hint: '室外停车场/车道照度、等照度线及地界溢出光。' },
 ]
 
 const GRID_SPACINGS_FT: readonly number[] = [2, 4, 5, 6, 8, 10, 12, 15, 20]
@@ -41,17 +41,17 @@ export function PhotometricsFields({ view, canEdit, disabledHint, set }: Props) 
 
   return (
     <FieldSet data-testid="view-photometrics-graphics">
-      <FieldLegend variant="label">Photometric overlay</FieldLegend>
+      <FieldLegend variant="label">光效叠加</FieldLegend>
       <FieldGroup className="gap-3">
         <Field>
-          <FieldLabel>Calculation mode</FieldLabel>
+          <FieldLabel>计算模式</FieldLabel>
           <ToggleGroup
             type="single"
             variant="outline"
             size="sm"
             value={mode}
             disabled={!canEdit}
-            aria-label="Photometric overlay mode"
+            aria-label="光效叠加模式"
             onValueChange={(v) => {
               if (v === 'off' || v === 'normal' || v === 'egress' || v === 'site') {
                 const defaultGrid = v === 'site' ? 6 : 2
@@ -77,7 +77,7 @@ export function PhotometricsFields({ view, canEdit, disabledHint, set }: Props) 
         {!off && (
           <>
             <Field>
-              <FieldLabel htmlFor="vp-photometrics-grid">Calculation grid density</FieldLabel>
+              <FieldLabel htmlFor="vp-photometrics-grid">计算网格密度</FieldLabel>
               <Select
                 value={String(spacingFt)}
                 disabled={!canEdit}
@@ -89,22 +89,22 @@ export function PhotometricsFields({ view, canEdit, disabledHint, set }: Props) 
                 }}
               >
                 <SelectTrigger id="vp-photometrics-grid" size="sm" data-testid="vp-photometrics-grid">
-                  <SelectValue placeholder="Grid spacing" />
+                  <SelectValue placeholder="网格间距" />
                 </SelectTrigger>
                 <SelectContent>
                   {GRID_SPACINGS_FT.map((ft) => (
                     <SelectItem key={ft} value={String(ft)}>
-                      {ft}&apos;-0&quot; × {ft}&apos;-0&quot; grid{ft === 6 && mode === 'site' ? ' (default)' : ft === 2 && mode !== 'site' ? ' (default)' : ''}
+                      {ft}&apos;-0&quot; × {ft}&apos;-0&quot; 网格{ft === 6 && mode === 'site' ? '（默认）' : ft === 2 && mode !== 'site' ? '（默认）' : ''}
                     </SelectItem>
                   ))}
                   {!GRID_SPACINGS_FT.includes(spacingFt) && (
                     <SelectItem value={String(spacingFt)}>
-                      {spacingFt}&apos; × {spacingFt}&apos; (custom)
+                      {spacingFt}&apos; × {spacingFt}&apos;（自定义）
                     </SelectItem>
                   )}
                 </SelectContent>
               </Select>
-              <FieldDescription className="text-xs">Smaller spacing increases footcandle point density and contour resolution.</FieldDescription>
+              <FieldDescription className="text-xs">更小的间距提高英尺烛光点密度和等值线分辨率。</FieldDescription>
             </Field>
 
             <Field orientation="horizontal">
@@ -116,7 +116,7 @@ export function PhotometricsFields({ view, canEdit, disabledHint, set }: Props) 
               />
               <FieldContent>
                 <FieldLabel htmlFor="vp-photometrics-values" className="font-normal">
-                  Show footcandle values
+                  显示英尺烛光数值
                 </FieldLabel>
               </FieldContent>
             </Field>
@@ -130,7 +130,7 @@ export function PhotometricsFields({ view, canEdit, disabledHint, set }: Props) 
               />
               <FieldContent>
                 <FieldLabel htmlFor="vp-photometrics-contours" className="font-normal">
-                  Show isolux contours
+                  显示等照度线
                 </FieldLabel>
               </FieldContent>
             </Field>
@@ -144,7 +144,7 @@ export function PhotometricsFields({ view, canEdit, disabledHint, set }: Props) 
               />
               <FieldContent>
                 <FieldLabel htmlFor="vp-photometrics-fails" className="font-normal">
-                  Highlight failing points
+                  高亮不达标点
                 </FieldLabel>
               </FieldContent>
             </Field>

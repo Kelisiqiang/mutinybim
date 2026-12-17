@@ -16,19 +16,19 @@ const CONTROL_TYPES = ['line_voltage', '0-10v', 'dali', 'low_voltage', 'wireless
 type ControlType = (typeof CONTROL_TYPES)[number]
 
 const CONTROL_PROTOCOL_LABELS: Readonly<Record<ControlType, string>> = {
-  line_voltage: 'Line voltage',
+  line_voltage: '线电压',
   '0-10v': '0-10V',
   dali: 'DALI',
-  low_voltage: 'Low voltage',
-  wireless: 'Wireless',
+  low_voltage: '低压',
+  wireless: '无线',
 }
 
 type EmergencyMode = 'none' | 'unswitched' | 'switched'
 
 const EMERGENCY_MODES: ReadonlyArray<{ readonly value: EmergencyMode; readonly label: string; readonly hint: string }> = [
-  { value: 'none', label: 'Normal', hint: 'Standard fixture powered by its branch circuit.' },
-  { value: 'unswitched', label: 'Emergency (unswitched)', hint: 'Constant-hot battery / EM circuit; shaded half-fill on plans.' },
-  { value: 'switched', label: 'Switched EM (UL 924)', hint: 'Switches with the room under normal power and overrides ON on power loss.' },
+  { value: 'none', label: '正常', hint: '由所在分支回路供电的标准灯具。' },
+  { value: 'unswitched', label: '应急（常明）', hint: '常热电池 / 应急回路；图纸上半填充阴影显示。' },
+  { value: 'switched', label: '应急切换（UL 924）', hint: '正常供电时随房间开关，供电中断时强制点亮。' },
 ]
 
 function isControlCapablePart(model: ModelState, el: PartInstance): boolean {
@@ -58,7 +58,7 @@ function partMark(part: PartInstance): string {
 
 function partFamily(model: ModelState, part: PartInstance): string {
   const type = model.elements[part.typeId] as PartTypeElement | undefined
-  return type?.kind === 'part_type' ? type.definition.familyName : 'Device'
+  return type?.kind === 'part_type' ? type.definition.familyName : '设备'
 }
 
 function partRoom(model: ModelState, part: PartInstance): string {
@@ -297,7 +297,7 @@ export function EditControlsDialog({
     setError(null)
     const zoneEditsPending = memberDiffIds.added.length > 0 || memberDiffIds.removed.length > 0 || protocolTouched
     if (zoneEditsPending && !activeLeg) {
-      setError('Pick or create a zone letter first (e.g. a, b, c).')
+      setError('请先选择或创建一个区域字母（如 a、b、c）。')
       return
     }
     // 1. Remove devices taken out of this zone.
@@ -464,10 +464,10 @@ export function EditControlsDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <ToggleLeft className="size-4" />
-            Lighting &amp; Receptacle Control Zones
+            照明与插座控制分区
           </DialogTitle>
           <DialogDescription>
-            Pick a zone below (or create a new one), toggle which switches/sensors and fixtures belong to it, and set its control wiring protocol and emergency mode.
+            在下方选择一个分区（或新建一个），勾选哪些开关/传感器和灯具属于它，并设置其控制接线协议和应急模式。
           </DialogDescription>
         </DialogHeader>
 
@@ -482,10 +482,10 @@ export function EditControlsDialog({
           {/* Step 1: Zone selector bar */}
           <Field>
             <div className="flex items-center justify-between gap-2">
-              <FieldLabel>1. Select control zone</FieldLabel>
+              <FieldLabel>1. 选择控制分区</FieldLabel>
               {selectedParts.length > 0 && (
                 <Button type="button" size="sm" variant="outline" onClick={addSelectedToZone} className="h-6 text-xs">
-                  Add {selectedParts.length} selected on plan to Zone {activeLeg.toUpperCase()}
+                  将平面图上选中的 {selectedParts.length} 项加入分区 {activeLeg.toUpperCase()}
                 </Button>
               )}
             </div>
@@ -504,14 +504,14 @@ export function EditControlsDialog({
                     className="h-8 gap-1.5 text-xs"
                     data-testid={`controls-zone-btn-${z}`}
                   >
-                    <span className="font-semibold">Zone {z.toUpperCase()}</span>
+                    <span className="font-semibold">分区 {z.toUpperCase()}</span>
                     {info ? (
                       <span className={isSelected ? 'opacity-85' : 'text-muted-foreground'}>
                         ({info.controllers}→{info.loads}
                         {roomHint ? ` · ${roomHint}` : ''})
                       </span>
                     ) : (
-                      <span className={isSelected ? 'opacity-85' : 'text-muted-foreground'}>(new)</span>
+                      <span className={isSelected ? 'opacity-85' : 'text-muted-foreground'}>(新建)</span>
                     )}
                   </Button>
                 )
@@ -529,7 +529,7 @@ export function EditControlsDialog({
                     data-testid="controls-new-zone-input"
                   />
                   <Button type="button" size="sm" className="h-8 px-2 text-xs" onClick={confirmNewZone}>
-                    Create
+                    创建
                   </Button>
                   <Button type="button" size="sm" variant="ghost" className="h-8 px-1.5" onClick={() => setCreatingNew(false)}>
                     <X className="size-3.5" />
@@ -548,7 +548,7 @@ export function EditControlsDialog({
                   data-testid="controls-new-zone-btn"
                 >
                   <Plus className="size-3.5" />
-                  New zone
+                  新建分区
                 </Button>
               )}
             </div>
@@ -558,27 +558,27 @@ export function EditControlsDialog({
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="flex flex-col gap-1.5 rounded-md border p-2.5">
               <div className="flex items-center justify-between text-xs font-medium">
-                <span>2a. Controllers in Zone {activeLeg.toUpperCase()}</span>
+                <span>2a. 分区 {activeLeg.toUpperCase()} 中的控制器</span>
                 <Badge variant="secondary" className="text-[10px]">
-                  {activeControllers.length} assigned
+                  已分配 {activeControllers.length}
                 </Badge>
               </div>
-              <p className="text-[11px] text-muted-foreground">Click any switch, dimmer, or sensor to add/remove it.</p>
+              <p className="text-[11px] text-muted-foreground">点击任意开关、调光器或传感器以添加/移除。</p>
               <div className="flex max-h-44 flex-col gap-1 overflow-y-auto pr-0.5">
-                {allControllers.length > 0 ? allControllers.map(renderDeviceRow) : <p className="py-3 text-center text-xs text-muted-foreground">No switches or sensors placed yet.</p>}
+                {allControllers.length > 0 ? allControllers.map(renderDeviceRow) : <p className="py-3 text-center text-xs text-muted-foreground">尚未放置开关或传感器。</p>}
               </div>
             </div>
 
             <div className="flex flex-col gap-1.5 rounded-md border p-2.5">
               <div className="flex items-center justify-between text-xs font-medium">
-                <span>2b. Controlled loads in Zone {activeLeg.toUpperCase()}</span>
+                <span>2b. 分区 {activeLeg.toUpperCase()} 中的受控负荷</span>
                 <Badge variant="secondary" className="text-[10px]">
-                  {activeLoads.length} assigned
+                  已分配 {activeLoads.length}
                 </Badge>
               </div>
-              <p className="text-[11px] text-muted-foreground">Click any luminaire or controlled receptacle to add/remove it.</p>
+              <p className="text-[11px] text-muted-foreground">点击任意灯具或受控插座以添加/移除。</p>
               <div className="flex max-h-44 flex-col gap-1 overflow-y-auto pr-0.5">
-                {allLoads.length > 0 ? allLoads.map(renderDeviceRow) : <p className="py-3 text-center text-xs text-muted-foreground">No fixtures or loads placed yet.</p>}
+                {allLoads.length > 0 ? allLoads.map(renderDeviceRow) : <p className="py-3 text-center text-xs text-muted-foreground">尚未放置灯具或负荷。</p>}
               </div>
             </div>
           </div>
@@ -586,7 +586,7 @@ export function EditControlsDialog({
           {/* Step 3: Protocol & Emergency settings */}
           <div className="grid grid-cols-1 gap-3 rounded-md border bg-muted/20 p-3">
             <Field>
-              <FieldLabel>3. Control wiring protocol (Zone {activeLeg.toUpperCase()})</FieldLabel>
+              <FieldLabel>3. 控制接线协议（分区 {activeLeg.toUpperCase()}）</FieldLabel>
               <ToggleGroup
                 type="single"
                 variant="outline"
@@ -597,7 +597,7 @@ export function EditControlsDialog({
                     setProtocolTouched(true)
                   }
                 }}
-                aria-label="Control wiring protocol"
+                aria-label="控制接线协议"
                 data-testid="edit-controls-protocol"
                 className="flex flex-wrap justify-start"
               >
@@ -608,13 +608,13 @@ export function EditControlsDialog({
                 ))}
               </ToggleGroup>
               <FieldDescription>
-                Line voltage draws dashed switch legs; 0-10V, DALI, and low-voltage controls draw dash-dot lines with conductor hash marks and feed the Lighting Controls Schedule &amp; Controls Diagram.
+                线电压绘制虚线开关腿；0-10V、DALI 和低压控制绘制点划线并带导体标记线，并汇入照明控制明细表与控制图。
               </FieldDescription>
             </Field>
 
             {hasAnyLightingTarget && (
               <Field>
-                <FieldLabel>Emergency fixture mode</FieldLabel>
+                <FieldLabel>应急灯具模式</FieldLabel>
                 <ToggleGroup
                   type="single"
                   variant="outline"
@@ -625,7 +625,7 @@ export function EditControlsDialog({
                       setEmergencyTouched(true)
                     }
                   }}
-                  aria-label="Emergency lighting mode"
+                  aria-label="应急照明模式"
                   data-testid="edit-controls-emergency"
                   className="flex flex-wrap justify-start"
                 >
@@ -655,23 +655,23 @@ export function EditControlsDialog({
                 data-testid="edit-controls-select-zone"
               >
                 <MousePointerClick className="mr-1.5 size-3.5" />
-                Highlight Zone {activeLeg.toUpperCase()} ({effectiveMembers.length})
+                高亮分区 {activeLeg.toUpperCase()}（{effectiveMembers.length}）
               </Button>
             )}
             {baseZoneMemberIds.size > 0 && (
               <Button type="button" size="sm" variant="ghost" onClick={clearWholeZone} className="text-destructive hover:text-destructive">
                 <Trash2 className="mr-1 size-3.5" />
-                Clear zone
+                清空分区
               </Button>
             )}
           </div>
           <div className="flex items-center gap-2">
             <Button type="button" variant="outline" onClick={onClose}>
-              Cancel
+              取消
             </Button>
             <Button type="button" onClick={saveZone} disabled={!hasPendingChanges} data-testid="edit-controls-apply">
               <Save className="mr-1.5 size-3.5" />
-              Save Zone {activeLeg.toUpperCase()}
+              保存分区 {activeLeg.toUpperCase()}
             </Button>
           </div>
         </DialogFooter>

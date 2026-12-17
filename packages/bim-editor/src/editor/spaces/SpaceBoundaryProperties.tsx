@@ -38,19 +38,19 @@ const FT2_PER_M2 = 10.7639104
 const AUTO_OVERRIDE = 'auto' as const
 
 export const SPACE_ROLE_LABELS: Readonly<Record<SpaceRole, string>> = {
-  occupied: 'Occupied room',
-  void_open_to_below: 'Void (open to below)',
-  plenum: 'Plenum',
-  shaft: 'Shaft',
-  unconditioned: 'Unconditioned',
+  occupied: '使用房间',
+  void_open_to_below: '通空（向下通空）',
+  plenum: '静压箱',
+  shaft: '竖井',
+  unconditioned: '非空调区',
 }
 
 export const BOUNDARY_OVERRIDE_LABELS: Readonly<Record<BoundaryConditionOverride | typeof AUTO_OVERRIDE, string>> = {
-  auto: 'Auto (inferred)',
-  exterior: 'Exterior',
-  adiabatic: 'Adiabatic',
-  air_boundary: 'Air boundary',
-  interior_virtual: 'Interior virtual',
+  auto: '自动（推断）',
+  exterior: '外部',
+  adiabatic: '绝热',
+  air_boundary: '空气边界',
+  interior_virtual: '内部虚拟',
 }
 
 /** Build the kernel command that updates `space.role` on a space element. */
@@ -93,21 +93,21 @@ export const boundaryAreaText = (m2: number, units: UnitSystem = 'imperial'): st
 
 /** The boundary quantities in the order a person reads them, with their units. */
 const QUANTITIES: ReadonlyArray<{ readonly key: string; readonly label: string; readonly show: (v: number, units: UnitSystem) => string }> = [
-  { key: BOUNDARY_QUANTITY_KEYS.exteriorLength, label: 'Exterior wall length', show: boundaryLengthText },
-  { key: BOUNDARY_QUANTITY_KEYS.exteriorWallArea, label: 'Exterior wall area (less doors and windows)', show: boundaryAreaText },
-  { key: BOUNDARY_QUANTITY_KEYS.interiorWallArea, label: 'Interior wall area (less doors)', show: boundaryAreaText },
-  { key: BOUNDARY_QUANTITY_KEYS.windowArea, label: 'Window area', show: boundaryAreaText },
-  { key: BOUNDARY_QUANTITY_KEYS.doorCount, label: 'Doors', show: (v) => String(Math.round(v)) },
-  { key: BOUNDARY_QUANTITY_KEYS.ratedLength, label: 'Rated wall length', show: boundaryLengthText },
+  { key: BOUNDARY_QUANTITY_KEYS.exteriorLength, label: '外墙长度', show: boundaryLengthText },
+  { key: BOUNDARY_QUANTITY_KEYS.exteriorWallArea, label: '外墙面积（不含门窗）', show: boundaryAreaText },
+  { key: BOUNDARY_QUANTITY_KEYS.interiorWallArea, label: '内墙面积（不含门）', show: boundaryAreaText },
+  { key: BOUNDARY_QUANTITY_KEYS.windowArea, label: '窗面积', show: boundaryAreaText },
+  { key: BOUNDARY_QUANTITY_KEYS.doorCount, label: '门数量', show: (v) => String(Math.round(v)) },
+  { key: BOUNDARY_QUANTITY_KEYS.ratedLength, label: '防火等级墙长度', show: boundaryLengthText },
 ]
 
 function beyondWords(model: ModelState, f: BoundaryFact): string {
-  if (f.otherSide.kind === 'outside') return 'outside'
-  if (f.otherSide.kind === 'unknown') return 'not known'
-  if (f.otherSide.kind === 'adiabatic') return 'adiabatic (no heat transfer)'
-  if (f.otherSide.kind === 'air_boundary') return 'air boundary'
+  if (f.otherSide.kind === 'outside') return '外部'
+  if (f.otherSide.kind === 'unknown') return '未知'
+  if (f.otherSide.kind === 'adiabatic') return '绝热（无热传递）'
+  if (f.otherSide.kind === 'air_boundary') return '空气边界'
   const s = model.elements[f.otherSide.spaceId]
-  return s?.kind === 'space' ? [s.name, s.number].filter((t) => t.trim() !== '').join(' ') || 'another space' : 'another space'
+  return s?.kind === 'space' ? [s.name, s.number].filter((t) => t.trim() !== '').join(' ') || '另一个空间' : '另一个空间'
 }
 
 export interface SpaceBoundaryPropertiesProps {
@@ -143,7 +143,7 @@ export function SpaceBoundaryProperties({
   const units = unitSystemOf(model)
   const role = spaceRoleOf(space)
   const editable = Boolean(onDispatch) && canEdit !== false
-  const disabledReason = !editable ? (blockedReason ?? (onDispatch ? 'Editing is not available.' : undefined)) : undefined
+  const disabledReason = !editable ? (blockedReason ?? (onDispatch ? '无法编辑。' : undefined)) : undefined
 
   const dispatch = (command: Command, label: string) => {
     if (!onDispatch || !editable) return
@@ -155,14 +155,14 @@ export function SpaceBoundaryProperties({
     <div className="flex flex-col gap-1" data-testid="space-role-section">
       {onDispatch ? (
         <Field>
-          <FieldLabel htmlFor={`space-role-${spaceId}`}>Space role</FieldLabel>
+          <FieldLabel htmlFor={`space-role-${spaceId}`}>空间用途</FieldLabel>
           <Select
             value={role}
             disabled={!editable}
             onValueChange={(next) => {
               const matched = SPACE_ROLES.find((r) => r === next)
               if (matched && matched !== role) {
-                dispatch(buildSpaceRoleCommand(spaceId, matched), `set space role to ${SPACE_ROLE_LABELS[matched]}`)
+                dispatch(buildSpaceRoleCommand(spaceId, matched), `设置空间用途为 ${SPACE_ROLE_LABELS[matched]}`)
               }
             }}
           >
@@ -186,13 +186,13 @@ export function SpaceBoundaryProperties({
           </Select>
           {role === 'void_open_to_below' ? (
             <FieldDescription>
-              Excluded from occupied floor area; links vertically to the space below as an air boundary.
+              不计入使用面积；与下方空间以空气边界垂直相连。
             </FieldDescription>
           ) : null}
         </Field>
       ) : (
         <div className="flex items-center justify-between gap-2 text-xs" data-testid="space-role-readout">
-          <span className="text-muted-foreground">Space role</span>
+          <span className="text-muted-foreground">空间用途</span>
           <Badge variant="outline" className="text-[11px] font-normal">
             {SPACE_ROLE_LABELS[role]}
           </Badge>
@@ -202,12 +202,12 @@ export function SpaceBoundaryProperties({
   )
 
   if (space.bounds.kind !== 'bounded') {
-    const how = space.bounds.kind === 'none' ? 'Not drawn yet' : space.origin.kind === 'traced' ? 'Traced over a drawing' : space.origin.kind === 'from_room' ? 'From the room' : 'Drawn'
+    const how = space.bounds.kind === 'none' ? '尚未绘制' : space.origin.kind === 'traced' ? '在图纸上描图' : space.origin.kind === 'from_room' ? '来自房间' : '绘制'
     return (
-      <section className="flex flex-col gap-2" aria-label="Space role and boundary">
+      <section className="flex flex-col gap-2" aria-label="空间用途与边界">
         {roleSection}
         <p className="text-xs text-muted-foreground" data-testid="space-made-how">
-          {how}. Its outline doesn’t follow walls; make it with Room from walls to list what bounds it.
+          {how}。其轮廓不沿墙体生成；请用"由墙体生成房间"来列出围成它的构件。
         </p>
         {error ? (
           <p className="text-xs text-danger-600" role="alert" data-testid="space-boundary-error">
@@ -227,9 +227,9 @@ export function SpaceBoundaryProperties({
   }
 
   return (
-    <section className="flex flex-col gap-2" aria-label="Bounded by walls" data-testid="space-bounded-by">
+    <section className="flex flex-col gap-2" aria-label="由墙体围成" data-testid="space-bounded-by">
       {roleSection}
-      <h4 className="text-xs font-medium">Bounded by walls{space.bounds.open ? ' (no longer closed: check its walls)' : ''}</h4>
+      <h4 className="text-xs font-medium">由墙体围成{space.bounds.open ? '（不再封闭：请检查其墙体）' : ''}</h4>
       <ItemGroup>
         {list.map((f, i) => {
           const duplicateHost = (elementCounts.get(f.elementId) ?? 0) > 1
@@ -245,7 +245,7 @@ export function SpaceBoundaryProperties({
             <Item key={`${f.elementId}:${i}`} size="sm" variant="outline" data-testid="space-bounded-by-row" data-element={f.elementId}>
               <ItemContent className="min-w-0">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <ItemTitle>{f.virtual ? `Separation line ${f.elementId}` : boundingElementWords(model.elements, f.elementId)}</ItemTitle>
+                  <ItemTitle>{f.virtual ? `分隔线 ${f.elementId}` : boundingElementWords(model.elements, f.elementId)}</ItemTitle>
                   {explicitOverride ? (
                     <Badge variant="secondary" className="h-4 px-1 text-[10px]" data-testid={`space-edge-override-badge-${i}`}>
                       {BOUNDARY_OVERRIDE_LABELS[explicitOverride]}
@@ -253,7 +253,7 @@ export function SpaceBoundaryProperties({
                   ) : null}
                 </div>
                 <ItemDescription>
-                  {lengthText(f.lengthMm, units)} · beyond: {beyondWords(model, f)}
+                  {lengthText(f.lengthMm, units)} · 外侧: {beyondWords(model, f)}
                   {f.openings.length > 0 ? ` · ${f.openings.map((o) => o.label.toLowerCase()).join(', ')}` : ''}
                 </ItemDescription>
                 {onDispatch ? (
@@ -269,14 +269,14 @@ export function SpaceBoundaryProperties({
                         if (nextOverride === currentValue) return
                         dispatch(
                           buildEdgeBoundaryOverrideCommand(space, primaryKey, nextOverride, altKeys),
-                          `set boundary override on ${f.elementId} to ${BOUNDARY_OVERRIDE_LABELS[nextOverride]}`,
+                          `设置 ${f.elementId} 的边界条件为 ${BOUNDARY_OVERRIDE_LABELS[nextOverride]}`,
                         )
                       }}
                     >
                       <SelectTrigger
                         size="sm"
                         className="h-7 w-full text-xs"
-                        aria-label={`Boundary override for edge ${i + 1}`}
+                        aria-label={`第 ${i + 1} 条边的边界条件`}
                         title={disabledReason}
                         data-testid={`space-edge-override-${i}`}
                       >
@@ -298,8 +298,8 @@ export function SpaceBoundaryProperties({
               </ItemContent>
               {onSelectElement ? (
                 <ItemActions>
-                  <Button size="sm" variant="ghost" onClick={() => onSelectElement(f.elementId)} aria-label={`Select ${boundingElementWords(model.elements, f.elementId)}`}>
-                    Select
+                  <Button size="sm" variant="ghost" onClick={() => onSelectElement(f.elementId)} aria-label={`选择 ${boundingElementWords(model.elements, f.elementId)}`}>
+                    选择
                   </Button>
                 </ItemActions>
               ) : null}
@@ -313,7 +313,7 @@ export function SpaceBoundaryProperties({
         </p>
       ) : null}
       <Table data-testid="space-boundary-quantities">
-        <TableCaption className="sr-only">What is around the space, from its walls</TableCaption>
+        <TableCaption className="sr-only">空间四周由墙体围合的部分</TableCaption>
         <TableBody>
           {QUANTITIES.map((q) => {
             const v = measuredValue(model.elements, spaceId, q.key)

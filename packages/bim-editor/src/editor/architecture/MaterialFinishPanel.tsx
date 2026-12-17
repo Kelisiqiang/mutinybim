@@ -197,10 +197,10 @@ function readFileBytes(file: File): Promise<Uint8Array> {
       if (result instanceof ArrayBuffer) {
         resolve(new Uint8Array(result))
       } else {
-        reject(new Error('Could not read file bytes'))
+        reject(new Error('无法读取文件字节'))
       }
     }
-    reader.onerror = () => reject(reader.error ?? new Error('Could not read file'))
+    reader.onerror = () => reject(reader.error ?? new Error('无法读取文件'))
     reader.readAsArrayBuffer(file)
   })
 }
@@ -218,7 +218,7 @@ function summarizeAssetUri(asset: PartVisualAsset): string {
     const comma = asset.uri.indexOf(',')
     const approxBytes = comma >= 0 ? Math.round(((asset.uri.length - comma - 1) * 3) / 4) : 0
     const kb = Math.max(1, Math.round(approxBytes / 1024))
-    return `Embedded .${asset.format} (~${kb} KB)`
+    return `内嵌 .${asset.format}（约 ${kb} KB）`
   }
   return asset.uri.length > 48 ? `${asset.uri.slice(0, 45)}…` : asset.uri
 }
@@ -331,7 +331,7 @@ export function MaterialFinishPanel({
         ? [
             {
               id: 'exterior',
-              label: 'Exterior',
+              label: '外部',
               key: MATERIAL_EXTERIOR_ID_KEY,
               resolved: faceMaterials.exterior,
               ownId: stringValue(directValues, MATERIAL_EXTERIOR_ID_KEY),
@@ -339,7 +339,7 @@ export function MaterialFinishPanel({
             },
             {
               id: 'interior',
-              label: 'Interior',
+              label: '内部',
               key: MATERIAL_INTERIOR_ID_KEY,
               resolved: faceMaterials.interior,
               ownId: stringValue(directValues, MATERIAL_INTERIOR_ID_KEY),
@@ -350,7 +350,7 @@ export function MaterialFinishPanel({
           ? [
               {
                 id: 'top',
-                label: 'Top',
+                label: '顶面',
                 key: MATERIAL_TOP_ID_KEY,
                 resolved: faceMaterials.top,
                 ownId: stringValue(directValues, MATERIAL_TOP_ID_KEY),
@@ -358,7 +358,7 @@ export function MaterialFinishPanel({
               },
               {
                 id: 'bottom',
-                label: 'Bottom',
+                label: '底面',
                 key: MATERIAL_BOTTOM_ID_KEY,
                 resolved: faceMaterials.bottom,
                 ownId: stringValue(directValues, MATERIAL_BOTTOM_ID_KEY),
@@ -392,20 +392,20 @@ export function MaterialFinishPanel({
     e.target.value = ''
     if (!file) return
     if (file.size > MAX_GLB_FILE_BYTES) {
-      notify('Visual asset file must be 2 MB or smaller.', 'error')
+      notify('视觉资产文件不得超过 2 MB。', 'error')
       return
     }
     try {
       const bytes = await readFileBytes(file)
       const dataUri = `data:model/gltf-binary;base64,${bytesToBase64(bytes)}`
       if (dataUri.length > MAX_VISUAL_ASSET_URI_CHARS) {
-        notify('Encoded visual asset exceeds the 2 MB storage limit.', 'error')
+        notify('编码后的视觉资产超出 2 MB 存储限制。', 'error')
         return
       }
       setUploadedGlb({ name: file.name, sizeBytes: file.size, uri: dataUri })
       setUriInput('')
     } catch {
-      notify('Could not read the selected .glb file.', 'error')
+      notify('无法读取所选 .glb 文件。', 'error')
     }
   }
 
@@ -413,7 +413,7 @@ export function MaterialFinishPanel({
     if (!partType || blocked) return
     const targetUri = (uploadedGlb?.uri ?? uriInput).trim()
     if (!targetUri) {
-      notify('Enter an https:// or /... .glb URL, or pick a local .glb file.', 'error')
+      notify('请输入 https:// 或 /... 开头的 .glb 网址，或选择本地 .glb 文件。', 'error')
       return
     }
     let parsedScale: number | undefined
@@ -421,7 +421,7 @@ export function MaterialFinishPanel({
     if (trimmedScale.length > 0) {
       const num = Number(trimmedScale)
       if (!Number.isFinite(num) || num <= 0 || num > 1000) {
-        notify('Scale must be a positive number up to 1000.', 'error')
+        notify('缩放比例必须是介于 0 和 1000 之间的正数。', 'error')
         return
       }
       parsedScale = num
@@ -435,7 +435,7 @@ export function MaterialFinishPanel({
     const parsed = partVisualAssetSchema.safeParse(candidate)
     if (!parsed.success) {
       const issue = parsed.error.issues[0]
-      notify(issue?.message ?? 'Invalid visual asset specification.', 'error')
+      notify(issue?.message ?? '无效的视觉资产定义。', 'error')
       return
     }
 
@@ -443,7 +443,7 @@ export function MaterialFinishPanel({
       ...partType.definition,
       visualAsset: parsed.data,
     }
-    const label = `Attach visual asset to ${partType.definition.typeName}`
+    const label = `为 ${partType.definition.typeName} 附加视觉资产`
     const err = submit(
       {
         type: 'save_part_types',
@@ -461,7 +461,7 @@ export function MaterialFinishPanel({
 
   const handleRemoveVisualAsset = () => {
     if (!partType || blocked) return
-    const label = `Remove visual asset from ${partType.definition.typeName}`
+    const label = `从 ${partType.definition.typeName} 移除视觉资产`
     const err = submit(
       {
         type: 'save_part_types',
@@ -485,7 +485,7 @@ export function MaterialFinishPanel({
         <Field data-testid="material-swatch-picker">
           <FieldLabel className="flex items-center gap-1.5">
             <Palette className="size-3.5 text-muted-foreground" />
-            Material
+            材质
           </FieldLabel>
           <Collapsible open={pickerOpen} onOpenChange={setPickerOpen}>
             <CollapsibleTrigger asChild>
@@ -494,7 +494,7 @@ export function MaterialFinishPanel({
                 variant="outline"
                 size="sm"
                 data-testid="material-swatch-trigger"
-                aria-label={`Select ${what} material`}
+                aria-label={`选择${what}材质`}
                 disabled={blocked}
                 className={cn(
                   'h-auto w-full justify-between gap-2 px-2.5 py-1.5 text-left text-xs font-normal',
@@ -504,10 +504,10 @@ export function MaterialFinishPanel({
                   <SwatchChip mat={activeMaterial} className="size-5" />
                   <span className="min-w-0">
                     <span className="block truncate font-medium text-foreground">
-                      {activeMaterial ? activeMaterial.name : 'Default material'}
+                      {activeMaterial ? activeMaterial.name : '默认材质'}
                     </span>
                     <span className="flex flex-wrap items-center gap-1 text-[10px] text-muted-foreground">
-                      {ownPrimaryId === null ? <span>Type default</span> : <span>Instance override</span>}
+                      {ownPrimaryId === null ? <span>类型默认</span> : <span>实例覆盖</span>}
                       {activeMaterial ? (
                         <>
                           <span>·</span>
@@ -535,15 +535,15 @@ export function MaterialFinishPanel({
                   data-testid="material-search-input"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search materials..."
-                  aria-label="Search materials"
+                  placeholder="搜索材质…"
+                  aria-label="搜索材质"
                   className="h-7 bg-background pl-7 text-xs"
                   disabled={blocked}
                 />
               </div>
 
               {categories.length > 0 ? (
-                <div className="flex flex-wrap gap-1" role="group" aria-label="Material categories">
+                <div className="flex flex-wrap gap-1" role="group" aria-label="材质分类">
                   <Button
                     type="button"
                     variant={selectedCategory === ALL_CATEGORIES ? 'default' : 'ghost'}
@@ -555,7 +555,7 @@ export function MaterialFinishPanel({
                       selectedCategory !== ALL_CATEGORIES && 'bg-muted text-muted-foreground hover:bg-muted/80 hover:text-foreground',
                     )}
                   >
-                    All
+                    全部
                   </Button>
                   {categories.map((cat) => (
                     <Button
@@ -588,9 +588,9 @@ export function MaterialFinishPanel({
                         size="xs"
                         data-testid={`material-swatch-${m.id}`}
                         disabled={blocked}
-                        title={`${m.name} (R ${(m.roughness ?? 0.8).toFixed(2)}, M ${(m.metalness ?? 0).toFixed(2)})`}
+                        title={`${m.name}（R ${(m.roughness ?? 0.8).toFixed(2)}，M ${(m.metalness ?? 0).toFixed(2)}）`}
                         onClick={() =>
-                          submitElementValue(MATERIAL_ID_KEY, m.id, `Change ${what} material`)
+                          submitElementValue(MATERIAL_ID_KEY, m.id, `更改${what}材质`)
                         }
                         className={cn(
                           'h-auto justify-start gap-1.5 rounded px-1.5 py-1 text-left text-[11px] font-normal',
@@ -607,7 +607,7 @@ export function MaterialFinishPanel({
                   })}
                 </div>
               ) : (
-                <p className="py-2 text-center text-[11px] text-muted-foreground">No materials match.</p>
+                <p className="py-2 text-center text-[11px] text-muted-foreground">没有匹配的材质。</p>
               )}
 
               <div className="flex items-center justify-end border-t border-border pt-1.5">
@@ -617,21 +617,19 @@ export function MaterialFinishPanel({
                   size="xs"
                   data-testid="material-reset-default"
                   disabled={blocked || ownPrimaryId === null}
-                  onClick={() => submitElementValue(MATERIAL_ID_KEY, null, `Reset ${what} material to default`)}
+                  onClick={() => submitElementValue(MATERIAL_ID_KEY, null, `将${what}材质重置为默认`)}
                 >
                   <RotateCcw className="size-3" />
-                  Use type default
+                  使用类型默认
                 </Button>
               </div>
             </CollapsibleContent>
           </Collapsible>
           {el.kind === 'ceiling' ? (
             <FieldDescription>
-              Form:{' '}
-              <strong className="capitalize">
+              形式：<strong className="capitalize">
                 {((el as { readonly form?: string }).form ?? 'flat').replace(/_/g, ' ')}
-              </strong>{' '}
-              — switch between ACT ceiling tile, painted gypsum, or wood slats above.
+              </strong> —— 在 ACT 矿棉天花、涂装石膏或木格栅之间切换（上方）。
             </FieldDescription>
           ) : null}
         </Field>
@@ -641,7 +639,7 @@ export function MaterialFinishPanel({
         <Field data-testid="material-layer-set-section">
           <FieldLabel htmlFor="material-layer-set" className="flex items-center gap-1.5">
             <Layers className="size-3.5 text-muted-foreground" />
-            Layered assembly
+            分层材料组合
           </FieldLabel>
           <Select
             value={ownLayerSetId ?? NO_LAYER_SET}
@@ -650,23 +648,23 @@ export function MaterialFinishPanel({
               submitElementValue(
                 MATERIAL_LAYER_SET_KEY,
                 v === NO_LAYER_SET ? null : v,
-                `Change ${what} assembly`,
+                `更改${what}材料组合`,
               )
             }
           >
             <SelectTrigger
               id="material-layer-set"
               size="sm"
-              aria-label={`The ${what}'s layered assembly`}
+              aria-label={`${what}的分层材料组合`}
               data-testid="material-layer-set-select"
             >
-              <SelectValue placeholder="None (single material)" />
+              <SelectValue placeholder="无（单一材质）" />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value={NO_LAYER_SET}>
                 {ownLayerSetId === null && activeLayerSet
-                  ? `Type default (${layerSetLabel(activeLayerSet)})`
-                  : 'None (single material)'}
+                  ? `类型默认（${layerSetLabel(activeLayerSet)}）`
+                  : '无（单一材质）'}
               </SelectItem>
               <SelectSeparator />
               {layerSets.map((set) => (
@@ -681,7 +679,7 @@ export function MaterialFinishPanel({
             <div className="space-y-1.5 rounded-md border border-border bg-muted/30 p-2">
               <div
                 data-testid="material-layer-stack"
-                aria-label="Assembly layer stack"
+                aria-label="材料组合层叠"
                 className="flex h-4 w-full overflow-hidden rounded border border-border bg-muted"
               >
                 {activeLayerSet.layers.map((layer, idx) => {
@@ -704,8 +702,8 @@ export function MaterialFinishPanel({
               </div>
               <div className="flex items-center justify-between gap-2 text-[11px]">
                 <span data-testid="material-layer-thickness" className="text-muted-foreground">
-                  Total: <strong className="font-medium text-foreground">{Math.round(layerSetTotalMm)} mm</strong> (
-                  {activeLayerSet.layers.length} layers)
+                  总厚度：<strong className="font-medium text-foreground">{Math.round(layerSetTotalMm)} mm</strong>（
+                  {activeLayerSet.layers.length} 层）
                 </span>
                 <Badge variant="secondary" data-testid="material-layer-rvalue" className="px-1.5 py-0 text-[10px]">
                   R-{layerSetThermal.rImperial.toFixed(1)}
@@ -747,16 +745,16 @@ export function MaterialFinishPanel({
                   ) : (
                     <ChevronRight className="size-3.5 text-muted-foreground" />
                   )}
-                  Per-face finishes
+                  分面饰面
                 </span>
                 <span className="flex items-center gap-1">
                   {faceOverrideCount > 0 ? (
                     <Badge variant="secondary" className="px-1.5 py-0 text-[10px]">
-                      {faceOverrideCount} custom
+                      {faceOverrideCount} 个自定义
                     </Badge>
                   ) : hasAssemblyFaces ? (
                     <Badge variant="outline" className="px-1.5 py-0 text-[10px]">
-                      From assembly
+                      来自材料组合
                     </Badge>
                   ) : null}
                 </span>
@@ -767,10 +765,10 @@ export function MaterialFinishPanel({
               {faceSpecs.map((face) => {
                 const sourceText =
                   face.ownId !== null
-                    ? 'Override'
+                    ? '自定义'
                     : face.fromAssembly
-                      ? 'From assembly'
-                      : 'Primary'
+                      ? '来自材料组合'
+                      : '主材质'
                 return (
                   <Field key={face.id} className="gap-1">
                     <div className="flex items-center justify-between gap-2">
@@ -779,7 +777,7 @@ export function MaterialFinishPanel({
                       </FieldLabel>
                       <span className="flex items-center gap-1 text-[10px] text-muted-foreground">
                         <SwatchChip mat={face.resolved} className="size-3" />
-                        <span className="max-w-28 truncate">{face.resolved?.name ?? 'Default'}</span>
+                        <span className="max-w-28 truncate">{face.resolved?.name ?? '默认'}</span>
                         <span>({sourceText})</span>
                       </span>
                     </div>
@@ -791,14 +789,14 @@ export function MaterialFinishPanel({
                           submitElementValue(
                             face.key,
                             v === NO_FACE_OVERRIDE ? null : v,
-                            `Change ${what} ${face.label.toLowerCase()} finish`,
+                            `更改${what}${face.label.toLowerCase()}饰面`,
                           )
                         }
                       >
                         <SelectTrigger
                           id={`material-face-${face.id}`}
                           size="sm"
-                          aria-label={`${face.label} face material`}
+                          aria-label={`${face.label}面材质`}
                           data-testid={`material-face-select-${face.id}`}
                         >
                           <SelectValue />
@@ -806,8 +804,8 @@ export function MaterialFinishPanel({
                         <SelectContent>
                           <SelectItem value={NO_FACE_OVERRIDE}>
                             {face.resolved
-                              ? `Auto (${face.resolved.name})`
-                              : 'Auto (inherit)'}
+                              ? `自动（${face.resolved.name}）`
+                              : '自动（继承）'}
                           </SelectItem>
                           <SelectSeparator />
                           {materials.map((m) => (
@@ -823,13 +821,13 @@ export function MaterialFinishPanel({
                           variant="ghost"
                           size="icon-xs"
                           data-testid={`material-face-reset-${face.id}`}
-                          aria-label={`Reset ${face.label.toLowerCase()} face`}
+                          aria-label={`重置${face.label.toLowerCase()}面`}
                           disabled={blocked}
                           onClick={() =>
                             submitElementValue(
                               face.key,
                               null,
-                              `Reset ${what} ${face.label.toLowerCase()} finish`,
+                              `重置${what}${face.label.toLowerCase()}饰面`,
                             )
                           }
                         >
@@ -850,7 +848,7 @@ export function MaterialFinishPanel({
           <div className="flex items-center justify-between gap-2">
             <FieldLabel className="flex items-center gap-1.5 text-xs">
               <Box className="size-3.5 text-muted-foreground" />
-              Visual asset (.glb)
+              视觉资产（.glb）
             </FieldLabel>
             {currentAsset ? (
               <Badge variant="secondary" className="px-1.5 py-0 text-[10px] uppercase">
@@ -873,7 +871,7 @@ export function MaterialFinishPanel({
                 ) : null}
               </>
             ) : (
-              <span>Parametric CAD geometry</span>
+              <span>参数化 CAD 几何</span>
             )}
           </div>
 
@@ -885,8 +883,8 @@ export function MaterialFinishPanel({
                 setUriInput(e.target.value)
                 if (uploadedGlb) setUploadedGlb(null)
               }}
-              placeholder="https://... or /assets/part.glb"
-              aria-label="Visual asset URL"
+              placeholder="https://... 或 /assets/part.glb"
+              aria-label="视觉资产网址"
               className="h-7 text-xs"
               disabled={blocked}
             />
@@ -897,7 +895,7 @@ export function MaterialFinishPanel({
                 type="file"
                 accept=".glb,model/gltf-binary"
                 data-testid="visual-asset-file-input"
-                aria-label="Upload local .glb file"
+                aria-label="上传本地 .glb 文件"
                 className="hidden"
                 disabled={blocked}
                 onChange={(e) => {
@@ -913,7 +911,7 @@ export function MaterialFinishPanel({
                 onClick={() => fileInputRef.current?.click()}
               >
                 <Upload className="size-3" />
-                Choose .glb
+                选择 .glb
               </Button>
               <Input
                 data-testid="visual-asset-scale-input"
@@ -923,8 +921,8 @@ export function MaterialFinishPanel({
                 max="1000"
                 value={scaleInput}
                 onChange={(e) => setScaleInput(e.target.value)}
-                placeholder="Scale (1.0)"
-                aria-label="Visual asset scale"
+                placeholder="缩放（1.0）"
+                aria-label="视觉资产缩放"
                 className="h-6 w-24 text-xs"
                 disabled={blocked}
               />
@@ -942,7 +940,7 @@ export function MaterialFinishPanel({
                   onClick={() => setUploadedGlb(null)}
                   className="h-auto px-1 py-0 text-[10px] text-muted-foreground hover:text-foreground"
                 >
-                  Clear
+                  清除
                 </Button>
               </div>
             ) : null}
@@ -956,7 +954,7 @@ export function MaterialFinishPanel({
                 disabled={blocked || (!uploadedGlb && uriInput.trim().length === 0)}
                 onClick={handleAttachVisualAsset}
               >
-                Attach
+                附加
               </Button>
               {currentAsset ? (
                 <Button
@@ -968,14 +966,14 @@ export function MaterialFinishPanel({
                   onClick={handleRemoveVisualAsset}
                 >
                   <Trash2 className="size-3" />
-                  Remove
+                  移除
                 </Button>
               ) : null}
             </div>
           </div>
 
           <FieldDescription className="text-[11px]">
-            Visual mesh only — clash checks, schedules, and 2D plans keep using parametric geometry.
+            仅视觉网格 —— 碰撞检查、明细表和 2D 图纸仍使用参数化几何。
           </FieldDescription>
         </Field>
       ) : null}
@@ -991,10 +989,10 @@ export function MaterialFinishPanel({
               className="h-6 px-1.5 text-xs text-muted-foreground hover:text-foreground"
             >
               {uvOpen ? <ChevronDown className="size-3.5" /> : <ChevronRight className="size-3.5" />}
-              Texture UV Mapping
+              纹理 UV 贴图
               {hasCustomUv ? (
                 <Badge variant="secondary" className="ml-1 px-1 py-0 text-[10px]">
-                  Custom
+                  自定义
                 </Badge>
               ) : null}
             </Button>
@@ -1016,19 +1014,19 @@ export function MaterialFinishPanel({
                     [MATERIAL_UV_OFFSET_V_KEY]: null,
                     [MATERIAL_UV_ROTATION_DEG_KEY]: null,
                   },
-                  `Reset UV mapping on ${what}`,
+                  `重置${what}的 UV 贴图`,
                 )
               }
             >
               <RotateCcw className="size-3" />
-              Reset
+              重置
             </Button>
           ) : null}
         </div>
         <CollapsibleContent className="pt-2">
           <div className="grid grid-cols-2 gap-2">
             <Field>
-              <FieldLabel className="text-[11px]">Scale U</FieldLabel>
+              <FieldLabel className="text-[11px]">缩放 U</FieldLabel>
               <Input
                 type="number"
                 step="0.1"
@@ -1040,14 +1038,14 @@ export function MaterialFinishPanel({
                 onChange={(e) => {
                   const n = Number(e.target.value)
                   if (Number.isFinite(n) && n >= 0.05) {
-                    submitUvPatch({ [MATERIAL_UV_SCALE_U_KEY]: n }, `Scale U on ${what}`)
+                    submitUvPatch({ [MATERIAL_UV_SCALE_U_KEY]: n }, `${what}缩放 U`)
                   }
                 }}
                 className="h-7 text-xs tabular-nums"
               />
             </Field>
             <Field>
-              <FieldLabel className="text-[11px]">Scale V</FieldLabel>
+              <FieldLabel className="text-[11px]">缩放 V</FieldLabel>
               <Input
                 type="number"
                 step="0.1"
@@ -1059,14 +1057,14 @@ export function MaterialFinishPanel({
                 onChange={(e) => {
                   const n = Number(e.target.value)
                   if (Number.isFinite(n) && n >= 0.05) {
-                    submitUvPatch({ [MATERIAL_UV_SCALE_V_KEY]: n }, `Scale V on ${what}`)
+                    submitUvPatch({ [MATERIAL_UV_SCALE_V_KEY]: n }, `${what}缩放 V`)
                   }
                 }}
                 className="h-7 text-xs tabular-nums"
               />
             </Field>
             <Field>
-              <FieldLabel className="text-[11px]">Offset U</FieldLabel>
+              <FieldLabel className="text-[11px]">偏移 U</FieldLabel>
               <Input
                 type="number"
                 step="0.05"
@@ -1076,14 +1074,14 @@ export function MaterialFinishPanel({
                 onChange={(e) => {
                   const n = Number(e.target.value)
                   if (Number.isFinite(n)) {
-                    submitUvPatch({ [MATERIAL_UV_OFFSET_U_KEY]: n }, `Offset U on ${what}`)
+                    submitUvPatch({ [MATERIAL_UV_OFFSET_U_KEY]: n }, `${what}偏移 U`)
                   }
                 }}
                 className="h-7 text-xs tabular-nums"
               />
             </Field>
             <Field>
-              <FieldLabel className="text-[11px]">Offset V</FieldLabel>
+              <FieldLabel className="text-[11px]">偏移 V</FieldLabel>
               <Input
                 type="number"
                 step="0.05"
@@ -1093,14 +1091,14 @@ export function MaterialFinishPanel({
                 onChange={(e) => {
                   const n = Number(e.target.value)
                   if (Number.isFinite(n)) {
-                    submitUvPatch({ [MATERIAL_UV_OFFSET_V_KEY]: n }, `Offset V on ${what}`)
+                    submitUvPatch({ [MATERIAL_UV_OFFSET_V_KEY]: n }, `${what}偏移 V`)
                   }
                 }}
                 className="h-7 text-xs tabular-nums"
               />
             </Field>
             <Field className="col-span-2">
-              <FieldLabel className="text-[11px]">Rotation (°)</FieldLabel>
+              <FieldLabel className="text-[11px]">旋转（°）</FieldLabel>
               <Input
                 type="number"
                 step="15"
@@ -1112,7 +1110,7 @@ export function MaterialFinishPanel({
                 onChange={(e) => {
                   const n = Number(e.target.value)
                   if (Number.isFinite(n)) {
-                    submitUvPatch({ [MATERIAL_UV_ROTATION_DEG_KEY]: n }, `Rotate texture on ${what}`)
+                    submitUvPatch({ [MATERIAL_UV_ROTATION_DEG_KEY]: n }, `旋转${what}纹理`)
                   }
                 }}
                 className="h-7 text-xs tabular-nums"
@@ -1120,7 +1118,7 @@ export function MaterialFinishPanel({
             </Field>
           </div>
           <FieldDescription className="pt-1 text-[11px]">
-            Align brick courses, tile joints, or wood grain per element.
+            按构件对齐砖缝、瓷砖拼缝或木纹方向。
           </FieldDescription>
         </CollapsibleContent>
       </Collapsible>

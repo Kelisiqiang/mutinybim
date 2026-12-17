@@ -57,7 +57,7 @@ export function SplitSpaceDialog({ line, model, submit, onClose }: Props) {
 
   const split = () => {
     if (!line || !ok) return
-    const refused = submit(splitCommand(line, loadsTo), `Split ${ok.room}`)
+    const refused = submit(splitCommand(line, loadsTo), `分割 ${ok.room}`)
     if (refused) {
       setRefusal(refused)
       return
@@ -69,9 +69,9 @@ export function SplitSpaceDialog({ line, model, submit, onClose }: Props) {
     <Dialog open={line !== null} onOpenChange={(o) => !o && close(null)}>
       <DialogContent data-testid="split-space-dialog">
         <DialogHeader>
-          <DialogTitle>{ok ? `Split ${ok.room}` : 'Split space'}</DialogTitle>
+          <DialogTitle>{ok ? `分割 ${ok.room}` : '分割空间'}</DialogTitle>
           <DialogDescription>
-            {ok ? `${ok.room} keeps its name and total area. The line makes ${ok.children.length} sub-rooms under it, each with its own number, use and loads.` : 'The line can’t split this room.'}
+            {ok ? `${ok.room} 保留其名称与总面积。这条线在其下方生成 ${ok.children.length} 个子房间，各自有编号、用途和负荷。` : '这条线无法分割此房间。'}
           </DialogDescription>
         </DialogHeader>
         {preview && !preview.ok ? (
@@ -86,13 +86,13 @@ export function SplitSpaceDialog({ line, model, submit, onClose }: Props) {
             </p>
             {ok.byAreaLoads > 0 ? (
               <p className="text-xs text-muted-foreground" data-testid="split-space-by-area">
-                {ok.byAreaLoads === 1 ? '1 load by area shares' : `${ok.byAreaLoads} loads by area share`} by each sub-room’s area.
+                {ok.byAreaLoads === 1 ? '1 项按面积分摊的负荷' : `${ok.byAreaLoads} 项按面积分摊的负荷`} 按每个子房间的面积各自分摊。
               </p>
             ) : null}
             {ok.typedLoads.length > 0 ? (
               <FieldSet>
-                <FieldLegend variant="label">Which sub-room keeps each load?</FieldLegend>
-                <FieldDescription>Loads that aren’t by area go to one sub-room. The larger one is picked to start.</FieldDescription>
+                <FieldLegend variant="label">哪个子房间保留每项负荷？</FieldLegend>
+                <FieldDescription>非按面积分摊的负荷归一个子房间。默认先选较大的一个。</FieldDescription>
                 {ok.typedLoads.map((l) => (
                   <Field key={l.id} orientation="horizontal" data-testid="split-space-load" data-load={l.id}>
                     <FieldLabel className="min-w-32">{l.label}</FieldLabel>
@@ -102,10 +102,10 @@ export function SplitSpaceDialog({ line, model, submit, onClose }: Props) {
                       size="sm"
                       value={loadsTo[l.id] ?? fallback}
                       onValueChange={(v) => v && setChoice((c) => ({ ...c, [l.id]: v }))}
-                      aria-label={`Sub-room that keeps ${l.label}`}
+                      aria-label={`保留 ${l.label} 的子房间`}
                     >
                       {ok.children.map((c) => (
-                        <ToggleGroupItem key={c.number} value={c.number} aria-label={`${l.label} goes to ${c.number}`}>
+                        <ToggleGroupItem key={c.number} value={c.number} aria-label={`${l.label} 归属子房间 ${c.number}`}>
                           {c.number}
                         </ToggleGroupItem>
                       ))}
@@ -123,10 +123,10 @@ export function SplitSpaceDialog({ line, model, submit, onClose }: Props) {
         ) : null}
         <DialogFooter>
           <Button variant="outline" onClick={() => close(null)} data-testid="split-space-cancel">
-            Cancel
+            取消
           </Button>
           <Button onClick={split} disabled={!ok} title={ok ? undefined : preview && !preview.ok ? preview.message : undefined} data-testid="split-space-confirm">
-            Split
+            分割
           </Button>
         </DialogFooter>
       </DialogContent>

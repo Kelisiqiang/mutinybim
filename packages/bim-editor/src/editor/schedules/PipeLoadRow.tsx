@@ -10,7 +10,7 @@ import { ToggleGroup, ToggleGroupItem } from '../../ui/toggle-group'
 import { openEndsForLoadPoint } from '../plumbing/PlaceLoadPoint'
 import { PIPE_LOAD_ROW_LABEL, pipeLoadRowCommand } from './loads-list'
 
-const END_LABEL: Readonly<Record<string, string>> = { start: 'Start', end: 'End', branch: 'Branch' }
+const END_LABEL: Readonly<Record<string, string>> = { start: '起点', end: '终点', branch: '分支' }
 
 /**
  * On a selected pipe with an open end: put one of the Loads list's rows there
@@ -30,7 +30,7 @@ export function PipeLoadRow({ model, element, canEdit, onCommand }: { readonly m
   if (rows.length === 0) return null
   const at = ends.includes(end) ? end : (ends[0] ?? '')
   const picked = rows.some((r) => r.id === loadId) ? loadId : ''
-  const why = !canEdit ? "Live editing isn't connected, so nothing can be moved" : picked === '' ? 'Pick the row first' : null
+  const why = !canEdit ? '实时编辑未连接，无法移动任何内容' : picked === '' ? '请先选择行' : null
   const id = `pipe-load-row-${element.id}`
   return (
     <div className="flex flex-col gap-2" data-testid="pipe-load-row">
@@ -39,7 +39,7 @@ export function PipeLoadRow({ model, element, canEdit, onCommand }: { readonly m
           {PIPE_LOAD_ROW_LABEL}
         </FieldLabel>
         {ends.length > 1 && (
-          <ToggleGroup type="single" size="sm" variant="outline" value={at} onValueChange={(v) => v && setEnd(v)} aria-label="Which open end">
+          <ToggleGroup type="single" size="sm" variant="outline" value={at} onValueChange={(v) => v && setEnd(v)} aria-label="选择开口端">
             {ends.map((e) => (
               <ToggleGroupItem key={e} value={e} data-testid={`pipe-load-row-end-${e}`}>
                 {END_LABEL[e] ?? e}
@@ -49,7 +49,7 @@ export function PipeLoadRow({ model, element, canEdit, onCommand }: { readonly m
         )}
         <Select value={picked} onValueChange={setLoadId} disabled={!canEdit}>
           <SelectTrigger id={id} size="sm" data-testid="pipe-load-row-pick">
-            <SelectValue placeholder={`${rows.length} row${rows.length === 1 ? '' : 's'} not on a pipe yet`} />
+            <SelectValue placeholder={`${rows.length} 行尚未连接管路`} />
           </SelectTrigger>
           <SelectContent>
             <SelectGroup>
@@ -61,7 +61,7 @@ export function PipeLoadRow({ model, element, canEdit, onCommand }: { readonly m
             </SelectGroup>
           </SelectContent>
         </Select>
-        <FieldDescription className="text-xs">The row moves onto the open {END_LABEL[at]?.toLowerCase() ?? at} and keeps its id: the pipe carries it, the Loads list shows it piped, and the totals don&apos;t change. Undo puts it back.</FieldDescription>
+        <FieldDescription className="text-xs">该行移至开放的 {END_LABEL[at]?.toLowerCase() ?? at} 并保留其 id：管路承担它，明细表显示已连接，总计不变。撤销可将其放回。</FieldDescription>
       </Field>
       {error && (
         <FieldDescription className="text-xs text-danger-600" role="alert" data-testid="pipe-load-row-error">
@@ -70,7 +70,7 @@ export function PipeLoadRow({ model, element, canEdit, onCommand }: { readonly m
       )}
       <Button size="sm" variant="outline" disabled={why !== null} title={why ?? undefined} data-testid="pipe-load-row-button" onClick={() => setError(onCommand(pipeLoadRowCommand(picked, element.id, at)))}>
         <ArrowDownToLine data-icon="inline-start" />
-        Put on the pipe end
+        放置到管道开口端
       </Button>
     </div>
   )

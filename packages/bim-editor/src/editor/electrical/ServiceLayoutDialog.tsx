@@ -112,14 +112,14 @@ export function ServiceLayoutDialog({
   const update = (key: number, change: Partial<Row>) => setRows(rows.map((r) => (r.key === key ? { ...r, ...change } : r)))
   const nextKey = rows.reduce((m, r) => Math.max(m, r.key), 0) + 1
   const sources = [mdpName.trim() || 'MDP', ...rows.map((r) => r.name.trim()).filter(Boolean)]
-  const levelName = levels.find((l) => l.id === level)?.name ?? 'the level'
+  const levelName = levels.find((l) => l.id === level)?.name ?? '该楼层'
 
   const serviceA = positive(amps)
   const request = useMemo<ServiceLayoutRequest | string>(() => {
-    if (!level) return 'Add a level first: the service equipment goes on one.'
-    if (serviceA === undefined || !Number.isInteger(serviceA)) return 'Type the service size in whole amps (400).'
-    if (!planOnly && where === 'room' && !roomId) return 'Pick the room the service goes in, or place it at a point in the plan.'
-    if (!planOnly && where === 'point' && !point) return 'Press Pick in plan and click where the lineup starts.'
+    if (!level) return '请先添加楼层：供电设备需要放在某一层上。'
+    if (serviceA === undefined || !Number.isInteger(serviceA)) return '请输入整数安培数的供电容量（如 400）。'
+    if (!planOnly && where === 'room' && !roomId) return '请选择供电所在的房间，或在平面图上指定一个点。'
+    if (!planOnly && where === 'point' && !point) return '请按“平面图选取”并点击列队起点所在的位置。'
     const anchor = planOnly ? {} : where === 'room' ? { roomId } : where === 'point' && point ? { origin: point } : {}
     const equipment: NonNullable<ServiceLayoutRequest['equipment']>[number][] = []
     for (const r of rows) {
@@ -149,16 +149,16 @@ export function ServiceLayoutDialog({
       <DialogContent className="sm:max-w-4xl" data-testid="service-layout-dialog">
         <form onSubmit={place} className="flex flex-col gap-4">
           <DialogHeader>
-            <DialogTitle>Service layout</DialogTitle>
-            <DialogDescription>Start the distribution from the service size: list the panels and transformers and what feeds each. Check the preview, then place it as one edit you can undo. The one-line opens and draws it.</DialogDescription>
+            <DialogTitle>供电布置</DialogTitle>
+            <DialogDescription>从供电容量开始布置配电：列出配电箱与变压器及各自供电来源。核对预览后，一次性放置（可撤销）。单线图将打开并绘制。</DialogDescription>
           </DialogHeader>
           <div className="flex flex-wrap gap-3">
             <Field className="w-32">
-              <FieldLabel htmlFor="bm-svc-amps">Service (A)</FieldLabel>
+              <FieldLabel htmlFor="bm-svc-amps">供电容量 (A)</FieldLabel>
               <Input id="bm-svc-amps" inputMode="numeric" value={amps} onChange={(e) => setAmps(e.target.value)} data-testid="service-layout-amps" />
             </Field>
             <Field className="min-w-48 flex-1">
-              <FieldLabel htmlFor="bm-svc-system">System</FieldLabel>
+              <FieldLabel htmlFor="bm-svc-system">系统</FieldLabel>
               <Select value={system} onValueChange={(v) => isSystem(v) && setSystem(v)}>
                 <SelectTrigger id="bm-svc-system" data-testid="service-layout-system">
                   <SelectValue />
@@ -175,12 +175,12 @@ export function ServiceLayoutDialog({
               </Select>
             </Field>
             <Field className="w-36">
-              <FieldLabel htmlFor="bm-svc-mdp">Main distribution</FieldLabel>
+              <FieldLabel htmlFor="bm-svc-mdp">主配电盘</FieldLabel>
               <Input id="bm-svc-mdp" maxLength={40} value={mdpName} onChange={(e) => setMdpName(e.target.value)} data-testid="service-layout-mdp" />
             </Field>
             {levels.length > 1 && (
               <Field className="w-40">
-                <FieldLabel htmlFor="bm-svc-level">Level</FieldLabel>
+                <FieldLabel htmlFor="bm-svc-level">楼层</FieldLabel>
                 <Select value={level} onValueChange={setLevel}>
                   <SelectTrigger id="bm-svc-level">
                     <SelectValue />
@@ -201,40 +201,40 @@ export function ServiceLayoutDialog({
           <div className="flex flex-wrap gap-6">
             <Field orientation="horizontal" className="w-auto">
               <Checkbox id="bm-svc-meter" checked={meter} onCheckedChange={(v) => setMeter(v === true)} />
-              <FieldLabel htmlFor="bm-svc-meter">Utility meter (CT cabinet)</FieldLabel>
+              <FieldLabel htmlFor="bm-svc-meter">电表（CT 柜）</FieldLabel>
             </Field>
             <Field orientation="horizontal" className="w-auto">
               <Checkbox id="bm-svc-disc" checked={mainDisconnect} onCheckedChange={(v) => setMainDisconnect(v === true)} data-testid="service-layout-main-disconnect" />
-              <FieldLabel htmlFor="bm-svc-disc">Separate fused main disconnect (main distribution is then main lugs only)</FieldLabel>
+              <FieldLabel htmlFor="bm-svc-disc">单独的主隔离开关（熔断型；主配电盘则仅为主接线端子）</FieldLabel>
             </Field>
             <Field orientation="horizontal" className="w-auto">
               <Checkbox id="bm-svc-plan-only" checked={planOnly} onCheckedChange={(v) => setPlanOnly(v === true)} data-testid="service-layout-plan-only" />
-              <FieldLabel htmlFor="bm-svc-plan-only">Plan only: don’t draw it yet (it waits in Not placed yet)</FieldLabel>
+              <FieldLabel htmlFor="bm-svc-plan-only">仅方案：不绘制（等待在“未放置”中）</FieldLabel>
             </Field>
           </div>
           {!planOnly && (
           <div className="flex flex-wrap items-end gap-3">
             <Field className="w-auto">
-              <FieldLabel id="bm-svc-where-label">Where it goes</FieldLabel>
+              <FieldLabel id="bm-svc-where-label">放置位置</FieldLabel>
               <ToggleGroup type="single" variant="outline" size="sm" aria-labelledby="bm-svc-where-label" value={where} onValueChange={(v) => (v === 'room' || v === 'point' || v === 'origin') && setWhere(v)} data-testid="service-layout-where">
                 <ToggleGroupItem value="room" disabled={rooms.length === 0} className={PICKED}>
-                  In a room
+                  在房间中
                 </ToggleGroupItem>
                 <ToggleGroupItem value="point" className={PICKED} data-testid="service-layout-where-point">
-                  At a point
+                  在指定点
                 </ToggleGroupItem>
                 <ToggleGroupItem value="origin" className={PICKED} data-testid="service-layout-where-origin">
-                  Level origin
+                  楼层原点
                 </ToggleGroupItem>
               </ToggleGroup>
-              {rooms.length === 0 && <FieldDescription data-testid="service-layout-no-rooms">No rooms in the model yet, so In a room is off: trace them (Electrical › Propose receptacles) or pick a point.</FieldDescription>}
+              {rooms.length === 0 && <FieldDescription data-testid="service-layout-no-rooms">模型中尚无房间，因此“在房间中”不可用：请描出房间（电气 › 布置插座）或选择一个点。</FieldDescription>}
             </Field>
             {where === 'room' && rooms.length > 0 && (
               <Field className="min-w-48 flex-1">
-                <FieldLabel htmlFor="bm-svc-room">Room</FieldLabel>
+                <FieldLabel htmlFor="bm-svc-room">房间</FieldLabel>
                 <Select value={roomId} onValueChange={setRoomId}>
                   <SelectTrigger id="bm-svc-room" data-testid="service-layout-room">
-                    <SelectValue placeholder="Pick the room" />
+                    <SelectValue placeholder="选择房间" />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectGroup>
@@ -250,43 +250,43 @@ export function ServiceLayoutDialog({
             )}
             {where === 'point' && (
               <div className="flex items-center gap-2">
-                <Button type="button" variant="outline" size="sm" onClick={pickPoint} disabled={!pickPoint} title={pickPoint ? undefined : 'Open a plan or the 3D model to pick a point in it'} data-testid="service-layout-pick">
+                <Button type="button" variant="outline" size="sm" onClick={pickPoint} disabled={!pickPoint} title={pickPoint ? undefined : '请打开平面图或 3D 模型以在其中选取点'} data-testid="service-layout-pick">
                   <Crosshair data-icon="inline-start" />
-                  {point ? 'Pick again' : 'Pick in plan'}
+                  {point ? '重新选取' : '在平面图选取'}
                 </Button>
-                <FieldDescription data-testid="service-layout-point">{point ? `Starts ${feet(point.x)} east, ${feet(point.y)} north` : 'No point picked yet'}</FieldDescription>
+                <FieldDescription data-testid="service-layout-point">{point ? `起点位于东 ${feet(point.x)}、北 ${feet(point.y)}` : '尚未选取点'}</FieldDescription>
               </div>
             )}
           </div>
           )}
           <div className="max-h-56 overflow-auto rounded-md border">
             <Table data-testid="service-layout-rows">
-              <TableCaption className="sr-only">Panels and transformers to place</TableCaption>
+              <TableCaption className="sr-only">要放置的配电箱与变压器</TableCaption>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Kind</TableHead>
-                  <TableHead>Size</TableHead>
-                  <TableHead>System</TableHead>
-                  <TableHead>Mains</TableHead>
-                  <TableHead>Fed from</TableHead>
-                  <TableHead>Breaker (A)</TableHead>
-                  <TableHead className="sr-only">Remove</TableHead>
+                  <TableHead>名称</TableHead>
+                  <TableHead>类型</TableHead>
+                  <TableHead>容量</TableHead>
+                  <TableHead>系统</TableHead>
+                  <TableHead>主开关</TableHead>
+                  <TableHead>供电来源</TableHead>
+                  <TableHead>断路器 (A)</TableHead>
+                  <TableHead className="sr-only">移除</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {rows.map((r) => (
                   <TableRow key={r.key} data-testid="service-layout-row">
                     <TableCell>
-                      <Input aria-label="Name" className="h-8 w-20" maxLength={40} value={r.name} onChange={(e) => update(r.key, { name: e.target.value })} />
+                      <Input aria-label="名称" className="h-8 w-20" maxLength={40} value={r.name} onChange={(e) => update(r.key, { name: e.target.value })} />
                     </TableCell>
-                    <TableCell className="text-xs">{r.kind === 'panel' ? 'Panel' : 'Transformer'}</TableCell>
+                    <TableCell className="text-xs">{r.kind === 'panel' ? '配电箱' : '变压器'}</TableCell>
                     <TableCell>
-                      <Input aria-label={r.kind === 'panel' ? `${r.name} bus amps` : `${r.name} kVA`} className="h-8 w-20" inputMode="decimal" placeholder={r.kind === 'panel' ? 'A' : 'kVA'} value={r.size} onChange={(e) => update(r.key, { size: e.target.value })} />
+                      <Input aria-label={r.kind === 'panel' ? `${r.name} 母线安培` : `${r.name} kVA`} className="h-8 w-20" inputMode="decimal" placeholder={r.kind === 'panel' ? 'A' : 'kVA'} value={r.size} onChange={(e) => update(r.key, { size: e.target.value })} />
                     </TableCell>
                     <TableCell>
                       <Select value={r.system} onValueChange={(v) => isSystem(v) && update(r.key, { system: v })}>
-                        <SelectTrigger size="sm" aria-label={`${r.name} system`}>
+                        <SelectTrigger size="sm" aria-label={`${r.name} 系统`}>
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -303,13 +303,13 @@ export function ServiceLayoutDialog({
                     <TableCell>
                       {r.kind === 'panel' ? (
                         <Select value={r.mains} onValueChange={(v) => (v === 'MLO' || v === 'MCB') && update(r.key, { mains: v })}>
-                          <SelectTrigger size="sm" aria-label={`${r.name} mains`}>
+                          <SelectTrigger size="sm" aria-label={`${r.name} 主开关`}>
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
                             <SelectGroup>
-                              <SelectItem value="MCB">Main breaker</SelectItem>
-                              <SelectItem value="MLO">Main lugs</SelectItem>
+                              <SelectItem value="MCB">主断路器</SelectItem>
+                              <SelectItem value="MLO">主接线端子</SelectItem>
                             </SelectGroup>
                           </SelectContent>
                         </Select>
@@ -319,8 +319,8 @@ export function ServiceLayoutDialog({
                     </TableCell>
                     <TableCell>
                       <Select value={r.fedFrom} onValueChange={(v) => update(r.key, { fedFrom: v })}>
-                        <SelectTrigger size="sm" aria-label={`${r.name} fed from`} data-testid={`service-layout-fed-from-${r.key}`}>
-                          <SelectValue placeholder="Fed from" />
+                        <SelectTrigger size="sm" aria-label={`${r.name} 供电来源`} data-testid={`service-layout-fed-from-${r.key}`}>
+                          <SelectValue placeholder="供电来源" />
                         </SelectTrigger>
                         <SelectContent>
                           <SelectGroup>
@@ -336,10 +336,10 @@ export function ServiceLayoutDialog({
                       </Select>
                     </TableCell>
                     <TableCell>
-                      <Input aria-label={`${r.name} feeder breaker`} className="h-8 w-20" inputMode="numeric" placeholder={r.kind === 'transformer' ? 'Required' : 'Default'} value={r.breaker} onChange={(e) => update(r.key, { breaker: e.target.value })} />
+                      <Input aria-label={`${r.name} 馈线断路器`} className="h-8 w-20" inputMode="numeric" placeholder={r.kind === 'transformer' ? '必填' : '默认'} value={r.breaker} onChange={(e) => update(r.key, { breaker: e.target.value })} />
                     </TableCell>
                     <TableCell>
-                      <Button type="button" variant="ghost" size="icon-sm" aria-label={`Remove ${r.name}`} onClick={() => setRows(rows.filter((x) => x.key !== r.key))}>
+                      <Button type="button" variant="ghost" size="icon-sm" aria-label={`移除 ${r.name}`} onClick={() => setRows(rows.filter((x) => x.key !== r.key))}>
                         <Trash2 />
                       </Button>
                     </TableCell>
@@ -351,30 +351,30 @@ export function ServiceLayoutDialog({
           <div className="flex gap-2">
             <Button type="button" variant="outline" size="sm" onClick={() => setRows([...rows, { key: nextKey, kind: 'panel', name: `L${nextKey}`, fedFrom: mdpName.trim() || 'MDP', size: '225', system, mains: 'MCB', breaker: '' }])} data-testid="service-layout-add-panel">
               <Plus data-icon="inline-start" />
-              Add panel
+              添加配电箱
             </Button>
             <Button type="button" variant="outline" size="sm" onClick={() => setRows([...rows, { key: nextKey, kind: 'transformer', name: `T${nextKey}`, fedFrom: mdpName.trim() || 'MDP', size: '', system: '208Y/120', mains: 'MLO', breaker: '' }])} data-testid="service-layout-add-transformer">
               <Plus data-icon="inline-start" />
-              Add transformer
+              添加变压器
             </Button>
           </div>
           {why ? (
             <Alert variant="destructive" data-testid="service-layout-refusal">
               <CircleAlert />
-              <AlertTitle>Not ready to place</AlertTitle>
+              <AlertTitle>尚不可放置</AlertTitle>
               <AlertDescription>{why}</AlertDescription>
             </Alert>
           ) : (
             plan?.ok && (
               <div className="flex flex-col gap-1 text-sm" data-testid="service-layout-preview">
                 <p className="font-medium">
-                  {planOnly ? `Plans ${plan.items.length} pieces for ${levelName}, ${plan.where}:` : `Places ${plan.items.length} pieces on ${levelName}, ${plan.where}:`}
+                  {planOnly ? `为 ${levelName}（${plan.where}）规划 ${plan.items.length} 项：` : `在 ${levelName}（${plan.where}）放置 ${plan.items.length} 项：`}
                 </p>
                 <ol className="list-decimal pl-5">
                   {plan.items.map((i) => (
                     <li key={i.partId}>
-                      <span className="font-medium">{i.name}</span>: {i.what}
-                      {i.fedFrom && `, fed from ${i.fedFrom}${i.breakerA ? ` through a ${i.breakerA} A breaker` : ''}`}
+                      <span className="font-medium">{i.name}</span>：{i.what}
+                      {i.fedFrom && `，供电来源 ${i.fedFrom}${i.breakerA ? `，经 ${i.breakerA} A 断路器` : ''}`}
                     </li>
                   ))}
                 </ol>
@@ -393,11 +393,11 @@ export function ServiceLayoutDialog({
           )}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>
-              Cancel
+              取消
             </Button>
             <Button type="submit" disabled={!plan?.ok} data-testid="service-layout-place">
               <Network data-icon="inline-start" />
-              {planOnly ? 'Plan and open the one-line' : 'Place and open the one-line'}
+              {planOnly ? '生成方案并打开单线图' : '放置并打开单线图'}
             </Button>
           </DialogFooter>
         </form>

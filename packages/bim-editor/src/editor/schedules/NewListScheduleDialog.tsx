@@ -33,7 +33,7 @@ export function defaultColumns(model: Pick<ModelState, 'elements'>, category: Sc
  * Operator words for field keys whose built-in heading isn't ours to print
  * (the part type's "family" name reads as WHAT, as on the Not placed yet list).
  */
-export const OPERATOR_HEADINGS: Readonly<Record<string, string>> = { family: 'WHAT' }
+export const OPERATOR_HEADINGS: Readonly<Record<string, string>> = { family: '种类' }
 
 /** The category's fields, labelled for the person picking columns. */
 export function listScheduleFields(model: Pick<ModelState, 'elements'>, category: ScheduleCategory): { key: string; label: string }[] {
@@ -42,7 +42,7 @@ export function listScheduleFields(model: Pick<ModelState, 'elements'>, category
 
 /** "Plumbing fixtures schedule", made unique against the model's views ("… 2"). */
 export function uniqueListScheduleName(model: Pick<ModelState, 'elements' | 'connections'>, category: ScheduleCategory): string {
-  return uniqueName(model, `${SCHEDULE_CATEGORY_LABELS[category]} schedule`)
+  return uniqueName(model, `${SCHEDULE_CATEGORY_LABELS[category]} 明细表`)
 }
 
 export function uniqueName(model: Pick<ModelState, 'elements' | 'connections'>, base: string): string {
@@ -120,7 +120,7 @@ function addonGroups(templates: readonly AddonScheduleChoice[], forms: readonly 
   for (const k of forms) group(firstPartyStoredOwner('form', k) ?? 'other').forms.push(k)
   const slotOwner = slot?.kinds[0] ? (firstPartyStoredOwner('form', slot.kinds[0]) ?? 'other') : null
   if (slotOwner) groups.set(slotOwner, { ...group(slotOwner), equipmentList: true })
-  return [...groups.values()].map((g) => (g.addon === 'other' ? { ...g, label: 'Other add-ons' } : g))
+  return [...groups.values()].map((g) => (g.addon === 'other' ? { ...g, label: '其他插件' } : g))
 }
 
 export interface NewScheduleWindowProps {
@@ -194,23 +194,23 @@ export function NewScheduleWindow({ model, initialCategory, initialList, initial
   const columnChoices = pick.kind === 'builtin' ? [...builtinColumns.map((k) => ({ key: k, label: builtinHeadings[k] ?? fields.find((f) => f.key === k)?.label ?? k.toUpperCase() })), ...fields.filter((f) => !builtinColumns.includes(f.key))] : fields
   const pickWhy =
     name.trim() === ''
-      ? 'Give the schedule a name.'
+      ? '请为明细表命名。'
       : pick.kind === 'list'
         ? listBlocked[pick.list]
         : pick.kind === 'addon'
           ? addonChoice
             ? addonBlocked
-            : "That add-on schedule isn't offered here any more. Pick another."
+            : '该插件明细表已不再提供。请另选一项。'
           : pick.kind === 'form'
             ? !formSlot || !formSlot.kinds.includes(pick.form)
-              ? `${scheduleChoiceLabel(pick.form)} needs its add-on's tools, which are still loading. Try again in a moment.`
+              ? `${scheduleChoiceLabel(pick.form)} 需要其插件的工具，正在加载中。请稍候再试。`
               : ready && !ready.ok
                 ? ready.reason
                 : null
             : columns.length === 0
-              ? 'Pick at least one column.'
+              ? '请至少选择一列。'
               : null
-  const why = pickWhy ?? (pick.kind === 'form' && !ready ? 'Getting the choices ready…' : sheetPick === NEW_SHEET && (!sheetNumber.trim() || !sheetName.trim()) ? 'Give the new sheet a number and a name.' : null)
+  const why = pickWhy ?? (pick.kind === 'form' && !ready ? '正在准备选项…' : sheetPick === NEW_SHEET && (!sheetNumber.trim() || !sheetName.trim()) ? '请为新图纸指定编号和名称。' : null)
 
   const toggle = (key: string, on: boolean) => {
     const next = new Set(keys)
@@ -270,23 +270,23 @@ export function NewScheduleWindow({ model, initialCategory, initialList, initial
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg" data-testid="new-list-schedule-dialog">
         <form onSubmit={create} className="flex flex-col gap-4">
           <DialogHeader>
-            <DialogTitle>New schedule</DialogTitle>
-            <DialogDescription>It reads the model live; changes you type in a list go back into the model. Lists open as a spreadsheet; columns change one at a time from Columns. You can undo this.</DialogDescription>
+            <DialogTitle>新建明细表</DialogTitle>
+            <DialogDescription>明细表实时读取模型；您在列表中输入的修改会写回模型。列表以电子表格形式打开；列可通过“列”逐项修改。此操作可撤销。</DialogDescription>
           </DialogHeader>
           <FieldGroup>
             <Field>
-              <FieldLabel htmlFor="bm-list-schedule-category">What it lists</FieldLabel>
+              <FieldLabel htmlFor="bm-list-schedule-category">列表内容</FieldLabel>
               <Select value={pickKey} onValueChange={choose}>
                 <SelectTrigger id="bm-list-schedule-category" data-testid="list-schedule-category">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectGroup>
-                    <SelectLabel>Lists for planning</SelectLabel>
+                    <SelectLabel>规划用列表</SelectLabel>
                     {BUILTIN_LIST_IDS.map((l) => (
                       <SelectItem key={l} value={`list:${l}`} data-testid={`list-schedule-builtin-${l}`}>
                         {BUILTIN_LIST_LABELS[l]}
-                        {listBlocked[l] ? ' (not available yet)' : ''}
+                        {listBlocked[l] ? '（暂不可用）' : ''}
                       </SelectItem>
                     ))}
                   </SelectGroup>
@@ -296,12 +296,12 @@ export function NewScheduleWindow({ model, initialCategory, initialList, initial
                       {g.templates.map((c) => (
                         <SelectItem key={`addon:${c.key}`} value={`addon:${c.key}`} disabled={c.kind === 'off'} data-testid={`list-schedule-addon-${c.key}`}>
                           {c.name}
-                          {c.kind === 'off' ? ` (${c.why})` : ''}
+                          {c.kind === 'off' ? `（${c.why}）` : ''}
                         </SelectItem>
                       ))}
                       {g.forms.map((k) => (
                         <SelectItem key={`form:${k}`} value={`form:${k}`} data-testid={`list-schedule-form-${k}`}>
-                          {scheduleChoiceLabel(k)} (laid out on a sheet)
+                          {scheduleChoiceLabel(k)}（在图纸上排版）
                         </SelectItem>
                       ))}
                       {g.equipmentList && (
@@ -312,7 +312,7 @@ export function NewScheduleWindow({ model, initialCategory, initialList, initial
                     </SelectGroup>
                   ))}
                   <SelectGroup>
-                    <SelectLabel>Any items in the model</SelectLabel>
+                    <SelectLabel>模型中的任意项</SelectLabel>
                     {LIST_SCHEDULE_CATEGORIES.map((c) => (
                       <SelectItem key={c} value={`category:${c}`}>
                         {SCHEDULE_CATEGORY_LABELS[c]}
@@ -324,13 +324,13 @@ export function NewScheduleWindow({ model, initialCategory, initialList, initial
             </Field>
             {pick.kind === 'form' && formSlot?.kinds.includes(pick.form) && formSlot.renderFields({ model, kind: pick.form, onReady: onFormReady })}
             <Field>
-              <FieldLabel htmlFor="bm-list-schedule-name">Name</FieldLabel>
+              <FieldLabel htmlFor="bm-list-schedule-name">名称</FieldLabel>
               <Input id="bm-list-schedule-name" value={name} maxLength={120} onChange={(e) => setTypedName(e.target.value)} data-testid="list-schedule-name" />
             </Field>
             {pick.kind === 'addon' ? (
               <Field>
                 <FieldDescription data-testid="list-schedule-addon-description">
-                  {addonChoice?.kind === 'available' && addonChoice.description ? `${addonChoice.description}. ` : ''}Its columns come with the add-on; Columns in the schedule changes them later.
+                  {addonChoice?.kind === 'available' && addonChoice.description ? `${addonChoice.description}。` : ''}其列由插件自带；可在明细表的“列”中逐项修改。
                 </FieldDescription>
                 {why && name.trim() !== '' && (
                   <FieldDescription className="text-warning-700" data-testid="list-schedule-addon-blocked">
@@ -341,7 +341,7 @@ export function NewScheduleWindow({ model, initialCategory, initialList, initial
             ) : pick.kind === 'list' ? (
               <Field>
                 <FieldDescription data-testid="list-schedule-builtin-description">
-                  {BUILTIN_LIST_DESCRIPTIONS[pick.list]}. Its columns are set; Columns in the schedule changes them later.
+                  {BUILTIN_LIST_DESCRIPTIONS[pick.list]}。其列已预设；可在明细表的“列”中逐项修改。
                 </FieldDescription>
                 {listBlocked[pick.list] && (
                   <FieldDescription className="text-warning-700" data-testid="list-schedule-builtin-blocked">
@@ -351,8 +351,8 @@ export function NewScheduleWindow({ model, initialCategory, initialList, initial
               </Field>
             ) : pick.kind === 'form' ? null : (
               <FieldSet>
-                <FieldLegend variant="label">Columns</FieldLegend>
-                <FieldDescription>Start with these. Columns in the schedule changes them later, one at a time.</FieldDescription>
+                <FieldLegend variant="label">列</FieldLegend>
+                <FieldDescription>以此作为起始。明细表的“列”可逐项修改。</FieldDescription>
                 <FieldGroup className="grid grid-cols-2 gap-2">
                   {columnChoices.map((f) => (
                     <Field key={f.key} orientation="horizontal">
@@ -368,15 +368,15 @@ export function NewScheduleWindow({ model, initialCategory, initialList, initial
               </FieldSet>
             )}
             <Field>
-              <FieldLabel htmlFor="bm-schedule-sheet">Place on sheet</FieldLabel>
+              <FieldLabel htmlFor="bm-schedule-sheet">放置于图纸</FieldLabel>
               <Select value={sheetPick} onValueChange={(value) => setSheetPicked({ pick: pickKey, value })}>
                 <SelectTrigger id="bm-schedule-sheet" data-testid="schedule-sheet-select">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectGroup>
-                    <SelectItem value={NO_SHEET}>Not on a sheet yet</SelectItem>
-                    <SelectItem value={NEW_SHEET}>New sheet…</SelectItem>
+                    <SelectItem value={NO_SHEET}>暂不放置于图纸</SelectItem>
+                    <SelectItem value={NEW_SHEET}>新建图纸…</SelectItem>
                     {sheets.map((s) => (
                       <SelectItem key={s.id} value={s.id}>
                         {s.number} · {s.title}
@@ -385,16 +385,16 @@ export function NewScheduleWindow({ model, initialCategory, initialList, initial
                   </SelectGroup>
                 </SelectContent>
               </Select>
-              <FieldDescription>{sheetPick === NO_SHEET ? 'It opens as its own tab; place it on a sheet later from Views and sheets.' : 'It goes beside what is already on the sheet, and the sheet opens.'}</FieldDescription>
+              <FieldDescription>{sheetPick === NO_SHEET ? '它将作为独立标签页打开；之后可从“视图与图纸”中放置到图纸上。' : '它将放置在图纸上已有内容旁，并打开该图纸。'}</FieldDescription>
             </Field>
             {sheetPick === NEW_SHEET && (
               <div className="grid grid-cols-3 gap-3">
                 <Field>
-                  <FieldLabel htmlFor="bm-schedule-sheet-number">Sheet number</FieldLabel>
+                  <FieldLabel htmlFor="bm-schedule-sheet-number">图纸编号</FieldLabel>
                   <Input id="bm-schedule-sheet-number" value={sheetNumber} maxLength={40} onChange={(e) => setTypedSheet((t) => ({ ...t, number: e.target.value }))} data-testid="schedule-sheet-number" />
                 </Field>
                 <Field className="col-span-2">
-                  <FieldLabel htmlFor="bm-schedule-sheet-name">Sheet name</FieldLabel>
+                  <FieldLabel htmlFor="bm-schedule-sheet-name">图纸名称</FieldLabel>
                   <Input id="bm-schedule-sheet-name" value={sheetName} maxLength={200} onChange={(e) => setTypedSheet((t) => ({ ...t, name: e.target.value }))} />
                 </Field>
               </div>
@@ -402,15 +402,15 @@ export function NewScheduleWindow({ model, initialCategory, initialList, initial
           </FieldGroup>
           {(refusal ?? (pick.kind === 'form' ? why : null)) && (
             <Alert variant="destructive" data-testid="list-schedule-refusal">
-              <AlertDescription>{refusal ? `The schedule wasn't made: ${refusal}` : why}</AlertDescription>
+              <AlertDescription>{refusal ? `明细表未能创建：${refusal}` : why}</AlertDescription>
             </Alert>
           )}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>
-              Cancel
+              取消
             </Button>
             <Button type="submit" disabled={why !== null} title={why ?? undefined} data-testid="list-schedule-create">
-              {sheetPick === NO_SHEET ? 'Create and open' : 'Create and open the sheet'}
+              {sheetPick === NO_SHEET ? '创建并打开' : '创建并打开图纸'}
             </Button>
           </DialogFooter>
         </form>

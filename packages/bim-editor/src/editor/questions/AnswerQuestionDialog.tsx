@@ -24,7 +24,7 @@ interface Props {
   readonly revise?: { readonly create: (name: string) => Promise<string>; readonly open: (branchId: string) => void } | null
 }
 
-const LABEL: Readonly<Record<AnswerChoice, string>> = { clarification: 'Answer question', judgment_recorded: 'Record a decision', design_revision: 'Revise the design', not_in_scope: 'Not in scope', decline: 'Decline question' }
+const LABEL: Readonly<Record<AnswerChoice, string>> = { clarification: '回答问题', judgment_recorded: '记录决定', design_revision: '修改设计', not_in_scope: '不在范围内', decline: '拒绝问题' }
 
 function commandFor(row: QuestionRow, choice: AnswerChoice, text: string, keep: string | null, branchId: string | null): QuestionCommand {
   const kept = keep ? { keep_closed: keep } : {}
@@ -61,11 +61,11 @@ export function AnswerQuestionDialog({ row, submit, onClose, onSaved, revise }: 
   const noteOnly = choice === 'decline' || choice === 'not_in_scope'
   const branching = choice === 'design_revision' && revise
   const missing = !noteOnly && answer.trim() === ''
-    ? 'Type what they said first.'
+    ? '请先输入对方的答复内容。'
     : noteOnly && keepClosed && keepReason.trim() === ''
-      ? 'Say why it stays closed.'
+      ? '请说明保持关闭的原因。'
       : branching && branchName.trim() === ''
-        ? 'Name the branch the revision is worked on.'
+        ? '请为本次修改命名所使用的分支。'
         : null
 
   const save = async (as: AnswerChoice | 'assumed') => {
@@ -78,7 +78,7 @@ export function AnswerQuestionDialog({ row, submit, onClose, onSaved, revise }: 
         branchId = await revise.create(branchName.trim())
       } catch (err) {
         console.error('[AnswerQuestionDialog] opening the revision branch failed', err)
-        setRefusal(err instanceof Error ? err.message : "The branch couldn't be opened.")
+        setRefusal(err instanceof Error ? err.message : '无法打开分支。')
         setSaving(false)
         return
       }
@@ -101,11 +101,11 @@ export function AnswerQuestionDialog({ row, submit, onClose, onSaved, revise }: 
     <Dialog open={row !== null} onOpenChange={(next) => !next && close()}>
       <DialogContent data-testid="questions-answer-dialog">
         <DialogHeader>
-          <DialogTitle>Answer {row?.number}</DialogTitle>
+          <DialogTitle>答复 {row?.number}</DialogTitle>
           <DialogDescription>{row?.text}</DialogDescription>
         </DialogHeader>
         <FieldSet>
-          <FieldLegend variant="label">What you do with it</FieldLegend>
+          <FieldLegend variant="label">如何处理</FieldLegend>
           <RadioGroup value={choice} onValueChange={(v) => { const c = ANSWER_CHOICES.find((x) => x.id === v); if (c) setChoice(c.id) }} data-testid="questions-answer-choice">
             {ANSWER_CHOICES.map((c) => (
               <Field key={c.id} orientation="horizontal">
@@ -119,27 +119,27 @@ export function AnswerQuestionDialog({ row, submit, onClose, onSaved, revise }: 
           {picked ? <FieldDescription>{picked.hint}</FieldDescription> : null}
         </FieldSet>
         <Field>
-          <FieldLabel htmlFor="question-answer">{noteOnly ? 'Note for the asker (optional)' : 'What they said'}</FieldLabel>
-          <Textarea id="question-answer" value={answer} onChange={(e) => setAnswer(e.target.value)} placeholder={noteOnly ? 'Not ours; ask the architect.' : 'No beam; joists at 16 in. on centre.'} maxLength={2000} data-testid="questions-answer-text" />
-          <FieldDescription>{noteOnly ? 'The question stays in the list. Only the person who carries it can ask it again.' : 'Answered questions drop off the next issue and out of the client email. The answer remembers what it relied on and says so if that changes.'}</FieldDescription>
+          <FieldLabel htmlFor="question-answer">{noteOnly ? '给提问者的备注（可选）' : '对方的答复'}</FieldLabel>
+          <Textarea id="question-answer" value={answer} onChange={(e) => setAnswer(e.target.value)} placeholder={noteOnly ? '不属于我方；请询问建筑师。' : '此处无梁；采用 16 in. 等距搁栅。'} maxLength={2000} data-testid="questions-answer-text" />
+          <FieldDescription>{noteOnly ? '问题仍保留在列表中，只有携带该问题的人可以再次提问。' : '已答复的问题会在下一版出图时移除，并从客户邮件中移除。答复会记录所依据的前提，并在前提变化时予以说明。'}</FieldDescription>
         </Field>
         {noteOnly ? (
           <Field orientation="horizontal">
             <Checkbox id="question-keep-closed" checked={keepClosed} onCheckedChange={(v) => setKeepClosed(v === true)} data-testid="questions-keep-closed" />
-            <FieldLabel htmlFor="question-keep-closed">Keep it closed (Ask again is refused; a new question can link back)</FieldLabel>
+            <FieldLabel htmlFor="question-keep-closed">保持关闭（再次提问将被拒绝；新问题可以关联回来）</FieldLabel>
           </Field>
         ) : null}
         {noteOnly && keepClosed ? (
           <Field>
-            <FieldLabel htmlFor="question-keep-reason">Why it stays closed</FieldLabel>
-            <Input id="question-keep-reason" value={keepReason} onChange={(e) => setKeepReason(e.target.value)} maxLength={500} placeholder="Settled in the 10/12 coordination meeting" data-testid="questions-keep-reason" />
+            <FieldLabel htmlFor="question-keep-reason">保持关闭的原因</FieldLabel>
+            <Input id="question-keep-reason" value={keepReason} onChange={(e) => setKeepReason(e.target.value)} maxLength={500} placeholder="已在 12/10 协调会上确定" data-testid="questions-keep-reason" />
           </Field>
         ) : null}
         {branching ? (
           <Field>
-            <FieldLabel htmlFor="question-branch-name">Branch to work the revision on</FieldLabel>
-            <Input id="question-branch-name" value={branchName} onChange={(e) => setBranchName(e.target.value)} maxLength={80} placeholder={`Revise for ${row?.number ?? 'the question'}`} data-testid="questions-branch-name" />
-            <FieldDescription>Opened from Main now and linked to this answer. Main is not changed until the branch is merged.</FieldDescription>
+            <FieldLabel htmlFor="question-branch-name">修改所使用的分支</FieldLabel>
+            <Input id="question-branch-name" value={branchName} onChange={(e) => setBranchName(e.target.value)} maxLength={80} placeholder={`为 ${row?.number ?? '该问题'} 的修改`} data-testid="questions-branch-name" />
+            <FieldDescription>现在从 Main 创建分支并关联到本答复。分支合并前 Main 不会变更。</FieldDescription>
           </Field>
         ) : null}
         {refusal ? (
@@ -149,15 +149,15 @@ export function AnswerQuestionDialog({ row, submit, onClose, onSaved, revise }: 
         ) : null}
         <DialogFooter>
           <Button variant="outline" onClick={close}>
-            Cancel
+            取消
           </Button>
           {!noteOnly ? (
-            <Button variant="secondary" onClick={() => void save('assumed')} disabled={missing !== null} title={missing ?? 'No answer yet: the design goes ahead on what you typed, and the client is asked to confirm it'} data-testid="questions-answer-assume">
-              Go ahead on this
+            <Button variant="secondary" onClick={() => void save('assumed')} disabled={missing !== null} title={missing ?? '暂无答复：按你输入的内容先行推进设计，并要求客户确认'} data-testid="questions-answer-assume">
+              按此方案推进
             </Button>
           ) : null}
           <Button onClick={() => void save(choice)} disabled={missing !== null || saving} title={missing ?? undefined} data-testid="questions-answer-save">
-            {noteOnly ? picked?.label : 'Save answer'}
+            {noteOnly ? picked?.label : '保存答复'}
           </Button>
         </DialogFooter>
       </DialogContent>

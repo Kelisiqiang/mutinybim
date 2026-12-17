@@ -64,7 +64,7 @@ export function ChangeKindDialog({ open, onOpenChange, target, set, currentKind,
       onOpenChange(false)
     } catch (err) {
       console.error('[ChangeKindDialog] saving the classification failed', err)
-      setError(err instanceof Error ? err.message : "Couldn't save what kind of change this was. Try again.")
+      setError(err instanceof Error ? err.message : '无法保存变更类型的分类，请重试。')
     } finally {
       setSaving(false)
     }
@@ -74,18 +74,18 @@ export function ChangeKindDialog({ open, onOpenChange, target, set, currentKind,
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>What kind of change was this?</DialogTitle>
+          <DialogTitle>这是什么类型的变更？</DialogTitle>
           <DialogDescription>
-            {targetWords(target)}. {CHANGE_WORDS.notAChangeOrder} Saying what kind it was doesn’t open a change order.
+            {targetWords(target)}。{CHANGE_WORDS.notAChangeOrder}说明变更类型并不会开启变更单。
           </DialogDescription>
         </DialogHeader>
         <QuantityDeltaList state={delta} onRetry={onRetryDelta} />
         <FieldGroup>
           <Field>
-            <FieldLabel htmlFor="change-kind">Kind of change</FieldLabel>
+            <FieldLabel htmlFor="change-kind">变更类型</FieldLabel>
             <Select value={kind} onValueChange={setKind}>
-              <SelectTrigger id="change-kind" aria-label="Kind of change">
-                <SelectValue placeholder="Pick one" />
+              <SelectTrigger id="change-kind" aria-label="变更类型">
+                <SelectValue placeholder="请选择一项" />
               </SelectTrigger>
               <SelectContent>
                 {kinds.map((k) => (
@@ -98,18 +98,18 @@ export function ChangeKindDialog({ open, onOpenChange, target, set, currentKind,
             {def ? <FieldDescription>{def.description}</FieldDescription> : null}
           </Field>
           <Field>
-            <FieldLabel htmlFor="change-kind-reason">Why</FieldLabel>
-            <Textarea id="change-kind-reason" value={reason} maxLength={2000} onChange={(e) => setReason(e.target.value)} placeholder="So the record explains the decision" />
+            <FieldLabel htmlFor="change-kind-reason">原因</FieldLabel>
+            <Textarea id="change-kind-reason" value={reason} maxLength={2000} onChange={(e) => setReason(e.target.value)} placeholder="以便记录说明该决定" />
           </Field>
           <Field>
-            <FieldLabel htmlFor="change-kind-citation">{def?.needsCitation ? 'Requirement or specification section (required)' : 'Requirement or specification section (optional)'}</FieldLabel>
-            <Input id="change-kind-citation" value={citation} maxLength={500} onChange={(e) => setCitation(e.target.value)} placeholder="e.g. Spec 01 31 00, 1.4.B" />
+            <FieldLabel htmlFor="change-kind-citation">{def?.needsCitation ? '要求或规范章节（必填）' : '要求或规范章节（选填）'}</FieldLabel>
+            <Input id="change-kind-citation" value={citation} maxLength={500} onChange={(e) => setCitation(e.target.value)} placeholder="例如 Spec 01 31 00, 1.4.B" />
           </Field>
           {covering && covering.length > 1 ? (
             <Field>
-              <FieldLabel htmlFor="change-kind-under">As responsible for</FieldLabel>
+              <FieldLabel htmlFor="change-kind-under">责任归属</FieldLabel>
               <Select value={responsibilityId} onValueChange={setPicked}>
-                <SelectTrigger id="change-kind-under" aria-label="As responsible for">
+                <SelectTrigger id="change-kind-under" aria-label="责任归属">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -126,11 +126,11 @@ export function ChangeKindDialog({ open, onOpenChange, target, set, currentKind,
         </FieldGroup>
         <DialogFooter>
           <DialogClose asChild>
-            <Button variant="outline">Cancel</Button>
+            <Button variant="outline">取消</Button>
           </DialogClose>
           <Button onClick={() => void save()} disabled={blocked !== null || saving} title={blocked ?? undefined}>
             {saving ? <Spinner aria-hidden /> : null}
-            Save
+            保存
           </Button>
         </DialogFooter>
       </DialogContent>

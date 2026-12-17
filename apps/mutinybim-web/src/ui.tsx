@@ -56,9 +56,9 @@ function NavLink({ href, label, current }: { href: string; label: string; curren
 }
 
 const SCHEMES: readonly { readonly value: MutinyColorScheme; readonly label: string }[] = [
-  { value: "light", label: "Light" },
-  { value: "dark", label: "Dark" },
-  { value: "system", label: "Auto" },
+  { value: "light", label: "浅色" },
+  { value: "dark", label: "深色" },
+  { value: "system", label: "跟随系统" },
 ];
 
 /** Light / Dark / Auto, saved in the account (the editor reads the same choice). */
@@ -66,7 +66,7 @@ export function SchemeToggle({ scheme }: { scheme: MutinyColorScheme }) {
   return (
     <form method="post" action="/settings/scheme" className="inline-flex rounded-(--mutiny-radius) border border-(--mutiny-border) bg-(--mutiny-field) p-0.5" aria-label="Theme">
       {SCHEMES.map((s) => (
-        <Button key={s.value} type="submit" name="scheme" value={s.value} size="sm" variant="ghost" aria-pressed={scheme === s.value} className={scheme === s.value ? "bg-(--mutiny-accent-subtle) text-(--mutiny-text) shadow-[inset_0_0_0_1px_var(--mutiny-selection)]" : "text-(--mutiny-muted)"} title={s.value === "system" ? "Match your computer's light or dark setting" : `${s.label} theme`}>
+        <Button key={s.value} type="submit" name="scheme" value={s.value} size="sm" variant="ghost" aria-pressed={scheme === s.value} className={scheme === s.value ? "bg-(--mutiny-accent-subtle) text-(--mutiny-text) shadow-[inset_0_0_0_1px_var(--mutiny-selection)]" : "text-(--mutiny-muted)"} title={s.value === "system" ? "匹配你电脑的浅色或深色设置" : `${s.label}主题`}>
           {s.label}
         </Button>
       ))}
@@ -78,7 +78,7 @@ function Header({ user, quote, current }: Pick<FrameOptions, "user" | "quote" | 
   return (
     <header className="sticky top-0 z-10 border-b border-(--mutiny-border) bg-(--mutiny-surface)/95 backdrop-blur">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-3 px-4 py-2.5">
-        <a href={user ? "/models" : "/"} data-slot="brand" className="mr-2 flex items-center gap-2 text-(--mutiny-text)" aria-label="MutinyBIM home">
+        <a href={user ? "/models" : "/"} data-slot="brand" className="mr-2 flex items-center gap-2 text-(--mutiny-text)" aria-label="MutinyBIM 首页">
           <img src="/assets/bim-ui/mutiny-icon.svg" alt="" width={28} height={28} />
           <MutinyWordmark className="h-5" title="MutinyBIM" />
           <span className="text-xs font-semibold tracking-wide text-(--mutiny-muted)">BIM</span>
@@ -86,12 +86,12 @@ function Header({ user, quote, current }: Pick<FrameOptions, "user" | "quote" | 
         {user ? (
           <>
             <nav className="flex flex-wrap items-center gap-1" aria-label="Main">
-              <NavLink href="/models" label="My models" current={current === "models"} />
-              <NavLink href="/connect" label="Connect an assistant" current={current === "connect"} />
-              <NavLink href="/settings" label="Settings" current={current === "settings"} />
+              <NavLink href="/models" label="我的模型" current={current === "models"} />
+              <NavLink href="/connect" label="连接助手" current={current === "connect"} />
+              <NavLink href="/settings" label="设置" current={current === "settings"} />
               <Button asChild variant="ghost" size="sm" className={current === "approvals" ? "bg-(--mutiny-accent-subtle) shadow-[inset_0_-2px_0_var(--mutiny-selection)]" : undefined}>
-                <a href="/approvals" aria-current={current === "approvals" ? "page" : undefined} aria-label={user.waitingApprovals.length > 0 ? `Approvals, ${user.waitingApprovals.length} waiting for you` : "Approvals"} data-approvals-nav="" data-testid="nav-approvals">
-                  Approvals
+                <a href="/approvals" aria-current={current === "approvals" ? "page" : undefined} aria-label={user.waitingApprovals.length > 0 ? `审批，${user.waitingApprovals.length} 项等待你处理` : "审批"} data-approvals-nav="" data-testid="nav-approvals">
+                  审批
                   <Badge variant="destructive" hidden={user.waitingApprovals.length === 0} data-approvals-count="" data-testid="nav-approvals-count">
                     {user.waitingApprovals.length}
                   </Badge>
@@ -110,7 +110,7 @@ function Header({ user, quote, current }: Pick<FrameOptions, "user" | "quote" | 
               </span>
               <form method="post" action="/logout">
                 <Button type="submit" size="sm" variant="outline">
-                  Log out
+                  登出
                 </Button>
               </form>
             </div>
@@ -118,10 +118,10 @@ function Header({ user, quote, current }: Pick<FrameOptions, "user" | "quote" | 
         ) : (
           <div className="ml-auto flex items-center gap-2">
             <Button asChild size="sm" variant="ghost">
-              <a href="/login">Log in</a>
+              <a href="/login">登录</a>
             </Button>
             <Button asChild size="sm">
-              <a href="/signup">Sign up free</a>
+              <a href="/signup">免费注册</a>
             </Button>
           </div>
         )}
@@ -145,37 +145,37 @@ const NOTICES_SHOWN = 3;
 function WaitingNotices({ waiting, listed }: { waiting: readonly WaitingApproval[]; listed: boolean }) {
   const more = waiting.length - NOTICES_SHOWN;
   return (
-    <section aria-label="Waiting for your approval" className="contents" data-approvals-shown={waiting.map((w) => w.id).join(",")} data-testid="approval-notices">
+    <section aria-label="等待你的审批" className="contents" data-approvals-shown={waiting.map((w) => w.id).join(",")} data-testid="approval-notices">
       {listed
         ? null
         : waiting.slice(0, NOTICES_SHOWN).map((w) => (
             <Alert key={w.id} role="status" className="border-(--mutiny-selection) bg-(--mutiny-accent-subtle)" data-approval-notice={w.id} data-testid="approval-notice">
               <AlertTitle>
-                {w.assistant} is waiting for your approval to change {w.modelId ? `“${w.modelName}”` : w.modelName}
+                {w.assistant} 等待你审批以修改{w.modelId ? `“${w.modelName}”` : w.modelName}
               </AlertTitle>
               <AlertDescription className="break-words">{w.title}</AlertDescription>
               <form method="post" action={w.href} className="mt-1.5 flex flex-wrap items-center gap-2">
-                {!w.hasPlan ? <Button type="submit" name="decision" value="approve" size="sm">Approve</Button> : null}
+                {!w.hasPlan ? <Button type="submit" name="decision" value="approve" size="sm">批准</Button> : null}
                 <Button type="submit" name="decision" value="decline" size="sm" variant="outline">
-                  Decline
+                  拒绝
                 </Button>
-                <Button asChild size="sm" variant="ghost"><a href={w.href}>{w.hasPlan ? "Review before and after" : "See exactly what changes"}</a></Button>
+                <Button asChild size="sm" variant="ghost"><a href={w.href}>{w.hasPlan ? "审阅修改前后" : "查看确切的修改内容"}</a></Button>
               </form>
             </Alert>
           ))}
       {!listed && more > 0 ? (
         <p className="text-sm" data-approval-more="">
-          And {more} more waiting on <a href="/approvals">Approvals</a>.
+          另有 {more} 项等待你处理，详见<a href="/approvals">审批</a>。
         </p>
       ) : null}
       <Alert role="status" hidden className="border-(--mutiny-selection) bg-(--mutiny-accent-subtle)" data-approvals-new="">
-        <AlertTitle>A new change is waiting for your approval.</AlertTitle>
+        <AlertTitle>有一项新修改等待你审批。</AlertTitle>
         <AlertDescription>
-          <a href="/approvals">Review it on Approvals</a>
+          <a href="/approvals">在审批页审阅</a>
         </AlertDescription>
       </Alert>
       <Alert variant="destructive" hidden className="border-(--mutiny-danger)" data-approvals-problem="">
-        This page couldn't check for new approval requests. Reload it to see what is waiting.
+        此页面无法检查新的审批请求。请重新加载以查看等待事项。
       </Alert>
     </section>
   );
@@ -203,7 +203,7 @@ export function page(body: ReactNode, options: FrameOptions): string {
           {body}
         </main>
         <footer className="border-t border-(--mutiny-border) px-4 py-5 text-center text-xs text-(--mutiny-muted)">
-          MutinyBIM is open source (Apache-2.0). <a href="https://github.com/permitzip/mutinybim">Source code</a> · <a href="/terms">Terms</a> · <a href="/privacy">Privacy</a> · Bring your own AI: this app pays for none and sees none of your keys.
+          MutinyBIM 是开源软件（Apache-2.0）。<a href="https://github.com/permitzip/mutinybim">源代码</a> · <a href="/terms">使用条款</a> · <a href="/privacy">隐私声明</a> · 自带 AI：本应用不为 AI 付费，也看不到你的密钥。
         </footer>
         {scripts.map((src) => (
           <script key={src} type="module" src={src} />

@@ -487,7 +487,7 @@ export function AssetLibraryPanel({
       if (d) seen.add(d)
     }
     return [
-      { id: 'all', label: 'All' },
+      { id: 'all', label: '全部' },
       ...[...seen].sort().map((id) => ({ id, label: formatLabel(id) })),
     ]
   }, [mergedAssets, mergedMaterials, mergedLayerSets])
@@ -619,8 +619,8 @@ export function AssetLibraryPanel({
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search visual assets, PBR materials, assemblies…"
-              aria-label="Search visual assets, PBR materials, and assemblies"
+              placeholder="搜索立体资产、PBR 材质、材料组合…"
+              aria-label="搜索立体资产、PBR 材质和材料组合"
               data-testid="asset-library-search"
               className="pr-8 pl-8 text-xs"
             />
@@ -629,7 +629,7 @@ export function AssetLibraryPanel({
                 type="button"
                 variant="ghost"
                 size="icon-xs"
-                aria-label="Clear search"
+                aria-label="清除搜索"
                 data-testid="asset-library-search-clear"
                 onClick={() => setSearchQuery('')}
                 className="absolute top-1/2 right-1 -translate-y-1/2 text-muted-foreground"
@@ -649,14 +649,14 @@ export function AssetLibraryPanel({
             className="shrink-0 gap-1.5 text-xs"
           >
             <Star className={cn('size-3.5', featuredOnly ? 'fill-current' : '')} />
-            Featured only
+            仅看精选
           </Button>
         </div>
 
         {/* Discipline filter pills */}
         <div
           role="group"
-          aria-label="Filter by discipline"
+          aria-label="按专业筛选"
           data-testid="asset-library-discipline-filters"
           className="flex flex-wrap items-center gap-1"
         >
@@ -691,7 +691,7 @@ export function AssetLibraryPanel({
         <TabsList className="grid w-full shrink-0 grid-cols-3">
           <TabsTrigger value="assets" data-testid="asset-library-tab-assets" className="gap-1.5 text-xs">
             <Box className="size-3.5 shrink-0" />
-            <span className="truncate">Visual Assets</span>
+            <span className="truncate">立体资产</span>
             <Badge
               variant="secondary"
               data-testid="asset-library-count-assets"
@@ -702,7 +702,7 @@ export function AssetLibraryPanel({
           </TabsTrigger>
           <TabsTrigger value="materials" data-testid="asset-library-tab-materials" className="gap-1.5 text-xs">
             <Palette className="size-3.5 shrink-0" />
-            <span className="truncate">PBR Materials</span>
+            <span className="truncate">PBR 材质</span>
             <Badge
               variant="secondary"
               data-testid="asset-library-count-materials"
@@ -713,7 +713,7 @@ export function AssetLibraryPanel({
           </TabsTrigger>
           <TabsTrigger value="assemblies" data-testid="asset-library-tab-assemblies" className="gap-1.5 text-xs">
             <Layers className="size-3.5 shrink-0" />
-            <span className="truncate">Layer Assemblies</span>
+            <span className="truncate">材料组合</span>
             <Badge
               variant="secondary"
               data-testid="asset-library-count-assemblies"
@@ -732,7 +732,7 @@ export function AssetLibraryPanel({
         >
           <div className="mb-2 flex shrink-0 items-center justify-between gap-2">
             <span className="text-[11px] text-muted-foreground">
-              Browse built-in and firm/community 3D .glb assets.
+              浏览内置及事务所/社区共享的 3D .glb 资产。
             </span>
             <Button
               type="button"
@@ -743,7 +743,7 @@ export function AssetLibraryPanel({
               onClick={() => setShowGlbUpload((v) => !v)}
             >
               <Upload className="size-3" />
-              {showGlbUpload ? 'Hide Upload' : 'Upload .glb'}
+              {showGlbUpload ? '收起上传' : '上传 .glb'}
             </Button>
           </div>
           {showGlbUpload ? (
@@ -768,9 +768,9 @@ export function AssetLibraryPanel({
                   const attachHint = disabledReason
                     ? disabledReason
                     : !partSelected
-                      ? 'Select a part to attach'
+                      ? '请选择一个构件'
                       : selectedPartLabel
-                        ? `Attach to ${selectedPartLabel}`
+                        ? `附加到 ${selectedPartLabel}`
                         : null
 
                   return (
@@ -801,14 +801,14 @@ export function AssetLibraryPanel({
                                 className="gap-1 px-1.5 py-0 text-[10px]"
                               >
                                 <Star className="size-2.5 fill-current" />
-                                Featured
+                                精选
                               </Badge>
                             ) : null}
                             {typeof asset.downloadCount === 'number' ? (
                               <Badge
                                 variant="secondary"
                                 data-testid={`asset-downloads-${asset.id}`}
-                                aria-label={`${asset.downloadCount} downloads`}
+                                aria-label={`${asset.downloadCount} 次下载`}
                                 className="gap-1 bg-background/85 px-1.5 py-0 text-[10px] tabular-nums"
                               >
                                 <Download className="size-2.5" />
@@ -876,8 +876,8 @@ export function AssetLibraryPanel({
                               data-testid={`asset-meta-${asset.id}`}
                               className="flex flex-wrap items-center gap-x-2 gap-y-0.5 pt-0.5 text-[10px] text-muted-foreground"
                             >
-                              {asset.author ? <span>By {asset.author}</span> : null}
-                              {asset.license ? <span>License: {asset.license}</span> : null}
+                              {asset.author ? <span>作者：{asset.author}</span> : null}
+                              {asset.license ? <span>许可：{asset.license}</span> : null}
                             </div>
                           ) : null}
                         </CardContent>
@@ -890,12 +890,12 @@ export function AssetLibraryPanel({
                             size="xs"
                             variant="default"
                             disabled={!canAttachAsset}
-                            title={attachHint ?? 'Attach visual asset to selected part'}
+                            title={attachHint ?? '将立体资产附加到所选构件'}
                             data-testid={`asset-attach-${asset.id}`}
                             onClick={() => onAttachVisualAsset?.(asset)}
                             className="flex-1"
                           >
-                            Attach to Selected
+                            附加到所选构件
                           </Button>
                           {showScatter ? (
                             <Button
@@ -908,7 +908,7 @@ export function AssetLibraryPanel({
                               className="gap-1"
                             >
                               <Trees className="size-3" />
-                              Scatter on Site
+                              场地散布
                             </Button>
                           ) : null}
                         </div>
@@ -932,17 +932,17 @@ export function AssetLibraryPanel({
                 <EmptyMedia variant="icon">
                   <Box />
                 </EmptyMedia>
-                <EmptyTitle>No visual assets match</EmptyTitle>
+                <EmptyTitle>没有匹配的立体资产</EmptyTitle>
                 <EmptyDescription>
                   {hasActiveFilters
-                    ? 'Try clearing your search, discipline, or Featured filter to browse all registered visual assets.'
-                    : 'Enable discipline add-ons or connect a catalog feed to browse curated 3D visual assets.'}
+                    ? '尝试清除搜索、专业或「仅看精选」筛选，浏览全部已注册的立体资产。'
+                    : '启用专业插件或连接目录数据源，即可浏览精选的 3D 立体资产。'}
                 </EmptyDescription>
               </EmptyHeader>
               {hasActiveFilters ? (
                 <EmptyContent>
                   <Button type="button" size="xs" variant="outline" onClick={resetFilters}>
-                    Reset filters
+                    重置筛选
                   </Button>
                 </EmptyContent>
               ) : null}
@@ -958,7 +958,7 @@ export function AssetLibraryPanel({
         >
           <div className="mb-2 flex shrink-0 items-center justify-between gap-2">
             <span className="text-[11px] text-muted-foreground">
-              Built-in architectural/MEP materials and custom PBR finishes.
+              内置建筑/MEP 材质及自定义 PBR 饰面。
             </span>
             <Button
               type="button"
@@ -969,7 +969,7 @@ export function AssetLibraryPanel({
               onClick={() => setAuthorMaterialOpen(true)}
             >
               <Plus className="size-3" />
-              New Material
+              新建材质
             </Button>
           </div>
           <MaterialAuthorDialog
@@ -992,9 +992,9 @@ export function AssetLibraryPanel({
                   const applyHint = disabledReason
                     ? disabledReason
                     : !elementSelected
-                      ? 'Select an element to apply'
+                      ? '请选择一个构件'
                       : selectedElementLabel
-                        ? `Apply to ${selectedElementLabel}`
+                        ? `应用到 ${selectedElementLabel}`
                         : null
 
                   return (
@@ -1008,7 +1008,7 @@ export function AssetLibraryPanel({
                         {/* Procedural-feeling PBR swatch tile */}
                         <div
                           data-testid={`material-swatch-preview-${mat.id}`}
-                          aria-label={`${mat.name} PBR swatch`}
+                          aria-label={`${mat.name} PBR 材质样块`}
                           className="relative h-20 w-full overflow-hidden border-b border-border bg-muted"
                           style={pbrSwatchStyleFor(mat)}
                         >
@@ -1061,7 +1061,7 @@ export function AssetLibraryPanel({
                               data-testid={`material-clearcoat-${mat.id}`}
                               className="px-1.5 py-0 text-[10px] tabular-nums"
                             >
-                              Clearcoat {Math.round(clearcoat * 100)}%
+                              清漆层 {Math.round(clearcoat * 100)}%
                             </Badge>
                           ) : null}
                           {transmission > 0 ? (
@@ -1070,7 +1070,7 @@ export function AssetLibraryPanel({
                               data-testid={`material-transmission-${mat.id}`}
                               className="px-1.5 py-0 text-[10px] tabular-nums"
                             >
-                              Trans {Math.round(transmission * 100)}%
+                              透光率 {Math.round(transmission * 100)}%
                             </Badge>
                           ) : null}
                           {isEmissive ? (
@@ -1079,7 +1079,7 @@ export function AssetLibraryPanel({
                               data-testid={`material-emissive-${mat.id}`}
                               className="px-1.5 py-0 text-[10px]"
                             >
-                              Emissive
+                              自发光
                             </Badge>
                           ) : null}
                         </CardContent>
@@ -1091,12 +1091,12 @@ export function AssetLibraryPanel({
                           size="xs"
                           variant="default"
                           disabled={!canApplyMaterial}
-                          title={applyHint ?? 'Apply PBR material to selected element'}
+                          title={applyHint ?? '将 PBR 材质应用到所选构件'}
                           data-testid={`material-apply-${mat.id}`}
                           onClick={() => onApplyMaterial?.(mat)}
                           className="w-full"
                         >
-                          Apply to Selected
+                          应用到所选构件
                         </Button>
                         {!canApplyMaterial && applyHint ? (
                           <span className="text-[10px] text-muted-foreground">{applyHint}</span>
@@ -1113,15 +1113,15 @@ export function AssetLibraryPanel({
                 <EmptyMedia variant="icon">
                   <Palette />
                 </EmptyMedia>
-                <EmptyTitle>No PBR materials match</EmptyTitle>
+                <EmptyTitle>没有匹配的 PBR 材质</EmptyTitle>
                 <EmptyDescription>
-                  Adjust your search query or discipline filter to browse registered trade materials.
+                  调整搜索关键词或专业筛选，浏览已注册的各专业材质。
                 </EmptyDescription>
               </EmptyHeader>
               {hasActiveFilters ? (
                 <EmptyContent>
                   <Button type="button" size="xs" variant="outline" onClick={resetFilters}>
-                    Reset filters
+                    重置筛选
                   </Button>
                 </EmptyContent>
               ) : null}
@@ -1146,7 +1146,7 @@ export function AssetLibraryPanel({
                   const assemblyHint = disabledReason
                     ? disabledReason
                     : !layerHostSelected
-                      ? 'Select a wall, slab, ceiling, or roof'
+                      ? '请选择墙体、楼板、天花或屋面'
                       : null
 
                   return (
@@ -1168,7 +1168,7 @@ export function AssetLibraryPanel({
                               </Badge>
                             ) : null}
                             <Badge variant="outline" className="px-1.5 py-0 text-[10px] tabular-nums">
-                              {set.layers.length} layers
+                              {set.layers.length} 层
                             </Badge>
                           </div>
                         </div>
@@ -1178,7 +1178,7 @@ export function AssetLibraryPanel({
                         {/* Proportional multi-layer color bar */}
                         <div
                           data-testid={`assembly-layer-bar-${set.id}`}
-                          aria-label={`${layerSetLabel(set)} layer stack`}
+                          aria-label={`${layerSetLabel(set)} 材料层叠`}
                           className="flex h-5 w-full overflow-hidden rounded-md border border-border bg-muted"
                         >
                           {set.layers.map((layer, idx) => {
@@ -1206,7 +1206,7 @@ export function AssetLibraryPanel({
                             data-testid={`assembly-thickness-${set.id}`}
                             className="text-muted-foreground tabular-nums"
                           >
-                            Total: <strong className="font-medium text-foreground">{totalMm} mm</strong>
+                            总厚：<strong className="font-medium text-foreground">{totalMm} mm</strong>
                           </span>
                           {thermal ? (
                             <div
@@ -1260,12 +1260,12 @@ export function AssetLibraryPanel({
                           size="xs"
                           variant="default"
                           disabled={!canApplyAssembly}
-                          title={assemblyHint ?? 'Apply layered assembly to selected element'}
+                          title={assemblyHint ?? '将分层材料组合应用到所选构件'}
                           data-testid={`assembly-apply-${set.id}`}
                           onClick={() => onApplyLayerSet?.(set)}
                           className="w-full"
                         >
-                          Apply Assembly
+                          应用材料组合
                         </Button>
                         {!canApplyAssembly && assemblyHint ? (
                           <span className="text-[10px] text-muted-foreground">{assemblyHint}</span>
@@ -1282,15 +1282,15 @@ export function AssetLibraryPanel({
                 <EmptyMedia variant="icon">
                   <Layers />
                 </EmptyMedia>
-                <EmptyTitle>No layer assemblies match</EmptyTitle>
+                <EmptyTitle>没有匹配的材料组合</EmptyTitle>
                 <EmptyDescription>
-                  Adjust your search query or discipline filter to view registered multi-layer wall, floor, and roof assemblies.
+                  调整搜索关键词或专业筛选，浏览已注册的多层墙体、楼板和屋面材料组合。
                 </EmptyDescription>
               </EmptyHeader>
               {hasActiveFilters ? (
                 <EmptyContent>
                   <Button type="button" size="xs" variant="outline" onClick={resetFilters}>
-                    Reset filters
+                    重置筛选
                   </Button>
                 </EmptyContent>
               ) : null}
@@ -1316,9 +1316,9 @@ export function AssetLibraryDialog({ open, onOpenChange, ...panelProps }: AssetL
         data-testid="asset-library-dialog"
       >
         <DialogHeader className="shrink-0">
-          <DialogTitle>Asset &amp; Material Library</DialogTitle>
+          <DialogTitle>资产与材质库</DialogTitle>
           <DialogDescription>
-            Browse curated cross-trade 3D visual assets, PBR surface finishes, and thermal layer assemblies.
+            浏览精选的跨专业 3D 立体资产、PBR 表面材质和热力材料层组合。
           </DialogDescription>
         </DialogHeader>
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden">

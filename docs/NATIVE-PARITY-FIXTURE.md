@@ -1,16 +1,7 @@
-# Check parity on a fixed native model
+# 在固定原生模型上检查一致性
 
-Run `npx jest tools/mutinybench/__tests__/native-drafting-parity.test.ts --runInBand`.
-The fixture starts all three paths from the same synthetic detail view. It
-asks the editor's drafting command builder for a line, runs the worked script
-in the local script runner, and checks, previews and applies the same script
-through the local MCP server.
+运行 `npx jest tools/mutinybench/__tests__/native-drafting-parity.test.ts --runInBand`。该固定夹具（fixture）从同一个合成详图视图（detail view）启动三条路径：它要求编辑器的制图命令构建器画一条线，在本地脚本运行器中运行该脚本，并通过本地 MCP 服务器对同一脚本执行检查、预览和应用的完整流程。
 
-The line must land under the same ID with the same owner, kind and two
-coordinates. The preview must not save anything, existing records must be
-unchanged, and only the server apply advances its revision. An independent
-expected result means three matching no-ops cannot pass.
+这条线必须以相同的 ID、相同的所有者、相同的类型和两个坐标落位。预览不得保存任何内容，既有记录必须保持不变，只有服务器的 apply 会使其修订版前进。一个独立的预期结果意味着三个匹配的空操作（no-op）无法通过。
 
-This tests one native operation, not a collection of model scores, a browser
-input event, foreign IFC fidelity or full editor equivalence. No model API
-key, provider call or scored agent trial is involved.
+这测试的是一个原生操作，而不是一组模型评分、浏览器输入事件、外来 IFC 保真度或完整的编辑器等价性。不涉及任何模型 API 密钥、供应商调用或带评分的代理试验。

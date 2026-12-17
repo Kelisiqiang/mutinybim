@@ -49,7 +49,7 @@ export function ChangeOrderForYou({ changeOrderId }: { readonly changeOrderId: s
       .catch((err: unknown) => {
         if (controller.signal.aborted) return
         console.error('[ChangeOrderForYou] loading the change order failed', { changeOrderId, err })
-        setLoad({ state: 'error', message: err instanceof Error ? err.message : "Couldn't load the change order." })
+        setLoad({ state: 'error', message: err instanceof Error ? err.message : '无法加载该变更单。' })
       })
     return () => controller.abort()
   }, [host.changeOrders, changeOrderId, attempt])
@@ -66,7 +66,7 @@ export function ChangeOrderForYou({ changeOrderId }: { readonly changeOrderId: s
           <EmptyMedia variant="icon">
             <FilePen />
           </EmptyMedia>
-          <EmptyTitle>Answer recorded</EmptyTitle>
+          <EmptyTitle>答复已记录</EmptyTitle>
           <EmptyDescription>{answered}</EmptyDescription>
         </EmptyHeader>
       </Empty>
@@ -83,11 +83,11 @@ export function ChangeOrderForYou({ changeOrderId }: { readonly changeOrderId: s
   if (load.state === 'error') {
     return (
       <Alert variant="destructive" data-testid="change-order-for-you-error">
-        <AlertTitle>Couldn&apos;t load this change order</AlertTitle>
+        <AlertTitle>无法加载该变更单</AlertTitle>
         <AlertDescription>{load.message}</AlertDescription>
         <AlertAction>
           <Button size="sm" variant="outline" onClick={retry}>
-            Retry
+            重试
           </Button>
         </AlertAction>
       </Alert>
@@ -100,8 +100,8 @@ export function ChangeOrderForYou({ changeOrderId }: { readonly changeOrderId: s
           <EmptyMedia variant="icon">
             <FilePen />
           </EmptyMedia>
-          <EmptyTitle>This change order isn&apos;t waiting for you</EmptyTitle>
-          <EmptyDescription>It may have been answered already, withdrawn, or addressed to someone else.</EmptyDescription>
+          <EmptyTitle>该变更单并未等待你的答复</EmptyTitle>
+          <EmptyDescription>它可能已被答复、撤回，或已转交他人。</EmptyDescription>
         </EmptyHeader>
       </Empty>
     )
@@ -113,30 +113,30 @@ export function ChangeOrderForYou({ changeOrderId }: { readonly changeOrderId: s
     <Card data-testid="change-order-for-you">
       <CardHeader>
         <CardDescription>
-          {mine.projectLabel} · for {order.addressee.label}
+          {mine.projectLabel} · 收件人：{order.addressee.label}
         </CardDescription>
         <CardTitle className="flex items-center gap-2">
           {order.title}
           <Badge variant="secondary">{order.statusWords}</Badge>
         </CardTitle>
         <CardDescription>
-          {order.targetWords} · opened by {order.openedByLabel}
+          {order.targetWords} · 发起人：{order.openedByLabel}
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-3 text-sm">
         {order.description ? <p className="whitespace-pre-wrap">{order.description}</p> : null}
         {order.waitingWords ? <p className="text-muted-foreground">{order.waitingWords}</p> : null}
-        <p className="text-muted-foreground">Quantities only: no price is part of this change order. Price it with your own price book if you choose to.</p>
+        <p className="text-muted-foreground">仅数量：本变更单不包含任何价格。如需计价，请使用你自己的价格手册。</p>
       </CardContent>
       <CardFooter className="flex flex-wrap gap-2">
         <Button onClick={() => setAnswer('accepted')} data-testid="change-order-for-you-accept">
-          Accept
+          接受
         </Button>
         <Button variant="outline" onClick={() => setAnswer('refused')} data-testid="change-order-for-you-refuse">
-          Refuse
+          拒绝
         </Button>
         <Button variant="outline" onClick={() => setAnswer('no_cost')} data-testid="change-order-for-you-no-cost">
-          No cost
+          无费用
         </Button>
       </CardFooter>
       <AnswerChangeOrderDialog
@@ -146,7 +146,7 @@ export function ChangeOrderForYou({ changeOrderId }: { readonly changeOrderId: s
         signing={signing}
         onAnswer={async ({ status, reason, citation, assurance }) => {
           await setChangeOrderStatusFrom(host.changeOrders, mine.projectId, order.id, { status, reason, ...(citation ? { citation } : {}) })
-          const what = status === 'accepted' ? `You accepted “${order.title}”.` : status === 'refused' ? `You refused “${order.title}”.` : `You marked “${order.title}” no cost.`
+          const what = status === 'accepted' ? `你已接受“${order.title}”。` : status === 'refused' ? `你已拒绝“${order.title}”。` : `你已将“${order.title}”标记为无费用。`
           if (!assurance) return setAnswered(what)
           setAnswered(`${what} ${secureOutcomeWords(await secureLatestEntryFrom(host.signing, mine.projectId, order.id, assurance))}`)
         }}

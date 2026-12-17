@@ -31,7 +31,7 @@ function fpm(v: number) {
 }
 
 function friction(v: number) {
-  return `${Math.round(v * 1000) / 1000}" per 100 ft`
+  return `${Math.round(v * 1000) / 1000}" per 100 ft（每 100 英尺）`
 }
 
 interface Props {
@@ -52,7 +52,7 @@ export function RouteDuctDesignFields({ choices, size, systems, onChange }: Prop
   const asked = routeInsulationChoice(choices)
   const insulation: DuctInsulation | undefined = asked === undefined ? fallback : (asked ?? undefined)
   const thicknessOptions = [...new Set([...COMMON_INSULATION_THICKNESS_IN.map(String), thicknessIn])]
-  const who = sys.name ?? (sys.kind ? 'A new system' : 'This system')
+  const who = sys.name ?? (sys.kind ? '新建系统' : '本系统')
 
   const cfm = Number(choices.airflowCfm)
   const hasAirflow = choices.airflowCfm.trim() !== '' && Number.isFinite(cfm) && cfm > 0
@@ -74,7 +74,7 @@ export function RouteDuctDesignFields({ choices, size, systems, onChange }: Prop
   return (
     <FieldGroup className="flex flex-col gap-2" data-testid="route-duct-design">
       <Field>
-        <FieldLabel htmlFor="bm-route-insulation">Insulation</FieldLabel>
+        <FieldLabel htmlFor="bm-route-insulation">保温</FieldLabel>
         <div className="flex items-center gap-2">
           <ToggleGroup
             id="bm-route-insulation"
@@ -83,15 +83,15 @@ export function RouteDuctDesignFields({ choices, size, systems, onChange }: Prop
             size="sm"
             value={kind}
             onValueChange={(v) => (v === 'none' || v === 'wrap' || v === 'liner') && onChange({ insulation: v, insulationIn: thicknessIn, linerSurface: surface })}
-            aria-label="Insulation"
+            aria-label="保温"
             data-testid="route-insulation"
           >
-            <ToggleGroupItem value="none">None</ToggleGroupItem>
-            <ToggleGroupItem value="wrap">Wrap</ToggleGroupItem>
-            <ToggleGroupItem value="liner">Liner</ToggleGroupItem>
+            <ToggleGroupItem value="none">无</ToggleGroupItem>
+            <ToggleGroupItem value="wrap">包裹</ToggleGroupItem>
+            <ToggleGroupItem value="liner">内衬</ToggleGroupItem>
           </ToggleGroup>
           <Select value={thicknessIn} onValueChange={(v) => onChange({ insulation: kind, insulationIn: v, linerSurface: surface })} disabled={kind === 'none'}>
-            <SelectTrigger size="sm" aria-label="Insulation thickness" data-testid="route-insulation-thickness">
+            <SelectTrigger size="sm" aria-label="保温厚度" data-testid="route-insulation-thickness">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -112,25 +112,25 @@ export function RouteDuctDesignFields({ choices, size, systems, onChange }: Prop
             size="sm"
             value={surface}
             onValueChange={(v) => (v === 'faced' || v === 'spray_coated') && onChange({ insulation: 'liner', insulationIn: thicknessIn, linerSurface: v })}
-            aria-label="Liner surface"
+            aria-label="内衬表面"
             data-testid="route-liner-surface"
           >
-            <ToggleGroupItem value="faced">Faced</ToggleGroupItem>
-            <ToggleGroupItem value="spray_coated">Spray-coated</ToggleGroupItem>
+            <ToggleGroupItem value="faced">覆面</ToggleGroupItem>
+            <ToggleGroupItem value="spray_coated">喷涂</ToggleGroupItem>
           </ToggleGroup>
         )}
         <FieldDescription data-testid="route-insulation-note">
           {choices.insulation === 'default'
-            ? `${who}'s default: ${insulationLabel(fallback).replace('No insulation', 'none')}.${sys.isNew ? ' A new system keeps its first route’s choice as its default.' : ''}`
-            : `This route only${sys.isNew ? ', and the new system’s default' : ''}. Liner sits inside the size above and narrows the airway (spray-coated is rougher than faced); wrap goes outside it.`}
+            ? `${who} 的默认值：${insulationLabel(fallback).replace('No insulation', '无')}。${sys.isNew ? '新建系统会将其首条路线的选择保留为默认值。' : ''}`
+            : `仅本路线${sys.isNew ? '，以及新建系统的默认值' : ''}。内衬位于上方尺寸之内并收窄风道（喷涂比覆面粗糙）；包裹位于其外侧。`}
         </FieldDescription>
       </Field>
       <Field>
-        <FieldLabel htmlFor="bm-route-cfm">Airflow (CFM)</FieldLabel>
-        <Input id="bm-route-cfm" inputMode="numeric" placeholder="Size from airflow" value={choices.airflowCfm} onChange={(e) => onChange({ airflowCfm: e.target.value })} data-testid="route-airflow" />
+        <FieldLabel htmlFor="bm-route-cfm">风量（CFM）</FieldLabel>
+        <Input id="bm-route-cfm" inputMode="numeric" placeholder="按风量定尺寸" value={choices.airflowCfm} onChange={(e) => onChange({ airflowCfm: e.target.value })} data-testid="route-airflow" />
         {choices.airflowCfm.trim() !== '' && !hasAirflow && (
           <FieldDescription className="text-danger-600" role="alert">
-            Enter the airflow as a number of CFM.
+            请输入以 CFM 为单位的数字风量。
           </FieldDescription>
         )}
         {suggestion && !suggestion.ok && (
@@ -142,46 +142,46 @@ export function RouteDuctDesignFields({ choices, size, systems, onChange }: Prop
           <div className="flex flex-col gap-1" data-testid="route-size-suggestion">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs">
-                Suggested <span className="font-medium">{sizeLabel(primary.size)}</span>: {fpm(primary.velocityFpm)}, {friction(primary.frictionInPer100Ft)}
+                建议 <span className="font-medium">{sizeLabel(primary.size)}</span>：{fpm(primary.velocityFpm)}，{friction(primary.frictionInPer100Ft)}
               </span>
               <Button size="sm" variant={inUse(primary) ? 'ghost' : 'outline'} disabled={inUse(primary)} onClick={() => use(primary)} data-testid="route-size-accept">
                 {inUse(primary) ? (
                   <>
                     <Check data-icon="inline-start" />
-                    In use
+                   使用中
                   </>
                 ) : (
-                  `Use ${sizeLabel(primary.size)}`
+                  `采用 ${sizeLabel(primary.size)}`
                 )}
               </Button>
             </div>
             {leastMetal && (
               <Button size="sm" variant="ghost" className="self-start" onClick={() => use(leastMetal)} data-testid="route-size-least-metal">
-                Or {sizeLabel(leastMetal.size)}, the least sheet metal
+                或 {sizeLabel(leastMetal.size)}，用料最少
               </Button>
             )}
           </div>
         )}
         {current && typeof size !== 'string' && (
           <FieldDescription className={over.length > 0 ? 'text-warning-700' : undefined} data-testid="route-size-readout">
-            At {sizeLabel(size)}{insulation?.kind === 'liner' ? ` (${sizeLabel(current.airway)} inside)` : ''}: {fpm(current.velocityFpm)}, {friction(current.frictionInPer100Ft)}
-            {over.length > 0 ? `, ${over.join(' and ')}` : ''}.
+            按 {sizeLabel(size)}{insulation?.kind === 'liner' ? `（内径 ${sizeLabel(current.airway)}）` : ''}：{fpm(current.velocityFpm)}，{friction(current.frictionInPer100Ft)}
+            {over.length > 0 ? `，超出：${over.join('、')}` : ''}。
           </FieldDescription>
         )}
         {criteria && (
           <FieldDescription>
-            Sizes aim for {friction(criteria.frictionInPer100Ft)} or less and {fpm(criteria.maxVelocityFpm)} at most{choices.shape === 'rect' ? `, up to ${criteria.maxAspectRatio}:1` : ''}
-            {criteria.typical.length > 0 ? ' (typical values; verify for the project)' : ''}. Nothing resizes until you choose a size.
+            尺寸目标为不超过 {friction(criteria.frictionInPer100Ft)} 且风速不超过 {fpm(criteria.maxVelocityFpm)}{choices.shape === 'rect' ? `，长宽比不超过 ${criteria.maxAspectRatio}:1` : ''}
+            {criteria.typical.length > 0 ? '（典型值；请按项目核实）' : ''}。在你选定尺寸前不会自动调整。
           </FieldDescription>
         )}
       </Field>
       <Field orientation="horizontal">
         <Checkbox id="bm-route-last-flex" checked={choices.lastStretchFlex === true} onCheckedChange={(v) => onChange({ lastStretchFlex: v === true })} data-testid="route-last-stretch-flex" />
         <FieldLabel htmlFor="bm-route-last-flex" className="font-normal">
-          Finish with flex into the diffuser or grille
+          以柔性管接入散流器或格栅结束
         </FieldLabel>
       </Field>
-      <FieldDescription>When the route ends on a diffuser, grille or unit, the stretch from your last click into its neck is flex (6 ft or less is typical). Off: rigid duct all the way.</FieldDescription>
+      <FieldDescription>当路线以散流器、格栅或机组结束时，从你最后一次点击到其颈部的一段为柔性管（通常不超过 6 英尺）。关闭：全程刚性风管。</FieldDescription>
     </FieldGroup>
   )
 }

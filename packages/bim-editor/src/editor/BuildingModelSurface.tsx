@@ -113,18 +113,18 @@ const MessageUnitsDialog = dynamic(() => import('./organization/MessageUnitsDial
 const SheetCodeChangeBanner = dynamic(() => import('./code-change/SheetCodeChangeBanner').then((m) => m.SheetCodeChangeBanner), { ssr: false })
 const ConnectAgentDialog = dynamic(() => import('./connect-agent/ConnectAgentDialog').then((m) => m.ConnectAgentDialog), { ssr: false })
 const AssistantSelectionDialog = dynamic(() => import('./connect-agent/AssistantSelectionDialog').then((m) => m.AssistantSelectionDialog), { ssr: false })
-const ViewProperties = dynamic(() => import('./views-sheets/ViewPropertiesPanel').then((m) => m.ViewPropertiesPanel), { ssr: false, loading: () => <LoadingLine label="Loading view properties…" /> })
+const ViewProperties = dynamic(() => import('./views-sheets/ViewPropertiesPanel').then((m) => m.ViewPropertiesPanel), { ssr: false, loading: () => <LoadingLine label="正在加载视图属性…" /> })
 // Round 11 R11-pre: the diagram properties panel loads when a diagram is first open (`ui.first_chunk.kb`).
-const DiagramProperties = dynamic(() => import('./diagrams/DiagramProperties').then((m) => m.DiagramProperties), { ssr: false, loading: () => <LoadingLine label="Loading diagram properties…" /> })
-const SelectionPanel = dynamic(() => import('./SelectionPanel').then((m) => m.SelectionPanel), { ssr: false, loading: () => <LoadingLine label="Loading properties…" /> })
-const GroupProperties = dynamic(() => import('./GroupProperties').then((m) => m.GroupProperties), { ssr: false, loading: () => <LoadingLine label="Loading selection properties…" /> })
-const ElementOrganizationFields = dynamic(() => import('./organization/ElementOrganizationFields').then((m) => m.ElementOrganizationFields), { ssr: false, loading: () => <LoadingLine label="Loading groups and phases…" /> })
-const LoadsBreakdownPopover = dynamic(() => import('./loads/LoadsBreakdownPopover').then((m) => m.LoadsBreakdownPopover), { ssr: false, loading: () => <LoadingLine label="Loading loads…" /> })
+const DiagramProperties = dynamic(() => import('./diagrams/DiagramProperties').then((m) => m.DiagramProperties), { ssr: false, loading: () => <LoadingLine label="正在加载图形属性…" /> })
+const SelectionPanel = dynamic(() => import('./SelectionPanel').then((m) => m.SelectionPanel), { ssr: false, loading: () => <LoadingLine label="正在加载属性…" /> })
+const GroupProperties = dynamic(() => import('./GroupProperties').then((m) => m.GroupProperties), { ssr: false, loading: () => <LoadingLine label="正在加载选择属性…" /> })
+const ElementOrganizationFields = dynamic(() => import('./organization/ElementOrganizationFields').then((m) => m.ElementOrganizationFields), { ssr: false, loading: () => <LoadingLine label="正在加载分组与阶段…" /> })
+const LoadsBreakdownPopover = dynamic(() => import('./loads/LoadsBreakdownPopover').then((m) => m.LoadsBreakdownPopover), { ssr: false, loading: () => <LoadingLine label="正在加载荷载…" /> })
 const OriginOverlay = dynamic(() => import('./orientation/OriginOverlay').then((m) => m.OriginOverlay), {
   ssr: false,
   loading: () => (
     <div className="absolute left-1/2 top-3 z-10 -translate-x-1/2 rounded-md border bg-background/95 px-3 py-1.5 shadow-sm">
-      <LoadingLine label="Loading origin tools…" />
+      <LoadingLine label="正在加载原点工具…" />
     </div>
   ),
 })
@@ -135,7 +135,7 @@ const LevelTools = dynamic(() => import('./levels/LevelTools').then((m) => m.Lev
 const DeleteConfirmDialog = dynamic(() => import('./DeleteConfirmDialog').then((m) => m.DeleteConfirmDialog), { ssr: false })
 const CodeStudyModelLinkHost = dynamic(() => import('./code-study/CodeStudyModelLinkHost').then((m) => m.CodeStudyModelLinkHost), { ssr: false })
 const SectionCutOverlay = dynamic(() => import('./views-sheets/SectionCutOverlay').then((m) => m.SectionCutOverlay), { ssr: false })
-const SheetBlockFreshnessChip = dynamic(() => import('./blocks/SheetBlockFreshnessChip').then((m) => m.SheetBlockFreshnessChip), { ssr: false, loading: () => <LoadingLine label="Checking the sheet's blocks…" /> })
+const SheetBlockFreshnessChip = dynamic(() => import('./blocks/SheetBlockFreshnessChip').then((m) => m.SheetBlockFreshnessChip), { ssr: false, loading: () => <LoadingLine label="正在检查图纸块…" /> })
 // The schedule evaluator imports the sync client. Load it only for an authored selection.
 const ShowInScheduleButton = dynamic(
   () => import('./schedules/ShowInScheduleButton').then((m) => m.ShowInScheduleButton).catch(() => ScheduleActionUnavailable),
@@ -152,7 +152,7 @@ const CropBox3dOverlay = dynamic(() => import('./views-sheets/CropBox3dOverlay')
   ssr: false,
   loading: () => (
     <div className="absolute left-1/2 top-3 z-10 -translate-x-1/2 rounded-md border bg-background/95 px-3 py-1.5 shadow-sm">
-      <LoadingLine label="Loading the crop box…" />
+      <LoadingLine label="正在加载裁剪框…" />
     </div>
   ),
 })
@@ -333,7 +333,7 @@ type ListProps = ComponentProps<typeof EquipmentListDialogComponent>
 /** Bring a section of the open view's properties into sight and put the keyboard on its first control. */
 function focusViewSection(root: HTMLElement | null, id: string): void {
   if (!revealControl(root, `#${id}`, { block: 'start' })) {
-    toast.info('Open the view’s properties on the right to see this.')
+    toast.info('请在右侧打开该视图的属性以查看此内容。')
   }
 }
 
@@ -374,7 +374,7 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
   const sheetTitle = useMemo<SheetTitle>(() => ({ projectName, projectNumber: projectNumber ?? '', firmName: SHEET_FIRM_NAME }), [projectName, projectNumber])
   const canvasRef = useRef<HTMLDivElement | null>(null)
   const sessionRef = useRef<ModelSession | null>(null)
-  const autoSize = useAutoSize(projectId, (command, label) => (sessionRef.current ? sessionRef.current.submitCommand(command, label) : "Live editing isn't connected, so changes can't be saved."))
+  const autoSize = useAutoSize(projectId, (command, label) => (sessionRef.current ? sessionRef.current.submitCommand(command, label) : '未连接实时编辑，无法保存更改。'))
   const dragRef = useRef<{ drag: SlideDrag; s: number | null } | null>(null)
   const initialOpenRef = useRef({ initialView, openViewId })
   /** What the person has open now, so a session reopened by a branch switch can skip 3D links while on a sheet or 2D view. */
@@ -511,7 +511,7 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
   const [config, setConfig] = useState<SurfaceConfig | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [viewerError, setViewerError] = useState<string | null>(null)
-  const [phase, setPhase] = useState<string>('Opening the model…')
+  const [phase, setPhase] = useState<string>('正在打开模型…')
   // The trade add-ons are their own download, fetched beside the model's config; the session opens once they are installed.
   const [addOnsReady, setAddOnsReady] = useState(() => addOns() !== null)
   useEffect(() => {
@@ -523,7 +523,7 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
       })
       .catch((err: unknown) => {
         console.error('[BuildingModelSurface] the add-ons failed to load', err)
-        if (!cancelled) setLoadError(`The trade tools for this model didn't load (${err instanceof Error ? err.message : String(err)}).`)
+        if (!cancelled) setLoadError(`此模型的行业工具未能加载（${err instanceof Error ? err.message : String(err)}）。`)
       })
     return () => {
       cancelled = true
@@ -750,7 +750,7 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
       })
       .catch((err: unknown) => {
         console.error('[BuildingModelSurface] config load failed', err)
-        if (!cancelled) setLoadError(err instanceof Error ? err.message : "Couldn't open the model.")
+        if (!cancelled) setLoadError(err instanceof Error ? err.message : '无法打开模型。')
       })
     return () => {
       cancelled = true
@@ -838,7 +838,7 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
       .then(() => setViewer(session.viewer))
       .catch((err: unknown) => {
         console.error('[BuildingModelSurface] model open failed', err)
-        setLoadError(err instanceof Error ? err.message : "Couldn't open the model.")
+        setLoadError(err instanceof Error ? err.message : '无法打开模型。')
         setPhase('')
       })
     return () => {
@@ -863,7 +863,7 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
       })
       .catch((err: unknown) => {
         console.error('[BuildingModelSurface] design limits failed to load for route checks', err)
-        if (!gone) toast.error("The firm's design limits couldn't be loaded, so route checks use the add-ons' defaults. Reload the page to try again.")
+        if (!gone) toast.error('事务所的设计限值无法加载，路线检查将使用插件默认值。请重新加载页面重试。')
       })
     return () => {
       gone = true
@@ -880,7 +880,7 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
       })
       .catch((err: unknown) => {
         console.error('[BuildingModelSurface] reference refresh failed', err)
-        toast.error("The linked models changed, but the 3D view couldn't update. Reload the page to see them.")
+        toast.error('关联模型已更改，但 3D 视图未能更新。请重新加载页面查看。')
       })
   }, [projectId, openModelConfig])
 
@@ -1038,9 +1038,9 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
   useEffect(() => {
     if (pendingMergeApprovals.count > lastAnnouncedApprovalCountRef.current) {
       const n = pendingMergeApprovals.count
-      toast.info(`${n} merge approval${n === 1 ? '' : 's'} waiting for you`, {
+      toast.info(`${n} 项合并审批等待处理`, {
         action: {
-          label: 'Open approvals',
+          label: '打开审批',
           onClick: () => setCoordinationOpen(true),
         },
       })
@@ -1057,7 +1057,7 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
   const projection: Projection = (projectionLook && projectionLook.key === viewItemKey ? projectionLook.value : null) ?? savedProjection ?? freeProjection
 
   useEffect(() => {
-    if (vanished) toast(`That ${requested.kind} was removed, so the 3D model is showing. Ctrl+Z brings it back if you removed it.`)
+    if (vanished) toast(`该${requested.kind}已被移除，因此显示 3D 模型。如果是你移除的，Ctrl+Z 可恢复。`)
   }, [vanished, requested.kind])
 
   /** Floor elevation of a level: the same-floor model level's, else the linked models' storey (cached); 0 when neither has it. */
@@ -1203,7 +1203,7 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
     const placementToken = cameraPlacing.current.start()
     void run().catch((err: unknown) => {
       console.error('[BuildingModelSurface] opening the view in the canvas failed', { cameraKey, err })
-      toast.error("The view couldn't be shown in the canvas. Its printed drawing is still available.")
+      toast.error('无法在画布中显示该视图。其打印图纸仍可查看。')
     }).finally(() => {
       cameraPlacing.current.finish(placementToken)
     })
@@ -1231,7 +1231,7 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
   // A walk shows its keys while it holds, however it started (the toolbar's Walk button or W); they leave with it.
   useEffect(() => {
     if (!viewer) return
-    const GAME_WALK_HINT = 'Game Walk — WASD / Arrows move · Click viewport for mouse look · Shift sprint · C crouch · Esc exit'
+    const GAME_WALK_HINT = '游戏漫游 — WASD / 方向键移动 · 点击视口控制视角 · Shift 疾跑 · C 蹲伏 · Esc 退出'
     const offWalk = viewer.onWalkChange((walking) => setToolHint((hint) => (walking ? WALKING_HINT : hint === WALKING_HINT ? null : hint)))
     const offGameWalk = viewer.onGameWalkChange((active) => setToolHint((hint) => (active ? GAME_WALK_HINT : hint === GAME_WALK_HINT ? null : hint)))
     return () => {
@@ -1436,10 +1436,10 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
   const canEdit = status !== 'read_only' && model !== null && problem?.kind !== 'no_access' && status !== 'denied' && !nativeBlocked
   const blockedReason =
     status === 'read_only' || problem?.kind === 'no_model'
-      ? "Live editing isn't connected for this project, so views and sheets can't be made here yet."
+      ? '此项目未连接实时编辑，因此此处尚无法创建视图和图纸。'
       : problem?.kind === 'no_access' || status === 'denied'
-        ? "You can look, but you don't have editing access to this model. Ask a project lead."
-        : nativeBlocked ?? 'Connecting to the model server…'
+        ? '您可以查看，但没有此模型的编辑权限。请联系项目负责人。'
+        : nativeBlocked ?? '正在连接模型服务器…'
 
   // Branches, versions, responsibilities, merges and change orders (round 8b) ride the same model socket.
   const syncChannel = sessionChrome.channel
@@ -1449,15 +1449,15 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
     return session?.syncChannel() === channel ? session.confirmedModel() : null
   }, [])
   const assistantProjectId = hostCapabilities.agentProjectId ?? projectId
-  const assistantViewBlocked = !socketLive || !authorityModelId ? 'Wait for the model to connect before attaching a selection.' : save.pending > 0 ? 'Wait for your edits to finish saving before attaching a selection.' : null
+  const assistantViewBlocked = !socketLive || !authorityModelId ? '请等待模型连接后再附加选择。' : save.pending > 0 ? '请等待编辑保存完成后再附加选择。' : null
   const assistantSelectionBlocked = selectedIds.length > ASSISTANT_SELECTION_MAX
-    ? `Select at most ${ASSISTANT_SELECTION_MAX} model elements to attach.`
+    ? `最多只能附加 ${ASSISTANT_SELECTION_MAX} 个模型构件。`
     : assistantViewBlocked
   const openAssistantSelection = () => {
     const session = sessionRef.current
     const shown = session?.confirmedModel()
     if (!shown || !authorityModelId || assistantSelectionBlocked || (session?.syncChannel()?.pendingCount() ?? 0) > 0) {
-      toast.error(assistantSelectionBlocked ?? 'Wait for the model and your edits to finish saving, then attach the selection.')
+      toast.error(assistantSelectionBlocked ?? '请等待模型和编辑保存完成，然后附加选择。')
       return
     }
     const got = captureAssistantSelection({
@@ -1471,9 +1471,9 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
     const session = sessionRef.current
     const shown = session?.confirmedModel()
     if (!shown || !authorityModelId || assistantViewBlocked || (session?.syncChannel()?.pendingCount() ?? 0) > 0)
-      return assistantViewBlocked ?? 'Wait for the model and your edits to finish saving, then attach the selection again.'
+      return assistantViewBlocked ?? '请等待模型和编辑保存完成，然后再次附加选择。'
     if (authorityModelId !== receipt.model_id || (pageBranch ?? parseBranchModelId(projectId)?.branchId ?? null) !== receipt.branch_id)
-      return 'The open model or branch changed. Close this draft and attach the selection again.'
+      return '已打开的模型或分支已更改。请关闭此草稿并重新附加选择。'
     return checkAssistantSelection(receipt, assistantProjectId, shown)?.message ?? null
   }
   const versions = useVersions({ channel: syncChannel, connected: socketLive, projectId, modelId: authorityModelId })
@@ -1485,7 +1485,7 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
   const inspectProposalObject = useCallback((request: ProposalObjectFocus) => {
     const base = authorityModelId ? parseBranchModelId(authorityModelId)?.baseModelId ?? authorityModelId : null
     if (!base || parseBranchModelId(request.modelId)?.baseModelId !== base) {
-      toast('This imported object is not from this model.')
+      toast('此导入对象不来自本模型。')
       return
     }
     setProposalFocus({ projectId, startingBranch: pageBranch, request })
@@ -1517,28 +1517,28 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
     return () => onBranchChange(null)
   }, [connectedId, connectedName, onBranchChange])
   const showBranches = syncChannel !== null && (onBranch !== null || (socketLive && sessionChrome.branchesAvailable))
-  const mergeBlocked = !canEdit ? blockedReason : syncChannel && !sessionChrome.mergeAvailable ? "This model server doesn't merge branches yet." : null
+  const mergeBlocked = !canEdit ? blockedReason : syncChannel && !sessionChrome.mergeAvailable ? '此模型服务器暂不支持合并分支。' : null
   /** Manage › Copies: one copy question to the model server. */
-  const askCopies = useCallback((msg: LineageRequest) => (syncChannel ? syncChannel.lineageRequest(msg) : Promise.reject(new Error('Not connected to the model server yet. Try again in a moment.'))), [syncChannel])
+  const askCopies = useCallback((msg: LineageRequest) => (syncChannel ? syncChannel.lineageRequest(msg) : Promise.reject(new Error('尚未连接到模型服务器，请稍后重试。'))), [syncChannel])
   const requestMergePreview = useCallback(async (): Promise<MergePreview> => {
-    if (!syncChannel) throw new Error('Not connected to the model server yet. Try again in a moment.')
+    if (!syncChannel) throw new Error('尚未连接到模型服务器，请稍后重试。')
     const answer = await syncChannel.mergeRequest({ type: 'merge_preview' })
     if (answer.type === 'merge_preview_result') return answer.preview
-    throw new Error(answer.type === 'merge_refused' ? answer.message : "The model server's answer didn't match the question. Try again.")
+    throw new Error(answer.type === 'merge_refused' ? answer.message : '模型服务器的回答与问题不匹配。请重试。')
   }, [syncChannel])
   const requestMergeApply = useCallback(
     async (proposalId: string): Promise<MergeApplyResult> => {
-      if (!syncChannel) throw new Error('Not connected to the model server yet. Try again in a moment.')
+      if (!syncChannel) throw new Error('尚未连接到模型服务器，请稍后重试。')
       const answer = await syncChannel.mergeRequest({ type: 'merge_apply', proposalId })
       if (answer.type === 'merge_apply_result') return { landed: answer.landed, waiting: answer.waiting, allLanded: answer.allLanded }
-      throw new Error(answer.type === 'merge_refused' ? answer.message : "The model server's answer didn't match the question. Try again.")
+      throw new Error(answer.type === 'merge_refused' ? answer.message : '模型服务器的回答与问题不匹配。请重试。')
     },
     [syncChannel],
   )
 
   const submit = useCallback<SubmitCommand>((command, label) => {
     const session = sessionRef.current
-    if (!session) return "Live editing isn't connected, so changes can't be saved."
+    if (!session) return '未连接实时编辑，无法保存更改。'
     return session.submitCommand(command, label)
   }, [])
 
@@ -1600,13 +1600,13 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
     if (confirmed?.modelId !== authorityModelId || model?.modelId !== authorityModelId) return
     setProposalFocus(null)
     if (!confirmedProposalObject(confirmed, authorityModelId, request)) {
-      toast('The exact import revision or object is no longer open. No object was selected.')
+      toast('导入的版本或对象已不可打开，未选中任何对象。')
       return
     }
     openItem({ kind: 'model', mode: '3d' })
     void live.selectProposalObject(request, authorityModelId).then((outcome) => {
-      if (outcome === 'locked') toast('Selection filters exclude this object. Update the selection filters and try again.')
-      if (outcome === 'unavailable') toast('This imported object is no longer available in the proposal.')
+      if (outcome === 'locked') toast('选择筛选器排除了该对象，请更新筛选器后重试。')
+      if (outcome === 'unavailable') toast('导入的对象在提案中已不可用。')
     }).catch((error: unknown) => console.error('[BuildingModelSurface] selecting the imported object failed', error))
   }, [authorityModelId, connection, live, loadError, model?.modelId, openItem, pageBranch, projectId, proposalFocus, viewer])
 
@@ -1709,7 +1709,7 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
   const submitWithUndo = useCallback<SubmitCommand>(
     (command, label = 'change') => {
       const refusal = submit(command, label)
-      if (!refusal) toast(`${label.charAt(0).toUpperCase()}${label.slice(1)}`, { action: { label: 'Undo', onClick: undo } })
+      if (!refusal) toast(`${label.charAt(0).toUpperCase()}${label.slice(1)}`, { action: { label: '撤销', onClick: undo } })
       return refusal
     },
     [submit, undo],
@@ -1812,7 +1812,7 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
     alignBlocked: crop3d.alignBlocked,
     useCamera: (): string | null => {
       const camera = viewer?.camera3dState()
-      if (!camera || !openView || openView.viewType !== 'three_d') return 'Open the 3D view in the canvas first.'
+      if (!camera || !openView || openView.viewType !== 'three_d') return '请先在画布中打开 3D 视图。'
       return submitWithUndo({ type: 'set_3d_view_camera', viewId: openView.id, camera, projection }, `save the camera of ${openView.name}`)
     },
   }
@@ -1836,7 +1836,7 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
   /** Perspective or orthographic: saved on an open 3D view, or for the free model and sections in this tab. */
   const changeProjection = (next: Projection) => {
     if (!live3dOpen) {
-      toast.info('Plans and sheets are always orthographic. Open the 3D model or a 3D view to switch projection.')
+      toast.info('平面图和图纸始终是正交投影。请打开 3D 模型或 3D 视图以切换投影。')
       return
     }
     if (next === projection) return
@@ -1847,7 +1847,7 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
     }
     if (!canEdit) {
       setProjectionLook({ key: viewItemKey, value: next })
-      toast.info(`Showing ${openView.name} ${label} here only. ${blockedReason}`)
+      toast.info(`此视图仅显示 ${openView.name} 的${label === 'orthographic' ? '正交' : '透视'}投影。${blockedReason}`)
       return
     }
     setProjectionLook(null)
@@ -1899,9 +1899,9 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
       if (plan) {
         openItem({ kind: 'view', id: plan.id })
         setVerticalViewTool(kind)
-        toast(kind === 'elevation' ? `Opened ${plan.name}. Drag across it where the elevation looks.` : `Opened ${plan.name}. Drag across it where the section cuts.`)
+        toast(kind === 'elevation' ? `已打开 ${plan.name}。在需要绘制立面图的位置拖拽。` : `已打开 ${plan.name}。在需要剖切的位置拖拽。`)
       } else {
-        toast(kind === 'elevation' ? 'Elevations are placed on a floor plan. Make one first.' : 'Sections are drawn on a floor plan. Make one first.')
+        toast(kind === 'elevation' ? '立面图需要放置在平面图上，请先创建一张。' : '剖面图需要在平面图上绘制，请先创建一张。')
         setRequest({ kind: 'new_view', viewType: 'floor_plan' })
       }
     },
@@ -1913,7 +1913,7 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
   const openDiagram = useCallback(
     (kind: StoredDiagramKind, forceNew = false): string | null => {
       const now = currentModel()
-      if (!now) return "The model isn't open yet."
+      if (!now) return '模型尚未打开。'
       const existing = forceNew ? undefined : diagramViews(now, kind)[0]
       if (existing) {
         openItem({ kind: 'view', id: existing.id })
@@ -2138,7 +2138,7 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
     if (tool === 'move' && movingRef.current) {
       movingRef.current = false
       const refused = session.endMove(true)
-      setToolHint(refused ?? 'Click a part and drag it to move it. Esc to stop.')
+      setToolHint(refused ?? '点击构件并拖动以移动，按 Esc 停止。')
       return
     }
     if (dragRef.current) {
@@ -2321,7 +2321,7 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
         return
       case 'move':
         movingRef.current = true
-        setToolHint(`Moving ${took.move}. Release to save, Esc to cancel.`)
+        setToolHint(`正在移动 ${took.move}。松开保存，Esc 取消。`)
         return
       case 'run-drag':
       case 'move-selection':
@@ -2333,7 +2333,7 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
         const drag = took.slide
         if (!drag) return
         dragRef.current = { drag, s: null }
-        setDragHint('Slide along the trunk. Release to save, Esc to cancel.')
+        setDragHint('沿主管滑动。松开保存，Esc 取消。')
         // The quick check only sees new ductwork; if a wall or roof is actually in front, this was not a grab.
         void session.selectAt(e.clientX, e.clientY).then((pick) => {
           if (pick?.source !== 'native' && dragRef.current?.drag === drag) finishDrag(false)
@@ -2367,17 +2367,17 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
     setTool(next)
     setToolHint(
       next === 'place'
-        ? 'Choose a part on the left, then click in the view to place it.'
+        ? '在左侧选择部件，然后在视图中点击放置。'
         : next === 'route'
-          ? 'Click a connector, a run, or a point to start the route.'
+          ? '点击连接件、管段或点位开始绘制路径。'
           : next === 'move'
-          ? 'Click a part and drag it to move it. Esc to stop.'
+          ? '点击部件并拖动以移动。Esc 停止。'
           : next === 'measure'
-            ? 'Click two points to measure between them.'
+            ? '点击两个点测量它们之间的距离。'
             : next === 'box'
-              ? 'Drag a box: left to right picks what is fully inside, right to left what it touches. Esc to stop.'
+              ? '拖动框选：从左到右选中完全在框内的，从右到左选中框触碰到的。Esc 停止。'
               : next === 'split'
-                ? 'Click on a straight duct or pipe where it should be split. Esc to stop.'
+                ? '点击直风管或直管道上要断开的位置。Esc 停止。'
                 : null,
     )
     if (next !== 'place') {
@@ -2612,7 +2612,7 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
   const placeLikePart = useCallback(
     (part: PartInstance): string | null => {
       const entry = sessionRef.current?.partCatalog().find((e) => e.typeId === part.typeId)
-      if (!entry) return "That part's type isn't in the parts list. Reload the page and try again."
+      if (!entry) return '该构件类型不在部件列表中。请重新加载页面后重试。'
       setPlaceType(entry)
       placeHeightTyped.current = { forCategory: entry.definition.category }
       setPlaceHeightFt(String(Math.round((part.offsetMm / MM_PER_FT) * 100) / 100))
@@ -2817,7 +2817,7 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
     const session = sessionRef.current
     if (!session || ids.length === 0) return
     if (ids.length > 500) {
-      toast.error(`That is ${ids.length} elements; delete at most 500 at once. Select a branch or a smaller box.`)
+      toast.error(`这是 ${ids.length} 个构件；单次删除最多 500 个。请选择分支或较小的框。`)
       return
     }
     setPendingDelete({ ids: [...ids], title: `these ${ids.length} elements`, plan: session.planDelete(ids) })
@@ -2951,7 +2951,7 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
         if (key === 'o') {
           e.preventDefault()
           setOffsetArmed(true)
-          setToolHint('Click the beam, pipe or wall in the way of the leg you are drawing.')
+          setToolHint('点击挡住所画腿部的梁、管道或墙。')
           return
         }
       }
@@ -2989,7 +2989,7 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
       if (e.key === ' ' && turnKey && tool === 'move' && session && selection?.kind === 'authored' && selection.element.kind === 'part') {
         e.preventDefault()
         const refused = session.rotatePart(selection.element.id, 90)
-        setToolHint(refused ?? 'Turned it 90°. Space again to keep turning; Undo takes it back.')
+        setToolHint(refused ?? '已旋转 90°。再按空格继续旋转，撤销可恢复。')
         return
       }
       if (isPlaneLockKey(e) && session && (tool === 'place' || tool === 'route')) {
@@ -3011,7 +3011,7 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
         stopPlannedPlacing(`Stopped placing ${plannedPlacingRef.current.label}; nothing changed.`)
         return
       }
-      if (session?.cancelNudge()) setToolHint('Nudge dropped; nothing was saved.')
+      if (session?.cancelNudge()) setToolHint('微调已取消；未保存任何内容。')
       else if (dragRef.current) finishDrag(false)
       else if (runDragRef.current) {
         runDragRef.current = false
@@ -3021,17 +3021,17 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
         setBoxDrag(null)
       } else if (tool === 'route' && inheritArmed) {
         setInheritArmed(false)
-        setToolHint('Inherit cancelled; the route choices are unchanged.')
+        setToolHint('继承已取消；路径选项不变。')
       } else if (tool === 'route' && offsetArmed) {
         setOffsetArmed(false)
-        setToolHint('Offset cancelled.')
+        setToolHint('偏移已取消。')
       } else if (tool === 'route' && session?.cancelRoute()) {
         setRoutePoints(0)
-        setToolHint('Route cancelled; nothing was saved. Click to start another, or Esc again to stop routing.')
+        setToolHint('路径已取消；未保存任何内容。点击开始另一条路径，或再按 Esc 停止绘制。')
       } else if (movingRef.current) {
         movingRef.current = false
         session?.endMove(false)
-        setToolHint('Move cancelled. Click a part and drag it to move it.')
+        setToolHint('移动已取消。点击部件并拖动以移动。')
       } else if (tool !== 'select') chooseTool('select')
       else void session?.clearSelection()
     }
@@ -3157,7 +3157,7 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
     async (side: 'north' | 'south' | 'east' | 'west') => {
       const rect = await sessionRef.current?.viewer?.sceneRectMm()
       if (!rect) {
-        toast.error('There is nothing in the model to make an elevation of yet. Link a model or draw something first.')
+        toast.error('模型中还没有可生成立面图的内容，请先链接模型或绘制一些对象。')
         return
       }
       const title = `${side.charAt(0).toUpperCase()}${side.slice(1)} elevation`
@@ -3169,7 +3169,7 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
       if (refusal) toast.error(refusal)
       else {
         openItem({ kind: 'view', id })
-        toast(`${name} created. It's in the Views browser under Elevations.`)
+        toast(`${name} 已创建，可在视图浏览器的立面图中找到。`)
       }
     },
     [index, submitWithUndo, openItem],
@@ -3197,16 +3197,16 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
   const print = useCallback(
     async (choice: PrintChoice): Promise<string | null> => {
       const session = sessionRef.current
-      if (!session || !openSheet) return 'Open a sheet to print it.'
+      if (!session || !openSheet) return '请打开一张图纸才能打印。'
       if (choice === 'wait' && !(await session.waitForSaved(30_000))) {
-        return "Your edits still aren't saved after 30 seconds. Print the last saved revision, or try again once the status says All changes saved."
+        return '30 秒后您的编辑仍未保存。请打印上次保存的版本，或等状态显示“所有更改已保存”后再试。'
       }
       const saved = session.confirmedModel()
-      if (!saved) return "The model isn't loaded yet. Try again in a moment."
-      if (saved.elements[openSheet.id]?.kind !== 'sheet') return "This sheet isn't saved yet. Wait for it to save, then print."
+      if (!saved) return '模型尚未加载，请稍候片刻后重试。'
+      if (saved.elements[openSheet.id]?.kind !== 'sheet') return '此图纸尚未保存。请等待保存完成后再打印。'
       try {
         const printed = await printSheetPdf(saved, openSheet.id, sheetTitle, backgrounds, sheetImages.source)
-        toast.success(`Printed ${openSheet.number} from Rev ${printed.revision} (${printed.fileName})`)
+        toast.success(`已从 Rev ${printed.revision} 打印 ${openSheet.number}（${printed.fileName}）`)
         return null
       } catch (err) {
         console.error('[BuildingModelSurface] printing the sheet failed', { sheetId: openSheet.id, err })
@@ -3302,7 +3302,7 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
             claimEmptyClick: () => sessionRef.current?.takeEmptyClick() ?? false,
             selectBox: (ids, mode) => {
               const session = sessionRef.current
-              if (!session) return "The model isn't open yet."
+              if (!session) return '模型尚未打开。'
               const categories = new Set((Object.keys(boxFilter) as BoxCategory[]).filter((c) => boxFilter[c]))
               void session
                 .selectBoxIds(ids, mode, categories)
@@ -3310,24 +3310,24 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
                 .catch((err: unknown) => console.error('[BuildingModelSurface] box select in the drawing failed', err))
               return `${ids.length} in the box.`
             },
-            moveBy: (ids, delta) => (sessionRef.current ? sessionRef.current.moveGroupBy(ids, { x: delta.x, y: delta.y }, delta.z) : "Live editing isn't connected, so nothing can be moved."),
-            nudge: (ids, key, big, axis) => (sessionRef.current ? sessionRef.current.nudgeSelection(ids, key, big, axis) : "Live editing isn't connected, so nothing can be nudged."),
+            moveBy: (ids, delta) => (sessionRef.current ? sessionRef.current.moveGroupBy(ids, { x: delta.x, y: delta.y }, delta.z) : '未连接实时编辑，无法移动任何内容。'),
+            nudge: (ids, key, big, axis) => (sessionRef.current ? sessionRef.current.nudgeSelection(ids, key, big, axis) : '未连接实时编辑，无法微调任何内容。'),
             cancelNudge: () => sessionRef.current?.cancelNudge() ?? false,
             submit: submitWithUndo,
             runDrag: {
               begin: (id, at) => sessionRef.current?.beginRunDragOn(id, at) ?? null,
-              preview: (delta, strict) => (sessionRef.current ? sessionRef.current.previewRunDragBy(delta, strict) : "Live editing isn't connected, so the duct can't be changed."),
+              preview: (delta, strict) => (sessionRef.current ? sessionRef.current.previewRunDragBy(delta, strict) : '未连接实时编辑，无法更改风管。'),
               previewModel: () => sessionRef.current?.runDragPreview() ?? null,
               previewChangedIds: () => sessionRef.current?.getPreviewChangedIds() ?? null,
               end: (commit) => sessionRef.current?.endRunDrag(commit) ?? null,
               toLength: (mm) => sessionRef.current?.runDragToLength(mm) ?? null,
             },
             tools: {
-              previewSplit: (id, at) => (sessionRef.current ? sessionRef.current.previewSplitOn(id, at) : "Live editing isn't connected."),
-              split: (id, at) => (sessionRef.current ? sessionRef.current.splitOn(id, at) : "Live editing isn't connected, so nothing can be split."),
+              previewSplit: (id, at) => (sessionRef.current ? sessionRef.current.previewSplitOn(id, at) : '未连接实时编辑。'),
+              split: (id, at) => (sessionRef.current ? sessionRef.current.splitOn(id, at) : '未连接实时编辑，无法分割任何内容。'),
               previewRoute: (p, vertical, end, side) => sessionRef.current?.previewRouteOnDrawing(p, vertical, end, side) ?? null,
               clickRoute: (p, vertical, end, side) => {
-                const hint = sessionRef.current ? sessionRef.current.clickRouteOnDrawing(p, vertical, end, side) : "Live editing isn't connected, so nothing can be routed."
+                const hint = sessionRef.current ? sessionRef.current.clickRouteOnDrawing(p, vertical, end, side) : '未连接实时编辑，无法路由任何内容。'
                 setRoutePoints(sessionRef.current?.routePointCount() ?? 0)
                 return hint
               },
@@ -3360,7 +3360,7 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
   const groupTotals = useMemo(() => (groupSelection && live && selectionModel ? live.groupSummary(groupSelection.ids) : null), [groupSelection, live, selectionModel])
   const ribbonSelection: RibbonSelection = (() => {
     if (groupSelection) {
-      const word = groupSelection.scope === 'box' ? 'Box selection' : groupSelection.scope === 'run' ? 'Run' : groupSelection.scope === 'branch' ? 'Branch' : 'System'
+      const word = groupSelection.scope === 'box' ? '框选' : groupSelection.scope === 'run' ? '管路' : groupSelection.scope === 'branch' ? '分支' : '系统'
       const movable = groupSelection.ids.filter((id) => {
         const k = selectionModel?.elements[id]?.kind
         return k === 'part' || k === 'run_segment' || k === 'run_fitting' || k === 'equipment' || k === 'wall' || k === 'component'
@@ -3444,7 +3444,7 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
     submit: submitWithUndo,
     placeType: (typeId) => {
       const entry = sessionRef.current?.partCatalog().find((e) => e.typeId === typeId)
-      if (!entry) return "That part isn't in the catalog. Reload the page and try again."
+      if (!entry) return '该部件不在目录中。请重新加载页面后重试。'
       if (toolNeedsLiveModel('place', placeSurface) && !openSheetModelView() && liveViewOnDrawing) setViewDisplay('model')
       setPlaceType(entry)
       const next = heightAfterChoosingPart(placeHeightFt, placeHeightTyped.current, entry.definition.category)
@@ -3537,7 +3537,7 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
     const session = sessionRef.current
     if (!session || !inPlaceLevel) {
       setInPlacePick(false)
-      toast.error(inPlaceLevel ? "The model isn't open yet." : 'Add a level first: Model in place puts the part on a level.')
+      toast.error(inPlaceLevel ? '模型尚未打开。' : '请先添加楼层：原地建模会把部件放置到楼层上。')
       return undefined
     }
     const pointer = { x: Number.NaN, y: Number.NaN }
@@ -3549,14 +3549,14 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
       if (e.key !== 'Escape') return
       e.preventDefault()
       setInPlacePick(false)
-      setToolHint('Model in place cancelled.')
+      setToolHint('原地建模已取消。')
     }
     const claimer: ClickHandler = {
       claims: () => true,
       click: () => {
         const at = inPlacePoint.current(pointer.x, pointer.y)
         if (!at) {
-          toast(`Click inside a plan or the 3D model on ${inPlaceLevel.name}. Esc cancels.`)
+          toast(`请点击 ${inPlaceLevel.name} 上的平面图或 3D 模型内部。按 Esc 取消。`)
           return true
         }
         setInPlacePick(false)
@@ -3565,7 +3565,7 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
         return true
       },
     }
-    setToolHint(`Click where the new part goes on ${inPlaceLevel.name}. Esc cancels.`)
+    setToolHint(`点击新部件在 ${inPlaceLevel.name} 上的放置位置。按 Esc 取消。`)
     window.addEventListener('pointermove', move)
     window.addEventListener('pointerdown', move, true)
     window.addEventListener('keydown', key, true)
@@ -3591,7 +3591,7 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
   const editPartBlocked = !canEdit
     ? blockedReason
     : selection?.kind !== 'authored' || selection.element.kind !== 'part'
-      ? 'Select a placed part to edit its type, or open Place part and press the pencil beside one.'
+      ? '请选中已放置的部件以编辑其类型，或在「放置部件」中点击旁边铅笔图标。'
         : partTypeEditBlockedReason(selectedPartType)
   const editSelectedPart = () => {
     if (editPartBlocked === null && selectedPartType) editProjectPart(selectedPartType)
@@ -3607,16 +3607,16 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
           if (!now) return
           const plan = planAutoTags(now, tagAllView.id, { categories: [...AUTO_TAG_CATEGORIES], idPrefix: newId('tag') })
           if (plan.items.length === 0) {
-            toast(plan.alreadyTagged > 0 ? 'Everything in this view is already tagged.' : 'Nothing in this view to tag.')
+            toast(plan.alreadyTagged > 0 ? '此视图中的对象均已打标签。' : '此视图没有可打标签的对象。')
             return
           }
           const n = plan.items.length
           const refusal = submitWithUndo(
-            { type: 'batch_documents', label: `Tag ${n} element${n === 1 ? '' : 's'}`, commands: plan.items.slice(0, 500).map((it) => ({ type: 'add_drawing_item' as const, itemId: it.itemId, ownerId: tagAllView.id, shape: 'tag' as const, points: [it.at], tag: it.tag })) },
-            `tag ${n} element${n === 1 ? '' : 's'}`,
+            { type: 'batch_documents', label: `为 ${n} 个构件打标签`, commands: plan.items.slice(0, 500).map((it) => ({ type: 'add_drawing_item' as const, itemId: it.itemId, ownerId: tagAllView.id, shape: 'tag' as const, points: [it.at], tag: it.tag })) },
+            `为 ${n} 个构件打标签`,
           )
           if (refusal) toast.error(refusal)
-          else if (plan.skipped.length > 0) toast(`${plan.skipped.length} couldn't be tagged: no clear spot beside them. Tag those by hand.`)
+          else if (plan.skipped.length > 0) toast(`有 ${plan.skipped.length} 个无法打标签：旁边没有空位，请手动打标签。`)
         },
       }
     : null
@@ -3645,7 +3645,7 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
               `place ${set.title.toLowerCase()}`,
             )
             if (refusal) toast.error(refusal)
-            else toast(`Placed ${set.title} (${set.notes.length} notes) — drag it into position.`)
+            else toast(`已放置「${set.title}」（${set.notes.length} 条说明）— 拖动到合适位置。`)
           })
         },
       }
@@ -3657,7 +3657,7 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
     id,
     label: BUILTIN_LIST_LABELS[id],
     description: BUILTIN_LIST_DESCRIPTIONS[id],
-    blocked: !model ? 'The model is still loading.' : findBuiltinListView(model, id) ? null : editBlocked,
+    blocked: !model ? '模型仍在加载。' : findBuiltinListView(model, id) ? null : editBlocked,
   }))
   /** Open the model's Equipment list (or Not placed yet, Loads) schedule, making it the first time. */
   const openBuiltinList = (id: BuiltinListId) => {
@@ -3668,7 +3668,7 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
     if (!existing) {
       const refusal = submitWithUndo(builtinListCommand(now, viewId, BUILTIN_LIST_LABELS[id], id), `make the ${BUILTIN_LIST_LABELS[id]} schedule`)
       if (refusal) {
-        toast.error(`The ${BUILTIN_LIST_LABELS[id]} schedule wasn't made: ${refusal}`)
+        toast.error(`${BUILTIN_LIST_LABELS[id]} 明细表未能创建：${refusal}`)
         return
       }
     }
@@ -3678,9 +3678,9 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
 
   // Copy and paste of placed parts (Ctrl+C / Ctrl+V): one clipboard for this tab, shared with every drawing.
   const partClip = useSyncExternalStore(subscribeClip, currentClip, () => null)
-  const clipNow = useMemo(() => (selectionModel ? clipOf(selectionModel, selectedIds) : 'The model is still loading.'), [selectionModel, selectedIds])
+  const clipNow = useMemo(() => (selectionModel ? clipOf(selectionModel, selectedIds) : '模型仍在加载。'), [selectionModel, selectedIds])
   const copyBlocked = typeof clipNow === 'string' ? clipNow : null
-  const partPasteBlocked = pasteBlocked(partClip, editBlocked) ?? (showDrawing ? 'On a drawing, point where the copies go and press Ctrl+V (⌘V on a Mac).' : null)
+  const partPasteBlocked = pasteBlocked(partClip, editBlocked) ?? (showDrawing ? '在图纸上指向复制对象的位置，然后按 Ctrl+V（Mac 上为 ⌘V）。' : null)
   const copyParts = useCallback(() => {
     if (typeof clipNow === 'string') {
       setToolHint(clipNow)
@@ -3695,7 +3695,7 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
     const blocked = pasteBlocked(clip, editBlocked)
     if (blocked || !clip) {
       setToolHint(blocked)
-      toast.error(blocked ?? 'Nothing to paste.')
+      toast.error(blocked ?? '没有可粘贴的内容。')
       return
     }
     const level = activeLevel ? model?.elements[activeLevel] : undefined
@@ -3761,10 +3761,10 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
     clipboard: { copyBlocked, copy: copyParts, pasteBlocked: partPasteBlocked, paste: pasteParts },
     plan: {
       equipmentList: setEquipmentListFor,
-      equipmentListBlocked: model ? null : 'The model is still loading.',
-      notPlacedYet: { open: setNotPlacedFor, counts: plannedCountsByTab, blocked: model ? null : 'The model is still loading.' },
-      spaces: { open: () => setSpacesOpen(true), blocked: model ? null : 'The model is still loading.', roomFromWalls, findFromWalls: findRoomsFromWalls, split: separationLine },
-      openRail: { open: setOpenRail, blocked: model ? null : 'The model is still loading.' },
+      equipmentListBlocked: model ? null : '模型仍在加载。',
+      notPlacedYet: { open: setNotPlacedFor, counts: plannedCountsByTab, blocked: model ? null : '模型仍在加载。' },
+      spaces: { open: () => setSpacesOpen(true), blocked: model ? null : '模型仍在加载。', roomFromWalls, findFromWalls: findRoomsFromWalls, split: separationLine },
+      openRail: { open: setOpenRail, blocked: model ? null : '模型仍在加载。' },
     },
     schedules: {
       views: (index?.views ?? []).filter((v) => v.viewType === 'schedule').map((v) => ({ id: v.id, name: v.name })),
@@ -3778,9 +3778,9 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
         const url = '/settings/mutinybim-library'
         try {
           window.open(url, '_blank', 'noopener,noreferrer')
-          toast.success('Opened Settings › MutinyBIM library in a new tab.')
+          toast.success('已在新标签页中打开「设置 › MutinyBIM 库」。')
         } catch {
-          toast.info('Your browser blocked the new tab.', { action: { label: 'Open here', onClick: () => router.push(url) } })
+          toast.info('浏览器阻止了新标签页。', { action: { label: '在此打开', onClick: () => router.push(url) } })
         }
       },
       editBlocked: canEdit ? null : blockedReason,
@@ -3890,7 +3890,7 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
     hasSheets: (index?.sheets.length ?? 0) > 0,
     printBlackOnly,
     setPrintBlackOnly: (on) => {
-      const err = submit({ type: 'set_print_black_only', blackOnly: on }, on ? 'Print sheets black only' : 'Print sheets in colour')
+      const err = submit({ type: 'set_print_black_only', blackOnly: on }, on ? '图纸仅黑白打印' : '图纸彩色打印')
       if (err) toast.error(err)
     },
     canLink,
@@ -3942,16 +3942,16 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
     resizeSelected: () => revealControl(surfaceRef.current, ribbonSelection?.kind === 'group' ? '#bm-group-size' : ribbonSelection?.kind === 'run' ? '#bm-run-a' : '#bm-w'),
     chooseFittingType: () => {
       if (revealControl(surfaceRef.current, '#bm-fitting-type')) return
-      toast.info(surfaceRef.current?.querySelector('[data-testid="run-pressure-unavailable"]')?.textContent || "This fitting's type can't be chosen until it is on a duct system with a fan.")
+      toast.info(surfaceRef.current?.querySelector('[data-testid="run-pressure-unavailable"]')?.textContent || '此配件类型只有在位于带风机的风管系统上时才能选择。')
     },
     reducerShape: () => {
       if (revealControl(surfaceRef.current, '#bm-group-transition')) return
       if (ribbonSelection?.kind === 'run' && ribbonSelection.fitting && revealControl(surfaceRef.current, '#bm-fitting-type')) return
-      setToolHint('Press Tab until the whole run is selected, then pick a reducer shape under "Transitions where it meets another size".')
+      setToolHint('按 Tab 选中整条管路，然后在「与其他尺寸相接处的过渡」下选择变径形状。')
     },
     focusRunInsulation: () => {
       if (!revealControl(surfaceRef.current, '#bm-run-insulation')) {
-        toast.info('Insulation is set on routed duct. Select a duct piece to set its wrap or liner.')
+        toast.info('保温设置于风管系统上。请选中一段风管以设置其包裹层或内衬。')
       }
     },
     viewGraphics: (() => {
@@ -3966,7 +3966,7 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
     })(),
     showPressure: () => {
       if (!revealControl(surfaceRef.current, '[data-testid="run-pressure"], [data-testid="run-pressure-unavailable"]', { focus: false })) {
-        toast.info("No pressure to show: this piece isn't on a duct system with a fan yet.")
+        toast.info('暂无可显示的压力：此段风管尚未位于带风机的风管系统上。')
       }
     },
     deleteSelected: () => (groupSelection ? requestGroupDelete(groupSelection.ids) : selectedId && requestDelete(selectedId)),
@@ -4015,16 +4015,16 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
             offsetArmed,
             armOffset: () => {
               setOffsetArmed((on) => !on)
-              setToolHint(offsetArmed ? 'Offset cancelled.' : 'Click the beam, pipe or wall in the way of the leg you are drawing.')
+              setToolHint(offsetArmed ? '偏移已取消。' : '点击挡住所画腿部的梁、管道或墙。')
             },
             finish: finishRouteAfterClicks,
             cancel: () => {
               sessionRef.current?.cancelRoute()
               setRoutePoints(0)
-              setToolHint('Route cancelled; nothing was saved.')
+              setToolHint('路径已取消；未保存任何内容。')
             },
-            finishBlocked: routePoints === 0 ? 'Click where the route starts first.' : null,
-            riseBlocked: routePoints === 0 ? 'Click a first point along the run, then rise or drop there.' : null,
+            finishBlocked: routePoints === 0 ? '请先点击路径的起点。' : null,
+            riseBlocked: routePoints === 0 ? '请先点击管段上的一个点，然后在此升高或降低。' : null,
           }
         : null,
     coordinates: {
@@ -4079,12 +4079,12 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
     const session = sessionRef.current
     const first = ids[0]
     if (!session || !first) {
-      toast.error(`Couldn't select ${label}: live editing isn't connected.`)
+      toast.error(`无法选择 ${label}：未连接实时编辑。`)
       return
     }
     void (ids.length === 1 ? session.selectElement(first) : session.selectGroup('box', ids, null)).catch((err: unknown) => {
       console.error('[BuildingModelSurface] selecting from the Loads breakdown failed', { ids, err })
-      toast.error(`Couldn't select ${label}. It may have nothing drawn yet; find it in the Loads list.`)
+      toast.error(`无法选择 ${label}。它可能还没有绘制内容；请在载荷列表中查找。`)
     })
   }
   const headerStatus = (
@@ -4221,7 +4221,7 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
               placeHeightTyped.current = { forCategory: placeType?.definition.category ?? null }
               setPlaceHeightFt(value)
             },
-            onAddLevel: (name, elevationMm) => (sessionRef.current ? sessionRef.current.createLevel(name, elevationMm) : "Live editing isn't connected."),
+            onAddLevel: (name, elevationMm) => (sessionRef.current ? sessionRef.current.createLevel(name, elevationMm) : '未连接实时编辑。'),
             onStop: () => chooseTool('select'),
             firmLibrary: { status: firmLibrary.status, retry: () => void firmLibrary.retry() },
             onNewPart: canEdit ? () => setPartEditor({ definition: null }) : undefined,
@@ -4239,18 +4239,18 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
             levelId: activeLevel,
             onLevel: setPlaceLevel,
             pointCount: routePoints,
-            finishBlocked: routePoints === 0 ? 'Click where the route starts first.' : null,
+            finishBlocked: routePoints === 0 ? '请先点击路径的起点。' : null,
             onFinish: finishRouteAfterClicks,
             onStop: () => chooseTool('select'),
             myDefaults: routeDefaults,
             checks: routeChecks,
             pipeTypes,
             inheritArmed,
-            onAddLevel: (name, elevationMm) => (sessionRef.current ? sessionRef.current.createLevel(name, elevationMm) : "Live editing isn't connected."),
+            onAddLevel: (name, elevationMm) => (sessionRef.current ? sessionRef.current.createLevel(name, elevationMm) : '未连接实时编辑。'),
             onUseArchitectLevels: canEdit ? () => setLevelRequest('architect') : undefined,
             onInherit: () => {
               setInheritArmed((on) => !on)
-              setToolHint(inheritArmed ? 'Inherit cancelled.' : 'Click a pipe, a fitting or a part: the route takes its height there, and its size, system and slope.')
+              setToolHint(inheritArmed ? '继承已取消。' : '点击管道、管件或部件：路径在此取它的高度、尺寸、系统与坡度。')
             },
           }
         : null,
@@ -4329,22 +4329,22 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
                         return next
                       })
                     }}
-                    aria-label="Compare" title="Compare" className="gap-1.5 px-1.5 text-xs"
+                    aria-label="对比" title="对比" className="gap-1.5 px-1.5 text-xs"
                     data-testid="visual-branch-diff-toggle"
                   >
                     <GitCompare className="size-4" aria-hidden />
-                    <span className="hidden md:inline">Compare</span>
+                    <span className="hidden md:inline">对比</span>
                   </Button>
                   {pendingMergeApprovals.count > 0 ? (
                     <Button
                       size="sm"
                       variant={coordinationOpen ? 'secondary' : 'ghost'}
                       onClick={() => setCoordinationOpen(true)}
-                      aria-label="Approvals" title="Approvals" className="gap-1.5 px-1.5 text-xs"
+                      aria-label="审批" title="审批" className="gap-1.5 px-1.5 text-xs"
                       data-testid="merge-approvals-badge"
                     >
                       <ShieldCheck className="size-4" aria-hidden />
-                      <span className="hidden md:inline">Approvals</span>
+                      <span className="hidden md:inline">审批</span>
                       <Badge className="ml-1.5 px-1.5 py-0 text-[10px]" variant="default">
                         {pendingMergeApprovals.count}
                       </Badge>
@@ -4361,11 +4361,11 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
                           return next
                         })
                       }}
-                      aria-label="Review queue" title="Review queue" className="gap-1.5 px-1.5 text-xs"
+                      aria-label="审核队列" title="审核队列" className="gap-1.5 px-1.5 text-xs"
                       data-testid="agent-proposal-queue-toggle"
                     >
                       <Inbox className="size-4" aria-hidden />
-                      <span className="hidden md:inline">Review queue</span>
+                      <span className="hidden md:inline">审核队列</span>
                       {proposalQueue.pendingCount > 0 ? (
                         <Badge className="ml-1.5 px-1.5 py-0 text-[10px]" variant="default">
                           {proposalQueue.pendingCount}
@@ -4381,7 +4381,7 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
                     <TooltipTrigger asChild>
                       <span tabIndex={0}>
                         <Button size="sm" variant="outline" disabled data-testid="propose-merge-open">
-                          Propose merge to Main
+                          提议合并到主干
                         </Button>
                       </span>
                     </TooltipTrigger>
@@ -4504,7 +4504,7 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
                   : selection?.kind === 'group' && selectionModel && selection.ids[0]
                     ? (selectionModel.elements[selection.ids[0]] ?? null)
                     : null
-              const hideBlocked = authoredIds.length === 0 ? 'Select a model element to hide it.' : openView && !canEdit ? blockedReason : null
+              const hideBlocked = authoredIds.length === 0 ? '请选择一个模型构件以隐藏。' : openView && !canEdit ? blockedReason : null
               const viewLike = openView ?? { props: freeCategoryProps }
               const catInfo = primaryEl && selectionModel ? resolve3dCategoryTarget(selectionModel, viewLike, primaryEl) : null
               const hideElementRun = () => {
@@ -4522,7 +4522,7 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
                   setFreeCategoryProps((prev) => ({ ...prev, hiddenElementIds: next }))
                 }
                 void sessionRef.current?.clearSelection()
-                toast.info(authoredIds.length === 1 ? 'Hidden in this view.' : `Hidden ${authoredIds.length} elements in this view.`)
+                toast.info(authoredIds.length === 1 ? '已在此视图中隐藏。' : `已在视图中隐藏 ${authoredIds.length} 个构件。`)
               }
               const hideCategoryRun = () => {
                 if (!catInfo) return
@@ -4540,17 +4540,17 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
                   }))
                 }
                 void sessionRef.current?.clearSelection()
-                toast.info(`Hidden category "${catInfo.label}" in this view.`)
+                toast.info(`已在此视图中隐藏类别「${catInfo.label}」。`)
               }
               return {
                 hideElement: {
-                  label: authoredIds.length > 1 ? `Hide ${authoredIds.length} elements in this view` : 'Hide in this view',
+                  label: authoredIds.length > 1 ? `在此视图中隐藏 ${authoredIds.length} 个构件` : '在此视图中隐藏',
                   blocked: hideBlocked,
                   run: hideElementRun,
                 },
                 hideCategory: {
-                  label: catInfo ? `Hide category (${catInfo.label}) in this view` : 'Hide category in this view',
-                  blocked: hideBlocked ?? (!catInfo ? 'Select a model element to hide its category.' : null),
+                  label: catInfo ? `在此视图中隐藏「${catInfo.label}」分类` : '在此视图中隐藏分类',
+                  blocked: hideBlocked ?? (!catInfo ? '请选择一个模型构件以隐藏其分类。' : null),
                   run: hideCategoryRun,
                 },
               }
@@ -4562,15 +4562,15 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
                   : selection?.kind === 'group'
                     ? selection.ids
                     : []
-              const pinBlocked = authoredIds.length === 0 ? 'Select a model element to pin or unpin it.' : !canEdit ? blockedReason : null
-              const plan = selectionModel ? resolve3dPinCommands(selectionModel, authoredIds) : { pinned: false, nextLocked: true, commands: [], label: 'Pin / Lock' }
+              const pinBlocked = authoredIds.length === 0 ? '请选择一个模型构件以固定或取消固定。' : !canEdit ? blockedReason : null
+              const plan = selectionModel ? resolve3dPinCommands(selectionModel, authoredIds) : { pinned: false, nextLocked: true, commands: [], label: '锁定 / 解锁' }
               return {
                 pinned: plan.pinned,
                 label: plan.label,
                 blocked: pinBlocked,
                 run: () => {
                   if (!selectionModel || authoredIds.length === 0) return
-                  const actionLabel = plan.nextLocked ? 'Pin selection' : 'Unpin selection'
+                  const actionLabel = plan.nextLocked ? '锁定选择' : '解锁选择'
                   for (const cmd of plan.commands) {
                     const refusal = submitWithUndo(cmd, actionLabel)
                     if (refusal) {
@@ -4635,9 +4635,9 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
           )}
           {pickingNorth && !showDrawing && (
             <div className="absolute left-1/2 top-3 z-10 flex -translate-x-1/2 items-center gap-2 rounded-md border bg-background/95 p-1.5 shadow-sm" data-testid="true-north-bar">
-              <span className="px-1 text-xs text-muted-foreground">Set true north: click a point, then a second point toward true north.</span>
+              <span className="px-1 text-xs text-muted-foreground">设置真北：先点击一个点，再点击一个朝向真北的点。</span>
               <Button size="sm" variant="outline" onClick={() => setPickingNorth(false)}>
-                Cancel (Esc)
+                取消（Esc）
               </Button>
             </div>
           )}
@@ -4707,7 +4707,7 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
                 data-testid="walk-drop-hud"
               >
                 <div className="pointer-events-auto flex flex-wrap items-center gap-2 rounded-full border bg-background/95 px-3 py-1.5 text-xs shadow-md backdrop-blur">
-                  <span className="font-medium">Click any floor or room to walk from there</span>
+                  <span className="font-medium">点击任意楼层或房间从那里开始行走</span>
                   <Button
                     size="sm"
                     variant="default"
@@ -4715,7 +4715,7 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
                     onClick={dropAtGroundFloor}
                     data-testid="walk-drop-ground-floor"
                   >
-                    Drop at Ground Floor
+                    传送至首层
                   </Button>
                   <Button
                     size="sm"
@@ -4723,7 +4723,7 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
                     className="h-6 px-2 text-xs"
                     onClick={() => setWalkDropMode(false)}
                   >
-                    Cancel (Esc)
+                    取消（Esc）
                   </Button>
                 </div>
               </div>
@@ -4782,7 +4782,7 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
                     }}
                   >
                     <ArrowLeft className="size-3" data-icon="inline-start" />
-                    {focusIsolation.returnTo.kind === 'hub' ? 'Back to Hub' : 'Back to Sheet'}
+                    {focusIsolation.returnTo.kind === 'hub' ? '回到 Hub' : '回到图纸'}
                   </Button>
                 )}
                 <Button
@@ -4793,7 +4793,7 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
                   data-testid="exit-focus-isolation"
                 >
                   <X className="size-3" data-icon="inline-start" />
-                  Exit focus
+                  退出聚焦
                 </Button>
               </div>
             </div>
@@ -5035,8 +5035,8 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
                               versionId: `issued:${e.set.issueId}`,
                               modelId: authorityModelId ?? hubModel?.modelId ?? 'main',
                               revision: e.set.modelRevision,
-                              name: `Issued: ${e.set.name}`,
-                              savedBy: e.set.issuedByName ?? 'Issued set',
+                              name: `已发布：${e.set.name}`,
+                              savedBy: e.set.issuedByName ?? '已发布组',
                               savedAt: e.set.issuedAt,
                             }]
                           : [],
@@ -5123,23 +5123,23 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
               data-testid="linked-model-loading-pill"
             >
               <Spinner className="size-3.5 shrink-0 text-(--mutiny-accent)" />
-              <span>{loadingReferenceLabel ?? `Loading linked model${loadingReferenceIds.size === 1 ? '' : 's'}…`}</span>
+              <span>{loadingReferenceLabel ?? `正在加载关联模型${loadingReferenceIds.size === 1 ? '' : 's'}…`}</span>
             </div>
           )}
           {loadError && (
             <div className="absolute inset-x-4 top-4">
               <Alert variant="destructive">
-                <AlertTitle>The model didn&apos;t open</AlertTitle>
-                <AlertDescription>{loadError} Reload the page to try again; if it keeps happening, tell the software team.</AlertDescription>
+                <AlertTitle>模型未能打开</AlertTitle>
+                <AlertDescription>{loadError} 请重新加载页面重试；如果问题持续存在，请告知软件团队。</AlertDescription>
               </Alert>
             </div>
           )}
           {!loadError && viewerError && !showDrawing && !scheduleGridOpen && (
             <div className="absolute inset-x-4 top-4 z-10 max-w-lg" data-testid="viewer-webgl-unavailable">
               <Alert>
-                <AlertTitle>3D view temporarily unavailable (WebGL)</AlertTitle>
+                <AlertTitle>3D 视图暂时不可用（WebGL）</AlertTitle>
                 <AlertDescription>
-                  <p>{viewerError} 2D floor plans, sheets, one-line diagrams and schedules remain live in the left browser.</p>
+                  <p>{viewerError} 2D 平面图、图纸、单线图和明细表在左侧浏览器中仍可正常使用。</p>
                   <Button
                     size="sm"
                     variant="outline"
@@ -5150,7 +5150,7 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
                     }}
                   >
                     <RefreshCw data-icon="inline-start" />
-                    Retry 3D view
+                    重试 3D 视图
                   </Button>
                 </AlertDescription>
               </Alert>
@@ -5166,7 +5166,7 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
                   {problem.kind !== 'no_model' && (
                     <Button size="sm" variant="outline" className="mt-2" onClick={() => sessionRef.current?.retry()}>
                       <RefreshCw data-icon="inline-start" />
-                      Try again
+                      重试
                     </Button>
                   )}
                 </AlertDescription>
@@ -5177,15 +5177,15 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
             <div className="absolute bottom-14 left-3 max-w-sm">
               <Alert>
                 <Wind />
-                <AlertTitle>View only</AlertTitle>
-                <AlertDescription>Live editing isn&apos;t connected for this project yet, so ductwork, views and sheets can&apos;t be changed here.</AlertDescription>
+                <AlertTitle>只读模式</AlertTitle>
+                <AlertDescription>此项目尚未连接实时编辑，因此此处无法更改风管、视图和图纸。</AlertDescription>
               </Alert>
             </div>
           )}
           {blocker && (
             <ToolReadinessNotice
               blocker={blocker}
-              onCreateLevel={(name, elevationMm) => (sessionRef.current ? sessionRef.current.createLevel(name, elevationMm) : "Live editing isn't connected, so the level can't be saved.")}
+              onCreateLevel={(name, elevationMm) => (sessionRef.current ? sessionRef.current.createLevel(name, elevationMm) : '未连接实时编辑，楼层无法保存。')}
               onOpenAddLevel={() => setLevelRequest('add')}
               onRetry={() => live?.retry()}
               onUseArchitectLevels={() => setLevelRequest('architect')}
@@ -5197,17 +5197,17 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
               data-testid="walk-controls-hud"
               style={propertiesOpen ? { marginLeft: -(propertiesWidth / 2) } : undefined}
             >
-              <span className="font-semibold">WASD / Arrows</span> Move
+              <span className="font-semibold">WASD / 方向键</span> 移动
               <span className="mx-2 text-muted-foreground">·</span>
-              <span className="font-semibold">Click or Drag</span> Look
+              <span className="font-semibold">点击或拖动</span> 视角
               <span className="mx-2 text-muted-foreground">·</span>
-              <span className="font-semibold">Shift</span> Sprint
+              <span className="font-semibold">Shift</span> 疾跑
               <span className="mx-2 text-muted-foreground">·</span>
-              <span className="font-semibold">C</span> Crouch
+              <span className="font-semibold">C</span> 蹲伏
               <span className="mx-2 text-muted-foreground">·</span>
-              <span className="font-semibold">Scroll</span> Speed
+              <span className="font-semibold">滚轮</span> 速度
               <span className="mx-2 text-muted-foreground">·</span>
-              <span className="font-semibold">Esc</span> Exit
+              <span className="font-semibold">Esc</span> 退出
             </div>
           )}
           {!gameWalking && toolHint && !dragHint && !blocker && (
@@ -5219,7 +5219,7 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
           {backSheet && !showDrawing && !drawingSection && !scheduleGridOpen && (
             <Button size="sm" variant="secondary" className="absolute left-3 top-3 shadow-sm" onClick={() => openItem({ kind: 'sheet', id: backSheet.id })} data-testid="back-to-sheet">
               <ArrowLeft data-icon="inline-start" />
-              Back to {backSheet.number}
+              返回{backSheet.number}号图纸
             </Button>
           )}
           {boxDrag && <BoxOverlay drag={boxDrag} />}
@@ -5260,11 +5260,11 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
               side="right"
               surface={PROPERTIES_SURFACE}
               title={
-                publishedReview ? (publishedReview.publicationPreview ? 'Publication preview' : 'Published comparison') : !redlineReview && reviewDrawer === 'branch_diff'
-                  ? 'Compare branches'
+                publishedReview ? (publishedReview.publicationPreview ? '发布预览' : '已发布对比') : !redlineReview && reviewDrawer === 'branch_diff'
+                  ? '分支对比'
                   : !redlineReview && reviewDrawer === 'proposals' && proposalQueue.available
-                    ? 'Agent review queue'
-                    : 'Properties'
+                    ? '智能体审核队列'
+                    : '属性'
               }
               defaultWidthPx={PROPERTIES_DEFAULT_WIDTH_PX}
               shortcut={sidebarShortcuts?.right}
@@ -5368,7 +5368,7 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
                 <RunEndMeasurement
                   savedStore={measureStore}
                   selectedRunId={selection?.kind === 'authored' && selection.element.kind === 'run_segment' ? selection.element.id : null}
-                  unready={connection !== 'live' ? 'Reconnect to the model server to confirm the saved revision.' : save.pending > 0 ? 'Wait for pending edits to finish.' : null}
+                  unready={connection !== 'live' ? '请重新连接模型服务器以确认已保存的版本。' : save.pending > 0 ? '请等待待处理的编辑完成。' : null}
                   pins={runEndPins}
                   onPins={setRunEndPins}
                 />
@@ -5376,8 +5376,8 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
               {selection ? (
                 <>
                   <div className="flex items-start justify-between gap-2">
-                    <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Selection</span>
-                    <Button variant="ghost" size="icon-sm" aria-label="Close properties" onClick={() => {
+                    <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">选择</span>
+                    <Button variant="ghost" size="icon-sm" aria-label="关闭属性" onClick={() => {
                       setRunEndPins(null)
                       void sessionRef.current?.clearSelection()
                     }}>
@@ -5387,7 +5387,7 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
                   {selectedIds.length > 0 && (
                     <>
                       <Button type="button" size="sm" variant="outline" disabled={assistantSelectionBlocked !== null} onClick={openAssistantSelection}>
-                        Ask assistant about selection
+                        向助手询问所选构件
                       </Button>
                       {assistantSelectionBlocked ? <p className="text-xs text-muted-foreground">{assistantSelectionBlocked}</p> : null}
                     </>
@@ -5411,11 +5411,11 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
                       onMove={(delta, upMm) => {
                         // null is success; only a missing session is "not connected".
                         const session = sessionRef.current
-                        return session ? session.moveGroupBy(selection.ids, delta, upMm) : "Live editing isn't connected."
+                        return session ? session.moveGroupBy(selection.ids, delta, upMm) : '未连接实时编辑。'
                       }}
                       onResize={(size, transition) => {
                         const session = sessionRef.current
-                        return session ? session.resizeGroup(selection.ids, size, transition) : "Live editing isn't connected."
+                        return session ? session.resizeGroup(selection.ids, size, transition) : '未连接实时编辑。'
                       }}
                       onDelete={() => requestGroupDelete(selection.ids)}
                     />
@@ -5473,7 +5473,7 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
                             model={shown}
                             elementId={selection.element.id}
                             canEdit={canEdit && showBranches}
-                            blockedReason={canEdit ? "This model server doesn't open branches yet, so the design can't be updated here." : blockedReason}
+                            blockedReason={canEdit ? '此模型服务器尚不支持创建分支，因此无法在此更新设计。' : blockedReason}
                             onUpdateDesign={() => setStartFrom({ key: 'now', nonce: Date.now() })}
                           />
                         )
@@ -5566,17 +5566,17 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
                   <Button
                     size="sm"
                     variant={angleSnap === 'free' ? 'default' : 'outline'}
-                    title={`Angle snap: ${angleSnapLabel(angleSnap)}. Click to switch between 90°, 45°, and Free (any angle).`}
-                    aria-label={`Angle snap: ${angleSnapLabel(angleSnap)}`}
+                    title={`角度吸附：${angleSnapLabel(angleSnap)}。点击在 90°、45° 和自由（任意角度）之间切换。`}
+                    aria-label={`角度吸附：${angleSnapLabel(angleSnap)}`}
                     data-testid="angle-snap-trigger"
                   >
                     <Compass className="size-3" />
-                    Angle: {angleSnapLabel(angleSnap)}
+                    角度：{angleSnapLabel(angleSnap)}
                     <ChevronDown className="size-3" />
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-44" data-testid="angle-snap-menu">
-                  <DropdownMenuLabel className="text-xs">Angle snap</DropdownMenuLabel>
+                  <DropdownMenuLabel className="text-xs">角度吸附</DropdownMenuLabel>
                   <DropdownMenuSeparator />
                   {ANGLE_SNAP_OPTIONS.map((opt) => {
                     const active = opt.mode === angleSnap
@@ -5626,7 +5626,7 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
                 onTogglePin={() => {
                   if (!model || selectedIds.length === 0) return
                   const plan = resolve3dPinCommands(model, selectedIds)
-                  const actionLabel = plan.nextLocked ? 'Pin selection' : 'Unpin selection'
+                  const actionLabel = plan.nextLocked ? '锁定选择' : '解锁选择'
                   for (const cmd of plan.commands) {
                     submitWithUndo(cmd, actionLabel)
                   }
@@ -5722,12 +5722,12 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
                             ? nextDecals.map((d) => ({ ...d, positionMm: { ...d.positionMm }, normal: { ...d.normal } }))
                             : null,
                         },
-                        'Update surface decals',
+                        '更新表面贴花',
                       )
                       if (err) {
                         toast.error(err)
                       } else {
-                        toast.success(`Saved ${nextDecals.length} surface decal${nextDecals.length === 1 ? '' : 's'}.`)
+                        toast.success(`已保存 ${nextDecals.length} 个表面贴花。`)
                       }
                     }}
                   />
@@ -5738,10 +5738,10 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
                     onClick={() => setAssetLibraryOpen(true)}
                     data-testid="asset-library-trigger"
                     className="h-7 gap-1 bg-background/95 px-2.5 text-xs shadow-xs"
-                    title="Browse curated Visual Assets, PBR Materials, and Layer Assemblies across all trades"
+                    title="浏览各专业的精选立体资产、PBR 材质与材料层组合"
                   >
                     <Sparkles className="size-3.5" />
-                    <span>Library</span>
+                    <span>资产库</span>
                   </Button>
                 </>
               )}
@@ -5768,20 +5768,20 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
             hasSelectedElement={selectedIds.length > 0}
             selectedElementLabel={selectedSingle ? `${selectedSingle.kind} ${selectedSingle.id}` : selectedIds.length > 0 ? `${selectedIds.length} elements` : null}
             hasSelectedLayerHost={hasLayerHost}
-            disabledReason={!canEdit ? (blockedReason ?? 'Read-only view') : null}
+            disabledReason={!canEdit ? (blockedReason ?? '只读视图') : null}
             onApplyMaterial={(material) => {
               if (!canEdit || selectedIds.length === 0) return
               const label = `Apply material ${material.name}`
               const err = submitWithUndo({ type: 'set_element_values', elementIds: [...selectedIds], values: { 'material.id': material.id } }, label)
               if (err) toast.error(err)
-              else toast.success(`Applied ${material.name}.`)
+              else toast.success(`已应用材质 ${material.name}。`)
             }}
             onApplyLayerSet={(layerSet) => {
               if (!canEdit || selectedIds.length === 0) return
               const label = `Apply assembly ${layerSet.name}`
               const err = submitWithUndo({ type: 'set_element_values', elementIds: [...selectedIds], values: { 'material.layer_set': layerSet.id } }, label)
               if (err) toast.error(err)
-              else toast.success(`Applied ${layerSet.name}.`)
+              else toast.success(`已应用材料组合 ${layerSet.name}。`)
             }}
             onAttachVisualAsset={(asset) => {
               if (!canEdit || !selectedPartType) return
@@ -5803,7 +5803,7 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
                 label,
               )
               if (err) toast.error(err)
-              else toast.success(`Attached ${asset.name} to ${selectedPartType.definition.typeName}.`)
+              else toast.success(`已将 ${asset.name} 附加到 ${selectedPartType.definition.typeName}。`)
             }}
             onScatterAsset={(asset) => {
               if (!canEdit) return
@@ -5837,7 +5837,7 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
                 `Scatter ${asset.name} on site`,
               )
               if (err) toast.error(err)
-              else toast.success(`Scattered ${count} instances of ${asset.name} on site.`)
+              else toast.success(`在场地散布了 ${count} 个 ${asset.name} 实例。`)
             }}
           />
         )
@@ -5912,7 +5912,7 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
           canEdit={canEdit}
           onSave={(definition, baseline) => {
             const session = sessionRef.current
-            if (!session) return "Live editing isn't connected."
+            if (!session) return '未连接实时编辑。'
             const spot = partEditor.spot
             if (!spot) return session.savePartDefinition(definition, baseline)
             const command = modelInPlaceCommand(definition, spot, newId('part'))
@@ -5926,7 +5926,7 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
           {...(partEditor.spot ? { newCategory: 'generic' as const } : {})}
           firmLibrary={
             firmLibrary.status.state === 'ready'
-              ? { canWrite: firmLibrary.canWrite, itemsById: firmLibrary.itemsById, ...(firmLibrary.canWrite ? {} : { reason: 'Your role can place firm library parts but not add them' }), save: firmLibrary.afterPublish }
+              ? { canWrite: firmLibrary.canWrite, itemsById: firmLibrary.itemsById, ...(firmLibrary.canWrite ? {} : { reason: '您的角色可以放置事务所库中的零件，但不能添加' }), save: firmLibrary.afterPublish }
               : undefined
           }
           onClose={() => setPartEditor(null)}
@@ -5960,14 +5960,14 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
           const element = currentModel()?.elements[id]
           const session = sessionRef.current
           if (!element || !session) {
-            toast.info('That element is not available in the current model. Use the earlier revision for evidence.')
+            toast.info('该构件在当前模型中不可用，请使用较早的版本作为依据。')
             return false
           }
           setHistoryDialog(null)
           openItem({ kind: 'model', mode: '3d' })
           void session.selectElement(element.id).catch((err: unknown) => {
             console.error('[BuildingModelSurface] selecting a quantity contributor failed', { id, err })
-            toast.error('That element could not be selected in the current model.')
+            toast.error('该构件无法在当前模型中选中。')
           })
           return true
         }} />}</ModelFromStore>
@@ -6035,7 +6035,7 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
                 onPlaced={(itemId) => {
                   setFigureDialog(null)
                   setPlacedFigure({ id: itemId })
-                  toast.success(figureDialog === 'chart' ? 'Chart placed. Drag it to move, drag a corner to resize; Ctrl+Z takes it off.' : 'Picture placed. Drag it to move, drag a corner to resize; Ctrl+Z takes it off.')
+                  toast.success(figureDialog === 'chart' ? '图表已放置。拖动移动，拖角调整大小；Ctrl+Z 移除。' : '图片已放置。拖动移动，拖角调整大小；Ctrl+Z 移除。')
                 }}
               />
             )
@@ -6057,8 +6057,8 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
                   if (itemId) setPlacedFigure({ id: itemId })
                   toast.success(
                     placedIds.length === 1
-                      ? 'Library item placed on sheet. Drag to move; Ctrl+Z removes it.'
-                      : `${placedIds.length} library items placed on sheet. Drag to move; Ctrl+Z removes them.`,
+                      ? '库项目已放置到图纸上。拖动移动；Ctrl+Z 移除。'
+                      : `已在图纸上放置 ${placedIds.length} 个库项目。拖动移动；Ctrl+Z 移除。`,
                   )
                 }}
               />
@@ -6079,7 +6079,7 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
                 onPlaced={(itemId) => {
                   setCalcDialog(false)
                   setPlacedFigure({ id: itemId })
-                  toast.success('Calculation placed. It updates with every edit and freezes when the set is issued; Ctrl+Z takes it off.')
+                  toast.success('计算已放置。它随每次编辑更新，发布时冻结；Ctrl+Z 移除。')
                 }}
               />
             )
@@ -6096,9 +6096,9 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
       )}
       {request?.kind === 'delete_sheet' && (
         <DeleteDialog
-          title={`Delete sheet ${request.sheet.number}?`}
-          description={`Its notes and lines go with it. The ${index?.viewportsBySheet.get(request.sheet.id)?.length ?? 0} views on it stay in the panel, just off the sheet. Ctrl+Z brings the sheet back.`}
-          confirmLabel="Delete sheet"
+          title={`删除图纸 ${request.sheet.number}？`}
+          description={`其注释与线条一并删除。其上的 ${index?.viewportsBySheet.get(request.sheet.id)?.length ?? 0} 个视图保留在面板中，只是脱离图纸。Ctrl+Z 可恢复图纸。`}
+          confirmLabel="删除图纸"
           onCancel={() => setRequest(null)}
           onConfirm={() => submitWithUndo({ type: 'delete_sheet', sheetId: request.sheet.id }, `delete sheet ${request.sheet.number}`)}
         />
@@ -6134,7 +6134,7 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
               onClose={() => setEquipmentListFor(null)}
               projectId={projectId}
               library={equipmentLibrary}
-              onAdded={(ids) => toast.success(`Added ${ids.length} planned item${ids.length === 1 ? '' : 's'}. They're in Not placed yet.`)}
+              onAdded={(ids) => toast.success(`已添加 ${ids.length} 个计划条目，目前处于「未放置」状态。`)}
               onOpenSchedule={() => {
                 setEquipmentListFor(null)
                 openBuiltinList('equipment_list')
@@ -6215,7 +6215,7 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
 function ScheduleActionUnavailable() {
   return (
     <Alert>
-      <AlertTitle>Show in schedule couldn’t load</AlertTitle>
+      <AlertTitle>无法加载明细表操作</AlertTitle>
       <AlertDescription>
         <Button type="button" size="sm" variant="outline" onClick={reloadPage}>{STALE_CHUNK_RELOAD_ACTION}</Button>
       </AlertDescription>
@@ -6267,13 +6267,13 @@ function DeleteViewConfirm({ view, model, onCancel, onDelete }: { view: ViewElem
   }, [model, view.id])
   return (
     <DeleteDialog
-      title={`Delete view "${view.name}"?`}
+      title={`删除视图「${view.name}」？`}
       description={
         placedOn
-          ? `It's placed on sheet ${placedOn}. Deleting it takes it off that sheet too. Ctrl+Z brings both back.`
-          : `${view.viewType === 'detail' ? 'Its lines, text and dimensions go with it. ' : ''}Ctrl+Z brings it back.`
+          ? `它放置在 ${placedOn} 号图纸上。删除它也会将其从该图纸上移除。Ctrl+Z 可恢复两者。`
+          : `${view.viewType === 'detail' ? '其线条、文字和尺寸将一并删除。' : ''}Ctrl+Z 可将其恢复。`
       }
-      confirmLabel={placedOn ? `Delete and take off ${placedOn}` : 'Delete view'}
+      confirmLabel={placedOn ? `删除并从 ${placedOn} 号图纸移除` : '删除视图'}
       onCancel={onCancel}
       onConfirm={() => onDelete(placedOn ? 'remove_from_sheet' : 'refuse')}
     />

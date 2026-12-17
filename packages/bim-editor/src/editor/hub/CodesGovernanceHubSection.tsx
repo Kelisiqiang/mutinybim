@@ -192,28 +192,28 @@ export function CodesGovernanceHubSection({
       {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-3 border-b pb-4">
         <div className="max-w-3xl">
-          <h1 className="text-lg font-semibold">Codes of Record, Code References &amp; PE Sign-Off</h1>
+          <h1 className="text-lg font-semibold">记录规范、规范引用与 PE 签章</h1>
           <p className="text-xs text-muted-foreground">
-            Applicable codes per discipline, model-linked code section references (local studies or plugged-in external firm/host code libraries via{' '}
-            <code className="font-mono">kernel.requirements_source</code>), discipline responsibilities, and PE-sealed issued deliverables.
+            各专业的适用规范、与模型关联的规范条文引用（本地研究，或通过{' '}
+            <code className="font-mono">kernel.requirements_source</code> 接入的外部事务所/宿主规范库）、专业责任，以及 PE 签章的交付成果。
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button size="sm" variant="outline" onClick={() => onOpenDialog('codes')}>
-            Edit Codes of Record
+            编辑记录规范
           </Button>
           <Button size="sm" variant="outline" onClick={() => onOpenDialog('responsibilities')}>
-            Manage Responsibilities
+            管理责任分工
           </Button>
           <Button
             size="sm"
             disabled={!canEdit}
-            title={canEdit ? 'Record a new model-linked code reference in your own words' : blockedReason}
+            title={canEdit ? '用自己的话记录新的与模型关联的规范引用' : blockedReason}
             onClick={() => setAddingRef((v) => !v)}
             data-testid="gov-add-code-ref-btn"
           >
             <Plus className="size-3.5" data-icon="inline-start" />
-            Add Code Reference
+            添加规范引用
           </Button>
         </div>
       </div>
@@ -222,8 +222,8 @@ export function CodesGovernanceHubSection({
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card px-4 py-3 text-xs" data-testid="gov-code-sources">
         <div className="flex flex-wrap items-center gap-2">
           <Plug className="size-4 text-primary" aria-hidden />
-          <span className="font-semibold">Code Library Connectors:</span>
-          <Badge variant="secondary">local · Project Code Studies ({codeRefs.filter((r) => r.sourceId === 'local').length})</Badge>
+          <span className="font-semibold">规范库连接器：</span>
+          <Badge variant="secondary">本地 · 项目规范研究（{codeRefs.filter((r) => r.sourceId === 'local').length}）</Badge>
           {boundSnaps.length > 0 ? (
             boundSnaps.map((s) => (
               <Badge key={s.source.id} variant="default">
@@ -231,22 +231,22 @@ export function CodesGovernanceHubSection({
               </Badge>
             ))
           ) : (
-            <Badge variant="outline">External Host Code Library: Plug-in ready (kernel.requirements_source v1)</Badge>
+            <Badge variant="outline">外部宿主规范库：插件就绪（kernel.requirements_source v1）</Badge>
           )}
         </div>
         <span className="text-[11px] text-muted-foreground">
-          No copyrighted code books ship in open-source models — record citations in your own words or plug in your firm&apos;s library.
+          开源模型不附带受版权保护的规范文本——请用自己的话记录引用，或接入贵事务所的规范库。
         </span>
       </div>
 
       {/* Inline Add Code Reference Form */}
       {addingRef && (
         <div className="flex flex-col gap-3 rounded-lg border bg-card p-4" data-testid="gov-add-code-ref-form">
-          <div className="text-sm font-semibold">Record Project Code Reference (Author&apos;s Own Words + Citation)</div>
+          <div className="text-sm font-semibold">记录项目规范引用（作者自己的话 + 引用）</div>
           <div className="grid gap-2.5 md:grid-cols-4">
-            <Input placeholder="Code (e.g., IBC)" value={instrument} onChange={(e) => setInstrument(e.target.value)} />
-            <Input placeholder="Edition (e.g., 2024)" value={edition} onChange={(e) => setEdition(e.target.value)} />
-            <Input placeholder="Section (e.g., 1010.1)" value={sectionNum} onChange={(e) => setSectionNum(e.target.value)} />
+            <Input placeholder="规范（如 IBC）" value={instrument} onChange={(e) => setInstrument(e.target.value)} />
+            <Input placeholder="版本（如 2024）" value={edition} onChange={(e) => setEdition(e.target.value)} />
+            <Input placeholder="条文（如 1010.1）" value={sectionNum} onChange={(e) => setSectionNum(e.target.value)} />
             <Select value={discipline} onValueChange={setDiscipline}>
               <SelectTrigger>
                 <SelectValue />
@@ -260,10 +260,10 @@ export function CodesGovernanceHubSection({
               </SelectContent>
             </Select>
           </div>
-          <Input placeholder="Title (e.g., Overhead Clearance & Support)" value={title} onChange={(e) => setTitle(e.target.value)} />
+          <Input placeholder="标题（如 Overhead Clearance & Support）" value={title} onChange={(e) => setTitle(e.target.value)} />
           <Textarea
             rows={2}
-            placeholder="Summarize the engineering requirement in your own words (never paste third-party copyrighted code text)..."
+            placeholder="用自己的话概括工程要求（切勿粘贴第三方受版权保护的规范文本）…"
             value={summary}
             onChange={(e) => setSummary(e.target.value)}
           />
@@ -275,15 +275,15 @@ export function CodesGovernanceHubSection({
                 disabled={selectedElementIds.length === 0}
               />
               {selectedElementIds.length > 0
-                ? `Anchor to current 3D selection (${selectedElementIds.length} element${selectedElementIds.length === 1 ? '' : 's'})`
-                : 'Select elements in 3D first to anchor this code reference to specific model parts'}
+                ? `锚定到当前 3D 选择（${selectedElementIds.length} 个构件）`
+                : '请先在 3D 中选择构件，将此规范引用锚定到具体模型构件'}
             </label>
             <div className="flex gap-2">
               <Button size="sm" variant="ghost" onClick={() => setAddingRef(false)}>
-                Cancel
+                取消
               </Button>
               <Button size="sm" disabled={!title.trim() || !sectionNum.trim() || !summary.trim()} onClick={handleSaveCodeRef}>
-                Save Code Reference
+                保存规范引用
               </Button>
             </div>
           </div>
@@ -294,21 +294,21 @@ export function CodesGovernanceHubSection({
       <div className="grid gap-6 lg:grid-cols-2">
         <div className="flex flex-col gap-2 rounded-lg border p-4">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold">Codes of Record</h2>
-            <Badge variant="secondary">{codes.length} configured</Badge>
+            <h2 className="text-sm font-semibold">记录规范</h2>
+            <Badge variant="secondary">已配置 {codes.length} 项</Badge>
           </div>
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Discipline</TableHead>
-                <TableHead>Code &amp; Edition</TableHead>
+                <TableHead>专业</TableHead>
+                <TableHead>规范与版本</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {codes.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={2} className="text-xs text-muted-foreground">
-                    No discipline codes set yet. Click &quot;Edit Codes of Record&quot; to configure governing building and trade code editions.
+                    尚未设置专业规范。点击“编辑记录规范”配置适用的建筑与行业规范版本。
                   </TableCell>
                 </TableRow>
               ) : (
@@ -329,32 +329,32 @@ export function CodesGovernanceHubSection({
           <div className="flex items-center justify-between">
             <h2 className="flex items-center gap-1.5 text-sm font-semibold">
               <UserCheck className="size-4 text-muted-foreground" aria-hidden />
-              Discipline Responsibilities
+              专业责任分工
             </h2>
-            <Badge variant="secondary">{responsibilities.length} active</Badge>
+            <Badge variant="secondary">生效中 {responsibilities.length} 项</Badge>
           </div>
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Discipline</TableHead>
-                <TableHead>Responsible Party</TableHead>
-                <TableHead>Status</TableHead>
+                <TableHead>专业</TableHead>
+                <TableHead>责任方</TableHead>
+                <TableHead>状态</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {responsibilities.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={3} className="text-xs text-muted-foreground">
-                    No discipline leads assigned yet.
+                    尚未指派专业负责人。
                   </TableCell>
                 </TableRow>
               ) : (
                 responsibilities.map((r) => (
                   <TableRow key={r.id}>
                     <TableCell className="capitalize">{r.discipline.replace(/_/g, ' ')}</TableCell>
-                    <TableCell className="font-medium">{r.assigneeLabel ?? 'Project Lead'}</TableCell>
+                    <TableCell className="font-medium">{r.assigneeLabel ?? '项目负责人'}</TableCell>
                     <TableCell>
-                      <Badge variant="secondary">{r.state ?? 'Accepted'}</Badge>
+                      <Badge variant="secondary">{r.state ?? '已接受'}</Badge>
                     </TableCell>
                   </TableRow>
                 ))
@@ -368,15 +368,15 @@ export function CodesGovernanceHubSection({
       <div className="flex flex-col gap-3 rounded-lg border p-4" data-testid="gov-code-references">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-sm font-semibold">Project Code References &amp; Model-Linked Rules</h2>
+            <h2 className="text-sm font-semibold">项目规范引用与模型关联规则</h2>
             <p className="text-[11px] text-muted-foreground">
-              Specific code sections linked directly to model elements, Storybook decisions, and submittals. Agents can also record references via{' '}
-              <code className="font-mono">documents.addCodeReference()</code>.
+              直接关联到模型构件、Storybook 决策与提交单的规范条文。Agent 也可以通过{' '}
+              <code className="font-mono">documents.addCodeReference()</code> 记录引用。
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
             <Button size="sm" variant={disciplineFilter === 'all' ? 'default' : 'outline'} onClick={() => setDisciplineFilter('all')}>
-              All ({codeRefs.length})
+              全部（{codeRefs.length}）
             </Button>
             {disciplines.map((d) => (
               <Button
@@ -394,16 +394,16 @@ export function CodesGovernanceHubSection({
 
         {filteredRefs.length === 0 ? (
           <p className="text-xs text-muted-foreground">
-            No model-linked code references yet. Click <strong>Add Code Reference</strong> above or connect an external code library provider.
+            尚未有与模型关联的规范引用。点击上方的 <strong>添加规范引用</strong>，或接入外部规范库提供商。
           </p>
         ) : (
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Citation &amp; Source</TableHead>
-                <TableHead>Requirement Summary (Own Words)</TableHead>
-                <TableHead>Verification</TableHead>
-                <TableHead className="text-right">Model &amp; Storybook</TableHead>
+                <TableHead>引用与来源</TableHead>
+                <TableHead>要求摘要（自己的话）</TableHead>
+                <TableHead>核验</TableHead>
+                <TableHead className="text-right">模型与 Storybook</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -429,7 +429,7 @@ export function CodesGovernanceHubSection({
                     <TableCell className="max-w-xl align-top text-xs">
                       <div className="font-medium text-foreground">{row.rule.title}</div>
                       <p className="mt-0.5 text-muted-foreground">{row.rule.summary}</p>
-                      {row.publicNote && <div className="mt-1 text-[11px] text-muted-foreground">Note: {row.publicNote}</div>}
+                      {row.publicNote && <div className="mt-1 text-[11px] text-muted-foreground">备注：{row.publicNote}</div>}
                     </TableCell>
                     <TableCell className="align-top text-xs">
                       <Badge variant={row.rule.verification.status === 'verified' ? 'default' : 'outline'} className="gap-1">
@@ -437,7 +437,7 @@ export function CodesGovernanceHubSection({
                         {row.rule.verification.status}
                       </Badge>
                       {row.rule.verification.by && (
-                        <div className="mt-1 text-[11px] text-muted-foreground">by {row.rule.verification.by}</div>
+                        <div className="mt-1 text-[11px] text-muted-foreground">由 {row.rule.verification.by}</div>
                       )}
                     </TableCell>
                     <TableCell className="text-right align-top">
@@ -468,25 +468,25 @@ export function CodesGovernanceHubSection({
           <div>
             <h2 className="flex items-center gap-1.5 text-sm font-semibold">
               <ShieldCheck className="size-4 text-primary" aria-hidden />
-              PE-Sealed Issued Deliverables
+              PE 签章的交付成果
             </h2>
             <p className="text-[11px] text-muted-foreground">
-              Engineers seal formal issued drawing sets, calculations, and engineering reports — never the live working model. Reliance checks automatically detect if underlying model elements change after issue.
+              工程师为正式发布的图纸、计算书与工程报告签章——绝不签章实时工作模型。依赖检查会在发布后底层模型构件发生变化时自动检测。
             </p>
           </div>
           <Badge variant="secondary">{issuedArtifacts.length}</Badge>
         </div>
 
         {issuedArtifacts.length === 0 ? (
-          <p className="text-xs text-muted-foreground">No PE-sealed issued deliverables recorded yet.</p>
+          <p className="text-xs text-muted-foreground">尚未记录 PE 签章的交付成果。</p>
         ) : (
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Issue # &amp; Deliverable</TableHead>
-                <TableHead>PE Seal &amp; Digest</TableHead>
-                <TableHead>Model Reliance Status</TableHead>
-                <TableHead className="text-right">Traceability</TableHead>
+                <TableHead>发布编号与交付物</TableHead>
+                <TableHead>PE 签章与摘要</TableHead>
+                <TableHead>模型依赖状态</TableHead>
+                <TableHead className="text-right">可追溯性</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -512,13 +512,13 @@ export function CodesGovernanceHubSection({
                     <TableCell className="text-xs">
                       <Badge variant={stale ? 'destructive' : 'default'} className="gap-1">
                         {stale ? <AlertTriangle className="size-3" aria-hidden /> : <CheckCircle2 className="size-3" aria-hidden />}
-                        {stale ? 'May no longer hold' : 'Holds against model'}
+                        {stale ? '可能不再成立' : '与模型一致'}
                       </Badge>
                     </TableCell>
                     <TableCell className="text-right">
                       <Button size="sm" variant="outline" onClick={() => onFocusRecord('storybook', el.id)}>
                         <Link2 className="size-3.5" data-icon="inline-start" />
-                        Inspect in Storybook
+                        在 Storybook 中查看
                       </Button>
                     </TableCell>
                   </TableRow>

@@ -1,29 +1,14 @@
-# Attribute planned quantities without counting them twice
+# 在不重复计算的情况下归属计划工程量
 
-`documents.mapConstructionActivities` reads a saved schedule and mapping
-through their supplied source pins. Payment, procurement and milestone entries
-stay non-geometric, even when they cite measurements from a native construction
-stage. Use `purpose: "context"` when an entry only needs a stage reference.
+`documents.mapConstructionActivities` 读取一个已保存的进度计划及其提供的源锚点。即使某项条目引用了原生施工阶段的测量值，支付、采购和里程碑条目仍保持非几何属性。当某个条目只需要一个阶段引用时，请使用 `purpose: "context"`。
 
-A `quantity_basis` link may declare one of two attributions:
+`quantity_basis` 链接可以声明两种归属方式之一：
 
-- `primary` identifies the work activity to which the measured native quantity
-  is attributed. Only work activities may declare primary use.
-- `reference` cites the same measurement for another work activity, review,
-  payment, procurement task, or milestone. It does not create another quantity.
+- `primary` 为测量得到的原生工程量指定其归属的施工作业。只有施工作业可以声明主归属。
+- `reference` 引用同一次测量，用于另一项施工作业、审核、支付、采购任务或里程碑。它不会生成新的工程量。
 
-The report includes a `quantityAttributions` index. Each `quantityRef` joins
-to one amount in the named stage's `quantities`. Use the index to see who cites
-the measurement and where the mapping was recorded. Do not sum those uses.
-Two primary claims for the same quantity require review. So does a mixture of
-declared and undeclared links to that quantity. Existing maps with no
-attribution retain their original readings and report the uses as undeclared.
+报告包含一个 `quantityAttributions` 索引。每个 `quantityRef` 关联到所命名阶段 `quantities` 中的一个金额。使用该索引可以查看谁引用了这次测量，以及映射记录在何处。不要把这些用途加总。对同一工程量的两个主归属需要复核。对同一工程量既有声明链接又有未声明链接的混合情况同样需要复核。已有的映射若没有归属声明，将保留其原始读数，并将这些用途报告为未声明。
 
-For example, installing partitions can be primary for the east and west
-lengths. A handover milestone can cite both lengths as reference. A factory
-confirmation may have only a context link. The map contains two measured
-lengths, not four, and neither milestone implies installed work.
+举例来说，安装隔墙可以对东侧和西侧长度声明主归属。移交里程碑可以将两条长度都引用为 `reference`。工厂确认可能只拥有一个 context 链接。该映射包含两条测量长度，而不是四条，且任何里程碑都不意味着安装作业已经完成。
 
-The map is planned evidence only. It does not approve an activity, allocate
-cost, write a schedule, or infer actual completion. Without a complete model
-snapshot, quantity amounts and their attribution index are withheld.
+该映射仅为计划性证据。它不会批准某个作业、分配费用、编写进度计划，也不会推断实际完成情况。没有完整的模型快照时，工程量金额及其归属索引将被保留不公开。

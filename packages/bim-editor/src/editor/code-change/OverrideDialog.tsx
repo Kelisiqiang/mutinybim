@@ -51,12 +51,12 @@ export function OverrideDialog({
     setStep({ step: 'saving' })
     try {
       const out = await postOverrideFrom(codeChange, projectId, { recordId: approval.recordId, sourceVersion: approval.sourceVersion, reason: reason.trim() })
-      toast.success('Override recorded. You can sign it from the sign-off log.')
+      toast.success('覆盖已记录。你可以在签署日志中签署它。')
       onRecorded(out.seq)
       close()
     } catch (err) {
       console.error('[OverrideDialog] recording the override failed', { recordId: approval.recordId, err })
-      setStep({ step: 'error', message: err instanceof Error ? err.message : 'The override wasn’t recorded.' })
+      setStep({ step: 'error', message: err instanceof Error ? err.message : '覆盖未能记录。' })
     }
   }
 
@@ -64,21 +64,21 @@ export function OverrideDialog({
     <Dialog open={open} onOpenChange={(next) => (next ? onOpenChange(true) : step.step !== 'saving' && close())}>
       <DialogContent data-testid="override-dialog">
         <DialogHeader>
-          <DialogTitle>Override with a reason</DialogTitle>
+          <DialogTitle>以理由覆盖</DialogTitle>
           <DialogDescription>
             {approval ? `${approval.sheetNumber}: ${approval.words}` : null}
           </DialogDescription>
         </DialogHeader>
         {step.step === 'confirm' || step.step === 'saving' ? (
           <div className="flex flex-col gap-2 text-sm" data-testid="override-confirm">
-            <p>Record this override in the sign-off log? Reviewers will read your reason, and the sheet can be issued again.</p>
+            <p>将此覆盖记录到签署日志中？审阅者会阅读你的理由，图纸即可再次发布。</p>
             <blockquote className="border-l-2 border-border pl-3 text-muted-foreground">{reason.trim()}</blockquote>
           </div>
         ) : (
           <Field>
-            <FieldLabel htmlFor="override-reason">Why does your approval still hold?</FieldLabel>
-            <Textarea id="override-reason" value={reason} onChange={(e) => setReason(e.target.value)} rows={4} maxLength={2000} placeholder="The requirement reads the same in the new edition; I checked the threshold by hand." />
-            <FieldDescription>{tooShort ? 'Say why in a sentence; reviewers will read it.' : 'Reviewers will see this beside your approval.'}</FieldDescription>
+            <FieldLabel htmlFor="override-reason">你的批准为何仍然有效？</FieldLabel>
+            <Textarea id="override-reason" value={reason} onChange={(e) => setReason(e.target.value)} rows={4} maxLength={2000} placeholder="新要求在新版本中表述相同；我已手工核对阈值。" />
+            <FieldDescription>{tooShort ? '请用一句话说明原因；审阅者会阅读它。' : '审阅者会在你的批准旁看到这段说明。'}</FieldDescription>
           </Field>
         )}
         {step.step === 'error' ? (
@@ -86,23 +86,23 @@ export function OverrideDialog({
             <AlertDescription className="flex flex-wrap items-center gap-2">
               {step.message}
               <Button size="xs" variant="outline" onClick={() => void save()}>
-                Retry
+                重试
               </Button>
             </AlertDescription>
           </Alert>
         ) : null}
         <DialogFooter>
           <Button variant="outline" onClick={() => (step.step === 'confirm' ? setStep({ step: 'write' }) : close())} disabled={step.step === 'saving'}>
-            {step.step === 'confirm' ? 'Back' : 'Cancel'}
+            {step.step === 'confirm' ? '上一步' : '取消'}
           </Button>
           {step.step === 'write' || step.step === 'error' ? (
-            <Button onClick={() => setStep({ step: 'confirm' })} disabled={tooShort} title={tooShort ? 'Say why in a sentence first.' : undefined} data-testid="override-next">
-              Continue
+            <Button onClick={() => setStep({ step: 'confirm' })} disabled={tooShort} title={tooShort ? '请先写一句理由。' : undefined} data-testid="override-next">
+              继续
             </Button>
           ) : (
             <Button onClick={() => void save()} disabled={step.step === 'saving'} data-testid="override-record">
               {step.step === 'saving' ? <Spinner data-icon="inline-start" /> : null}
-              Record override
+              记录覆盖
             </Button>
           )}
         </DialogFooter>

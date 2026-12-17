@@ -32,8 +32,8 @@ const definitionOf = (model: ModelState, id: string): PartTypeDefinition | null 
 
 const NO_DEVICES: readonly never[] = []
 
-const KIND_WORD: Record<string, string> = { wall: 'Wall', countertop: 'Countertop', island: 'Island', peninsula: 'Peninsula', bathroom: 'Bathroom', laundry: 'Laundry', hallway: 'Hallway', density: 'Wall' }
-const RULE_WORD: Record<string, string> = { general: 'wall space', kitchen: 'kitchen', bathroom: 'bathroom', laundry: 'laundry', hallway: 'hallway', none: 'none required' }
+const KIND_WORD: Record<string, string> = { wall: '墙面', countertop: '台面', island: '岛台', peninsula: '半岛台', bathroom: '卫生间', laundry: '洗衣房', hallway: '走廊', density: '墙面' }
+const RULE_WORD: Record<string, string> = { general: '墙面空间', kitchen: '厨房', bathroom: '卫生间', laundry: '洗衣房', hallway: '走廊', none: '无要求' }
 
 function TypeSelect({ id, label, value, options, onChange, testId }: { readonly id: string; readonly label: string; readonly value: string; readonly options: readonly string[]; readonly onChange: (v: string) => void; readonly testId: string }) {
   return (
@@ -138,7 +138,7 @@ export function ProposePanel({ model, nec, levelId, editBlocked, submit, onPrevi
 
   const acceptBlocked =
     editBlocked ??
-    (!rules ? 'Pick the NEC edition first.' : picked.size === 0 ? 'Tick the rooms to propose for.' : mode === 'density' && !preset ? 'Choose light, medium or heavy.' : !proposal || proposal.devices.length === 0 ? 'Nothing to place: these rooms already have what the rule asks for.' : null)
+    (!rules ? '请先选择 NEC 版本。' : picked.size === 0 ? '勾选要为其布置插座的房间。' : mode === 'density' && !preset ? '请选择轻、中或重。' : !proposal || proposal.devices.length === 0 ? '无需放置：这些房间已具备规则所要求的。' : null)
   /** Place the hovered room's proposal, or the same in it and every similar room: one edit either way. */
   const acceptHovered = (withSimilar: boolean) => {
     if (!request || !hoverRoomId) return
@@ -184,11 +184,11 @@ export function ProposePanel({ model, nec, levelId, editBlocked, submit, onPrevi
   }
 
   return (
-    <section className="flex min-h-0 flex-col gap-3 p-3" aria-label="Propose receptacles" data-testid="propose-panel">
+    <section className="flex min-h-0 flex-col gap-3 p-3" aria-label="布置插座" data-testid="propose-panel">
       <header className="flex items-center gap-2">
-        <h2 className="text-sm font-medium">Propose receptacles</h2>
+        <h2 className="text-sm font-medium">布置插座</h2>
         <span className="text-xs text-muted-foreground">{nec.label}</span>
-        <Button variant="ghost" size="icon-sm" className="ml-auto" aria-label="Close propose receptacles" onClick={onClose} data-testid="propose-close">
+        <Button variant="ghost" size="icon-sm" className="ml-auto" aria-label="关闭布置插座" onClick={onClose} data-testid="propose-close">
           <X />
         </Button>
       </header>
@@ -198,23 +198,23 @@ export function ProposePanel({ model, nec, levelId, editBlocked, submit, onPrevi
             <EmptyMedia variant="icon">
               <SquareDashed />
             </EmptyMedia>
-            <EmptyTitle>No rooms in this model yet</EmptyTitle>
-            <EmptyDescription>Proposals measure rooms: their walls, doors and counters. Ask the agent in Cmd+J to trace the rooms from the architect&apos;s plan, then open this again.</EmptyDescription>
+            <EmptyTitle>本模型中尚无房间</EmptyTitle>
+            <EmptyDescription>布置依据房间数据：墙体、门和台面。在 Cmd+J 的智能体中请其从建筑师的平面图描出房间，然后再次打开此面板。</EmptyDescription>
           </EmptyHeader>
         </Empty>
       ) : (
         <div className="flex min-h-0 flex-col gap-3 overflow-y-auto">
           <div className="flex flex-wrap items-end gap-3">
             <Field className="w-auto">
-              <FieldLabel>Rule</FieldLabel>
+              <FieldLabel>规则</FieldLabel>
               <ToggleGroup type="single" variant="outline" size="sm" value={mode} onValueChange={(v) => (v === 'dwelling' || v === 'density') && setMode(v)} data-testid="propose-mode">
-                <ToggleGroupItem value="dwelling">Dwelling (NEC 210.52)</ToggleGroupItem>
-                <ToggleGroupItem value="density">Commercial density</ToggleGroupItem>
+                <ToggleGroupItem value="dwelling">住宅（NEC 210.52）</ToggleGroupItem>
+                <ToggleGroupItem value="density">商业密度</ToggleGroupItem>
               </ToggleGroup>
             </Field>
             {mode === 'density' && rules && (
               <Field className="w-auto">
-                <FieldLabel>Density (your choice, not a code minimum)</FieldLabel>
+                <FieldLabel>密度（您的选择，非规范最低值）</FieldLabel>
                 <ToggleGroup type="single" variant="outline" size="sm" value={preset ?? ''} onValueChange={(v) => setPreset(v === 'light' || v === 'medium' || v === 'heavy' ? v : null)} data-testid="propose-preset">
                   {(['light', 'medium', 'heavy'] as const).map((p) => (
                     <ToggleGroupItem key={p} value={p} data-testid={`propose-preset-${p}`}>
@@ -226,10 +226,10 @@ export function ProposePanel({ model, nec, levelId, editBlocked, submit, onPrevi
             )}
             {!nec.necEdition && (
               <Field className="w-36">
-                <FieldLabel htmlFor="bm-propose-nec">NEC edition</FieldLabel>
+                <FieldLabel htmlFor="bm-propose-nec">NEC 版本</FieldLabel>
                 <Select value={nec.picked ?? ''} onValueChange={(v) => nec.pick(NEC_EDITIONS.find((e): e is NecEditionYear => e === v) ?? null)}>
                   <SelectTrigger id="bm-propose-nec" data-testid="propose-nec">
-                    <SelectValue placeholder="Pick one" />
+                    <SelectValue placeholder="选择一个" />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectGroup>
@@ -250,12 +250,12 @@ export function ProposePanel({ model, nec, levelId, editBlocked, submit, onPrevi
             {mode === 'dwelling' && <TypeSelect id="bm-propose-bath" label={CHOICE.bathroom?.label ?? ''} value={bathType} options={CHOICE.bathroom?.types ?? []} onChange={setBathType} testId="propose-bath-type" />}
           </div>
           <Field>
-            <FieldLabel>Rooms</FieldLabel>
+            <FieldLabel>房间</FieldLabel>
             <div className="flex flex-wrap gap-x-4 gap-y-1" data-testid="propose-rooms">
               {rooms.map((r) => (
                 <Label key={r.id} className="flex items-center gap-1.5 text-xs font-normal">
                   <Checkbox
-                    aria-label={`Propose for ${r.name} ${r.number}`}
+                    aria-label={`为 ${r.name} ${r.number} 布置`}
                     checked={picked.has(r.id)}
                     onCheckedChange={(on) => {
                       setError(null)
@@ -271,17 +271,17 @@ export function ProposePanel({ model, nec, levelId, editBlocked, submit, onPrevi
           {hoverProposal && hoverRoomId && (
             <Alert data-testid="propose-hover">
               <AlertTitle>
-                {hoverName}: {hoverProposal.devices.length} proposed
+                {hoverName}：建议 {hoverProposal.devices.length} 个
               </AlertTitle>
               <AlertDescription className="flex flex-col gap-2">
-                <span>{hoverProposal.devices.length === 0 ? 'This room already has what the rule asks for.' : clickRoomId ? `Click the room to place these ${hoverProposal.devices.length}, or press Esc.` : `Place these ${hoverProposal.devices.length}, or press Esc.`}</span>
+                <span>{hoverProposal.devices.length === 0 ? '此房间已具备规则所要求的。' : clickRoomId ? `点击该房间放置这 ${hoverProposal.devices.length} 个，或按 Esc。` : `放置这 ${hoverProposal.devices.length} 个，或按 Esc。`}</span>
                 <div className="flex flex-wrap gap-2">
                   <Button size="sm" disabled={editBlocked !== null || hoverProposal.devices.length === 0} title={editBlocked ?? undefined} onClick={() => acceptHovered(false)} data-testid="propose-hover-place">
-                    Place these {hoverProposal.devices.length}
+                    放置这 {hoverProposal.devices.length} 个
                   </Button>
                   {similar.length > 0 && (
                     <Button size="sm" variant="outline" disabled={editBlocked !== null || hoverProposal.devices.length === 0} title={editBlocked ?? undefined} onClick={() => acceptHovered(true)} data-testid="propose-hover-similar">
-                      {similar.length} similar room{similar.length === 1 ? '' : 's'}: do the same
+                      {similar.length} 个相似房间：同样处理
                     </Button>
                   )}
                 </div>
@@ -293,7 +293,7 @@ export function ProposePanel({ model, nec, levelId, editBlocked, submit, onPrevi
               <Alert data-testid="propose-summary">
                 {proposal.passes ? <CircleCheck /> : <CircleAlert />}
                 <AlertTitle>{proposal.summary}</AlertTitle>
-                <AlertDescription>Untick any you don&apos;t want. Nothing is put on a circuit: use Add to circuit or a room template afterwards.</AlertDescription>
+                <AlertDescription>取消勾选不需要的项。不会接入任何回路：之后用「添加到回路」或房间模板接入。</AlertDescription>
               </Alert>
               <ItemGroup className="gap-1" data-testid="propose-preview">
                 {proposal.rooms.map((r) => (
@@ -305,11 +305,11 @@ export function ProposePanel({ model, nec, levelId, editBlocked, submit, onPrevi
                         {r.runs.length > 0 &&
                           (coverage.get(r.roomId) ? (
                             <Badge variant="secondary" data-testid="propose-room-covered">
-                              Covered
+                              已覆盖
                             </Badge>
                           ) : (
                             <Badge variant="destructive" data-testid="propose-room-gap">
-                              Gap left
+                              有缺口
                             </Badge>
                           ))}
                       </ItemTitle>
@@ -318,12 +318,12 @@ export function ProposePanel({ model, nec, levelId, editBlocked, submit, onPrevi
                         {r.devices.map((d) => (
                           <Label key={d.key} className="flex items-start gap-1.5 text-xs font-normal" data-testid="propose-device">
                             <Checkbox
-                              aria-label={`Keep ${KIND_WORD[d.kind] ?? d.kind} receptacle ${d.key}`}
+                              aria-label={`保留${KIND_WORD[d.kind] ?? d.kind}插座 ${d.key}`}
                               checked={!dropped.has(d.key)}
                               onCheckedChange={(on) => setDropped(on === true ? new Set([...dropped].filter((k) => k !== d.key)) : new Set([...dropped, d.key]))}
                             />
                             <span>
-                              {KIND_WORD[d.kind] ?? d.kind}: {d.reason} <span className="text-muted-foreground">({d.cite}, {proposalFeetInches(d.heightMm)} up)</span>
+                              {KIND_WORD[d.kind] ?? d.kind}：{d.reason} <span className="text-muted-foreground">（{d.cite}，高 {proposalFeetInches(d.heightMm)}）</span>
                             </span>
                           </Label>
                         ))}
@@ -349,13 +349,13 @@ export function ProposePanel({ model, nec, levelId, editBlocked, submit, onPrevi
       {rooms.length > 0 && (
         <footer className="flex flex-wrap items-center gap-2">
           <Button onClick={() => accept(false)} disabled={acceptBlocked !== null} title={acceptBlocked ?? undefined} data-testid="propose-accept-all">
-            Accept all{proposal ? ` ${proposal.devices.length}` : ''}
+            全部接受{proposal ? ` ${proposal.devices.length}` : ''}
           </Button>
-          <Button variant="outline" onClick={() => accept(true)} disabled={acceptBlocked !== null || kept.length === 0 || kept.length === proposal?.devices.length} title={acceptBlocked ?? (kept.length === proposal?.devices.length ? 'Untick the ones you don’t want first' : undefined)} data-testid="propose-accept-selected">
-            Accept selected {kept.length}
+          <Button variant="outline" onClick={() => accept(true)} disabled={acceptBlocked !== null || kept.length === 0 || kept.length === proposal?.devices.length} title={acceptBlocked ?? (kept.length === proposal?.devices.length ? '先取消勾选不需要的项' : undefined)} data-testid="propose-accept-selected">
+            接受选中的 {kept.length}
           </Button>
           <Button variant="ghost" onClick={onClose}>
-            Cancel (Esc)
+            取消（Esc）
           </Button>
           {acceptBlocked && <span className="text-xs text-muted-foreground" data-testid="propose-why">{acceptBlocked}</span>}
         </footer>

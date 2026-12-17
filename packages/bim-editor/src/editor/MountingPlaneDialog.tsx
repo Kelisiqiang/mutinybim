@@ -51,9 +51,9 @@ export function MountingPlaneDialog({
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
     const nums = [height, corners.x1, corners.y1, corners.x2, corners.y2].map(Number)
-    if (!levelId) return setError('Add a level first: a mounting plane sits on a level.')
-    if (name.trim() === '') return setError('Give the plane a name, for example "Open office 9\'-0"".')
-    if (nums.some((n) => !Number.isFinite(n))) return setError('Height and corners are numbers of feet.')
+    if (!levelId) return setError('请先添加楼层：安装面位于楼层之上。')
+    if (name.trim() === '') return setError('请为安装面命名，例如"开放式办公区 9\'-0\""。')
+    if (nums.some((n) => !Number.isFinite(n))) return setError('高度和角点均为英尺数。')
     const [h, x1, y1, x2, y2] = nums.map((n) => n * MM_PER_FT)
     const refused = onAdd(levelId, name.trim(), h ?? 0, { x: x1 ?? 0, y: y1 ?? 0 }, { x: x2 ?? 0, y: y2 ?? 0 })
     if (refused) setError(refused)
@@ -69,16 +69,16 @@ export function MountingPlaneDialog({
       <DialogContent data-testid="mounting-plane-dialog">
         <form onSubmit={submit} className="flex flex-col gap-4">
           <DialogHeader>
-            <DialogTitle>Add a mounting plane</DialogTitle>
-            <DialogDescription>A flat surface at a height above a level, to place diffusers and grilles on where there is no ceiling. Parts placed on it move with it.</DialogDescription>
+            <DialogTitle>添加安装面</DialogTitle>
+            <DialogDescription>位于楼层上方一定高度的平整表面，用于在没有吊顶处放置散流器和格栅。放置在其上的零件会随之移动。</DialogDescription>
           </DialogHeader>
           <FieldGroup className="gap-3">
             <FieldGroup className="grid grid-cols-2 gap-2">
               <Field>
-                <FieldLabel htmlFor="bm-plane-level">Level</FieldLabel>
+                <FieldLabel htmlFor="bm-plane-level">楼层</FieldLabel>
                 <Select value={levelId || undefined} onValueChange={pickLevel}>
                   <SelectTrigger id="bm-plane-level" size="sm">
-                    <SelectValue placeholder="Choose a level" />
+                    <SelectValue placeholder="选择楼层" />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectGroup>
@@ -92,22 +92,22 @@ export function MountingPlaneDialog({
                 </Select>
               </Field>
               <Field>
-                <FieldLabel htmlFor="bm-plane-height">Height above the level (ft)</FieldLabel>
+                <FieldLabel htmlFor="bm-plane-height">高于楼层的高度（英尺）</FieldLabel>
                 <Input id="bm-plane-height" inputMode="decimal" value={height} onChange={(e) => setHeight(e.target.value)} data-testid="mounting-plane-height" />
               </Field>
             </FieldGroup>
             <Field>
-              <FieldLabel htmlFor="bm-plane-name">Name</FieldLabel>
+              <FieldLabel htmlFor="bm-plane-name">名称</FieldLabel>
               <Input id="bm-plane-name" value={name} onChange={(e) => setName(e.target.value)} data-testid="mounting-plane-name" />
             </Field>
             <FieldSet>
-              <FieldLegend variant="label">Covers (plan corners, ft)</FieldLegend>
-              <FieldDescription>Starts around the work on this level, 5 ft out. Change it to the room the devices go in.</FieldDescription>
+              <FieldLegend variant="label">覆盖范围（平面角点，英尺）</FieldLegend>
+              <FieldDescription>以本楼层的工作区域为中心，向外 5 英尺。可改为设备所在房间。</FieldDescription>
               <FieldGroup className="grid grid-cols-4 gap-2">
-                {corner('x1', 'West x')}
-                {corner('y1', 'South y')}
-                {corner('x2', 'East x')}
-                {corner('y2', 'North y')}
+                {corner('x1', '西侧 x')}
+                {corner('y1', '南侧 y')}
+                {corner('x2', '东侧 x')}
+                {corner('y2', '北侧 y')}
               </FieldGroup>
             </FieldSet>
           </FieldGroup>
@@ -118,11 +118,11 @@ export function MountingPlaneDialog({
           )}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onCancel}>
-              Cancel
+              取消
             </Button>
             <Button type="submit" data-testid="mounting-plane-add">
               <SquareDashed data-icon="inline-start" />
-              Add plane
+              添加安装面
             </Button>
           </DialogFooter>
         </form>
@@ -154,7 +154,7 @@ export function MountingPlaneProperties({
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
     const ft = Number(height)
-    if (!Number.isFinite(ft)) return setError('Height is a number of feet.')
+    if (!Number.isFinite(ft)) return setError('高度须为英尺数。')
     const change = { ...(name !== plane.name ? { name: name.trim() } : {}), ...(height !== ftText(plane.heightMm) ? { heightMm: ft * MM_PER_FT } : {}) }
     setError(onSave(change))
   }
@@ -163,18 +163,18 @@ export function MountingPlaneProperties({
       <div className="flex flex-col gap-0.5">
         <span className="text-sm font-medium">{plane.name}</span>
         <span className="text-xs text-muted-foreground">
-          Mounting plane · {levelName} · {partsOnIt === 1 ? '1 part on it' : `${partsOnIt} parts on it`}
+          安装面 · {levelName} · {partsOnIt === 1 ? '其上有 1 个零件' : `其上有 ${partsOnIt} 个零件`}
         </span>
       </div>
       <FieldGroup className="gap-2">
         <Field>
-          <FieldLabel htmlFor="bm-plane-edit-name">Name</FieldLabel>
+          <FieldLabel htmlFor="bm-plane-edit-name">名称</FieldLabel>
           <Input id="bm-plane-edit-name" value={name} onChange={(e) => setName(e.target.value)} disabled={!canEdit} />
         </Field>
         <Field>
-          <FieldLabel htmlFor="bm-plane-edit-height">Height above {levelName} (ft)</FieldLabel>
+          <FieldLabel htmlFor="bm-plane-edit-height">高于 {levelName} 的高度（英尺）</FieldLabel>
           <Input id="bm-plane-edit-height" inputMode="decimal" value={height} onChange={(e) => setHeight(e.target.value)} disabled={!canEdit} data-testid="mounting-plane-edit-height" />
-          {partsOnIt > 0 && <FieldDescription>Changing the height moves the {partsOnIt === 1 ? 'part' : 'parts'} on it; connected duct follows.</FieldDescription>}
+          {partsOnIt > 0 && <FieldDescription>改变高度会移动其上的{partsOnIt === 1 ? '零件' : '零件'}，相连的风管随之移动。</FieldDescription>}
         </Field>
       </FieldGroup>
       {error && (
@@ -183,11 +183,11 @@ export function MountingPlaneProperties({
         </FieldDescription>
       )}
       <Button type="submit" size="sm" disabled={!canEdit || !dirty}>
-        Save changes
+        保存更改
       </Button>
       <Button type="button" variant="outline" size="sm" className="text-danger-600" onClick={onDelete} disabled={!canEdit}>
         <Trash2 data-icon="inline-start" />
-        Delete…
+        删除…
       </Button>
     </form>
   )

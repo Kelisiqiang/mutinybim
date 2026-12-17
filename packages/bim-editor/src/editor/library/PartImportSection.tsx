@@ -32,7 +32,7 @@ type LibraryPort = EditorDataHost['firmLibrary']
 
 /** Save one imported part type to the firm library; null when saved, else the refusal in words. */
 export async function saveImportedPartTypeFrom(port: LibraryPort, definition: Converted['definition']): Promise<string | null> {
-  if (!port) return unavailableWords('Saving to the firm library')
+  if (!port) return unavailableWords('保存到事务所库')
   const res = await port.importPartType({ definition })
   if (res.ok) return null
   const body: unknown = await res.json().catch((err: unknown) => {
@@ -60,12 +60,12 @@ export function PartImportSectionFrom({ port, canSave, save: given }: { readonly
     setSaves({})
     try {
       const parsed: unknown = JSON.parse(await file.text())
-      if (!isParametersExport(parsed)) throw new Error('it is not a Revit parameter export (no "schema" field)')
+      if (!isParametersExport(parsed)) throw new Error('这不是 Revit 参数导出（缺少 "schema" 字段）')
       const results = convertParametersExport(parsed, { origin: file.name })
       setRead({ kind: 'read', fileName: file.name, converted: results.filter((r): r is Converted => r.ok), failed: results.filter((r): r is Failed => !r.ok) })
     } catch (err) {
       console.error('[PartImportSection] the export could not be read', err)
-      setRead({ kind: 'error', fileName: file.name, message: err instanceof Error ? err.message : 'the file could not be read' })
+      setRead({ kind: 'error', fileName: file.name, message: err instanceof Error ? err.message : '无法读取文件' })
     }
   }
 
@@ -76,7 +76,7 @@ export function PartImportSectionFrom({ port, canSave, save: given }: { readonly
       setSaves((s) => ({ ...s, [r.id]: refused ? { kind: 'error', message: refused } : { kind: 'saved' } }))
     } catch (err) {
       console.error('[PartImportSection] save failed', err)
-      setSaves((s) => ({ ...s, [r.id]: { kind: 'error', message: err instanceof Error ? err.message : 'the save failed' } }))
+      setSaves((s) => ({ ...s, [r.id]: { kind: 'error', message: err instanceof Error ? err.message : '保存失败' } }))
     }
   }
 
@@ -99,12 +99,12 @@ export function PartImportSectionFrom({ port, canSave, save: given }: { readonly
   return (
     <SettingsCard
       id="part-import"
-      title="Import part types"
-      description="Bring in part types from a Revit parameter export. Each type's connector report shows before you save it, so a bad connector is fixed once in the library instead of on every project."
+      title="导入构件类型"
+      description="从 Revit 参数导出中导入构件类型。保存前会显示每种类型的连接件报告，因此有问题的连接件只需在库中修复一次，而无需在每项目中逐个处理。"
       actions={
         <Button variant="outline" onClick={choose} disabled={read.kind === 'reading'} data-testid="part-import-choose">
           <FileUp data-icon="inline-start" />
-          {read.kind === 'empty' ? 'Choose an export' : 'Choose another export'}
+          {read.kind === 'empty' ? '选择导出文件' : '选择其他导出文件'}
         </Button>
       }
     >
@@ -115,34 +115,34 @@ export function PartImportSectionFrom({ port, canSave, save: given }: { readonly
             <EmptyMedia variant="icon">
               <FileUp />
             </EmptyMedia>
-            <EmptyTitle>No export read yet</EmptyTitle>
-            <EmptyDescription>Choose the JSON file the Revit parameter export wrote. Nothing is saved until you save a type.</EmptyDescription>
+            <EmptyTitle>尚未读取导出文件</EmptyTitle>
+            <EmptyDescription>选择 Revit 参数导出生成的 JSON 文件。在保存前不会保存任何内容。</EmptyDescription>
           </EmptyHeader>
           <EmptyContent>
-            <Button onClick={choose}>Choose an export</Button>
+            <Button onClick={choose}>选择导出文件</Button>
           </EmptyContent>
         </Empty>
       ) : null}
-      {read.kind === 'reading' ? <p className="text-muted-foreground text-sm" aria-busy="true">Reading {read.fileName}…</p> : null}
+      {read.kind === 'reading' ? <p className="text-muted-foreground text-sm" aria-busy="true">正在读取 {read.fileName}…</p> : null}
       {read.kind === 'error' ? (
         <Alert variant="destructive">
-          <AlertTitle>{read.fileName} couldn&apos;t be read</AlertTitle>
+          <AlertTitle>无法读取 {read.fileName}</AlertTitle>
           <AlertDescription>
-            Nothing was imported: {read.message}. Export the types again from Revit and choose that file.
+            未有内容导入：{read.message}。请在 Revit 中重新导出类型并选择该文件。
           </AlertDescription>
         </Alert>
       ) : null}
       {read.kind === 'read' ? (
         <div className="flex flex-col gap-4">
           <p className="text-sm">
-            {read.fileName}: {read.converted.length} part type{read.converted.length === 1 ? '' : 's'} ready to review
-            {read.failed.length > 0 ? `, ${read.failed.length} that can't be imported` : ''}.
+            {read.fileName}：{read.converted.length} 种构件类型可供审阅
+            {read.failed.length > 0 ? `，另有 ${read.failed.length} 种无法导入` : ''}。
           </p>
           {read.converted.length === 0 && read.failed.length === 0 ? (
             <Empty className="border">
               <EmptyHeader>
-                <EmptyTitle>No part types in this export</EmptyTitle>
-                <EmptyDescription>The file has no family types to bring in. Check that the export included the families you want.</EmptyDescription>
+                <EmptyTitle>此导出中没有构件类型</EmptyTitle>
+                <EmptyDescription>文件中没有可导入的族类型。请检查导出是否包含所需的族。</EmptyDescription>
               </EmptyHeader>
             </Empty>
           ) : null}
@@ -155,33 +155,33 @@ export function PartImportSectionFrom({ port, canSave, save: given }: { readonly
                     {r.definition.familyName} · {r.definition.typeName}
                   </div>
                   <div className="flex items-center gap-2">
-                    {s.kind === 'saved' ? <Badge variant="secondary">Saved to the firm library</Badge> : null}
+                    {s.kind === 'saved' ? <Badge variant="secondary">已保存到事务所库</Badge> : null}
                     <Button
                       size="sm"
                       onClick={() => void saveOne(r)}
                       disabled={!canSave || s.kind === 'saving' || s.kind === 'saved'}
-                      title={!canSave ? 'Only people who can edit the firm library can save part types' : s.kind === 'saved' ? 'Already saved' : undefined}
+                      title={!canSave ? '仅可编辑事务所库的人员才能保存构件类型' : s.kind === 'saved' ? '已保存' : undefined}
                       data-testid={`part-import-save-${r.id}`}
                     >
-                      {s.kind === 'saving' ? 'Saving…' : r.report.problems.length > 0 ? 'Save with these problems' : 'Save to firm library'}
+                      {s.kind === 'saving' ? '保存中…' : r.report.problems.length > 0 ? '带问题保存' : '保存到事务所库'}
                     </Button>
                   </div>
                 </div>
-                {!canSave ? <p className="text-muted-foreground text-xs">Only people who can edit the firm library can save part types.</p> : null}
-                {s.kind === 'error' ? <p className="text-destructive text-sm">Not saved: {s.message}. Try again.</p> : null}
+                {!canSave ? <p className="text-muted-foreground text-xs">仅可编辑事务所库的人员才能保存构件类型。</p> : null}
+                {s.kind === 'error' ? <p className="text-destructive text-sm">未保存：{s.message}。请重试。</p> : null}
                 <ConnectorReport report={r.report} />
               </section>
             )
           })}
           {read.failed.length > 0 ? (
-            <ItemGroup className="gap-1" aria-label="Types that can't be imported">
+            <ItemGroup className="gap-1" aria-label="无法导入的类型">
               {read.failed.map((f, i) => (
                 <Item key={`${f.family}-${f.typeName}-${i}`} variant="muted" size="sm">
                   <ItemContent>
                     <ItemTitle>
                       {f.family} · {f.typeName}
                     </ItemTitle>
-                    <ItemDescription>Can&apos;t be imported: {f.reason}</ItemDescription>
+                    <ItemDescription>无法导入：{f.reason}</ItemDescription>
                   </ItemContent>
                 </Item>
               ))}

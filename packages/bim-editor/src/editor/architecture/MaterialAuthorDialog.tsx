@@ -117,38 +117,38 @@ interface UploadedTextureMap {
 }
 
 const PATTERN_OPTIONS: readonly PatternOption[] = [
-  { id: 'concrete', label: 'Concrete' },
-  { id: 'brick', label: 'Brick' },
-  { id: 'wood', label: 'Wood' },
-  { id: 'stone', label: 'Stone' },
-  { id: 'tile', label: 'Tile' },
-  { id: 'metal', label: 'Metal' },
-  { id: 'glass', label: 'Glass' },
-  { id: 'gypsum', label: 'Gypsum' },
-  { id: 'fabric', label: 'Fabric' },
-  { id: 'solid', label: 'Solid' },
+  { id: 'concrete', label: '混凝土' },
+  { id: 'brick', label: '砖' },
+  { id: 'wood', label: '木' },
+  { id: 'stone', label: '石材' },
+  { id: 'tile', label: '瓷砖' },
+  { id: 'metal', label: '金属' },
+  { id: 'glass', label: '玻璃' },
+  { id: 'gypsum', label: '石膏' },
+  { id: 'fabric', label: '织物' },
+  { id: 'solid', label: '实心' },
 ]
 
 const SCOPE_OPTIONS: readonly ScopeOption[] = [
-  { id: 'personal', label: 'Personal' },
-  { id: 'firm', label: 'Firm Library' },
-  { id: 'community', label: 'Community Catalog' },
+  { id: 'personal', label: '个人' },
+  { id: 'firm', label: '事务所库' },
+  { id: 'community', label: '社区目录' },
 ]
 
 const LICENSE_OPTIONS: readonly LicenseOption[] = [
-  { id: 'CC0-1.0', label: 'CC0-1.0 (Public Domain)' },
-  { id: 'CC-BY-4.0', label: 'CC-BY-4.0 (Attribution)' },
+  { id: 'CC0-1.0', label: 'CC0-1.0（公共领域）' },
+  { id: 'CC-BY-4.0', label: 'CC-BY-4.0（署名）' },
   { id: 'Apache-2.0', label: 'Apache-2.0' },
-  { id: 'Proprietary-Firm', label: 'Proprietary-Firm' },
+  { id: 'Proprietary-Firm', label: 'Proprietary-Firm（事务所专有）' },
 ]
 
 const TEXTURE_SLOTS: readonly {
   readonly id: MaterialTextureMapSlot
   readonly label: string
 }[] = [
-  { id: 'albedo', label: 'Albedo Map' },
-  { id: 'normal', label: 'Normal Map' },
-  { id: 'roughness', label: 'Roughness Map' },
+  { id: 'albedo', label: '反照率贴图' },
+  { id: 'normal', label: '法线贴图' },
+  { id: 'roughness', label: '粗糙度贴图' },
 ]
 
 const ALLOWED_IMAGE_MIME_TYPES: ReadonlySet<string> = new Set([
@@ -245,10 +245,10 @@ function readFileBytes(file: File): Promise<Uint8Array> {
       if (result instanceof ArrayBuffer) {
         resolve(new Uint8Array(result))
       } else {
-        reject(new Error('Could not read file bytes'))
+        reject(new Error('无法读取文件字节'))
       }
     }
-    reader.onerror = () => reject(reader.error ?? new Error('Could not read file'))
+    reader.onerror = () => reject(reader.error ?? new Error('无法读取文件'))
     reader.readAsArrayBuffer(file)
   })
 }
@@ -415,14 +415,14 @@ export function MaterialAuthorDialog({
     const mimeType = resolveImageMimeType(file)
     if (!mimeType) {
       setValidationError(
-        `Unsupported ${slot} map format. Please select a PNG, JPEG, or WebP image.`,
+        `不支持的${slot}贴图格式，请选择 PNG、JPEG 或 WebP 图片。`,
       )
       return
     }
 
     if (file.size > MAX_TEXTURE_BYTES) {
       setValidationError(
-        `The selected ${slot} texture exceeds the 8 MB limit (${Math.ceil(file.size / (1024 * 1024))} MB).`,
+        `所选${slot}贴图超过 8 MB 上限（${Math.ceil(file.size / (1024 * 1024))} MB）。`,
       )
       return
     }
@@ -436,7 +436,7 @@ export function MaterialAuthorDialog({
       } else {
         const bytes = await readFileBytes(file)
         if (bytes.byteLength > MAX_TEXTURE_BYTES) {
-          setValidationError(`The selected ${slot} texture exceeds the 8 MB limit.`)
+          setValidationError(`所选的${slot}贴图超过 8 MB 限制。`)
           return
         }
         uri = `data:${mimeType};base64,${bytesToBase64(bytes)}`
@@ -446,7 +446,7 @@ export function MaterialAuthorDialog({
         [slot]: { filename: file.name, uri },
       }))
     } catch (err: unknown) {
-      setValidationError(errorMessageOf(err, `Could not load the ${slot} texture map.`))
+      setValidationError(errorMessageOf(err, `无法加载${slot}贴图。`))
     } finally {
       setUploadingSlot(null)
     }
@@ -466,23 +466,23 @@ export function MaterialAuthorDialog({
 
     const trimmedName = name.trim()
     if (trimmedName.length === 0) {
-      setValidationError('Enter a material name before saving.')
+      setValidationError('保存前请输入材质名称。')
       return
     }
 
     if (!HEX_COLOR_RE.test(normalizedColor)) {
-      setValidationError('Base color must be a valid 6-digit hex code such as #d8d2c7.')
+      setValidationError('基础色必须是有效的 6 位十六进制代码，例如 #d8d2c7。')
       return
     }
 
     const tileWidthMm = Number(tileWidthInput.trim())
     const tileHeightMm = Number(tileHeightInput.trim())
     if (!Number.isFinite(tileWidthMm) || tileWidthMm <= 0) {
-      setValidationError('Tile width (mm) must be a positive number.')
+      setValidationError('贴图宽度（mm）必须是正数。')
       return
     }
     if (!Number.isFinite(tileHeightMm) || tileHeightMm <= 0) {
-      setValidationError('Tile height (mm) must be a positive number.')
+      setValidationError('贴图高度（mm）必须是正数。')
       return
     }
 
@@ -507,7 +507,7 @@ export function MaterialAuthorDialog({
 
     const problems = materialRowProblems([material])
     if (problems.length > 0) {
-      setValidationError(problems[0] ?? 'Invalid material definition.')
+      setValidationError(problems[0] ?? '无效的材质定义。')
       return
     }
 
@@ -536,7 +536,7 @@ export function MaterialAuthorDialog({
             handleOpenChange(false)
           })
           .catch((err: unknown) => {
-            setValidationError(errorMessageOf(err, 'Could not save material to library.'))
+            setValidationError(errorMessageOf(err, '无法将材质保存到库。'))
           })
           .finally(() => {
             setSubmitting(false)
@@ -546,7 +546,7 @@ export function MaterialAuthorDialog({
         handleOpenChange(false)
       }
     } catch (err: unknown) {
-      setValidationError(errorMessageOf(err, 'Could not save material to library.'))
+      setValidationError(errorMessageOf(err, '无法将材质保存到库。'))
     }
   }
 
@@ -563,7 +563,7 @@ export function MaterialAuthorDialog({
             className={cn('h-7 gap-1.5 px-2.5 text-xs', className)}
           >
             <Plus data-icon="inline-start" />
-            New Material
+            新建材质
           </Button>
         </DialogTrigger>
       ) : null}
@@ -575,11 +575,10 @@ export function MaterialAuthorDialog({
         <DialogHeader className="shrink-0">
           <DialogTitle className="flex items-center gap-2 text-base font-semibold text-foreground">
             <Palette className="size-4 text-muted-foreground" />
-            Author PBR Material
+            创建 PBR 材质
           </DialogTitle>
           <DialogDescription className="text-xs text-muted-foreground">
-            Define surface color, physically based roughness and metalness, tile dimensions, and
-            optional texture maps for your library.
+            定义表面颜色、基于物理的粗糙度与金属度、贴图尺寸，以及可选的贴图，保存到你的库中。
           </DialogDescription>
         </DialogHeader>
 
@@ -590,7 +589,7 @@ export function MaterialAuthorDialog({
               <div className="flex items-center gap-3 rounded-lg border border-border bg-muted/40 p-2.5">
                 <div
                   data-testid="material-author-swatch-preview"
-                  aria-label="Live PBR material swatch preview"
+                  aria-label="实时 PBR 材质样块预览"
                   className="size-16 shrink-0 rounded-md border border-border shadow-xs"
                   style={previewSwatchStyle(
                     normalizedColor,
@@ -603,7 +602,7 @@ export function MaterialAuthorDialog({
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
                   <div className="flex items-center gap-1.5">
                     <span className="truncate text-sm font-medium text-foreground">
-                      {name.trim() || 'Untitled Material'}
+                      {name.trim() || '未命名材质'}
                     </span>
                     <Badge variant="outline" className="px-1.5 py-0 font-mono text-[10px]">
                       custom.{slugifyMaterialName(name)}
@@ -630,7 +629,7 @@ export function MaterialAuthorDialog({
                   htmlFor="material-author-name"
                   className="text-xs font-medium text-foreground"
                 >
-                  Material Name
+                  材质名称
                 </FieldLabel>
                 <Input
                   id="material-author-name"
@@ -640,7 +639,7 @@ export function MaterialAuthorDialog({
                     setName(e.target.value)
                     if (validationError) setValidationError(null)
                   }}
-                  placeholder="e.g. Honed Travertine"
+                  placeholder="如：磨光石灰华"
                   disabled={busy}
                   className="h-8 text-xs"
                 />
@@ -653,7 +652,7 @@ export function MaterialAuthorDialog({
                     htmlFor="material-author-pattern"
                     className="text-xs font-medium text-foreground"
                   >
-                    Category / Pattern
+                    类别 / 图案
                   </FieldLabel>
                   <Select
                     value={pattern}
@@ -665,7 +664,7 @@ export function MaterialAuthorDialog({
                     <SelectTrigger
                       id="material-author-pattern"
                       size="sm"
-                      aria-label="Material pattern"
+                      aria-label="材质图案"
                       data-testid="material-author-pattern"
                     >
                       <SelectValue />
@@ -687,7 +686,7 @@ export function MaterialAuthorDialog({
                     htmlFor="material-author-scope"
                     className="text-xs font-medium text-foreground"
                   >
-                    Library Scope
+                    库范围
                   </FieldLabel>
                   <Select
                     value={scope}
@@ -699,7 +698,7 @@ export function MaterialAuthorDialog({
                     <SelectTrigger
                       id="material-author-scope"
                       size="sm"
-                      aria-label="Material scope"
+                      aria-label="材质范围"
                       data-testid="material-author-scope"
                     >
                       <SelectValue />
@@ -724,7 +723,7 @@ export function MaterialAuthorDialog({
                     htmlFor="material-author-color"
                     className="text-xs font-medium text-foreground"
                   >
-                    Base Color (Hex)
+                    基色（十六进制）
                   </FieldLabel>
                   <Input
                     id="material-author-color"
@@ -745,7 +744,7 @@ export function MaterialAuthorDialog({
                     htmlFor="material-author-tile-width"
                     className="text-xs font-medium text-foreground"
                   >
-                    Tile Width (mm)
+                    贴片宽度（mm）
                   </FieldLabel>
                   <Input
                     id="material-author-tile-width"
@@ -768,7 +767,7 @@ export function MaterialAuthorDialog({
                     htmlFor="material-author-tile-height"
                     className="text-xs font-medium text-foreground"
                   >
-                    Tile Height (mm)
+                    贴片高度（mm）
                   </FieldLabel>
                   <Input
                     id="material-author-tile-height"
@@ -787,12 +786,12 @@ export function MaterialAuthorDialog({
                 </Field>
               </div>
 
-              {/* Roughness & Metalness Sliders */}
+              {/* 粗糙度 & 金属度 Sliders */}
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <Field className="gap-2">
                   <div className="flex items-center justify-between gap-2">
                     <FieldLabel className="text-xs font-medium text-foreground">
-                      Roughness
+                      粗糙度
                     </FieldLabel>
                     <span
                       data-testid="material-author-roughness-value"
@@ -803,7 +802,7 @@ export function MaterialAuthorDialog({
                   </div>
                   <Slider
                     data-testid="material-author-roughness-slider"
-                    aria-label="Roughness"
+                    aria-label="粗糙度"
                     min={0}
                     max={1}
                     step={0.05}
@@ -821,7 +820,7 @@ export function MaterialAuthorDialog({
                 <Field className="gap-2">
                   <div className="flex items-center justify-between gap-2">
                     <FieldLabel className="text-xs font-medium text-foreground">
-                      Metalness
+                      金属度
                     </FieldLabel>
                     <span
                       data-testid="material-author-metalness-value"
@@ -832,7 +831,7 @@ export function MaterialAuthorDialog({
                   </div>
                   <Slider
                     data-testid="material-author-metalness-slider"
-                    aria-label="Metalness"
+                    aria-label="金属度"
                     min={0}
                     max={1}
                     step={0.05}
@@ -850,10 +849,10 @@ export function MaterialAuthorDialog({
 
               <Separator />
 
-              {/* Optional Texture Maps (Albedo / Normal / Roughness) */}
+              {/* Optional Texture Maps (Albedo / Normal / 粗糙度) */}
               <Field className="gap-2">
                 <FieldLabel className="text-xs font-medium text-foreground">
-                  Optional PBR Texture Maps
+                  可选 PBR 纹理贴图
                 </FieldLabel>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                   {TEXTURE_SLOTS.map((slot) => {
@@ -871,7 +870,7 @@ export function MaterialAuthorDialog({
                           ref={slotInputRefs[slot.id]}
                           type="file"
                           accept="image/png,image/jpeg,image/webp"
-                          aria-label={`Upload ${slot.label}`}
+                          aria-label={`上传 ${slot.label}`}
                           data-testid={`material-author-map-${slot.id}`}
                           disabled={busy}
                           className="hidden"
@@ -892,7 +891,7 @@ export function MaterialAuthorDialog({
                           ) : (
                             <Upload data-icon="inline-start" />
                           )}
-                          {isUploading ? 'Loading…' : attached ? 'Replace' : 'Choose image'}
+                          {isUploading ? '加载中…' : attached ? '替换' : '选择图片'}
                         </Button>
                         {attached ? (
                           <div className="flex items-center justify-between gap-1 text-[10px] text-muted-foreground">
@@ -904,7 +903,7 @@ export function MaterialAuthorDialog({
                               variant="ghost"
                               size="icon-xs"
                               disabled={busy}
-                              aria-label={`Clear ${slot.label}`}
+                              aria-label={`清除 ${slot.label}`}
                               onClick={() => handleClearTextureSlot(slot.id)}
                             >
                               <X />
@@ -912,7 +911,7 @@ export function MaterialAuthorDialog({
                           </div>
                         ) : (
                           <span className="text-[10px] text-muted-foreground">
-                            PNG, JPEG, or WebP
+                            PNG、JPEG 或 WebP
                           </span>
                         )}
                       </div>
@@ -920,18 +919,18 @@ export function MaterialAuthorDialog({
                   })}
                 </div>
                 <FieldDescription className="text-[11px] text-muted-foreground">
-                  Tile width and height define one seamless repeat on world-scale 3D surfaces.
+                  贴图宽高定义世界尺度 3D 表面上的一次无缝重复。
                 </FieldDescription>
               </Field>
 
-              {/* License & Tags */}
+              {/* 许可 & 标签 */}
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <Field className="gap-1.5">
                   <FieldLabel
                     htmlFor="material-author-license"
                     className="text-xs font-medium text-foreground"
                   >
-                    License
+                    许可
                   </FieldLabel>
                   <Select
                     value={license}
@@ -943,7 +942,7 @@ export function MaterialAuthorDialog({
                     <SelectTrigger
                       id="material-author-license"
                       size="sm"
-                      aria-label="Material license"
+                      aria-label="材质许可"
                       data-testid="material-author-license"
                     >
                       <SelectValue />
@@ -965,14 +964,14 @@ export function MaterialAuthorDialog({
                     htmlFor="material-author-tags"
                     className="text-xs font-medium text-foreground"
                   >
-                    Tags
+                    标签
                   </FieldLabel>
                   <Input
                     id="material-author-tags"
                     data-testid="material-author-tags"
                     value={tagsInput}
                     onChange={(e) => setTagsInput(e.target.value)}
-                    placeholder="exterior, facade, matte"
+                    placeholder="外墙、饰面、哑光"
                     disabled={busy}
                     className="h-8 text-xs"
                   />
@@ -984,7 +983,7 @@ export function MaterialAuthorDialog({
           {validationError ? (
             <Alert variant="destructive" data-testid="material-author-error" className="shrink-0">
               <CircleAlert />
-              <AlertTitle>Cannot save material</AlertTitle>
+              <AlertTitle>无法保存材质</AlertTitle>
               <AlertDescription>{validationError}</AlertDescription>
             </Alert>
           ) : null}
@@ -1000,7 +999,7 @@ export function MaterialAuthorDialog({
               data-testid="material-author-cancel"
               onClick={() => handleOpenChange(false)}
             >
-              Cancel
+              取消
             </Button>
             <Button
               type="submit"
@@ -1014,7 +1013,7 @@ export function MaterialAuthorDialog({
               ) : (
                 <Save data-icon="inline-start" />
               )}
-              {submitting ? 'Saving…' : 'Save Material to Library'}
+              {submitting ? '保存中…' : '保存材质到库'}
             </Button>
           </DialogFooter>
         </form>

@@ -63,7 +63,7 @@ export function useResponsibilities(projectId: string, active: boolean): { reado
       .catch((err: unknown) => {
         if (controller.signal.aborted) return
         console.error('[Responsibilities] loading failed', err)
-        setAnswer({ key, load: { state: 'error', message: err instanceof Error ? err.message : 'Who is responsible didn’t load.' } })
+        setAnswer({ key, load: { state: 'error', message: err instanceof Error ? err.message : '责任归属加载失败。' } })
       })
     return () => controller.abort()
   }, [port, projectId, active, key])
@@ -113,12 +113,12 @@ function NameForm({ mode, projectId, data, choices, onDone, onCancel }: { mode: 
   const blocked =
     mode !== 'take' && who === ''
       ? mode === 'firm'
-        ? 'Pick a company.'
-        : 'Pick a person.'
+        ? '请选择公司。'
+        : '请选择人员。'
       : discipline === ''
-        ? 'Pick a discipline.'
+        ? '请选择专业。'
         : kind !== 'whole' && values.length === 0
-          ? `Tick at least one of ${SCOPE_KIND_LABELS[kind].toLowerCase()}, or choose All of it.`
+          ? `至少勾选一项${SCOPE_KIND_LABELS[kind].toLowerCase()}，或选择全部。`
           : null
 
   async function save() {
@@ -141,7 +141,7 @@ function NameForm({ mode, projectId, data, choices, onDone, onCancel }: { mode: 
       }
     } catch (err) {
       console.error('[Responsibilities] saving failed', { mode, err })
-      setError(err instanceof Error ? err.message : 'Couldn’t save that. Try again.')
+      setError(err instanceof Error ? err.message : '保存失败，请重试。')
     } finally {
       setSaving(false)
     }
@@ -165,35 +165,35 @@ function NameForm({ mode, projectId, data, choices, onDone, onCancel }: { mode: 
       <FieldGroup>
         {mode === 'person' ? (
           <Field>
-            <FieldLabel htmlFor="resp-person">Person</FieldLabel>
-            {people.length === 0 ? <p className="text-sm text-muted-foreground">No one else can see this project yet. Add people to the project first.</p> : <PickOne id="resp-person" label="Person" placeholder="Who is responsible" value={who} onChange={setWho} options={people} />}
+            <FieldLabel htmlFor="resp-person">人员</FieldLabel>
+            {people.length === 0 ? <p className="text-sm text-muted-foreground">暂无其他人员可查看本项目。请先向项目添加人员。</p> : <PickOne id="resp-person" label="人员" placeholder="谁负责" value={who} onChange={setWho} options={people} />}
           </Field>
         ) : null}
         {mode === 'firm' ? (
           <>
             <Field>
-              <FieldLabel htmlFor="resp-firm">Company</FieldLabel>
+              <FieldLabel htmlFor="resp-firm">公司</FieldLabel>
               {firms.length === 0 ? (
-                <p className="text-sm text-muted-foreground">No company has people who can see this project yet. Give a company’s people portal access first.</p>
+                <p className="text-sm text-muted-foreground">暂无公司中有可查看本项目的人员。请先为公司人员开通门户访问权限。</p>
               ) : (
-                <PickOne id="resp-firm" label="Company" placeholder="Which company" value={who} onChange={setWho} options={firms} />
+                <PickOne id="resp-firm" label="公司" placeholder="选择公司" value={who} onChange={setWho} options={firms} />
               )}
             </Field>
             <Field>
-              <FieldLabel>Who approves</FieldLabel>
-              <ToggleGroup type="single" variant="outline" size="sm" value={rule} onValueChange={(v) => (v === 'each' || v === 'any_one') && setRule(v)} aria-label="Who approves">
-                <ToggleGroupItem value="each">Each of them</ToggleGroupItem>
-                <ToggleGroupItem value="any_one">Any one of them</ToggleGroupItem>
+              <FieldLabel>谁负责批准</FieldLabel>
+              <ToggleGroup type="single" variant="outline" size="sm" value={rule} onValueChange={(v) => (v === 'each' || v === 'any_one') && setRule(v)} aria-label="谁负责批准">
+                <ToggleGroupItem value="each">全员</ToggleGroupItem>
+                <ToggleGroupItem value="any_one">任一成员</ToggleGroupItem>
               </ToggleGroup>
             </Field>
           </>
         ) : null}
         <Field>
-          <FieldLabel htmlFor={`resp-${mode}-discipline`}>Discipline</FieldLabel>
-          <PickOne id={`resp-${mode}-discipline`} label="Discipline" placeholder="For which discipline" value={discipline} onChange={setDiscipline} options={choices.disciplines} />
+          <FieldLabel htmlFor={`resp-${mode}-discipline`}>专业</FieldLabel>
+          <PickOne id={`resp-${mode}-discipline`} label="专业" placeholder="选择专业" value={discipline} onChange={setDiscipline} options={choices.disciplines} />
         </Field>
         <Field>
-          <FieldLabel htmlFor={`resp-${mode}-part`}>Which part</FieldLabel>
+          <FieldLabel htmlFor={`resp-${mode}-part`}>范围</FieldLabel>
           <Select
             value={kind}
             onValueChange={(v) => {
@@ -204,7 +204,7 @@ function NameForm({ mode, projectId, data, choices, onDone, onCancel }: { mode: 
               }
             }}
           >
-            <SelectTrigger id={`resp-${mode}-part`} aria-label="Which part">
+            <SelectTrigger id={`resp-${mode}-part`} aria-label="范围">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -212,7 +212,7 @@ function NameForm({ mode, projectId, data, choices, onDone, onCancel }: { mode: 
                 {SCOPE_KINDS.map((k) => (
                   <SelectItem key={k} value={k} disabled={k !== 'whole' && choices[k].length === 0}>
                     {SCOPE_KIND_LABELS[k]}
-                    {k !== 'whole' && choices[k].length === 0 ? ' (none in this model)' : ''}
+                    {k !== 'whole' && choices[k].length === 0 ? '（本模型中无）' : ''}
                   </SelectItem>
                 ))}
               </SelectGroup>
@@ -234,11 +234,11 @@ function NameForm({ mode, projectId, data, choices, onDone, onCancel }: { mode: 
       </FieldGroup>
       <div className="mt-3 flex justify-end gap-2">
         <Button type="button" variant="outline" onClick={onCancel}>
-          Cancel
+          取消
         </Button>
         <Button type="submit" disabled={blocked !== null || saving} title={blocked ?? undefined} data-testid="responsibility-form-save">
           {saving ? <Spinner aria-hidden /> : null}
-          {mode === 'take' ? 'Take responsibility' : 'Name them'}
+          {mode === 'take' ? '承担责任' : '指定人员'}
         </Button>
       </div>
     </form>
@@ -276,20 +276,20 @@ function Row({
   const [note, setNote] = useState('')
   const [picking, setPicking] = useState('')
   const canName = data.powers.canName
-  const deciders = data.deciders.map((d) => d.label).join(', ') || 'the project lead'
+  const deciders = data.deciders.map((d) => d.label).join('、') || '项目负责人'
   const firmPeople = item.partyKind === 'firm' ? (data.firms.find((f) => f.organizationId === item.organizationId)?.people ?? []) : []
   const status =
     item.partyKind === 'firm' ? (
-      <Badge variant="outline">{item.approvalRule === 'any_one' ? 'Any one of its people approves' : 'Each of its people approves'}</Badge>
+      <Badge variant="outline">{item.approvalRule === 'any_one' ? '其任一成员批准即可' : '其全员批准'}</Badge>
     ) : item.pendingRequest ? (
       <Badge variant="outline" data-testid="responsibility-requested">
-        Asked to be responsible · waiting for {deciders}
+        请求承担责任 · 等待 {deciders} 批准
       </Badge>
     ) : item.acceptedAt ? (
-      <Badge variant="secondary">Accepted</Badge>
+      <Badge variant="secondary">已接受</Badge>
     ) : (
       <Badge variant="outline" data-testid="responsibility-waiting">
-        Waiting for {item.label} to accept
+        等待 {item.label} 确认
       </Badge>
     )
   return (
@@ -298,9 +298,9 @@ function Row({
         <div className="flex min-w-0 flex-1 flex-col">
           <span className="text-sm font-medium">
             {item.label}
-            {item.firmEntryId ? <span className="font-normal text-muted-foreground"> (from {data.responsibilities.find((r) => r.id === item.firmEntryId)?.label ?? 'a company'})</span> : null}
+            {item.firmEntryId ? <span className="font-normal text-muted-foreground">（来自 {data.responsibilities.find((r) => r.id === item.firmEntryId)?.label ?? '某公司'}）</span> : null}
           </span>
-          <span className="text-xs text-muted-foreground">{item.wholeDiscipline ? 'All of it' : item.scopeWords}</span>
+          <span className="text-xs text-muted-foreground">{item.wholeDiscipline ? '全部范围' : item.scopeWords}</span>
           {item.acceptedAt && item.acceptedSignoffSeq !== null ? (
             <span className="text-xs text-muted-foreground" data-testid="responsibility-recorded">
               {recordedWords(item.acceptedAt, item.acceptedSignoffSeq)}
@@ -312,7 +312,7 @@ function Row({
         {item.isMine && !item.acceptedAt && item.partyKind === 'person' ? (
           <>
             <Button size="sm" onClick={onAccept} disabled={busy} data-testid="responsibility-accept">
-              Accept
+              接受
             </Button>
             <AssuranceButton size="sm" offer={signing} busy={busy} onSecure={onAcceptSecured} action="Accept" testId="responsibility-accept-signed" />
           </>
@@ -320,16 +320,16 @@ function Row({
         {item.pendingRequest && data.canDecideRequests && !declining ? (
           <>
             <Button size="sm" disabled={busy} onClick={() => void onDecide(true)} data-testid="responsibility-grant">
-              Approve
+              批准
             </Button>
             <Button size="sm" variant="outline" disabled={busy} onClick={() => setDeclining(true)} data-testid="responsibility-decline">
-              Decline…
+              拒绝…
             </Button>
           </>
         ) : null}
         {canName && !item.pendingRequest ? (
-          <ConfirmAction title={`Remove ${item.label}?`} description="They stop approving this part. What they already approved stays in the sign-off log." confirmLabel="Remove" destructive onConfirm={onRemove}>
-            <Button size="icon" variant="ghost" aria-label={`Remove ${item.label}`} disabled={busy} data-testid="responsibility-remove">
+          <ConfirmAction title={`移除 ${item.label}？`} description="其将不再批准此部分。已有批准记录保留在签署日志中。" confirmLabel="移除" destructive onConfirm={onRemove}>
+            <Button size="icon" variant="ghost" aria-label={`移除 ${item.label}`} disabled={busy} data-testid="responsibility-remove">
               <Trash2 aria-hidden />
             </Button>
           </ConfirmAction>
@@ -337,8 +337,8 @@ function Row({
       </div>
       {item.pendingRequest && data.canDecideRequests ? (
         <p className="text-xs" data-testid="responsibility-request-words">
-          {item.label} asked to be responsible for {disciplineLabel(item.discipline)}
-          {item.wholeDiscipline ? '' : ` (${item.scopeWords})`}. Approve or decline.
+          {item.label} 请求对 {disciplineLabel(item.discipline)}
+          {item.wholeDiscipline ? '' : `（${item.scopeWords}）`} 承担责任。请批准或拒绝。
         </p>
       ) : null}
       {declining ? (
@@ -349,13 +349,13 @@ function Row({
             if (note.trim() !== '') void onDecide(false, note.trim()).then(() => setDeclining(false))
           }}
         >
-          <Textarea aria-label={`Why you decline ${item.label}'s request`} placeholder="Why, so they know" value={note} maxLength={2000} autoFocus onChange={(e) => setNote(e.target.value)} />
+          <Textarea aria-label={`拒绝 ${item.label} 请求的原因`} placeholder="说明原因，便于对方了解" value={note} maxLength={2000} autoFocus onChange={(e) => setNote(e.target.value)} />
           <div className="flex gap-2">
-            <Button size="sm" type="submit" variant="destructive" disabled={busy || note.trim() === ''} title={note.trim() === '' ? 'Say why you decline, so they know.' : undefined}>
-              Decline
+            <Button size="sm" type="submit" variant="destructive" disabled={busy || note.trim() === ''} title={note.trim() === '' ? '请说明拒绝原因，便于对方了解。' : undefined}>
+              拒绝
             </Button>
             <Button size="sm" type="button" variant="ghost" onClick={() => setDeclining(false)}>
-              Cancel
+              取消
             </Button>
           </div>
         </form>
@@ -363,12 +363,12 @@ function Row({
       {item.partyKind === 'firm' && canName ? (
         <div className="flex flex-wrap items-center gap-2 pl-4">
           {firmPeople.length === 0 ? (
-            <span className="text-xs text-muted-foreground">No one at this company can see the project yet, so this entry approves nothing.</span>
+            <span className="text-xs text-muted-foreground">该公司暂无人员可查看本项目，此条目暂不生效。</span>
           ) : (
             <>
-              <PickOne id={`firm-person-${item.id}`} label={`A person from ${item.label}`} placeholder={`Name a person from ${item.label}`} value={picking} onChange={setPicking} options={firmPeople.map((p) => ({ value: p.id, label: p.label }))} />
-              <Button size="sm" variant="outline" disabled={picking === '' || busy} title={picking === '' ? 'Pick a person first.' : undefined} onClick={() => onNameFromFirm(picking)} data-testid="responsibility-name-from-firm">
-                Name them
+              <PickOne id={`firm-person-${item.id}`} label={`${item.label} 的人员`} placeholder={`从 ${item.label} 中选择人员`} value={picking} onChange={setPicking} options={firmPeople.map((p) => ({ value: p.id, label: p.label }))} />
+              <Button size="sm" variant="outline" disabled={picking === '' || busy} title={picking === '' ? '请先选择人员。' : undefined} onClick={() => onNameFromFirm(picking)} data-testid="responsibility-name-from-firm">
+                指定人员
               </Button>
             </>
           )}
@@ -397,7 +397,7 @@ export function ResponsibilitiesDialog({ open, onOpenChange, projectId, model }:
       reload()
     } catch (err) {
       console.error(`[Responsibilities] ${what} failed`, err)
-      setNotice({ tone: 'error', text: err instanceof Error ? err.message : `Couldn’t ${what}. Try again.` })
+      setNotice({ tone: 'error', text: err instanceof Error ? err.message : `${what}失败，请重试。` })
     } finally {
       setBusy(false)
     }
@@ -415,23 +415,23 @@ export function ResponsibilitiesDialog({ open, onOpenChange, projectId, model }:
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl" data-testid="responsibilities-dialog">
         <DialogHeader>
-          <DialogTitle>Responsibilities</DialogTitle>
-          <DialogDescription>Who is responsible for each discipline, and which part of it. A merge into Main needs each covering person’s approval.</DialogDescription>
+          <DialogTitle>责任归属</DialogTitle>
+          <DialogDescription>各专业由谁负责，以及具体负责哪部分。合并到 Main 需要各覆盖人员的批准。</DialogDescription>
         </DialogHeader>
         {load.state === 'loading' ? (
           <div aria-busy="true" className="flex flex-col gap-2">
-            <span className="sr-only">Loading who is responsible</span>
+            <span className="sr-only">正在加载责任归属</span>
             <Skeleton className="h-8" />
             <Skeleton className="h-8" />
           </div>
         ) : load.state === 'error' ? (
           <Alert variant="destructive" data-testid="responsibilities-error">
-            <AlertTitle>Who is responsible didn’t load</AlertTitle>
+            <AlertTitle>责任归属加载失败</AlertTitle>
             <AlertDescription className="flex flex-col items-start gap-2">
               <span>{load.message}</span>
               <Button size="sm" variant="outline" onClick={reload}>
                 <RefreshCw data-icon="inline-start" />
-                Try again
+                重试
               </Button>
             </AlertDescription>
           </Alert>
@@ -439,8 +439,8 @@ export function ResponsibilitiesDialog({ open, onOpenChange, projectId, model }:
           <div className="flex max-h-[60vh] flex-col gap-3 overflow-y-auto">
             <p className="text-sm text-muted-foreground" data-testid="responsibilities-lead">
               {load.data.leads.length > 0
-                ? `Project lead: ${load.data.leads.map((l) => l.label).join(', ')}. They approve parts no one is named for.`
-                : 'No project lead is named, so parts no one is named for wait until someone takes responsibility for them.'}
+                ? `项目负责人：${load.data.leads.map((l) => l.label).join('、')}。他们批准未指定人员的部分。`
+                : '未指定项目负责人，未指定人员的部分需等待有人承担责任。'}
             </p>
             {notice ? (
               <Alert variant={notice.tone === 'error' ? 'destructive' : 'default'} data-testid="responsibilities-notice">
@@ -450,8 +450,8 @@ export function ResponsibilitiesDialog({ open, onOpenChange, projectId, model }:
             {grouped.length === 0 ? (
               <Empty data-testid="responsibilities-empty">
                 <EmptyHeader>
-                  <EmptyTitle>No one is named yet</EmptyTitle>
-                  <EmptyDescription>{load.data.powers.canName ? 'Name who is responsible for each discipline. Each person accepts before they approve merges.' : 'The project lead names who is responsible for each discipline, or you can take responsibility for one.'}</EmptyDescription>
+                  <EmptyTitle>尚未指定任何人</EmptyTitle>
+                  <EmptyDescription>{load.data.powers.canName ? '指定各专业负责人。每人接受后方可批准合并。' : '由项目负责人指定各专业负责人，或你可为某一专业承担责任。'}</EmptyDescription>
                 </EmptyHeader>
               </Empty>
             ) : (
@@ -472,7 +472,7 @@ export function ResponsibilitiesDialog({ open, onOpenChange, projectId, model }:
                         onAccept={() =>
                           void act(async () => {
                             const out = await acceptResponsibilityFrom(host.responsibilities, projectId, item.id, writeCheckingContext(checkingContextFor(model, { elementIds: responsibilityElementIds(model, item) })))
-                            return out.signoffSeq !== null ? `Accepted. ${recordedWords(out.acceptedAt, out.signoffSeq)}.` : 'Accepted.'
+                            return out.signoffSeq !== null ? `已接受。${recordedWords(out.acceptedAt, out.signoffSeq)}。` : '已接受。'
                           }, 'accept it')
                         }
                         onAcceptSecured={(assurance) =>
@@ -480,25 +480,25 @@ export function ResponsibilitiesDialog({ open, onOpenChange, projectId, model }:
                             const out = await acceptResponsibilityFrom(host.responsibilities, projectId, item.id, writeCheckingContext(checkingContextFor(model, { elementIds: responsibilityElementIds(model, item) })))
                             const secured = await secureLatestEntryFrom(host.signing, projectId, item.id, assurance)
                             setSignedTick((n) => n + 1)
-                            return `Accepted. ${secureOutcomeWords(secured)}${secured.level === 'recorded' && out.signoffSeq !== null ? ` ${recordedWords(out.acceptedAt, out.signoffSeq)}.` : ''}`
+                            return `已接受。${secureOutcomeWords(secured)}${secured.level === 'recorded' && out.signoffSeq !== null ? ` ${recordedWords(out.acceptedAt, out.signoffSeq)}。` : ''}`
                           }, 'accept it')
                         }
                         onRemove={() =>
                           act(async () => {
                             await removeResponsibleFrom(host.responsibilities, projectId, item.id)
-                            return `${item.label} is no longer responsible here.`
+                            return `${item.label} 不再在此项目中承担责任。`
                           }, 'remove them')
                         }
                         onDecide={(grant, note) =>
                           act(async () => {
                             await decideRequestFrom(host.responsibilities, projectId, item.id, { grant, ...(note ? { note } : {}) })
-                            return grant ? `${item.label} is now responsible.` : `Declined. ${item.label} sees why.`
+                            return grant ? `${item.label} 现为责任人。` : `已拒绝。${item.label} 可查看原因。`
                           }, 'decide the request')
                         }
                         onNameFromFirm={(personId) =>
                           void act(async () => {
                             await nameResponsibleFrom(host.responsibilities, projectId, { kind: 'firm_person', firmEntryId: item.id, personId })
-                            return 'Named. They accept for themselves before they approve.'
+                            return '已指定。他们自行接受后方可批准。'
                           }, 'name them')
                         }
                       />
@@ -529,27 +529,27 @@ export function ResponsibilitiesDialog({ open, onOpenChange, projectId, model }:
             <>
               <Button variant="outline" onClick={() => setMode('take')} data-testid="responsibility-take">
                 <Hand data-icon="inline-start" />
-                Take responsibility…
+                承担责任…
               </Button>
               <Button
                 variant="outline"
                 onClick={() => setMode('person')}
                 disabled={!load.data.powers.canName}
-                title={load.data.powers.canName ? undefined : 'Only the project lead names who is responsible.'}
+                title={load.data.powers.canName ? undefined : '仅项目负责人可指定责任人员。'}
                 data-testid="responsibility-name"
               >
                 <UserPlus data-icon="inline-start" />
-                Name someone
+                指定人员
               </Button>
               {load.data.powers.canName ? (
                 <Button variant="ghost" onClick={() => setMode('firm')} data-testid="responsibility-name-firm">
-                  Name a company
+                  指定公司
                 </Button>
               ) : null}
             </>
           ) : null}
           <DialogClose asChild>
-            <Button variant="ghost">Close</Button>
+            <Button variant="ghost">关闭</Button>
           </DialogClose>
         </DialogFooter>
       </DialogContent>

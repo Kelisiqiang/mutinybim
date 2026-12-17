@@ -58,13 +58,13 @@ export function FeedPanelDialog({
   const needsBreaker = fedInfo?.kind === 'transformer' && source?.spaces !== null && breakerA === null
   const plan = sourceId ? planFeed(model, fedId, sourceId, { linkId: newLinkId, positions: source?.spaces !== null && slotsKey ? slotsKey.split(',').map(Number) : null, ratingA: breakerBad ? null : breakerA, feederType }) : null
   const why = !sourceId
-    ? `Choose what feeds ${fed.name}.`
+    ? `请选择供电来源以供电给 ${fed.name}。`
     : breakerBad
-      ? 'The breaker is amps, a number above 0 (or leave it empty for the default).'
+      ? '断路器单位为安培，需为大于 0 的数字（留空则使用默认值）。'
       : plan && !plan.ok
         ? plan.reason
         : needsBreaker
-          ? `Type ${fed.name}’s primary breaker: a transformer has no main to take it from.`
+          ? `请输入 ${fed.name} 的主断路器：变压器没有主开关可供取用。`
           : null
 
   const send = (e: React.FormEvent) => {
@@ -85,14 +85,14 @@ export function FeedPanelDialog({
       <DialogContent className="sm:max-w-lg" data-testid="feed-dialog">
         <form onSubmit={send} className="flex flex-col gap-4">
           <DialogHeader>
-            <DialogTitle>Feed {fed.name}</DialogTitle>
+            <DialogTitle>供电给 {fed.name}</DialogTitle>
             <DialogDescription>
-              {fed.name} needs {fed.supply ?? fed.system}. {fed.fedBy ? `It is fed from ${fed.fedBy.sourceName} now; this moves its feeder.` : 'Pick what feeds it.'} You can undo this.
+              {fed.name} 需要 {fed.supply ?? fed.system}。{fed.fedBy ? `它当前由 ${fed.fedBy.sourceName} 供电；此操作将其馈线移至新来源。` : '请选择供电来源。'} 此操作可撤销。
             </DialogDescription>
           </DialogHeader>
           <FieldGroup>
             <Field>
-              <FieldLabel htmlFor="bm-feed-source">Fed from</FieldLabel>
+              <FieldLabel htmlFor="bm-feed-source">供电来源</FieldLabel>
               <Select
                 value={sourceId}
                 onValueChange={(v) => {
@@ -101,7 +101,7 @@ export function FeedPanelDialog({
                 }}
               >
                 <SelectTrigger id="bm-feed-source" data-testid="feed-source-select">
-                  <SelectValue placeholder="Choose a panel, switchboard or transformer" />
+                  <SelectValue placeholder="选择配电箱、开关柜或变压器" />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectGroup>
@@ -113,18 +113,18 @@ export function FeedPanelDialog({
                   </SelectGroup>
                 </SelectContent>
               </Select>
-              {sources.length === 0 && <FieldDescription>Nothing else to feed it from yet: place a switchboard, panel or transformer from Electrical › Panel.</FieldDescription>}
+              {sources.length === 0 && <FieldDescription>暂无其他供电来源：请从「电气 › 配电箱」放置一个开关柜、配电箱或变压器。</FieldDescription>}
             </Field>
             {source && source.spaces === null ? (
-              <FieldDescription>A transformer’s secondary feeds its panel directly: no breaker slots on {source.name}.</FieldDescription>
+              <FieldDescription>变压器的二次侧直接为它的配电箱供电：{source.name} 上没有断路器空位。</FieldDescription>
             ) : (
               sourceId && (
                 <FieldGroup className="grid grid-cols-2 gap-3">
                   <Field>
-                    <FieldLabel htmlFor="bm-feed-slots">Slots on {source?.name}</FieldLabel>
+                    <FieldLabel htmlFor="bm-feed-slots">{source?.name} 上的空位</FieldLabel>
                     <Select value={slotsKey} onValueChange={(key) => setSlotsPick({ source: sourceId, key })} disabled={choices.length === 0}>
                       <SelectTrigger id="bm-feed-slots" data-testid="feed-slots-select">
-                        <SelectValue placeholder={choices.length === 0 ? 'No free slots' : 'Slots'} />
+                        <SelectValue placeholder={choices.length === 0 ? '无空位' : '空位'} />
                       </SelectTrigger>
                       <SelectContent>
                         <SelectGroup>
@@ -136,31 +136,31 @@ export function FeedPanelDialog({
                         </SelectGroup>
                       </SelectContent>
                     </Select>
-                    <FieldDescription>{poles ? `${poles}-pole breaker` : ''}</FieldDescription>
+                    <FieldDescription>{poles ? `${poles} 极断路器` : ''}</FieldDescription>
                   </Field>
                   <Field>
-                    <FieldLabel htmlFor="bm-feed-breaker">Breaker (A)</FieldLabel>
-                    <Input id="bm-feed-breaker" inputMode="numeric" placeholder={fedInfo?.kind === 'transformer' ? 'Required' : 'Default'} value={breaker} onChange={(e) => setBreaker(e.target.value)} data-testid="feed-breaker" />
-                    <FieldDescription>{primaryFla !== null ? `${fed.name} draws ${Math.round(primaryFla)} A at full load on its primary; size the breaker to your calc` : `Empty: ${fed.name}’s main, else its bus`}</FieldDescription>
+                    <FieldLabel htmlFor="bm-feed-breaker">断路器 (A)</FieldLabel>
+                    <Input id="bm-feed-breaker" inputMode="numeric" placeholder={fedInfo?.kind === 'transformer' ? '必填' : '默认'} value={breaker} onChange={(e) => setBreaker(e.target.value)} data-testid="feed-breaker" />
+                    <FieldDescription>{primaryFla !== null ? `${fed.name} 在一次侧满载时取电 ${Math.round(primaryFla)} A；请按您的计算确定断路器` : `留空：${fed.name} 的主开关，否则为其母线`}</FieldDescription>
                   </Field>
                 </FieldGroup>
               )
             )}
             <Field>
-              <FieldLabel htmlFor="bm-feed-type">Feeder type (optional)</FieldLabel>
+              <FieldLabel htmlFor="bm-feed-type">馈线类型（可选）</FieldLabel>
               <Input id="bm-feed-type" placeholder="F225" maxLength={40} value={feederType} onChange={(e) => setFeederType(e.target.value)} />
             </Field>
           </FieldGroup>
           {why ? (
             <Alert variant="destructive" data-testid="feed-refusal">
               <CircleAlert />
-              <AlertTitle>Can’t feed it from there</AlertTitle>
+              <AlertTitle>无法从此来源供电</AlertTitle>
               <AlertDescription>{why}</AlertDescription>
             </Alert>
           ) : (
             plan?.ok && (
               <p className="text-sm" data-testid="feed-summary">
-                Makes <span className="font-medium">{plan.summary}</span>
+                将生成 <span className="font-medium">{plan.summary}</span>
               </p>
             )
           )}
@@ -171,11 +171,11 @@ export function FeedPanelDialog({
           )}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>
-              Cancel
+              取消
             </Button>
             <Button type="submit" disabled={why !== null} data-testid="feed-submit">
               <Unplug data-icon="inline-start" />
-              Feed {fed.name}
+              供电给 {fed.name}
             </Button>
           </DialogFooter>
         </form>

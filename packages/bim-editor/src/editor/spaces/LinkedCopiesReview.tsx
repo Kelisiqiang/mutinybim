@@ -32,28 +32,28 @@ export function LinkedCopiesReview({ model, submit, editReason }: { readonly mod
   }
 
   return (
-    <section className="flex flex-col gap-2 border-t pt-2" aria-label="Copies from the linked model" data-testid="linked-copies-review">
-      <h3 className="text-xs font-medium text-muted-foreground">Copies from the linked model</h3>
+    <section className="flex flex-col gap-2 border-t pt-2" aria-label="来自关联模型的复制" data-testid="linked-copies-review">
+      <h3 className="text-xs font-medium text-muted-foreground">来自关联模型的复制</h3>
       {!review ? (
-        <p className="text-xs text-muted-foreground">{linkedReferenceWords(linked) ?? `${count} copies; the linked model isn't loaded, so whether they still match it can't be checked yet.`}</p>
+        <p className="text-xs text-muted-foreground">{linkedReferenceWords(linked) ?? `${count} 个复制；关联模型尚未加载，暂无法核对其是否仍然匹配。`}</p>
       ) : review.rows.length === 0 ? (
         <p className="text-xs text-muted-foreground" data-testid="linked-copies-current">
-          All {review.current} copies match the linked model{review.notLoaded > 0 ? ` (${review.notLoaded} from a linked model not loaded here)` : ''}.
+          全部 {review.current} 个复制均与关联模型匹配{review.notLoaded > 0 ? `（${review.notLoaded} 个来自未在此加载的关联模型）` : ''}。
         </p>
       ) : (
         <ItemGroup>
           {review.rows.map((row) => (
             <Item key={row.elementId} size="sm" variant="outline" data-testid="linked-copy-row" data-status={row.status}>
               <ItemContent>
-                <ItemTitle>{row.status === 'gone' ? `${row.kind} whose source is gone` : `${row.kind} whose source changed`}</ItemTitle>
+                <ItemTitle>{row.status === 'gone' ? `${row.kind}（其来源已不存在）` : `${row.kind}（其来源已变更）`}</ItemTitle>
                 <ItemDescription>{row.words}</ItemDescription>
               </ItemContent>
               <ItemActions>
-                <Button size="sm" disabled={editReason !== null} title={editReason ?? (row.status === 'gone' ? 'Removes this copy, as the linked model no longer has it' : "Makes this copy match the linked model's new version")} onClick={() => linked.status === 'ready' && send(updateFromLinkCommand(model, linked.index, row, newElementId), `Update ${row.kind} from the linked model`)} data-testid="linked-copy-update">
-                  Update from the link
+                <Button size="sm" disabled={editReason !== null} title={editReason ?? (row.status === 'gone' ? '移除此复制，因为关联模型中已不存在' : '使此复制与关联模型的新版本保持一致')} onClick={() => linked.status === 'ready' && send(updateFromLinkCommand(model, linked.index, row, newElementId), `从关联模型更新 ${row.kind}`)} data-testid="linked-copy-update">
+                  从关联模型更新
                 </Button>
-                <Button size="sm" variant="outline" disabled={editReason !== null} title={editReason ?? (row.status === 'gone' ? 'Keeps this copy and stops following the linked model for it' : 'Keeps this copy as it is and marks this change as seen')} onClick={() => linked.status === 'ready' && send(keepMineCommand(linked.index, row), `Keep my ${row.kind}`)} data-testid="linked-copy-keep">
-                  Keep mine
+                <Button size="sm" variant="outline" disabled={editReason !== null} title={editReason ?? (row.status === 'gone' ? '保留此复制，停止跟随关联模型' : '保留此复制原样，并将此变更标记为已查看')} onClick={() => linked.status === 'ready' && send(keepMineCommand(linked.index, row), `保留我的 ${row.kind}`)} data-testid="linked-copy-keep">
+                  保留我的
                 </Button>
               </ItemActions>
             </Item>

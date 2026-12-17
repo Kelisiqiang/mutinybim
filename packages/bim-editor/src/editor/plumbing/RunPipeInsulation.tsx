@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { Separator } from '../../ui/separator'
 import { ToggleGroup, ToggleGroupItem } from '../../ui/toggle-group'
 
-const NOT_LIVE = "Live editing isn't connected, so changes can't be saved"
+const NOT_LIVE = '实时编辑未连接，因此更改无法保存'
 const IN = 25.4
 const THICKNESSES = ['0', '0.5', '1', '1.5', '2'] as const
 
@@ -32,41 +32,41 @@ function PipeInsulationForm({ element: el, model, canEdit, onCommand }: { elemen
   const outside = size?.shape === 'pipe' ? (pipeDims(size).odMm + 2 * (current?.thicknessMm ?? 0)) / IN : null
   const apply = () => {
     const err = onCommand({ type: 'set_run_insulation', elementId: el.id, insulation: chosen, scope })
-    setMessage(err ? { error: true, text: err } : { error: false, text: `${insulationLabel(chosen ?? undefined)} applied.` })
+    setMessage(err ? { error: true, text: err } : { error: false, text: `${insulationLabel(chosen ?? undefined)} 已应用。` })
   }
   const options = [...new Set([...THICKNESSES, thickness])]
   return (
     <div className="flex flex-col gap-2" data-testid="run-pipe-insulation">
       <Separator />
       <Field>
-        <FieldLabel htmlFor="bm-pipe-insulation">Insulation</FieldLabel>
+        <FieldLabel htmlFor="bm-pipe-insulation">保温</FieldLabel>
         <FieldDescription className="text-xs">
           {insulationLabel(current)}
-          {outside !== null && current ? `, ${Math.round(outside * 100) / 100}" outside` : ''}. {scheduled ? `The schedule calls for ${scheduled.thicknessIn > 0 ? `${scheduled.thicknessIn}"` : 'none'} here.` : 'The project schedule has no row for this pipe (Plumbing › Systems › Insulation).'}
+          {outside !== null && current ? `，外径 ${Math.round(outside * 100) / 100}"` : ''}。{scheduled ? `明细表要求此处保温 ${scheduled.thicknessIn > 0 ? `${scheduled.thicknessIn}"` : '无'}。` : '项目明细表没有此管的行（管道 › 系统 › 保温）。'}
         </FieldDescription>
         <div className="flex items-center gap-2">
           <Select value={thickness} onValueChange={setThickness} disabled={!canEdit}>
-            <SelectTrigger id="bm-pipe-insulation" size="sm" aria-label="Insulation thickness" data-testid="run-pipe-insulation-thickness">
+            <SelectTrigger id="bm-pipe-insulation" size="sm" aria-label="保温厚度" data-testid="run-pipe-insulation-thickness">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
               <SelectGroup>
                 {options.map((o) => (
                   <SelectItem key={o} value={o}>
-                    {o === '0' ? 'None' : `${o.replace('.5', '½').replace(/^0½/, '½')}" wrap`}
+                    {o === '0' ? '无' : `${o.replace('.5', '½').replace(/^0½/, '½')}" 保温`}
                   </SelectItem>
                 ))}
               </SelectGroup>
             </SelectContent>
           </Select>
-          <ToggleGroup type="single" variant="outline" size="sm" value={scope} onValueChange={(v) => (v === 'piece' || v === 'run' || v === 'system') && setScope(v)} aria-label="Apply to" disabled={!canEdit}>
-            <ToggleGroupItem value="piece">Piece</ToggleGroupItem>
-            <ToggleGroupItem value="run">Run</ToggleGroupItem>
-            <ToggleGroupItem value="system">System</ToggleGroupItem>
+          <ToggleGroup type="single" variant="outline" size="sm" value={scope} onValueChange={(v) => (v === 'piece' || v === 'run' || v === 'system') && setScope(v)} aria-label="应用于" disabled={!canEdit}>
+            <ToggleGroupItem value="piece">单个管件</ToggleGroupItem>
+            <ToggleGroupItem value="run">整条管路</ToggleGroupItem>
+            <ToggleGroupItem value="system">整个系统</ToggleGroupItem>
           </ToggleGroup>
         </div>
         <Button size="sm" variant="outline" onClick={apply} disabled={!canEdit} title={canEdit ? undefined : NOT_LIVE} data-testid="run-pipe-insulation-apply">
-          Apply insulation
+          应用保温
         </Button>
         {message && (
           <FieldDescription className={message.error ? 'text-danger-600' : 'text-success-700'} role={message.error ? 'alert' : 'status'}>

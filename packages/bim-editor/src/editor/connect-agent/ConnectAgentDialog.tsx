@@ -46,7 +46,7 @@ export function ConnectAgentDialog({ open, onOpenChange, baseUrl }: ConnectAgent
       setCopied({ what })
     } catch (err) {
       console.error('[ConnectAgentDialog] copy failed', err)
-      setCopyError("Couldn't copy: your browser blocked the clipboard. Select the address and copy it yourself.")
+      setCopyError('无法复制：浏览器阻止了剪贴板。请手动选中地址并复制。')
     }
   }, [])
 
@@ -55,13 +55,13 @@ export function ConnectAgentDialog({ open, onOpenChange, baseUrl }: ConnectAgent
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent data-testid="connect-agent-dialog">
         <DialogHeader>
-          <DialogTitle>Connect an agent</DialogTitle>
+          <DialogTitle>连接智能体</DialogTitle>
           <DialogDescription>
-            Claude, Cursor, ChatGPT and other agents connect the core plus only the packs a job needs. Each pack is its own connection and has a guide of the same name. Signing in once covers every pack.
+            Claude、Cursor、ChatGPT 等智能体连接核心，以及任务所需的各工具包。每个工具包是独立的连接，且有同名指南。登录一次即可覆盖所有工具包。
           </DialogDescription>
         </DialogHeader>
         <Field>
-          <FieldLabel htmlFor="connect-agent-pack">Pack</FieldLabel>
+          <FieldLabel htmlFor="connect-agent-pack">工具包</FieldLabel>
           <Select value={pack.id} onValueChange={setPackId}>
             <SelectTrigger id="connect-agent-pack" data-testid="connect-agent-pack">
               <SelectValue />
@@ -76,11 +76,11 @@ export function ConnectAgentDialog({ open, onOpenChange, baseUrl }: ConnectAgent
           </Select>
           <FieldDescription data-testid="connect-agent-purpose">
             {pack.purpose}. Guide: <code>{pack.skill}</code>
-            {pack.id === CORE_PACK_ID ? '. Connect this one first.' : '. Connect the core too.'}
+            {pack.id === CORE_PACK_ID ? '。先连接此工具包。' : '。还需连接核心工具包。'}
           </FieldDescription>
         </Field>
         <Field>
-          <FieldLabel htmlFor="connect-agent-address">Address</FieldLabel>
+          <FieldLabel htmlFor="connect-agent-address">地址</FieldLabel>
           <code id="connect-agent-address" data-testid="connect-agent-address" className="block break-all rounded-md bg-muted px-2 py-1.5 text-sm select-all">
             {address}
           </code>
@@ -93,11 +93,11 @@ export function ConnectAgentDialog({ open, onOpenChange, baseUrl }: ConnectAgent
         <DialogFooter>
           <Button variant="outline" onClick={() => void copy('file', `${JSON.stringify(renderMcpJson(base, { perPack: true }), null, 2)}\n`)} data-testid="connect-agent-copy-file">
             {copied?.what === 'file' ? <CheckIcon /> : <CopyIcon />}
-            {copied?.what === 'file' ? 'Copied' : 'Copy every connection (mcp.json)'}
+            {copied?.what === 'file' ? '已复制' : '复制全部连接（mcp.json）'}
           </Button>
           <Button onClick={() => void copy('address', address)} data-testid="connect-agent-copy-address">
             {copied?.what === 'address' ? <CheckIcon /> : <CopyIcon />}
-            {copied?.what === 'address' ? 'Copied' : 'Copy address'}
+            {copied?.what === 'address' ? '已复制' : '复制地址'}
           </Button>
         </DialogFooter>
       </DialogContent>

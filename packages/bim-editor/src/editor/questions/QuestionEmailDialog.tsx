@@ -37,10 +37,10 @@ export function QuestionEmailDialog({ open, model, projectName, onClose }: Props
     if (draft.status !== 'draft') return
     navigator.clipboard
       .writeText(`Subject: ${draft.subject}\n\n${draft.body}`)
-      .then(() => toast.success('Email copied. Paste it into a new message.'))
+      .then(() => toast.success('邮件已复制。粘贴到新邮件中。'))
       .catch((err: unknown) => {
         console.error('[QuestionEmailDialog] copying the email failed', err)
-        toast.error('Couldn’t copy: your browser blocked the clipboard. Select the text and copy it instead.')
+        toast.error('无法复制：浏览器阻止了剪贴板。请选中文本手动复制。')
       })
   }
 
@@ -48,12 +48,12 @@ export function QuestionEmailDialog({ open, model, projectName, onClose }: Props
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
       <DialogContent className="sm:max-w-xl" data-testid="questions-email-dialog">
         <DialogHeader>
-          <DialogTitle>Email the open questions</DialogTitle>
-          <DialogDescription>Only open questions and assumptions to confirm. Copy it into your email; nothing is sent from here.</DialogDescription>
+          <DialogTitle>邮件发送未解决问题</DialogTitle>
+          <DialogDescription>仅包含未解决的问题和待确认事项。复制到您的邮件中；此处不发送任何内容。</DialogDescription>
         </DialogHeader>
         <div className="flex flex-wrap gap-3">
           <Field className="min-w-40 flex-1">
-            <FieldLabel htmlFor="questions-email-to">To</FieldLabel>
+            <FieldLabel htmlFor="questions-email-to">收件人</FieldLabel>
             <Select value={askOf} onValueChange={setPicked} disabled={parties.length === 0}>
               <SelectTrigger id="questions-email-to" data-testid="questions-email-to">
                 <SelectValue />
@@ -70,15 +70,15 @@ export function QuestionEmailDialog({ open, model, projectName, onClose }: Props
             </Select>
           </Field>
           <Field className="min-w-40 flex-1">
-            <FieldLabel htmlFor="questions-email-name">Their name (optional)</FieldLabel>
-            <Input id="questions-email-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Dana" maxLength={80} />
+            <FieldLabel htmlFor="questions-email-name">对方姓名（可选）</FieldLabel>
+            <Input id="questions-email-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="例如 Dana" maxLength={80} />
           </Field>
         </div>
         {draft.status === 'draft' ? (
           <Field>
             <FieldLabel htmlFor="questions-email-body">{draft.subject}</FieldLabel>
             <Textarea id="questions-email-body" readOnly value={draft.body} className="min-h-64 font-mono text-xs" data-testid="questions-email-body" />
-            {draft.answeredByModel.length > 0 ? <FieldDescription>Left out because the model already answers them: {draft.answeredByModel.join('; ')}.</FieldDescription> : null}
+            {draft.answeredByModel.length > 0 ? <FieldDescription>已排除，因为模型已回答：{draft.answeredByModel.join('；')}。</FieldDescription> : null}
           </Field>
         ) : (
           <Alert data-testid="questions-email-empty">
@@ -87,11 +87,11 @@ export function QuestionEmailDialog({ open, model, projectName, onClose }: Props
         )}
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>
-            Close
+            关闭
           </Button>
           <Button onClick={copy} disabled={draft.status !== 'draft'} title={draft.status === 'draft' ? undefined : draft.message} data-testid="questions-email-copy">
             <Copy data-icon="inline-start" />
-            Copy email
+            复制邮件
           </Button>
         </DialogFooter>
       </DialogContent>

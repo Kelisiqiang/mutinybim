@@ -18,31 +18,31 @@ import { withLeader } from './annotation-tools'
  */
 
 const TEMPLATE_LABEL: Record<(typeof TAG_TEMPLATES)[number], string> = {
-  auto: 'Automatic (by what it is)',
-  duct_size: 'Duct size',
-  duct_size_insulation: 'Duct size with insulation',
-  pipe_size: 'Pipe size',
-  pipe_size_insulation: 'Pipe size with insulation',
-  mark: 'Mark',
-  air_terminal: 'Air terminal: mark and CFM',
-  equipment: 'Equipment mark',
-  fixture: 'Fixture mark',
-  fields: 'Chosen fields',
-  gas_pipe: 'Gas pipe: size and length',
-  name_number: 'Room or space: name and number',
+  auto: '自动（由内容决定）',
+  duct_size: '风管尺寸',
+  duct_size_insulation: '带保温的风管尺寸',
+  pipe_size: '管道尺寸',
+  pipe_size_insulation: '带保温的管道尺寸',
+  mark: '标记',
+  air_terminal: '风口：标记与 CFM',
+  equipment: '设备标记',
+  fixture: '装置标记',
+  fields: '所选字段',
+  gas_pipe: '燃气管：尺寸与长度',
+  name_number: '房间或空间：名称与编号',
 }
 
-const UNIT_LABEL: Record<(typeof DIMENSION_UNITS)[number], string> = { ft_in: "Feet and inches (1'-6\")", ft: "Decimal feet (100.25')", in: 'Inches (18")', mm: 'Millimetres', m: 'Metres' }
+const UNIT_LABEL: Record<(typeof DIMENSION_UNITS)[number], string> = { ft_in: '英尺与英寸 (1\'-6")', ft: '十进制英尺 (100.25\')', in: '英寸 (18")', mm: '毫米', m: '米' }
 
 const KIND_LABEL: Record<DimSpec['kind'], string> = {
-  linear: 'Linear dimension',
-  aligned: 'Aligned dimension',
-  angular: 'Angular dimension',
-  radial: 'Radius',
-  diameter: 'Diameter',
-  arc_length: 'Arc length',
-  spot_elevation: 'Spot elevation',
-  spot_coordinate: 'Spot coordinate',
+  linear: '线性尺寸标注',
+  aligned: '对齐尺寸标注',
+  angular: '角度尺寸标注',
+  radial: '半径',
+  diameter: '直径',
+  arc_length: '弧长',
+  spot_elevation: '点标高',
+  spot_coordinate: '点坐标',
 }
 
 /** A text field that saves on Enter or when it loses focus, and only when the words changed. Keyed by its saved value, so a new value starts a fresh draft. */
@@ -110,16 +110,16 @@ export function AnnotationProperties({
   if (!dim && !tag) return null
   return (
     <div className="flex flex-col gap-3" data-testid="annotation-properties">
-      <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{dim ? KIND_LABEL[dim.kind] : 'Tag'}</span>
+      <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{dim ? KIND_LABEL[dim.kind] : '标签'}</span>
       {!canEdit && <span className="text-xs text-muted-foreground">{blockedReason}</span>}
       {dim && <DimensionFields dim={dim} prints={dimensionLabels(model, view, item)} units={unitSystemOf(model)} canEdit={canEdit} onDim={onDim} />}
       {tag && <TagFields item={item} model={model} tag={tag} prints={tagLines(model, tag)} canEdit={canEdit} onTag={onTag} onTagsBatch={onTagsBatch} onOpenTagStyles={onOpenTagStyles} />}
       {tag && <TagLook model={model} tag={tag} canEdit={canEdit} onTag={onTag} onCreateSimilar={onCreateSimilar} onOpenView={onOpenView} />}
       {tag && view && onMoveTag && <TagPlacement item={item} model={model} view={view} canEdit={canEdit} onMoveTag={onMoveTag} />}
       <Button variant="outline" size="sm" className="text-danger-600" disabled={!canEdit} onClick={onDelete} data-testid="annotation-delete">
-        Delete
+        删除
       </Button>
-      <span className="text-xs text-muted-foreground">Delete key also removes it. Ctrl+Z brings it back.</span>
+      <span className="text-xs text-muted-foreground">按 Delete 键也可将其删除。Ctrl+Z 可恢复。</span>
     </div>
   )
 }
@@ -139,24 +139,24 @@ function DimensionFields({ dim, prints, units, canEdit, onDim }: { dim: DimSpec;
         {prints.join('  ·  ') || '—'}
       </span>
       <span className="text-xs text-muted-foreground">
-        {follows > 0 ? `Follows ${follows} point${follows === 1 ? '' : 's'} on the model: it updates when they move.` : 'Measures fixed points (it does not follow the model).'}
+        {follows > 0 ? `跟随模型上的 ${follows} 个点：这些点移动时它会随之更新。` : '测量固定点（不随模型变化）。'}
       </span>
       <Field>
-        <FieldLabel htmlFor="dim-override">Text instead of the value</FieldLabel>
-        <SavedInput id="dim-override" value={dim.textOverride ?? ''} placeholder="e.g. EQ or VERIFY" disabled={!canEdit} onSave={(v) => onDim(without('textOverride', v))} />
+        <FieldLabel htmlFor="dim-override">文本替代值</FieldLabel>
+        <SavedInput id="dim-override" value={dim.textOverride ?? ''} placeholder="如：EQ 或 VERIFY" disabled={!canEdit} onSave={(v) => onDim(without('textOverride', v))} />
       </Field>
       <div className="flex gap-2">
         <Field>
-          <FieldLabel htmlFor="dim-prefix">Before</FieldLabel>
+          <FieldLabel htmlFor="dim-prefix">前缀</FieldLabel>
           <SavedInput id="dim-prefix" value={dim.prefix ?? ''} placeholder="MIN. " disabled={!canEdit} onSave={(v) => onDim(without('prefix', v))} />
         </Field>
         <Field>
-          <FieldLabel htmlFor="dim-suffix">After</FieldLabel>
+          <FieldLabel htmlFor="dim-suffix">后缀</FieldLabel>
           <SavedInput id="dim-suffix" value={dim.suffix ?? ''} placeholder=" CLR" disabled={!canEdit} onSave={(v) => onDim(without('suffix', v))} />
         </Field>
       </div>
       <Field>
-        <FieldLabel htmlFor="dim-units">Units</FieldLabel>
+        <FieldLabel htmlFor="dim-units">单位</FieldLabel>
         <Select value={style.units} onValueChange={(v) => set({ style: { ...dim.style, units: DIMENSION_UNITS.find((u) => u === v) ?? style.units } })} disabled={!canEdit}>
           <SelectTrigger id="dim-units" size="sm">
             <SelectValue />
@@ -173,15 +173,15 @@ function DimensionFields({ dim, prints, units, canEdit, onDim }: { dim: DimSpec;
         </Select>
       </Field>
       <Field>
-        <FieldLabel>Ends</FieldLabel>
+        <FieldLabel>端点样式</FieldLabel>
         <ToggleGroup type="single" size="sm" variant="outline" value={style.terminator} disabled={!canEdit} onValueChange={(v) => v && set({ style: { ...dim.style, terminator: TERMINATORS.find((t) => t === v) ?? style.terminator } })}>
           {TERMINATORS.map((t) => (
-            <ToggleGroupItem key={t} value={t} aria-label={`${t} ends`}>
-              {t === 'tick' ? 'Tick' : t === 'arrow' ? 'Arrow' : 'Dot'}
+            <ToggleGroupItem key={t} value={t} aria-label={`${t} 端点`}>
+              {t === 'tick' ? '刻度' : t === 'arrow' ? '箭头' : '圆点'}
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
-        <FieldDescription>Text is {(style.textSizeMm / 25.4).toFixed(3)}&quot; tall on paper at any view scale.</FieldDescription>
+        <FieldDescription>文本在图纸上为 {(style.textSizeMm / 25.4).toFixed(3)}&quot; 高，任何视图比例下均如此。</FieldDescription>
       </Field>
     </>
   )
@@ -195,17 +195,17 @@ function TagPlacement({ item, model, view, canEdit, onMoveTag }: { item: Drawing
   const situation = useMemo(() => (showsModel ? tagSituation(model, view.id, item) : null), [model, view, item, showsModel])
   const spot = useMemo(() => (showsModel && situation && !situation.clear ? clearSpotForTag(model, view.id, item.id) : null), [model, view, item, showsModel, situation])
   if (!situation) return null
-  const crowded = [situation.overlaps.length > 0 ? `overlaps ${situation.overlaps.length} other annotation${situation.overlaps.length === 1 ? '' : 's'}` : null, situation.crossesLines > 0 ? `crosses ${situation.crossesLines} line${situation.crossesLines === 1 ? '' : 's'}` : null].filter(Boolean).join(' and ')
-  const why = !canEdit ? 'You can’t edit this view' : situation.clear ? 'It already sits clear of everything' : !spot ? 'No clear spot beside its element; drag it by hand or crop the view less tightly' : undefined
+  const crowded = [situation.overlaps.length > 0 ? `与 ${situation.overlaps.length} 个其他标注重叠` : null, situation.crossesLines > 0 ? `穿过 ${situation.crossesLines} 条线` : null].filter(Boolean).join('，')
+  const why = !canEdit ? '无法编辑此视图' : situation.clear ? '标签已处于无遮挡位置' : !spot ? '没有与其构件相邻的空白处；请手动拖动或缩小裁剪范围' : undefined
   return (
     <div className="flex flex-col gap-1.5" data-testid="tag-placement">
       <span className={situation.clear ? 'text-xs text-muted-foreground' : 'text-xs text-warning-700'} data-testid="tag-placement-state">
-        {situation.clear ? 'Sits clear of other tags, notes and lines.' : `This tag ${crowded}.`}
+        {situation.clear ? '标签与其他标签、批注和线条无遮挡。' : `此标签${crowded}。`}
       </span>
       <Button variant="outline" size="sm" className="self-start" disabled={why !== undefined} title={why} data-testid="tag-move-clear" onClick={() => spot && onMoveTag(spot.at)}>
-        Move clear of others
+        移到无遮挡处
       </Button>
-      <span className="text-xs text-muted-foreground">Or drag its head; its words stay with the element. Ctrl+Z puts it back.</span>
+      <span className="text-xs text-muted-foreground">也可直接拖动标签头部；其文字随构件保留。Ctrl+Z 可恢复。</span>
     </div>
   )
 }
@@ -250,10 +250,10 @@ function TagFields({
   return (
     <>
       <span className="text-sm" data-testid="tag-prints">
-        {prints ? prints.join(' / ') : 'The element this tag labelled is gone.'}
+        {prints ? prints.join(' / ') : '该标签所标注的构件已不存在。'}
       </span>
       <Field>
-        <FieldLabel htmlFor="tag-style">Style</FieldLabel>
+        <FieldLabel htmlFor="tag-style">样式</FieldLabel>
         <Select
           value={tag.styleId && styleName ? tag.styleId : NO_STYLE}
           disabled={!canEdit}
@@ -269,7 +269,7 @@ function TagFields({
           </SelectTrigger>
           <SelectContent>
             <SelectGroup>
-              <SelectItem value={NO_STYLE}>No style (pick what it shows below)</SelectItem>
+              <SelectItem value={NO_STYLE}>无样式（在下方选择显示内容）</SelectItem>
               {styles.filter((s) => !s.entry.appliesTo?.length || (kind !== null && s.entry.appliesTo.includes(kind)) || s.id === tag.styleId).map((s) => (
                 <SelectItem key={s.id} value={s.id}>
                   {s.entry.name}
@@ -278,12 +278,12 @@ function TagFields({
             </SelectGroup>
           </SelectContent>
         </Select>
-        <FieldDescription>{styleName ? `Its words, size, box and leader come from "${styleName}". Change the style to change every tag that uses it.` : 'A style is a named tag look you can reuse on many tags.'}</FieldDescription>
+        <FieldDescription>{styleName ? `其文字、尺寸、框和引线来自“${styleName}”。更改样式即可更改所有使用该样式的标签。` : '样式是可命名的标签外观，可在多个标签上复用。'}</FieldDescription>
       </Field>
       <div className="flex flex-wrap gap-2">
         {onOpenTagStyles && (
           <Button variant="outline" size="sm" onClick={() => onOpenTagStyles(tag.styleId ?? null)} data-testid="tag-edit-styles">
-            {styleName ? 'Edit this style' : 'Tag styles…'}
+            {styleName ? '编辑此样式' : '标签样式…'}
           </Button>
         )}
         {onTagsBatch && tag.styleId && styleName && kind && (
@@ -292,16 +292,16 @@ function TagFields({
             size="sm"
             disabled={!canEdit || pending.length === 0}
             data-testid="tag-style-apply-all"
-            title={pending.length === 0 ? `Every ${kind.replace(/_/g, ' ')} tag in this view already uses "${styleName}"` : undefined}
-            onClick={() => onTagsBatch(pending.flatMap((s) => (s.tag ? [{ itemId: s.id, tag: { ...s.tag, styleId: tag.styleId } }] : [])), `use "${styleName}" on ${pending.length} tag${pending.length === 1 ? '' : 's'}`)}
+            title={pending.length === 0 ? `此视图中的每个 ${kind.replace(/_/g, ' ')} 标签均已使用“${styleName}”` : undefined}
+            onClick={() => onTagsBatch(pending.flatMap((s) => (s.tag ? [{ itemId: s.id, tag: { ...s.tag, styleId: tag.styleId } }] : [])), `在 ${pending.length} 个标签上使用“${styleName}”`)}
           >
-            {pending.length === 0 ? 'All tags of this kind use it' : `Use on ${pending.length} more ${kind.replace(/_/g, ' ')} tag${pending.length === 1 ? '' : 's'} here`}
+            {pending.length === 0 ? '此类标签均已使用它' : `另在 ${pending.length} 个${kind.replace(/_/g, ' ')}标签上使用`}
           </Button>
         )}
       </div>
       {!styleName && (
       <Field>
-        <FieldLabel htmlFor="tag-template">Shows</FieldLabel>
+        <FieldLabel htmlFor="tag-template">显示内容</FieldLabel>
         <Select value={tag.template} onValueChange={(v) => onTag({ ...tag, template: TAG_TEMPLATES.find((t) => t === v) ?? tag.template })} disabled={!canEdit}>
           <SelectTrigger id="tag-template" size="sm">
             <SelectValue />
@@ -316,7 +316,7 @@ function TagFields({
             </SelectGroup>
           </SelectContent>
         </Select>
-        <FieldDescription>The words come from the element and change when it does.</FieldDescription>
+        <FieldDescription>文字来自构件，构件变化时随之更新。</FieldDescription>
       </Field>
       )}
     </>
@@ -333,9 +333,9 @@ function TagLook({ model, tag, canEdit, onTag, onCreateSimilar, onOpenView }: { 
     <div className="flex flex-col gap-2" data-testid="tag-look">
       <Field orientation="horizontal">
         <Switch id="tag-leader" checked={leader} disabled={!canEdit} onCheckedChange={(checked) => onTag(withLeader(model, tag, checked))} data-testid="tag-leader" />
-        <FieldLabel htmlFor="tag-leader">Leader to the element</FieldLabel>
+        <FieldLabel htmlFor="tag-leader">引线指向构件</FieldLabel>
       </Field>
-      {styled && tag.leaderOverride !== undefined && <FieldDescription>This tag {tag.leaderOverride ? 'shows' : 'hides'} its leader whatever its style says.</FieldDescription>}
+      {styled && tag.leaderOverride !== undefined && <FieldDescription>此标签{tag.leaderOverride ? '显示' : '隐藏'}引线，不受样式控制。</FieldDescription>}
       <Field orientation="horizontal">
         <Switch
           id="tag-elbow"
@@ -347,9 +347,9 @@ function TagLook({ model, tag, canEdit, onTag, onCreateSimilar, onOpenView }: { 
           }}
           data-testid="tag-elbow"
         />
-        <FieldLabel htmlFor="tag-elbow">Bend the leader (elbow)</FieldLabel>
+        <FieldLabel htmlFor="tag-elbow">弯曲引线（肘形）</FieldLabel>
       </Field>
-      {!leader && <FieldDescription>Turn the leader on to bend it. Drag its bend or attachment dot on the drawing to move it.</FieldDescription>}
+      {!leader && <FieldDescription>开启引线后才能弯曲。在图纸上拖动肘点或附着点即可移动。</FieldDescription>}
       <Field orientation="horizontal">
         <Switch
           id="tag-mask"
@@ -361,9 +361,9 @@ function TagLook({ model, tag, canEdit, onTag, onCreateSimilar, onOpenView }: { 
           }}
           data-testid="tag-mask"
         />
-        <FieldLabel htmlFor="tag-mask">Opaque background</FieldLabel>
+        <FieldLabel htmlFor="tag-mask">不透明背景</FieldLabel>
       </Field>
-      <FieldDescription>Hides the lines behind the tag&apos;s words, on screen and in print.</FieldDescription>
+      <FieldDescription>在屏幕上和打印时隐藏标签文字背后的线条。</FieldDescription>
       {(linkedDetails.length > 0 || tag.showDetailRef) && (
         <div className="flex flex-col gap-2 pt-1" data-testid="tag-detail-ref-section">
           <Field orientation="horizontal">
@@ -377,11 +377,11 @@ function TagLook({ model, tag, canEdit, onTag, onCreateSimilar, onOpenView }: { 
               }}
               data-testid="tag-show-detail-ref"
             />
-            <FieldLabel htmlFor="tag-show-detail-ref">Show detail link (SEE DETAIL)</FieldLabel>
+            <FieldLabel htmlFor="tag-show-detail-ref">显示详图链接（SEE DETAIL）</FieldLabel>
           </Field>
           {tag.showDetailRef && linkedDetails.length > 1 && (
             <Field>
-              <FieldLabel htmlFor="tag-detail-view">Linked detail</FieldLabel>
+              <FieldLabel htmlFor="tag-detail-view">关联详图</FieldLabel>
               <Select
                 value={activeDetail?.viewId ?? linkedDetails[0]?.viewId}
                 disabled={!canEdit}
@@ -404,7 +404,7 @@ function TagLook({ model, tag, canEdit, onTag, onCreateSimilar, onOpenView }: { 
           )}
           {activeDetail && (
             <FieldDescription>
-              {tag.showDetailRef ? `Appends "${formatSeeDetailRef(activeDetail)}" to this tag. Double-click the tag on the drawing to jump to the detail.` : `Element links to ${activeDetail.refCode} (${activeDetail.viewName}).`}
+              {tag.showDetailRef ? `向此标签追加“${formatSeeDetailRef(activeDetail)}”。在图纸上双击标签可跳转到详图。` : `构件链接到 ${activeDetail.refCode}（${activeDetail.viewName}）。`}
             </FieldDescription>
           )}
           {activeDetail && onOpenView && (
@@ -416,7 +416,7 @@ function TagLook({ model, tag, canEdit, onTag, onCreateSimilar, onOpenView }: { 
               onClick={() => onOpenView(activeDetail.viewId)}
               data-testid="tag-open-linked-detail"
             >
-              Open {activeDetail.refCode}
+              打开 {activeDetail.refCode}
               <ExternalLink data-icon="inline-end" className="size-3" />
             </Button>
           )}
@@ -425,7 +425,7 @@ function TagLook({ model, tag, canEdit, onTag, onCreateSimilar, onOpenView }: { 
       {onCreateSimilar && (
         <Button variant="outline" size="sm" className="self-start" disabled={!canEdit} onClick={onCreateSimilar} data-testid="tag-create-similar">
           <CopyPlus data-icon="inline-start" />
-          Create similar (C S)
+          创建相似标签（C S）
         </Button>
       )}
     </div>

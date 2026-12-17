@@ -63,11 +63,11 @@ const DECAL_KINDS: readonly SurfaceDecalKind[] = [
 ]
 
 const DECAL_KIND_LABELS: Readonly<Record<SurfaceDecalKind, string>> = {
-  signage: 'Signage',
-  artwork: 'Artwork',
-  marking: 'Marking',
-  pavement: 'Pavement',
-  custom: 'Custom',
+  signage: '标识牌',
+  artwork: '艺术品',
+  marking: '标记',
+  pavement: '路面标识',
+  custom: '自定义',
 }
 
 const ORIENTATION_PRESET_KEYS: readonly DecalOrientationPreset[] = [
@@ -79,11 +79,11 @@ const ORIENTATION_PRESET_KEYS: readonly DecalOrientationPreset[] = [
 ]
 
 const ORIENTATION_PRESETS: Readonly<Record<DecalOrientationPreset, OrientationPresetSpec>> = {
-  wall_south: { label: 'South Wall (0, -1, 0)', normal: { x: 0, y: -1, z: 0 } },
-  wall_north: { label: 'North Wall (0, 1, 0)', normal: { x: 0, y: 1, z: 0 } },
-  wall_east: { label: 'East Wall (1, 0, 0)', normal: { x: 1, y: 0, z: 0 } },
-  wall_west: { label: 'West Wall (-1, 0, 0)', normal: { x: -1, y: 0, z: 0 } },
-  floor_up: { label: 'Floor Up (0, 0, 1)', normal: { x: 0, y: 0, z: 1 } },
+  wall_south: { label: '南墙 (0, -1, 0)', normal: { x: 0, y: -1, z: 0 } },
+  wall_north: { label: '北墙 (0, 1, 0)', normal: { x: 0, y: 1, z: 0 } },
+  wall_east: { label: '东墙 (1, 0, 0)', normal: { x: 1, y: 0, z: 0 } },
+  wall_west: { label: '西墙 (-1, 0, 0)', normal: { x: -1, y: 0, z: 0 } },
+  floor_up: { label: '地面朝上 (0, 0, 1)', normal: { x: 0, y: 0, z: 1 } },
 }
 
 const SAFE_DECAL_URI_RE =
@@ -188,14 +188,14 @@ export function DecalPlacementDialog({
   const handleAddDecal = () => {
     const trimmedLabel = labelInput.trim()
     if (trimmedLabel.length === 0) {
-      setFormError('Enter a label for the surface decal.')
+      setFormError('请输入表面贴花标签。')
       return
     }
 
     const trimmedUri = uriInput.trim()
     if (!SAFE_DECAL_URI_RE.test(trimmedUri)) {
       setFormError(
-        'Image URI must be preset:<slug>, https://, /-relative, or a base64 image data URI.',
+        '图片 URI 必须是 preset:<slug>、https://、/-相对路径或 base64 图片数据 URI。',
       )
       return
     }
@@ -204,14 +204,14 @@ export function DecalPlacementDialog({
     const posY = parseFiniteNumber(posYInput)
     const posZ = parseFiniteNumber(posZInput)
     if (posX === null || posY === null || posZ === null) {
-      setFormError('Enter finite X, Y, and Z positions in metres.')
+      setFormError('请输入有限的 X、Y、Z 坐标（单位：米）。')
       return
     }
 
     const widthM = parseFiniteNumber(widthInput)
     const heightM = parseFiniteNumber(heightInput)
     if (widthM === null || widthM <= 0 || heightM === null || heightM <= 0) {
-      setFormError('Width and height must be positive numbers in metres.')
+      setFormError('宽度和高度必须是正数（单位：米）。')
       return
     }
 
@@ -256,10 +256,10 @@ export function DecalPlacementDialog({
             disabled={disabled}
             className={cn('h-7 gap-1.5 px-2.5 text-xs', className)}
             data-testid="decal-placement-trigger"
-            title="Place and manage projected 3D surface decals"
+            title="放置并管理投影的 3D 表面贴花"
           >
             <Stamp data-icon="inline-start" />
-            Decals
+            贴花
           </Button>
         </DialogTrigger>
       )}
@@ -271,10 +271,10 @@ export function DecalPlacementDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-base font-semibold text-foreground">
             <Stamp className="size-4 text-muted-foreground" />
-            Surface Decals
+            表面贴花
           </DialogTitle>
           <DialogDescription className="text-xs text-muted-foreground">
-            Manage projected signage, artwork, and markings placed on building and site surfaces.
+            管理放置于建筑和场地表面的投影标识牌、艺术品与标记。
           </DialogDescription>
         </DialogHeader>
 
@@ -282,7 +282,7 @@ export function DecalPlacementDialog({
           {/* Placed decals list */}
           <div className="flex flex-col gap-2">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-medium text-foreground">Placed Decals</span>
+              <span className="text-xs font-medium text-foreground">已放置贴花</span>
               <Badge variant="outline" className="tabular-nums">
                 {draftDecals.length}
               </Badge>
@@ -290,7 +290,7 @@ export function DecalPlacementDialog({
 
             {draftDecals.length === 0 ? (
               <div className="rounded-md border border-border bg-muted px-3 py-4 text-center text-xs text-muted-foreground">
-                No surface decals placed yet.
+                尚未放置任何表面贴花。
               </div>
             ) : (
               <ScrollArea className="max-h-44 rounded-md border border-border bg-muted">
@@ -314,14 +314,14 @@ export function DecalPlacementDialog({
                           </div>
                           <span className="text-[11px] text-muted-foreground tabular-nums">
                             {formatMetresFromMm(decal.widthMm)} ×{' '}
-                            {formatMetresFromMm(decal.heightMm)} m
+                            {formatMetresFromMm(decal.heightMm)} 米
                           </span>
                         </div>
                         <Button
                           type="button"
                           variant="ghost"
                           size="icon-sm"
-                          aria-label={`Remove decal ${displayLabel}`}
+                          aria-label={`移除贴花 ${displayLabel}`}
                           onClick={() => handleRemoveDecal(decal.id)}
                         >
                           <Trash2 />
@@ -338,7 +338,7 @@ export function DecalPlacementDialog({
 
           {/* Add Surface Decal form */}
           <div className="flex flex-col gap-3">
-            <span className="text-xs font-semibold text-foreground">Add Surface Decal</span>
+            <span className="text-xs font-semibold text-foreground">添加表面贴花</span>
 
             <div className="grid grid-cols-2 gap-3">
               <Field className="gap-1.5">
@@ -346,12 +346,12 @@ export function DecalPlacementDialog({
                   htmlFor="decal-label-input"
                   className="text-xs font-medium text-foreground"
                 >
-                  Label
+                  标签
                 </FieldLabel>
                 <Input
                   id="decal-label-input"
                   type="text"
-                  placeholder="Main Entrance Sign"
+                  placeholder="主入口标识"
                   value={labelInput}
                   onChange={(e) => setLabelInput(e.target.value)}
                   data-testid="decal-label-input"
@@ -363,7 +363,7 @@ export function DecalPlacementDialog({
                   htmlFor="decal-kind-select"
                   className="text-xs font-medium text-foreground"
                 >
-                  Kind
+                  类型
                 </FieldLabel>
                 <Select
                   value={kind}
@@ -374,7 +374,7 @@ export function DecalPlacementDialog({
                   <SelectTrigger
                     id="decal-kind-select"
                     size="sm"
-                    aria-label="Decal kind"
+                    aria-label="贴花类型"
                     data-testid="decal-kind-select"
                   >
                     <SelectValue />
@@ -396,7 +396,7 @@ export function DecalPlacementDialog({
                   htmlFor="decal-orientation-select"
                   className="text-xs font-medium text-foreground"
                 >
-                  Surface Orientation
+                  表面朝向
                 </FieldLabel>
                 <Select
                   value={orientation}
@@ -407,7 +407,7 @@ export function DecalPlacementDialog({
                   <SelectTrigger
                     id="decal-orientation-select"
                     size="sm"
-                    aria-label="Surface orientation"
+                    aria-label="表面朝向"
                     data-testid="decal-orientation-select"
                   >
                     <SelectValue />
@@ -429,7 +429,7 @@ export function DecalPlacementDialog({
                   htmlFor="decal-uri-input"
                   className="text-xs font-medium text-foreground"
                 >
-                  Image URI / Preset
+                  图片 URI / 预设
                 </FieldLabel>
                 <Input
                   id="decal-uri-input"
@@ -448,7 +448,7 @@ export function DecalPlacementDialog({
                   htmlFor="decal-pos-x"
                   className="text-xs font-medium text-foreground"
                 >
-                  Position X (m)
+                  位置 X（米）
                 </FieldLabel>
                 <Input
                   id="decal-pos-x"
@@ -465,7 +465,7 @@ export function DecalPlacementDialog({
                   htmlFor="decal-pos-y"
                   className="text-xs font-medium text-foreground"
                 >
-                  Position Y (m)
+                  位置 Y（米）
                 </FieldLabel>
                 <Input
                   id="decal-pos-y"
@@ -482,7 +482,7 @@ export function DecalPlacementDialog({
                   htmlFor="decal-pos-z"
                   className="text-xs font-medium text-foreground"
                 >
-                  Position Z (m)
+                  位置 Z（米）
                 </FieldLabel>
                 <Input
                   id="decal-pos-z"
@@ -501,7 +501,7 @@ export function DecalPlacementDialog({
                   htmlFor="decal-width"
                   className="text-xs font-medium text-foreground"
                 >
-                  Width (m)
+                  宽度（米）
                 </FieldLabel>
                 <Input
                   id="decal-width"
@@ -519,7 +519,7 @@ export function DecalPlacementDialog({
                   htmlFor="decal-height"
                   className="text-xs font-medium text-foreground"
                 >
-                  Height (m)
+                  高度（米）
                 </FieldLabel>
                 <Input
                   id="decal-height"
@@ -536,7 +536,7 @@ export function DecalPlacementDialog({
             {formError ? (
               <Alert variant="destructive" data-testid="decal-form-error">
                 <CircleAlert />
-                <AlertTitle>Invalid surface decal</AlertTitle>
+                <AlertTitle>无效的表面贴花</AlertTitle>
                 <AlertDescription>{formError}</AlertDescription>
               </Alert>
             ) : null}
@@ -550,7 +550,7 @@ export function DecalPlacementDialog({
                 data-testid="decal-add-btn"
               >
                 <Plus data-icon="inline-start" />
-                Add Decal
+                添加贴花
               </Button>
             </div>
           </div>
@@ -566,7 +566,7 @@ export function DecalPlacementDialog({
             onClick={() => handleOpenChange(false)}
             data-testid="decal-cancel-btn"
           >
-            Cancel
+            取消
           </Button>
           <Button
             type="button"
@@ -576,7 +576,7 @@ export function DecalPlacementDialog({
             data-testid="decal-save-btn"
           >
             <Check data-icon="inline-start" />
-            Save Decals
+            保存贴花
           </Button>
         </DialogFooter>
       </DialogContent>

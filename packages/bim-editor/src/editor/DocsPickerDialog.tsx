@@ -59,7 +59,7 @@ interface Picked {
   readonly more: readonly LinkedDiscipline[]
 }
 
-const KIND_LABEL: Readonly<Record<DocsFileKind, string>> = { rvt: 'Revit', ifc: 'IFC', nwc: 'Navisworks', other: 'File' }
+const KIND_LABEL: Readonly<Record<DocsFileKind, string>> = { rvt: 'Revit', ifc: 'IFC', nwc: 'Navisworks', other: '文件' }
 
 function FileIcon({ kind }: { kind: DocsFileKind }) {
   if (kind === 'rvt') return <FileBox className="text-primary" aria-hidden />
@@ -93,7 +93,7 @@ export function DocsPickerDialog({ projectId, open, onOpenChange, revitModelName
         return data
       } catch (err) {
         console.error('[DocsPickerDialog] browsing Autodesk Docs failed', { folderId, err })
-        setLoaded((prev) => ({ ...prev, [key]: { status: 'error', message: err instanceof Error ? err.message : "Couldn't open Autodesk Docs." } }))
+        setLoaded((prev) => ({ ...prev, [key]: { status: 'error', message: err instanceof Error ? err.message : '无法打开 Autodesk Docs。' } }))
         return null
       }
     },
@@ -146,7 +146,7 @@ export function DocsPickerDialog({ projectId, open, onOpenChange, revitModelName
       setSearch((prev) => (prev && prev.query === query ? { query, scope, result: { status: 'loaded', data } } : prev))
     } catch (err) {
       console.error('[DocsPickerDialog] searching Autodesk Docs failed', { query, err })
-      setSearch((prev) => (prev && prev.query === query ? { query, scope, result: { status: 'error', message: err instanceof Error ? err.message : 'The search failed.' } } : prev))
+      setSearch((prev) => (prev && prev.query === query ? { query, scope, result: { status: 'error', message: err instanceof Error ? err.message : '搜索失败。' } } : prev))
     }
   }
 
@@ -183,15 +183,15 @@ export function DocsPickerDialog({ projectId, open, onOpenChange, revitModelName
       const queued = results.filter((r) => r.outcome === 'queued').length
       const running = results.length - queued
       toast.success(
-        `${queued} ${queued === 1 ? 'model is' : 'models are'} coming in from Autodesk Docs. Each shows its progress under Linked models.` +
-          (running > 0 ? ` ${running} ${running === 1 ? 'was' : 'were'} already on the way.` : ''),
+        `${queued} 个模型正从 Autodesk Docs 导入，每个都会在"关联模型"下显示进度。` +
+          (running > 0 ? `另有 ${running} 个已在途中。` : ''),
       )
       onQueued()
       setPicked(new Map())
       onOpenChange(false)
     } catch (err) {
       console.error('[DocsPickerDialog] adding models failed', err)
-      setError(err instanceof Error ? err.message : "The models weren't added.")
+      setError(err instanceof Error ? err.message : '模型未能添加。')
     } finally {
       setAdding(false)
     }
@@ -201,7 +201,7 @@ export function DocsPickerDialog({ projectId, open, onOpenChange, revitModelName
   const root = loaded[ROOT]
   const pickedList = useMemo(() => [...picked.values()], [picked])
   const badLabel = pickedList.some((p) => p.label.trim().length === 0)
-  const addBlockedReason = pickedList.length === 0 ? 'Pick at least one Revit or IFC file' : badLabel ? 'Give every model a name' : null
+  const addBlockedReason = pickedList.length === 0 ? '请至少选择一个 Revit 或 IFC 文件' : badLabel ? '请为每个模型命名' : null
 
   function renderTree(folders: readonly DocsFolderView[], depth: number) {
     return folders.map((folder) => {
@@ -210,7 +210,7 @@ export function DocsPickerDialog({ projectId, open, onOpenChange, revitModelName
       return (
         <div key={folder.id} className="flex flex-col">
           <div className="flex items-center" style={{ paddingLeft: depth * 12 }}>
-            <Button variant="ghost" size="icon" className="size-6 shrink-0" aria-label={isOpen ? `Collapse ${folder.name}` : `Expand ${folder.name}`} onClick={() => toggleFolder(folder)}>
+            <Button variant="ghost" size="icon" className="size-6 shrink-0" aria-label={isOpen ? `折叠 ${folder.name}` : `展开 ${folder.name}`} onClick={() => toggleFolder(folder)}>
               {isOpen ? <ChevronDown /> : <ChevronRight />}
             </Button>
             <Button
@@ -226,7 +226,7 @@ export function DocsPickerDialog({ projectId, open, onOpenChange, revitModelName
           </div>
           {isOpen && children?.status === 'loading' && (
             <span className="flex items-center gap-1 py-1 text-xs text-muted-foreground" style={{ paddingLeft: depth * 12 + 30 }}>
-              <Spinner className="size-3" /> Opening…
+              <Spinner className="size-3" /> 正在打开…
             </span>
           )}
           {isOpen && children?.status === 'error' && (
@@ -244,10 +244,9 @@ export function DocsPickerDialog({ projectId, open, onOpenChange, revitModelName
     <Dialog open={open} onOpenChange={(next) => !adding && onOpenChange(next)}>
       <DialogContent className="sm:max-w-4xl" data-testid="docs-picker-dialog">
         <DialogHeader>
-          <DialogTitle>Add models from Autodesk Docs</DialogTitle>
+          <DialogTitle>从 Autodesk Docs 添加模型</DialogTitle>
           <DialogDescription>
-            Pick Revit or IFC files in {revitModelName ? `the Autodesk Docs project of ${revitModelName}` : "this project's Autodesk Docs project"}, such as the
-            architect&apos;s model. Each comes in as its own linked model. Revit files are opened read-only; nothing in Docs or Revit changes.
+            在{revitModelName ? `${revitModelName} 的 Autodesk Docs 项目` : "本项目的 Autodesk Docs 项目"}中选择 Revit 或 IFC 文件，例如建筑师模型。每个文件将作为独立的关联模型导入。Revit 文件以只读方式打开；Docs 或 Revit 中的任何内容都不会改变。
           </DialogDescription>
         </DialogHeader>
 
@@ -256,8 +255,8 @@ export function DocsPickerDialog({ projectId, open, onOpenChange, revitModelName
             <Search />
           </InputGroupAddon>
           <InputGroupInput
-            placeholder={current && names[current] ? `Search in ${names[current]}` : 'Search all folders'}
-            aria-label="Search Autodesk Docs by file name"
+            placeholder={current && names[current] ? `在 ${names[current]} 中搜索` : '在所有文件夹中搜索'}
+            aria-label="按文件名搜索 Autodesk Docs"
             value={queryText}
             onChange={(e) => setQueryText(e.target.value)}
             onKeyDown={(e) => {
@@ -271,7 +270,7 @@ export function DocsPickerDialog({ projectId, open, onOpenChange, revitModelName
           <InputGroupAddon align="inline-end">
             {search ? (
               <InputGroupButton
-                aria-label="Clear the search"
+                aria-label="清除搜索"
                 onClick={() => {
                   setSearch(null)
                   setQueryText('')
@@ -281,17 +280,17 @@ export function DocsPickerDialog({ projectId, open, onOpenChange, revitModelName
               </InputGroupButton>
             ) : (
               <InputGroupButton onClick={() => void runSearch()} disabled={!queryText.trim()}>
-                Search
+                搜索
               </InputGroupButton>
             )}
           </InputGroupAddon>
         </InputGroup>
 
         <div className="grid min-h-0 grid-cols-1 gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-          <ScrollArea className="h-72 rounded-md border p-1" aria-label="Folders">
+          <ScrollArea className="h-72 rounded-md border p-1" aria-label="文件夹">
             {(!root || root.status === 'loading') && (
               <span className="flex items-center gap-2 p-2 text-xs text-muted-foreground">
-                <Spinner className="size-3" /> Opening Autodesk Docs…
+                <Spinner className="size-3" /> 正在打开 Autodesk Docs…
               </span>
             )}
             {root?.status === 'error' && (
@@ -299,25 +298,25 @@ export function DocsPickerDialog({ projectId, open, onOpenChange, revitModelName
                 <AlertDescription className="text-xs">
                   {root.message}{' '}
                   <Button variant="link" size="sm" className="h-auto p-0" onClick={() => void load(null)}>
-                    Try again
+                    重试
                   </Button>
                 </AlertDescription>
               </Alert>
             )}
-            {root?.status === 'loaded' && root.data.folders.length === 0 && <span className="block p-2 text-xs text-muted-foreground">No folders you can open.</span>}
+            {root?.status === 'loaded' && root.data.folders.length === 0 && <span className="block p-2 text-xs text-muted-foreground">没有你可打开的文件夹。</span>}
             {root?.status === 'loaded' && renderTree(root.data.folders, 0)}
           </ScrollArea>
 
-          <ScrollArea className="h-72 rounded-md border p-1" aria-label="Files">
+          <ScrollArea className="h-72 rounded-md border p-1" aria-label="文件">
             {search && (
               <span className="block px-2 pb-1 text-xs text-muted-foreground">
-                Files named like “{search.query}” {search.scope && names[search.scope] ? `in ${names[search.scope]} and below` : 'in every folder'}
+                名称类似“{search.query}”的文件{search.scope && names[search.scope] ? `，位于 ${names[search.scope]} 及其子文件夹` : '，位于所有文件夹'}
               </span>
             )}
-            {!shown && <span className="block p-2 text-xs text-muted-foreground">Open a folder to see its Revit and IFC files.</span>}
+            {!shown && <span className="block p-2 text-xs text-muted-foreground">打开一个文件夹即可查看其中的 Revit 和 IFC 文件。</span>}
             {shown?.status === 'loading' && (
               <span className="flex items-center gap-2 p-2 text-xs text-muted-foreground">
-                <Spinner className="size-3" /> {search ? 'Searching…' : 'Opening the folder…'}
+                <Spinner className="size-3" /> {search ? '正在搜索…' : '正在打开文件夹…'}
               </span>
             )}
             {shown?.status === 'error' && (
@@ -328,8 +327,8 @@ export function DocsPickerDialog({ projectId, open, onOpenChange, revitModelName
             {shown?.status === 'loaded' && shown.data.files.length === 0 && (
               <Empty className="py-6">
                 <EmptyHeader>
-                  <EmptyTitle className="text-sm">{search ? 'No Revit or IFC files match' : 'No Revit or IFC files here'}</EmptyTitle>
-                  <EmptyDescription className="text-xs">{search ? 'Try part of the file name, or search a higher folder.' : 'Open a subfolder on the left, or search.'}</EmptyDescription>
+                  <EmptyTitle className="text-sm">{search ? '没有匹配的 Revit 或 IFC 文件' : '此处没有 Revit 或 IFC 文件'}</EmptyTitle>
+                  <EmptyDescription className="text-xs">{search ? '试试文件名的一部分，或搜索更高层的文件夹。' : '打开左侧的子文件夹，或进行搜索。'}</EmptyDescription>
                 </EmptyHeader>
               </Empty>
             )}
@@ -338,7 +337,7 @@ export function DocsPickerDialog({ projectId, open, onOpenChange, revitModelName
                 {shown.data.files.map((file) => {
                   const isPicked = picked.has(file.itemId)
                   const full = !isPicked && picked.size >= MAX_PICK
-                  const disabledReason = file.blockedReason ?? (full ? `You can add up to ${MAX_PICK} at a time.` : null)
+                  const disabledReason = file.blockedReason ?? (full ? `一次最多可添加 ${MAX_PICK} 个。` : null)
                   return (
                     <Item key={file.itemId} size="xs" variant={isPicked ? 'muted' : 'default'} data-testid="docs-file" data-blocked={file.blockedReason ? 'true' : 'false'}>
                       <ItemMedia>
@@ -346,7 +345,7 @@ export function DocsPickerDialog({ projectId, open, onOpenChange, revitModelName
                           checked={isPicked}
                           disabled={disabledReason !== null && !isPicked}
                           onCheckedChange={(checked) => togglePick(file, checked === true)}
-                          aria-label={`Add ${file.name}`}
+                          aria-label={`添加 ${file.name}`}
                         />
                       </ItemMedia>
                       <ItemMedia variant="icon">
@@ -356,11 +355,11 @@ export function DocsPickerDialog({ projectId, open, onOpenChange, revitModelName
                         <ItemTitle className="text-xs">{file.name}</ItemTitle>
                         <ItemDescription className="text-xs">
                           {KIND_LABEL[file.kind]}
-                          {file.versionNumber !== null ? ` · version ${file.versionNumber}` : ''}
+                          {file.versionNumber !== null ? ` · 版本 ${file.versionNumber}` : ''}
                           {file.bytes !== null ? ` · ${formatBytes(file.bytes)}` : ''}
                           {file.lastModified ? ` · ${new Date(file.lastModified).toLocaleDateString()}` : ''}
                           {disabledReason && !isPicked && <span className="block">{disabledReason}</span>}
-                          {file.linked && <span className="block">Already linked as {file.linked.label}. Adding it again brings in its newest version.</span>}
+                          {file.linked && <span className="block">已关联为 {file.linked.label}。再次添加会导入其最新版本。</span>}
                         </ItemDescription>
                       </ItemContent>
                       <ItemActions>
@@ -372,12 +371,12 @@ export function DocsPickerDialog({ projectId, open, onOpenChange, revitModelName
                         {file.isCloudModel && (
                           <Badge variant="outline" className="text-[10px]">
                             <Cloud data-icon="inline-start" />
-                            Cloud model
+                            云端模型
                           </Badge>
                         )}
                         {file.linked && (
                           <Badge variant="secondary" className="text-[10px]">
-                            Linked
+                            已关联
                           </Badge>
                         )}
                       </ItemActions>
@@ -392,7 +391,7 @@ export function DocsPickerDialog({ projectId, open, onOpenChange, revitModelName
         {pickedList.length > 0 && (
           <div className="flex flex-col gap-2" data-testid="docs-picked">
             <span className="text-sm font-medium">
-              {pickedList.length} picked · name each one and say what it shows
+              已选 {pickedList.length} 项 · 为每个命名并说明其显示内容
             </span>
             <ScrollArea className="max-h-40">
               <div className="flex flex-col gap-2 pr-2">
@@ -408,13 +407,13 @@ export function DocsPickerDialog({ projectId, open, onOpenChange, revitModelName
                         maxLength={200}
                         aria-invalid={p.label.trim().length === 0 ? true : undefined}
                         disabled={p.file.linked !== null}
-                        title={p.file.linked ? 'Already linked: the new version keeps its name' : undefined}
+                        title={p.file.linked ? '已关联：新版本保留其名称' : undefined}
                         onChange={(e) => updatePick(p.file.itemId, { label: e.target.value })}
                       />
                     </Field>
                     <Field>
                       <FieldLabel htmlFor={`docs-discipline-${p.file.itemId}`} className="text-xs">
-                        Shows
+                        显示
                       </FieldLabel>
                       <Select
                         value={p.discipline}
@@ -429,7 +428,7 @@ export function DocsPickerDialog({ projectId, open, onOpenChange, revitModelName
                         </SelectContent>
                       </Select>
                     </Field>
-                    <Button variant="ghost" size="icon" aria-label={`Don't add ${p.file.name}`} onClick={() => togglePick(p.file, false)}>
+                    <Button variant="ghost" size="icon" aria-label={`不添加 ${p.file.name}`} onClick={() => togglePick(p.file, false)}>
                       <X />
                     </Button>
                     {p.file.linked === null && <AlsoShows pick={p} set={disciplineSet} onChange={(more) => updatePick(p.file.itemId, { more })} />}
@@ -449,11 +448,11 @@ export function DocsPickerDialog({ projectId, open, onOpenChange, revitModelName
 
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={adding}>
-            Cancel
+            取消
           </Button>
           <Button onClick={() => void add()} disabled={adding || addBlockedReason !== null} title={addBlockedReason ?? undefined} data-testid="docs-add">
             {adding && <Spinner data-icon="inline-start" />}
-            {addBlockedReason ?? `Add ${pickedList.length} ${pickedList.length === 1 ? 'model' : 'models'}`}
+            {addBlockedReason ?? `添加 ${pickedList.length} 个模型`}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -464,7 +463,7 @@ export function DocsPickerDialog({ projectId, open, onOpenChange, revitModelName
 /** The other disciplines one picked file shows, as chips with Remove, and a picker to add one. */
 function AlsoShows({ pick, set, onChange }: { readonly pick: Picked; readonly set?: PackSet; readonly onChange: (more: readonly LinkedDiscipline[]) => void }) {
   const left = linkedDisciplineChoices(set).filter((c) => c.value !== pick.discipline && !pick.more.includes(c.value))
-  const blocked = pick.more.length + 1 >= MAX_LINKED_DISCIPLINES ? `Up to ${MAX_LINKED_DISCIPLINES} disciplines per model.` : left.length === 0 ? 'Every discipline is already picked.' : null
+  const blocked = pick.more.length + 1 >= MAX_LINKED_DISCIPLINES ? `每个模型最多 ${MAX_LINKED_DISCIPLINES} 个专业。` : left.length === 0 ? '所有专业都已选择。' : null
   return (
     <div className="col-span-3 flex flex-wrap items-center gap-1.5" data-testid={`docs-also-${pick.file.itemId}`}>
       {pick.more.map((d) => {
@@ -472,15 +471,15 @@ function AlsoShows({ pick, set, onChange }: { readonly pick: Picked; readonly se
         return (
           <Badge key={d} variant="secondary" className="gap-1 pr-0.5">
             {label}
-            <Button type="button" variant="ghost" size="icon-xs" aria-label={`Remove ${label} from ${pick.file.name}`} onClick={() => onChange(pick.more.filter((x) => x !== d))}>
+            <Button type="button" variant="ghost" size="icon-xs" aria-label={`从 ${pick.file.name} 移除 ${label}`} onClick={() => onChange(pick.more.filter((x) => x !== d))}>
               <X />
             </Button>
           </Badge>
         )
       })}
       <Select value="" onValueChange={(v) => isLinkedDiscipline(v) && onChange([...pick.more, v])} disabled={blocked !== null}>
-        <SelectTrigger size="sm" className="h-7 w-auto text-xs" aria-label={`Also shows, for ${pick.file.name}`} title={blocked ?? undefined}>
-          <SelectValue placeholder={blocked ?? 'Also shows…'} />
+        <SelectTrigger size="sm" className="h-7 w-auto text-xs" aria-label={`${pick.file.name} 还显示`} title={blocked ?? undefined}>
+          <SelectValue placeholder={blocked ?? '还显示…'} />
         </SelectTrigger>
         <SelectContent>
           <SelectGroup>

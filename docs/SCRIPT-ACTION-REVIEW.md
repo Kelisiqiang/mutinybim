@@ -1,16 +1,16 @@
-# Exact model action review
+# 模型操作动作审核
 
-Use `ctx.reviewActions()` in a layout or route script when you need to show what a script is allowed to see and what it proposes to write. The normal `bim_run_script` response includes an `action_receipt`. It includes the revision, model and area, declared reads, and fingerprints of the supplied values and the actual allowed slice. It does not expose private record values or list every observed entity as a separate read.
+当你需要展示一个脚本被允许看到什么、以及它提议写入什么时，在 layout 或 route 脚本中使用 `ctx.reviewActions()`。普通的 `bim_run_script` 响应会包含一个 `action_receipt`。它包含修订号、模型和区域、声明的读取，以及所提供的值与实际允许的切片（slice）的指纹。它不会暴露私有记录值，也不会把每个被观察到的实体列为单独的读取。
 
-The preview describes the model edits as proposed and lists export requests as **excluded**. It does not persist exports in this path. An in-response render can still show the model preview. A run with no edits does not offer an apply call. Separate file export and part-library workflows do not use this model action receipt.
+预览把模型编辑描述为提议，并把导出请求列为**排除项**。这条路径不会持久化导出。响应内的渲染仍可能展示模型预览。没有编辑的运行不会提供应用调用。单独的文件导出和构件库（part-library）工作流不使用这种模型操作收据。
 
-Review the result with the person and send the generated `bim_apply_output` arguments unchanged. The existing approval gate still decides. The host re-reads the exact inputs after approval, and the authority refuses any intervening model revision instead of rebasing the reviewed batch. A host without kept previews, or a model server without the exact-head precondition, can report the plan but cannot apply it.
+与当事人一起审核结果，并把生成的 `bim_apply_output` 参数原样发送。现有的审批门仍然做决定。宿主机在批准后会重新读取确切的输入，而权威服务器（authority）会拒绝任何中途发生的模型修订，而不是把已审核的批次重新变基（rebase）。没有保留预览的宿主，或没有确切头（exact-head）前提的模型服务器，可以报告计划但无法应用它。
 
-- **Staged** means the model edits exist only in the preview.
-- **Unattempted** means nothing was sent, for example if approval was declined or a reviewed input changed before the request was sent.
-- **Rejected** means the edit request was refused. **Unconfirmed** means there is no verified save result yet. Neither is an applied receipt.
-- **Applied** names the committed revision. When the authority's matching changeset was observed, the receipt identifies the actual updated and removed records, changed connections and any model settings write. A partial subscription shows only its visible slice. Without a matching observed changeset, the receipt says that the write list wasn't observed.
+- **Staged（分阶段）**表示模型编辑仅存在于预览中。
+- **Unattempted（未尝试）**表示没有发送任何内容，例如批准被拒绝，或已审核的输入在请求发出之前发生了变化。
+- **Rejected（被拒绝）**表示编辑请求被拒绝。**Unconfirmed（未确认）**表示还没有经过验证的保存结果。两者都不是已应用的收据。
+- **Applied（已应用）**命名已提交的修订号。当权威服务器观测到其匹配的变更集（changeset）时，收据会识别实际更新的和移除的记录、发生变化的连接以及任何模型设置写入。部分订阅（subscription）只显示其可见的切片。在没有匹配的观测变更集的情况下，收据会说明写入列表未被观测。
 
-Receipts bind exact inputs and outputs, but are not signature or permission records. They do not bypass the existing host, model or library checks. The kept preview has the host's normal retention, and the outside-client and library routes retain their own approval workflows.
+收据绑定确切的输入和输出，但不是签名或权限记录。它们不会绕过现有的宿主、模型或构件库检查。保留的预览按宿主的常规保留策略处理，外部客户端和构件库路由各自保留其审批工作流。
 
-Try `bim_script_reference({ example: "action-receipt-review" })` and the unissued Showcase G-706 sheet. The example can preview a synthetic notes sheet G-707, or report only with `preview_sample_sheet: false`.
+尝试 `bim_script_reference({ example: "action-receipt-review" })` 以及未出图的 Showcase G-706 图纸。该示例可以预览合成笔记图纸 G-707，也可以只用 `preview_sample_sheet: false` 报告结果。

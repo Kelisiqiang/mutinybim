@@ -140,7 +140,7 @@ export function SiteOrientationControl({
   const handleSave = async () => {
     if (!onDispatch || !editable) return
     if (parsedAngle === null) {
-      setError('Enter a numeric angle in degrees (clockwise from Plan North to True North).')
+      setError('请输入角度数值（以真北自基准北顺时针偏离的度数计）。')
       return
     }
     const cmd = buildSiteOrientationCommand(site, parsedAngle, labelText)
@@ -148,14 +148,14 @@ export function SiteOrientationControl({
     setError(null)
     setStatus(null)
     try {
-      const refusal = await onDispatch(cmd, 'set true north and plan north label')
+      const refusal = await onDispatch(cmd, '设置真北与基准北标签')
       if (typeof refusal === 'string' && refusal.length > 0) {
         setError(refusal)
       } else {
-        setStatus(`Saved orientation (${previewAngle}° CW).`)
+        setStatus(`已保存方位（${previewAngle}° 顺时针）。`)
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to save orientation.')
+      setError(err instanceof Error ? err.message : '保存方位失败。')
     }
   }
 
@@ -176,7 +176,7 @@ export function SiteOrientationControl({
           height={compassSize}
           viewBox="0 0 112 112"
           role="img"
-          aria-label={`Compass preview: True North ${previewAngle} degrees clockwise from ${trimmedLabel || 'Plan North'}`}
+          aria-label={`指南针预览：真北自${trimmedLabel || '基准北'}顺时针 ${previewAngle} 度`}
           className="shrink-0 rounded-md border border-border bg-muted/40"
           data-testid="site-orientation-compass"
         >
@@ -228,17 +228,17 @@ export function SiteOrientationControl({
             </Badge>
             {bearing.isRotatedFromTrueNorth ? (
               <span className="text-[11px] tabular-nums text-muted-foreground">
-                {previewAngle > 0 ? `+${previewAngle}°` : `${previewAngle}°`} CW
+                {previewAngle > 0 ? `+${previewAngle}°` : `${previewAngle}°`}（顺时针）
               </span>
             ) : (
-              <span className="text-[11px] text-muted-foreground">Aligned with True North</span>
+              <span className="text-[11px] text-muted-foreground">与真北对齐</span>
             )}
           </div>
 
           <div className={compact ? 'grid grid-cols-1 gap-2' : 'grid grid-cols-2 gap-2'}>
             <Field>
               <FieldLabel htmlFor="bm-site-true-north" className="text-xs">
-                True North (° CW from Plan North)
+                真北（相对基准北的顺时针度数）
               </FieldLabel>
               <Input
                 id="bm-site-true-north"
@@ -252,11 +252,11 @@ export function SiteOrientationControl({
             </Field>
             <Field>
               <FieldLabel htmlFor="bm-site-plan-north-label" className="text-xs">
-                Plan North label
+                基准北标签
               </FieldLabel>
               <Input
                 id="bm-site-plan-north-label"
-                placeholder="Plan North (e.g. Street North)"
+                placeholder="基准北（例如：街道北）"
                 value={labelText}
                 disabled={!editable}
                 maxLength={80}
@@ -296,7 +296,7 @@ export function SiteOrientationControl({
             data-testid="coord-pick-north"
           >
             <Crosshair data-icon="inline-start" className="h-3.5 w-3.5" />
-            Pick two points in the view
+            在视图中拾取两点
           </Button>
         ) : null}
         {!hideSaveButton && onDispatch ? (
@@ -321,12 +321,12 @@ export function SiteOrientationControl({
               size="sm"
               className="h-7 text-xs"
               disabled={!editable || pendingCommand === null}
-              title={blockedReason ?? (pendingCommand === null ? 'No orientation changes to save.' : undefined)}
+              title={blockedReason ?? (pendingCommand === null ? '没有需要保存的方位更改。' : undefined)}
               onClick={() => void handleSave()}
               data-testid="site-orientation-save"
             >
               <Save data-icon="inline-start" className="h-3.5 w-3.5" />
-              Save orientation
+              保存方位
             </Button>
           </div>
         ) : null}
@@ -334,7 +334,7 @@ export function SiteOrientationControl({
 
       {parsedAngle === null && angleText.trim() !== '' ? (
         <FieldDescription className="text-xs text-danger-600" role="alert">
-          Enter a finite angle in degrees.
+          请输入有效的角度数值。
         </FieldDescription>
       ) : null}
       {error ? (

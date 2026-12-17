@@ -28,17 +28,17 @@ type PriceBooksApi = ReturnType<typeof priceBooksApiFrom>
  * and says so instead of "$0.00".
  */
 function headline(priced: PricedDelta, deltas: number, book: string, show: (m: { minor: number; currency: string }) => string): string {
-  if (deltas === 0) return 'This change has no quantity lines to price.'
+  if (deltas === 0) return '本变更没有需要计价的工程量行。'
   const { status, unpricedCount } = priced.coverage
-  if (status === 'unpriced') return `Nothing in this change has a price in ${book}.`
-  if (status === 'complete') return `${show(priced.total)} with ${book}.`
-  const left = unpricedCount === 1 ? '1 line has no price and isn’t included.' : `${unpricedCount} lines have no price and aren’t included.`
-  return `${show(priced.total)} with ${book}. ${left}`
+  if (status === 'unpriced') return `本变更中没有任何项目能在${book}中计价。`
+  if (status === 'complete') return `${show(priced.total)}（使用${book}）。`
+  const left = unpricedCount === 1 ? '有 1 行无价格，未计入合计。' : `有 ${unpricedCount} 行无价格，未计入合计。`
+  return `${show(priced.total)}（使用${book}）。${left}`
 }
 
 /** A book as the picker lists it: its name, and whose it is. */
 function bookWords(b: PriceBookSummary): string {
-  return `${b.name} (${b.mine ? 'your company' : (b.owner.name ?? 'another company')})`
+  return `${b.name}（${b.mine ? '你的公司' : (b.owner.name ?? '另一家公司')}）`
 }
 
 /** A number for each price-book service this page has used, so a new one starts the picker over. */
@@ -90,7 +90,7 @@ function PickAndPrice({ projectId, deltas, priceBooksApi }: { readonly projectId
       (r) => live && setBooks({ kind: 'ready', books: r.books }),
       (err: unknown) => {
         console.error('[PriceDeltaWith] listing price books failed', err)
-        if (live) setBooks({ kind: 'error', message: err instanceof Error ? err.message : "Your price books didn't load." })
+        if (live) setBooks({ kind: 'error', message: err instanceof Error ? err.message : '你的价格手册未能加载。' })
       },
     )
     return () => {
@@ -108,7 +108,7 @@ function PickAndPrice({ projectId, deltas, priceBooksApi }: { readonly projectId
       if (readSeq.current === seq) setBook({ kind: 'ready', readable })
     } catch (err) {
       console.error('[PriceDeltaWith] reading the price book failed', err)
-      if (readSeq.current === seq) setBook({ kind: 'error', message: err instanceof Error ? err.message : "Couldn't read that price book." })
+      if (readSeq.current === seq) setBook({ kind: 'error', message: err instanceof Error ? err.message : '无法读取该价格手册。' })
     }
   }
 
@@ -119,31 +119,31 @@ function PickAndPrice({ projectId, deltas, priceBooksApi }: { readonly projectId
       return { kind: 'ready', priced: priceQuantityDeltas(deltas, NO_SET, source.id, book.readable.readerCompany.organizationId, [source]), book: bookWords(book.readable.book) }
     } catch (err) {
       console.error('[PriceDeltaWith] pricing the change failed', err)
-      return { kind: 'error', message: err instanceof Error ? err.message : "Couldn't price this change with that book." }
+      return { kind: 'error', message: err instanceof Error ? err.message : '无法用该手册为本变更计价。' }
     }
   }, [book, deltas])
 
-  if (books.kind === 'loading') return <p className="text-xs text-muted-foreground">Loading your price books…</p>
+  if (books.kind === 'loading') return <p className="text-xs text-muted-foreground">正在加载你的价格手册…</p>
   if (books.kind === 'error') {
     return (
       <p className="flex flex-wrap items-center gap-2 text-xs text-destructive">
         {books.message}
         <Button size="sm" variant="ghost" onClick={() => setAttempt((n) => n + 1)}>
-          Retry
+          重试
         </Button>
       </p>
     )
   }
-  if (books.books.length === 0) return <p className="text-xs text-muted-foreground">To price this change privately, add a price book in Settings › Price books.</p>
+  if (books.books.length === 0) return <p className="text-xs text-muted-foreground">若要在本地为本变更计价，请在“设置 › 价格手册”中添加一本价格手册。</p>
   const show = (m: { minor: number; currency: string }) => formatMoney(money(m.minor, m.currency))
   return (
     <div className="flex flex-col gap-2">
       <Select value={picked} onValueChange={(v) => void pick(v)}>
-        <SelectTrigger aria-label="Price with" className="w-full">
-          <SelectValue placeholder="Price with your own book (optional)" />
+        <SelectTrigger aria-label="计价所用" className="w-full">
+          <SelectValue placeholder="用你自己的手册计价（可选）" />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem value={NOTHING}>Don’t price it</SelectItem>
+          <SelectItem value={NOTHING}>不予计价</SelectItem>
           {books.books.map((b) => (
             <SelectItem key={b.id} value={b.id}>
               {bookWords(b)}
@@ -153,14 +153,14 @@ function PickAndPrice({ projectId, deltas, priceBooksApi }: { readonly projectId
       </Select>
       {priced.kind === 'loading' ? (
         <p role="status" className="flex items-center gap-2 text-xs text-muted-foreground">
-          <Spinner aria-hidden /> Pricing in your browser…
+          <Spinner aria-hidden /> 正在浏览器中计价…
         </p>
       ) : priced.kind === 'error' ? (
         <p className="text-xs text-destructive">{priced.message}</p>
       ) : priced.kind === 'ready' ? (
         <div className="text-xs">
           <p className="font-medium" data-testid="price-delta-headline">
-            {headline(priced.priced, deltas.length, priced.book, show)} Only you see this; it isn’t saved.
+            {headline(priced.priced, deltas.length, priced.book, show)} 仅你本人可见；不会被保存。
           </p>
           <ul className="text-muted-foreground">
             {priced.priced.lines.map((l, i) => (
@@ -169,7 +169,7 @@ function PickAndPrice({ projectId, deltas, priceBooksApi }: { readonly projectId
               </li>
             ))}
             {priced.priced.noRate.map((l, i) => (
-              <li key={`no:${i}|${l.group}`}>{l.label}: No price in this book</li>
+              <li key={`no:${i}|${l.group}`}>{l.label}: 本手册中无价格</li>
             ))}
           </ul>
         </div>

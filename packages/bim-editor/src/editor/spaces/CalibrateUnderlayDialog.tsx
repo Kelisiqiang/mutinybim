@@ -27,13 +27,13 @@ interface Props {
 
 /** A typed distance in feet and inches (24'-0", 24', 288") as millimetres, or why not. */
 export function distanceMm(text: string): number | string {
-  if (text.trim() === '') return 'Type the real distance between the two points, such as 24\'-0".'
+  if (text.trim() === '') return '请输入两点之间的实际距离，例如 24\'-0"。'
   try {
     const mm = parseToSI(text, 'length', PROFILE_US_FEET_INCHES) * 1000
-    return mm > 0 ? mm : 'The distance has to be more than zero.'
+    return mm > 0 ? mm : '距离必须大于零。'
   } catch (err) {
     console.error('[CalibrateUnderlayDialog] reading the distance failed', { text, err })
-    return `"${text}" isn't a length this can read. Try 24'-0" or 7.3 m.`
+    return `"${text}" 无法识别为长度。请尝试 24'-0" 或 7.3 m。`
   }
 }
 
@@ -76,15 +76,15 @@ export function CalibrateUnderlayDialog({ open, onOpenChange, projectId, underla
   }
 
   const parsedDistance = distanceMm(distance)
-  const pointsReason = points.length < 2 ? `Click ${points.length === 0 ? 'two points' : 'the second point'} on the drawing.` : typeof parsedDistance === 'string' ? parsedDistance : null
-  const scaleReason = parseDrawingScale(scale) === null ? 'Write the scale as printed, such as 1/8" = 1\'-0" or 1:100.' : null
-  const reason = underlay.locked ? `${underlay.source.name} is locked. Unlock it in the Spaces panel to change its scale.` : tab === 'points' ? pointsReason : scaleReason
+  const pointsReason = points.length < 2 ? `请在图纸上点击${points.length === 0 ? '两个点' : '第二个点'}。` : typeof parsedDistance === 'string' ? parsedDistance : null
+  const scaleReason = parseDrawingScale(scale) === null ? '按图纸上标注的比例填写，例如 1/8" = 1\'-0" 或 1:100。' : null
+  const reason = underlay.locked ? `${underlay.source.name} 已锁定。请在"空间"面板中解锁后才能修改其比例。` : tab === 'points' ? pointsReason : scaleReason
 
   const save = () => {
     if (reason) return
     const calibration: Extract<Command, { type: 'calibrate_underlay' }>['calibration'] =
       tab === 'points' && points[0] && points[1] && typeof parsedDistance === 'number' ? { method: 'two_points', a: points[0], b: points[1], distanceMm: parsedDistance } : { method: 'stated_scale', scale }
-    const refused = submit({ type: 'calibrate_underlay', underlayId: underlay.id, calibration, ...(verifiedPage ? { expectedDigest: verifiedPage.digest } : {}), ...(underlay.calibration ? {} : { modelAt }) }, 'Set drawing scale')
+    const refused = submit({ type: 'calibrate_underlay', underlayId: underlay.id, calibration, ...(verifiedPage ? { expectedDigest: verifiedPage.digest } : {}), ...(underlay.calibration ? {} : { modelAt }) }, '设置图纸比例')
     if (refused) {
       setRefusal(refused)
       return
@@ -96,14 +96,14 @@ export function CalibrateUnderlayDialog({ open, onOpenChange, projectId, underla
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-3xl" data-testid="calibrate-underlay-dialog">
         <DialogHeader>
-          <DialogTitle>Set the scale of {underlay.source.name}</DialogTitle>
-          <DialogDescription>Tracing over it stays off until it has a scale, so spaces come out the right size.</DialogDescription>
+          <DialogTitle>设置 {underlay.source.name} 的比例</DialogTitle>
+          <DialogDescription>在未设置比例前，描图保持关闭，这样空间才能得到正确的尺寸。</DialogDescription>
         </DialogHeader>
         <Tabs value={tab} onValueChange={(v) => setTab(v === 'scale' ? 'scale' : 'points')}>
           <TabsList>
-            <TabsTrigger value="points">Two points and a distance</TabsTrigger>
-            <TabsTrigger value="scale" disabled={underlay.source.format !== 'pdf'} title={underlay.source.format !== 'pdf' ? 'A picture has no printed size; use two points.' : undefined}>
-              Printed scale
+            <TabsTrigger value="points">两点加距离</TabsTrigger>
+            <TabsTrigger value="scale" disabled={underlay.source.format !== 'pdf'} title={underlay.source.format !== 'pdf' ? '图片没有印刷尺寸；请使用两点法。' : undefined}>
+              印刷比例
             </TabsTrigger>
           </TabsList>
           <TabsContent value="points" className="flex flex-col gap-3">
@@ -111,7 +111,7 @@ export function CalibrateUnderlayDialog({ open, onOpenChange, projectId, underla
               <Skeleton className="h-80" aria-busy="true" />
             ) : page.state === 'error' ? (
               <Alert variant="destructive">
-                <AlertTitle>The drawing didn’t load</AlertTitle>
+                <AlertTitle>图纸加载失败</AlertTitle>
                 <AlertDescription>{page.message}</AlertDescription>
               </Alert>
             ) : (
@@ -127,34 +127,34 @@ export function CalibrateUnderlayDialog({ open, onOpenChange, projectId, underla
               </div>
             )}
             <Field data-invalid={points.length >= 2 && typeof parsedDistance === 'string' && distance !== ''}>
-              <FieldLabel htmlFor="calibrate-distance">Real distance between the two points</FieldLabel>
+              <FieldLabel htmlFor="calibrate-distance">两点之间的实际距离</FieldLabel>
               <Input id="calibrate-distance" placeholder={`24'-0"`} value={distance} onChange={(e) => setDistance(e.target.value)} className="w-40" data-testid="calibrate-distance" />
-              <FieldDescription>{points.length < 2 ? `${points.length} of 2 points picked. Both ends of a dimension string work best.` : 'Click again to start over.'}</FieldDescription>
+              <FieldDescription>{points.length < 2 ? `已选 ${points.length} 个点，共需 2 个。标注线两端为佳。` : '再次点击可重新开始。'}</FieldDescription>
               {points.length >= 2 && distance !== '' && typeof parsedDistance === 'string' ? <FieldError>{parsedDistance}</FieldError> : null}
             </Field>
           </TabsContent>
           <TabsContent value="scale">
             <Field data-invalid={scaleReason !== null}>
-              <FieldLabel htmlFor="calibrate-scale">Scale printed on the sheet</FieldLabel>
+              <FieldLabel htmlFor="calibrate-scale">图纸上印刷的比例</FieldLabel>
               <Input id="calibrate-scale" value={scale} onChange={(e) => setScale(e.target.value)} className="w-48" data-testid="calibrate-scale" />
-              <FieldDescription>Only right when the PDF is the original sheet size (not shrunk to fit a page). If unsure, use two points.</FieldDescription>
+              <FieldDescription>仅当 PDF 保持原始图纸尺寸（未缩放以适配页面）时才准确。如不确定，请使用两点法。</FieldDescription>
               {scaleReason ? <FieldError>{scaleReason}</FieldError> : null}
             </Field>
           </TabsContent>
         </Tabs>
         {refusal ? (
           <Alert variant="destructive" data-testid="calibrate-refusal">
-            <AlertTitle>The scale wasn’t set</AlertTitle>
+            <AlertTitle>比例未设置成功</AlertTitle>
             <AlertDescription>{refusal}</AlertDescription>
           </Alert>
         ) : null}
         <DialogFooter className="items-center">
           {reason ? <span className="mr-auto text-xs text-muted-foreground" data-testid="calibrate-reason">{reason}</span> : null}
           <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Cancel
+            取消
           </Button>
           <Button onClick={save} disabled={reason !== null} title={reason ?? undefined} data-testid="calibrate-save">
-            Set scale
+            设置比例
           </Button>
         </DialogFooter>
       </DialogContent>

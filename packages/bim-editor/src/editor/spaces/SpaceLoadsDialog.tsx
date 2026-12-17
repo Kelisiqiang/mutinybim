@@ -47,7 +47,7 @@ interface Props {
   readonly projectId?: string | null
 }
 
-const BLANK: LoadDraft = { name: 'Lighting', quantityId: 'power', basis: 'lump', amount: '' }
+const BLANK: LoadDraft = { name: '照明', quantityId: 'power', basis: 'lump', amount: '' }
 const trimNumber = (v: number) => String(Math.round(v * 1000) / 1000)
 
 /**
@@ -67,7 +67,7 @@ export function SpaceLoadsDialog({ scope, model, canEdit, blockedReason, submit,
   const q = loadQuantity(draft.quantityId)
   const library = scope && draft.basis === 'density' ? libraryDensity(model, scope, q, draft.name) : null
   const editReason = canEdit ? null : blockedReason
-  const densityReason = q.density ? null : `${q.label} loads are typed as a total, not per square foot.`
+  const densityReason = q.density ? null : `${q.label} 负荷按总量而非每平方英尺输入。`
 
   const reset = () => {
     setDraft(BLANK)
@@ -103,7 +103,7 @@ export function SpaceLoadsDialog({ scope, model, canEdit, blockedReason, submit,
         setNotice(command)
         return
       }
-      const refused = submit(command, `Change ${editing.name}`)
+      const refused = submit(command, `修改 ${editing.name}`)
       if (refused) setNotice(refused)
       else reset()
       return
@@ -113,7 +113,7 @@ export function SpaceLoadsDialog({ scope, model, canEdit, blockedReason, submit,
       setNotice(command)
       return
     }
-    const refused = submit(command, `Add ${draft.name.trim()} to ${scope.label}`)
+    const refused = submit(command, `为 ${scope.label} 添加 ${draft.name.trim()}`)
     if (refused) setNotice(refused)
     else reset()
   }
@@ -131,7 +131,7 @@ export function SpaceLoadsDialog({ scope, model, canEdit, blockedReason, submit,
       <Dialog open={scope !== null} onOpenChange={(o) => !o && close()}>
         <DialogContent className="sm:max-w-xl" data-testid="space-loads-dialog">
           <DialogHeader>
-            <DialogTitle>Loads on {scope?.label}</DialogTitle>
+            <DialogTitle>{scope?.label} 的负荷</DialogTitle>
             <DialogDescription>{policyWords(model)}</DialogDescription>
           </DialogHeader>
           {scope?.kind === 'space' && (
@@ -139,8 +139,8 @@ export function SpaceLoadsDialog({ scope, model, canEdit, blockedReason, submit,
           )}
 
           <p className="text-sm" data-testid="space-loads-figures">
-            {figures ? figuresLine(figures) : 'No estimate yet. Add the loads you know now; devices placed inside later count against them.'}
-            {figures && scope?.kind === 'zone' ? <span className="block text-xs text-muted-foreground">Includes the loads on the zone’s spaces; the list below is the zone’s own.</span> : null}
+            {figures ? figuresLine(figures) : '尚无估算。先添加已知的负荷；之后放入的设备将对它们计入。'}
+            {figures && scope?.kind === 'zone' ? <span className="block text-xs text-muted-foreground">包含该分区各空间的负荷；下方列表为分区自身的负荷。</span> : null}
           </p>
           {scope?.kind === 'space' ? <SpaceLoadsSections model={model} spaceId={scope.id} projectId={projectId ?? null} /> : null}
 
@@ -150,19 +150,19 @@ export function SpaceLoadsDialog({ scope, model, canEdit, blockedReason, submit,
                 <EmptyMedia variant="icon">
                   <Zap />
                 </EmptyMedia>
-                <EmptyTitle>No loads on {scope?.label} yet</EmptyTitle>
-                <EmptyDescription>Type a total such as lighting 5 kW, or a density per square foot from the space’s use.</EmptyDescription>
+                <EmptyTitle>{scope?.label} 上尚无负荷</EmptyTitle>
+                <EmptyDescription>输入总量（如照明 5 kW），或按空间用途输入每平方英尺的密度。</EmptyDescription>
               </EmptyHeader>
             </Empty>
           ) : (
             <Table data-testid="space-loads-table">
-              <TableCaption className="sr-only">Loads spread over {scope?.label}</TableCaption>
+              <TableCaption className="sr-only">{scope?.label} 上分摊的负荷</TableCaption>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Load</TableHead>
-                  <TableHead>Amount</TableHead>
+                  <TableHead>负荷</TableHead>
+                  <TableHead>数量</TableHead>
                   <TableHead>
-                    <span className="sr-only">Actions</span>
+                    <span className="sr-only">操作</span>
                   </TableHead>
                 </TableRow>
               </TableHeader>
@@ -172,10 +172,10 @@ export function SpaceLoadsDialog({ scope, model, canEdit, blockedReason, submit,
                     <TableCell>{r.name}</TableCell>
                     <TableCell className="text-xs tabular-nums">{r.text}</TableCell>
                     <TableCell className="whitespace-nowrap text-right">
-                      <Button variant="ghost" size="icon-sm" aria-label={`Change ${r.name}`} title={editReason ?? undefined} disabled={editReason !== null} onClick={() => startEdit(r)}>
+                      <Button variant="ghost" size="icon-sm" aria-label={`修改 ${r.name}`} title={editReason ?? undefined} disabled={editReason !== null} onClick={() => startEdit(r)}>
                         <Pencil />
                       </Button>
-                      <Button variant="ghost" size="icon-sm" aria-label={`Remove ${r.name}`} title={editReason ?? undefined} disabled={editReason !== null} onClick={() => setRemoving(r)}>
+                      <Button variant="ghost" size="icon-sm" aria-label={`移除 ${r.name}`} title={editReason ?? undefined} disabled={editReason !== null} onClick={() => setRemoving(r)}>
                         <Trash2 />
                       </Button>
                     </TableCell>
@@ -186,16 +186,16 @@ export function SpaceLoadsDialog({ scope, model, canEdit, blockedReason, submit,
           )}
 
           <FieldGroup className="gap-3 border-t pt-3">
-            <h3 className="text-sm font-medium">{editing ? `Change ${editing.name}` : 'Add a load'}</h3>
+            <h3 className="text-sm font-medium">{editing ? `修改 ${editing.name}` : '添加负荷'}</h3>
             <div className="grid grid-cols-2 gap-3">
               <Field>
-                <FieldLabel htmlFor="space-load-name">Name</FieldLabel>
+                <FieldLabel htmlFor="space-load-name">名称</FieldLabel>
                 <Input id="space-load-name" value={draft.name} maxLength={40} disabled={editReason !== null} onChange={(e) => setDraft((d) => ({ ...d, name: e.target.value }))} data-testid="space-load-name" />
               </Field>
               <Field>
-                <FieldLabel htmlFor="space-load-quantity">Kind</FieldLabel>
+                <FieldLabel htmlFor="space-load-quantity">类型</FieldLabel>
                 <Select value={draft.quantityId} disabled={editReason !== null || editing !== null} onValueChange={(v) => setQuantity(LOAD_QUANTITIES.find((x) => x.id === v)?.id ?? 'power')}>
-                  <SelectTrigger id="space-load-quantity" aria-label="Kind of load" title={editing ? 'To change the kind, remove this load and add another.' : editReason ?? undefined} data-testid="space-load-quantity">
+                  <SelectTrigger id="space-load-quantity" aria-label="负荷类型" title={editing ? '要更改类型，请移除此负荷并另加一个。' : editReason ?? undefined} data-testid="space-load-quantity">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -211,17 +211,17 @@ export function SpaceLoadsDialog({ scope, model, canEdit, blockedReason, submit,
               </Field>
             </div>
             <Field>
-              <FieldLabel>Typed as</FieldLabel>
-              <ToggleGroup type="single" size="sm" variant="outline" value={draft.basis} disabled={editReason !== null} onValueChange={(v) => (v === 'lump' || v === 'density') && setBasis(v)} aria-label="Typed as a total or per square foot" data-testid="space-load-basis">
-                <ToggleGroupItem value="lump">Total</ToggleGroupItem>
-                <ToggleGroupItem value="density" disabled={densityReason !== null} title={densityReason ?? `Per square foot of the ${scope?.kind ?? 'space'}’s drawn area`}>
-                  Per sq ft
+              <FieldLabel>输入方式</FieldLabel>
+              <ToggleGroup type="single" size="sm" variant="outline" value={draft.basis} disabled={editReason !== null} onValueChange={(v) => (v === 'lump' || v === 'density') && setBasis(v)} aria-label="按总量或每平方英尺输入" data-testid="space-load-basis">
+                <ToggleGroupItem value="lump">总量</ToggleGroupItem>
+                <ToggleGroupItem value="density" disabled={densityReason !== null} title={densityReason ?? `按 ${scope?.kind ?? '空间'} 的绘制面积每平方英尺`}>
+                  每平方英尺
                 </ToggleGroupItem>
               </ToggleGroup>
               {densityReason ? <FieldDescription>{densityReason}</FieldDescription> : null}
             </Field>
             <Field>
-              <FieldLabel htmlFor="space-load-amount">Amount</FieldLabel>
+              <FieldLabel htmlFor="space-load-amount">数量</FieldLabel>
               <InputGroup>
                 <InputGroupInput
                   id="space-load-amount"
@@ -237,9 +237,9 @@ export function SpaceLoadsDialog({ scope, model, canEdit, blockedReason, submit,
                 </InputGroupAddon>
               </InputGroup>
               {draft.basis === 'density' && library ? (
-                <FieldDescription data-testid="space-load-library">{typeof library === 'string' ? library : `From the space-use library: ${trimNumber(library.typed)} ${unit} (${library.source}).`}</FieldDescription>
+                <FieldDescription data-testid="space-load-library">{typeof library === 'string' ? library : `来自空间用途库：${trimNumber(library.typed)} ${unit}（${library.source}）。`}</FieldDescription>
               ) : draft.quantityId === 'power' && draft.basis === 'lump' ? (
-                <FieldDescription>Counted as volt-amperes at unity power factor: 1 kW = 1,000 VA.</FieldDescription>
+                <FieldDescription>按功率因数 1 计入伏安：1 kW = 1,000 VA。</FieldDescription>
               ) : null}
             </Field>
             {notice ? (
@@ -253,16 +253,16 @@ export function SpaceLoadsDialog({ scope, model, canEdit, blockedReason, submit,
           <DialogFooter>
             {editing ? (
               <Button variant="outline" onClick={reset}>
-                Cancel change
+                取消修改
               </Button>
             ) : (
               <Button variant="outline" onClick={close}>
-                Close
+                关闭
               </Button>
             )}
             <Button onClick={save} disabled={editReason !== null} title={editReason ?? undefined} data-testid="space-load-save">
               {editing ? null : <Plus data-icon="inline-start" />}
-              {editing ? 'Save change' : 'Add load'}
+              {editing ? '保存修改' : '添加负荷'}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -271,22 +271,22 @@ export function SpaceLoadsDialog({ scope, model, canEdit, blockedReason, submit,
       <AlertDialog open={removing !== null} onOpenChange={(o) => !o && setRemoving(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Remove {removing?.name} from {scope?.label}?</AlertDialogTitle>
-            <AlertDialogDescription>The estimate comes off the {scope?.kind ?? 'space'} and out of every total. Devices already placed stay. Undo puts it back.</AlertDialogDescription>
+            <AlertDialogTitle>从 {scope?.label} 移除 {removing?.name}？</AlertDialogTitle>
+            <AlertDialogDescription>该估算将从 {scope?.kind ?? '空间'} 及各总计中移除。已放置的设备保持不变。撤销可恢复。</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Keep it</AlertDialogCancel>
+            <AlertDialogCancel>保留</AlertDialogCancel>
             <AlertDialogAction
               onClick={() => {
                 if (removing && scope) {
-                  const refused = submit(removeLoadCommand(removing), `Remove ${removing.name} from ${scope.label}`)
+                  const refused = submit(removeLoadCommand(removing), `从 ${scope.label} 移除 ${removing.name}`)
                   setNotice(refused)
                   if (!refused && editing?.id === removing.id) reset()
                 }
                 setRemoving(null)
               }}
             >
-              Remove
+              移除
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

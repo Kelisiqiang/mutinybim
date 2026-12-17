@@ -24,12 +24,12 @@ const MM_PER_FT = 304.8
 const ft = (mm: number) => Math.round((mm / MM_PER_FT) * 1000) / 1000
 
 const DEFAULT_NAME: Readonly<Record<ClearancePurpose, string>> = {
-  service_access: 'Service access',
-  combustible: 'Clearance to combustibles',
-  economizer_access: 'Economizer access',
-  working_space: 'Working space',
-  keep_out: 'Keep clear',
-  dedicated_space: 'Dedicated space above',
+  service_access: '操作空间',
+  combustible: '与可燃物净距',
+  economizer_access: '经济器检修空间',
+  working_space: '工作空间',
+  keep_out: '保持净空',
+  dedicated_space: '上方专用空间',
 }
 
 function withClearances(d: Draft, zones: readonly ClearanceZone[]): Draft {
@@ -54,7 +54,7 @@ export function ClearancesPanel({ draft, canEdit, edit }: { draft: Draft; canEdi
   const add = () => {
     const d = Number(depthFt)
     if (purpose !== 'dedicated_space' && (!Number.isFinite(d) || d <= 0)) {
-      setError('Depth must be a number of feet greater than 0.')
+      setError('深度必须为大于 0 的英尺数。')
       return
     }
     setError(null)
@@ -69,18 +69,18 @@ export function ClearancesPanel({ draft, canEdit, edit }: { draft: Draft; canEdi
   const update = (id: string, change: (z: ClearanceZone) => ClearanceZone) => edit((cur) => withClearances(cur, (cur.definition.clearances ?? []).map((z) => (z.id === id ? change(z) : z))))
   return (
     <FieldGroup className="gap-3" data-testid="part-editor-clearances">
-      <span className="text-sm font-medium">Clearances</span>
+      <span className="text-sm font-medium">净空</span>
       <ItemGroup className="gap-2">
         {zones.map((z) => (
           <Item key={z.id} size="xs" variant="outline">
             <ItemContent className="gap-2">
               <ItemTitle className="text-xs">{z.name}</ItemTitle>
               <ItemDescription className="text-xs">
-                {CLEARANCE_PURPOSE_LABELS[z.purpose]} · {z.face}
+                {CLEARANCE_PURPOSE_LABELS[z.purpose]} · {z.face === 'front' ? '前面' : z.face === 'back' ? '后面' : z.face === 'left' ? '左侧' : z.face === 'right' ? '右侧' : z.face === 'top' ? '顶面' : '底面'}
               </ItemDescription>
               <FieldGroup className="grid grid-cols-2 gap-2">
                 <Field>
-                  <FieldLabel htmlFor={`pe-zone-${z.id}-depth`}>Depth (ft)</FieldLabel>
+                  <FieldLabel htmlFor={`pe-zone-${z.id}-depth`}>深度（英尺）</FieldLabel>
                   <Input
                     id={`pe-zone-${z.id}-depth`}
                     inputMode="decimal"
@@ -93,7 +93,7 @@ export function ClearancesPanel({ draft, canEdit, edit }: { draft: Draft; canEdi
                   />
                 </Field>
                 <Field>
-                  <FieldLabel htmlFor={`pe-zone-${z.id}-offset`}>Slide (ft)</FieldLabel>
+                  <FieldLabel htmlFor={`pe-zone-${z.id}-offset`}>偏移（英尺）</FieldLabel>
                   <Input
                     id={`pe-zone-${z.id}-offset`}
                     inputMode="decimal"
@@ -110,22 +110,22 @@ export function ClearancesPanel({ draft, canEdit, edit }: { draft: Draft; canEdi
               <Field orientation="horizontal">
                 <Checkbox id={`pe-zone-${z.id}-floor`} checked={z.fromFloor === true} onCheckedChange={(v) => update(z.id, (cur) => ({ ...cur, fromFloor: v === true }))} disabled={!canEdit} />
                 <FieldLabel htmlFor={`pe-zone-${z.id}-floor`} className="font-normal">
-                  Measured from the floor
+                  从地面起算
                 </FieldLabel>
               </Field>
             </ItemContent>
             <ItemActions>
-              <Button type="button" size="sm" variant="ghost" aria-label={`Remove ${z.name}`} onClick={() => edit((cur) => withClearances(cur, (cur.definition.clearances ?? []).filter((x) => x.id !== z.id)))} disabled={!canEdit}>
+              <Button type="button" size="sm" variant="ghost" aria-label={`删除「${z.name}」`} onClick={() => edit((cur) => withClearances(cur, (cur.definition.clearances ?? []).filter((x) => x.id !== z.id)))} disabled={!canEdit}>
                 <Trash2 data-icon="inline-start" />
               </Button>
             </ItemActions>
           </Item>
         ))}
       </ItemGroup>
-      {zones.length === 0 && <p className="text-xs text-muted-foreground">No clearances yet. They draw dashed around every placed part and are never solid.</p>}
+      {zones.length === 0 && <p className="text-xs text-muted-foreground">暂无净空。它们在每个已放置构件周围以虚线绘制，不会变成实体。</p>}
       <FieldGroup className="grid grid-cols-3 gap-2">
         <Field className="col-span-3">
-          <FieldLabel htmlFor="pe-zone-purpose">Kind</FieldLabel>
+          <FieldLabel htmlFor="pe-zone-purpose">类型</FieldLabel>
           <Select value={purpose} onValueChange={(v) => setPurpose(v as ClearancePurpose)} disabled={!canEdit}>
             <SelectTrigger id="pe-zone-purpose" size="sm">
               <SelectValue />
@@ -142,7 +142,7 @@ export function ClearancesPanel({ draft, canEdit, edit }: { draft: Draft; canEdi
           </Select>
         </Field>
         <Field className="col-span-2">
-          <FieldLabel htmlFor="pe-zone-face">Side</FieldLabel>
+          <FieldLabel htmlFor="pe-zone-face">侧面</FieldLabel>
           <Select value={face} onValueChange={(v) => setFace(v as ClearanceFace)} disabled={!canEdit}>
             <SelectTrigger id="pe-zone-face" size="sm">
               <SelectValue />
@@ -151,7 +151,7 @@ export function ClearancesPanel({ draft, canEdit, edit }: { draft: Draft; canEdi
               <SelectGroup>
                 {CLEARANCE_FACES.map((f) => (
                   <SelectItem key={f} value={f}>
-                    {f}
+                    {f === 'front' ? '前面' : f === 'back' ? '后面' : f === 'left' ? '左侧' : f === 'right' ? '右侧' : f === 'top' ? '顶面' : '底面'}
                   </SelectItem>
                 ))}
               </SelectGroup>
@@ -159,20 +159,20 @@ export function ClearancesPanel({ draft, canEdit, edit }: { draft: Draft; canEdi
           </Select>
         </Field>
         <Field>
-          <FieldLabel htmlFor="pe-zone-depth">Depth (ft)</FieldLabel>
+          <FieldLabel htmlFor="pe-zone-depth">深度（英尺）</FieldLabel>
           <Input id="pe-zone-depth" inputMode="decimal" value={depthFt} onChange={(e) => setDepthFt(e.target.value)} disabled={!canEdit} />
         </Field>
       </FieldGroup>
       <Button type="button" size="sm" variant="outline" onClick={add} disabled={!canEdit} data-testid="part-editor-add-clearance">
         <Plus data-icon="inline-start" />
-        Add clearance
+        添加净空
       </Button>
       {error && (
         <FieldDescription className="text-danger-600" role="alert">
           {error}
         </FieldDescription>
       )}
-      <FieldDescription className="text-xs">For NEC 110.26 working space sized from voltage and condition, use Set NEC 110.26 working space in a placed panel&apos;s Properties.</FieldDescription>
+      <FieldDescription className="text-xs">如需按电压和条件确定 NEC 110.26 工作空间，请在已放置配电箱的属性中使用「设置 NEC 110.26 工作空间」。</FieldDescription>
     </FieldGroup>
   )
 }

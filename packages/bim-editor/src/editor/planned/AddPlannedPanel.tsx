@@ -74,18 +74,18 @@ export function AddPlannedPanel({
     [model, levelId, serviceA, system],
   )
   const why = !canEdit
-    ? (blockedReason ?? "The model can't be changed right now.")
+    ? (blockedReason ?? '现在无法更改模型。')
     : levels.length === 0
-      ? 'Add a level first (Model › Level): the panel is planned for a level.'
+      ? '先添加楼层（模型 › 楼层）：配电箱是规划给某个楼层的。'
       : !layout
-        ? 'Type the service size in whole amps (400).'
+        ? '输入以整数安培表示的服务容量（如 400）。'
         : !layout.ok
           ? layout.reason
           : null
 
   const add = () => {
     if (why || !layout?.ok) return
-    const refusal = submit(layout.command, `add a planned ${serviceA}A ${system} MDP`)
+    const refusal = submit(layout.command, `添加一个计划的 ${serviceA}A ${system} 主配电箱`)
     setError(refusal)
   }
 
@@ -95,12 +95,12 @@ export function AddPlannedPanel({
         <EmptyMedia variant="icon">
           <Server />
         </EmptyMedia>
-        <EmptyTitle>No panel yet</EmptyTitle>
-        <EmptyDescription>Add a planned main panel (MDP) here; it isn&apos;t drawn and waits in Not placed yet. Then these go on its circuits. You can undo it.</EmptyDescription>
+        <EmptyTitle>还没有配电箱</EmptyTitle>
+        <EmptyDescription>在这里添加一个计划中的主配电箱（MDP）；它不会被绘制，等待在「尚未放置」中。然后这些会接在它的回路上。可以撤销。</EmptyDescription>
       </EmptyHeader>
       <EmptyContent className="w-full max-w-md items-stretch gap-3 text-left">
         <Field>
-          <FieldLabel id="bm-add-mdp-system-label">System</FieldLabel>
+          <FieldLabel id="bm-add-mdp-system-label">系统</FieldLabel>
           <ToggleGroup type="single" variant="outline" size="sm" aria-labelledby="bm-add-mdp-system-label" value={system} onValueChange={(v) => isServiceSystem(v) && setSystem(v)} data-testid="add-planned-panel-system">
             {SERVICE_SYSTEMS.map((s) => (
               <ToggleGroupItem key={s} value={s} className={PICKED} aria-label={SYSTEM_WORDS[s]}>
@@ -108,18 +108,18 @@ export function AddPlannedPanel({
               </ToggleGroupItem>
             ))}
           </ToggleGroup>
-          <FieldDescription>Picked from what the items need; {SYSTEM_WORDS[system]}.</FieldDescription>
+          <FieldDescription>根据项目的需求选定：{SYSTEM_WORDS[system]}。</FieldDescription>
         </Field>
         <Field>
-          <FieldLabel htmlFor="bm-add-mdp-amps">Service size (A)</FieldLabel>
+          <FieldLabel htmlFor="bm-add-mdp-amps">服务容量（A）</FieldLabel>
           <Input id="bm-add-mdp-amps" inputMode="numeric" value={amps} onChange={(e) => setAmps(e.target.value)} data-testid="add-planned-panel-amps" />
         </Field>
         {levels.length > 1 && (
           <Field>
-            <FieldLabel htmlFor="bm-add-mdp-level">For level</FieldLabel>
+            <FieldLabel htmlFor="bm-add-mdp-level">所在楼层</FieldLabel>
             <Select value={levelId} onValueChange={setLevelId}>
               <SelectTrigger id="bm-add-mdp-level">
-                <SelectValue placeholder="Choose a level" />
+                <SelectValue placeholder="选择楼层" />
               </SelectTrigger>
               <SelectContent>
                 <SelectGroup>
@@ -140,7 +140,7 @@ export function AddPlannedPanel({
         )}
         <Button type="button" disabled={why !== null} title={why ?? undefined} onClick={add} data-testid="add-planned-panel">
           <Plus data-icon="inline-start" />
-          Add a planned panel (MDP)
+          添加计划中的配电箱（MDP）
         </Button>
       </EmptyContent>
     </Empty>

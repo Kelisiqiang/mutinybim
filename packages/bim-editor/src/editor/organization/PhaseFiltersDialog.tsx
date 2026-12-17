@@ -36,8 +36,8 @@ export function PhaseFiltersDialog({ model, canEdit, blockedReason, submit, onCl
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="sm:max-w-3xl" data-testid="phase-filters-dialog">
         <DialogHeader>
-          <DialogTitle>Phase filters</DialogTitle>
-          <DialogDescription>A view picks one filter. It decides how each element draws, by where it stands in the view&apos;s phase.</DialogDescription>
+          <DialogTitle>阶段过滤器</DialogTitle>
+          <DialogDescription>视图选择一个过滤器。它决定每个构件如何绘制，依据其在视图阶段中的位置。</DialogDescription>
         </DialogHeader>
         {!canEdit && (
           <Alert>
@@ -45,10 +45,10 @@ export function PhaseFiltersDialog({ model, canEdit, blockedReason, submit, onCl
           </Alert>
         )}
         <Table>
-          <TableCaption className="sr-only">How each phase filter draws new, existing, demolished and temporary elements</TableCaption>
+          <TableCaption className="sr-only">每个阶段过滤器如何绘制新建、既有、拆除和临时构件</TableCaption>
           <TableHeader>
             <TableRow>
-              <TableHead>Filter</TableHead>
+              <TableHead>过滤器</TableHead>
               {PHASE_STATUSES.map((s) => (
                 <TableHead key={s}>
                   <Tooltip>
@@ -58,7 +58,7 @@ export function PhaseFiltersDialog({ model, canEdit, blockedReason, submit, onCl
                 </TableHead>
               ))}
               <TableHead className="w-10">
-                <span className="sr-only">Delete</span>
+                <span className="sr-only">删除</span>
               </TableHead>
             </TableRow>
           </TableHeader>
@@ -68,7 +68,7 @@ export function PhaseFiltersDialog({ model, canEdit, blockedReason, submit, onCl
                 <TableCell>
                   <Input
                     key={`${f.id}:${f.entry.name}`}
-                    aria-label="Filter name"
+                    aria-label="过滤器名称"
                     defaultValue={f.entry.name}
                     disabled={!canEdit}
                     className="h-8 min-w-36"
@@ -89,7 +89,7 @@ export function PhaseFiltersDialog({ model, canEdit, blockedReason, submit, onCl
                         if (next) run(submit({ type: 'update_phase_filter', filterId: f.id, statuses: { [s]: next } }, `${f.entry.name}: ${PHASE_STATUS_LABEL[s].label.toLowerCase()} as ${PHASE_DISPLAY_LABEL[next].toLowerCase()}`))
                       }}
                     >
-                      <SelectTrigger size="sm" aria-label={`${f.entry.name}: ${PHASE_STATUS_LABEL[s].label} elements`} data-testid={`phase-filter-${f.id}-${s}`}>
+                      <SelectTrigger size="sm" aria-label={`${f.entry.name}：${PHASE_STATUS_LABEL[s].label}构件`} data-testid={`phase-filter-${f.id}-${s}`}>
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -105,7 +105,7 @@ export function PhaseFiltersDialog({ model, canEdit, blockedReason, submit, onCl
                   </TableCell>
                 ))}
                 <TableCell>
-                  <Button variant="ghost" size="icon-sm" aria-label={`Delete ${f.entry.name}`} disabled={!canEdit || org.filters.length <= 1} onClick={() => run(submit({ type: 'delete_phase_filter', filterId: f.id }, `delete filter ${f.entry.name}`))}>
+                  <Button variant="ghost" size="icon-sm" aria-label={`删除 ${f.entry.name}`} disabled={!canEdit || org.filters.length <= 1} onClick={() => run(submit({ type: 'delete_phase_filter', filterId: f.id }, `delete filter ${f.entry.name}`))}>
                     <Trash2 />
                   </Button>
                 </TableCell>
@@ -124,12 +124,12 @@ export function PhaseFiltersDialog({ model, canEdit, blockedReason, submit, onCl
           }}
         >
           <Field className="flex-1">
-            <FieldLabel htmlFor="new-filter-name">New filter (starts like Show all)</FieldLabel>
-            <Input id="new-filter-name" value={draft} placeholder="e.g. Demolition plan" disabled={!canEdit} onChange={(e) => setDraft(e.target.value)} />
+            <FieldLabel htmlFor="new-filter-name">新过滤器（初始与"全部显示"相同）</FieldLabel>
+            <Input id="new-filter-name" value={draft} placeholder="例如：拆除图" disabled={!canEdit} onChange={(e) => setDraft(e.target.value)} />
           </Field>
           <Button type="submit" disabled={!canEdit || draft.trim() === ''}>
             <Plus data-icon="inline-start" />
-            Add filter
+            添加过滤器
           </Button>
         </form>
         {error && (
@@ -139,7 +139,7 @@ export function PhaseFiltersDialog({ model, canEdit, blockedReason, submit, onCl
         )}
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>
-            Done
+            完成
           </Button>
         </DialogFooter>
       </DialogContent>

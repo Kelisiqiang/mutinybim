@@ -1,315 +1,209 @@
-# A tour of the editor
+# 编辑器导览
 
-The Building Model editor is where you draw and change a model. This page
-says what you see and where the main tools are. Names in **bold** are the
-words on the screen.
+Building Model（建筑模型）编辑器是你绘制和修改模型的地方。本页说明你会看到什么，以及主要工具位于哪里。**粗体**名称就是屏幕上的文字。
 
-Open a model from **My models** to get here (see
-[Getting started](getting-started.md)). Everyone with the model open sees
-each other's changes live.
+从**我的模型**打开一个模型即可到达这里（见[入门](getting-started.md)）。所有打开该模型的人都能实时看到彼此的修改。
 
-## The screen
+## 屏幕
 
-![Showcase sheet A-101 between the Browser and Properties panels](images/workspace-light.png)
+![Showcase 图纸 A-101，位于浏览器和属性面板之间](images/workspace-light.png)
 
-- **The ribbon** across the top holds the tools, sorted into tabs.
-- **Browser** on the left has **Drawings**, **Display** and **Project** tabs.
-- The middle shows the active plan, 3D model, drawing or sheet.
-- **Properties** on the right shows settings for the current view, sheet or
-  selection.
+- **功能区**横贯顶部，工具按选项卡分类。
+- 左侧的**浏览器**包含**图纸**、**显示**和**项目**选项卡。
+- 中间显示当前活动的平面图、3D 模型、图纸或图纸页面。
+- 右侧的**属性**面板显示当前视图、图纸或所选对象的设置。
 
-Press `[` to hide or show the Browser and `]` for Properties. Drag a
-panel's inner edge to resize it, or double-click that edge to reset its width.
+按 `[` 可隐藏或显示浏览器，按 `]` 可显示或隐藏属性面板。拖动某个面板的内边缘可调整其大小，双击该边缘可将其宽度重置为默认。
 
-When you open a model shared with you to view, the bar above the editor
-shows **View only**, and tools that change the model are off. Hover a tool
-that is off to read why.
+当你打开一个共享给你仅查看的模型时，编辑器上方的栏会显示**只读**，所有会修改模型的工具都不可用。将鼠标悬停在某个不可用的工具上，即可查看原因。
 
-## The ribbon
+## 功能区
 
-The main tabs are **Model**, **Annotate**, **Modify**, **Views**, **Sheets**
-and **Manage**. Open **Disciplines** to choose a trade such as **Electrical**.
-Its tab stays beside **Model** when you switch back to the main tools.
+主要选项卡是**模型**、**标注**、**修改**、**视图**、**图纸**和**管理**。打开**专业**以选择某个专业，例如**电气**。切回主要工具时，该选项卡会保留在**模型**旁边。
 
-- **Select** sits at the left of every tab.
-- **Undo** and **Redo** sit at the right on every tab.
-- **Find a tool** (or press `/`) searches every command on every tab, opens
-  its tab and runs it. Use it when you know what you want but not where it
-  lives.
-- The arrow at the far right folds the ribbon to one row of icons and back.
-  Pause over an icon for half a second or focus it with the keyboard to see
-  its hint. Move away to dismiss it.
-- A group with more than five tools puts the rest under **More**.
-- When you select something, a tab for it appears and opens by itself:
-  **Part** for a part, **Duct run** or **Pipe run** for a run, **Branch**
-  for a branch, and **Selection** when you select several things.
+- **选择**位于每个选项卡的左侧。
+- **撤销**和**重做**位于每个选项卡的右侧。
+- **查找工具**（或按 `/`）搜索所有选项卡上的所有命令，打开其所属选项卡并运行它。当你明确知道想要什么、却不知道它在哪里时使用。
+- 最右侧的箭头可将功能区折叠为一行图标，再展开。
+- 鼠标在图标上停留半秒，或用键盘聚焦该图标，即可查看其提示。移开鼠标即可关闭提示。
+- 一个包含超过五个工具的组会把其余工具放到**更多**之下。
+- 选中某物时，会出现并自动打开一个对应的选项卡：构件为**构件**，管道为**风管管段**或**管道管段**，分支为**分支**，多选时为**选择**。
 
-![Level 1 floor plan with the compact ribbon in dark mode](images/workspace-dark.png)
+![一层的楼层平面，深色模式下的紧凑功能区](images/workspace-dark.png)
 
-Every trade tab has the same sections in the same order, after Select:
-**Create**, **Connect**, **Analyze**, **Design** and **Documents**. A tab
-leaves out a section it has nothing for. Learn one trade tab and you can find
-your way around the next.
+每个专业选项卡在“选择”之后都有相同的区段，顺序也相同：**创建**、**连接**、**分析**、**设计**和**文档**。某个选项卡没有内容的区段会被省略。熟悉一个专业选项卡后，你就能在下一个中自如导航。
 
-## Views: plan, 3D and sheets
+## 视图：平面图、3D 与图纸
 
-The **Views and sheets** list in the left sidebar is how you move around.
-At the top are two live views of the whole model:
+左侧边栏中的**视图和图纸**列表是你在其中移动的途径。顶部有两个整个模型的实时视图：
 
-- **3D model**: everything, live, in 3D.
-- **Top-down plan**: all levels, looking down.
+- **3D 模型**：一切，实时，3D。
+- **俯视平面图**：所有楼层，向下看。
 
-Use **Search views and sheets** to find a drawing by name or sheet number.
-You can group saved views by discipline, type, level or sheet.
-Click a view or sheet to open it in a tab.
-Each saved view and sheet has a menu with **Rename…**, **Duplicate** (views)
-and **Delete…**.
+使用**搜索视图和图纸**按名称或图纸编号查找图纸。你可以按专业、类型、楼层或图纸对已保存的视图分组。点击某个视图或图纸可在标签页中打开它。每个已保存的视图和图纸都有一个菜单，包含**重命名…**、**复制**（仅视图）和**删除…**。
 
-To make a new view, press **+** beside **Views and sheets**, or use
-**Views › New view**. The choices are:
+要新建视图，按**视图和图纸**旁边的 **+**，或使用**视图 › 新视图**。可选类型如下：
 
-- **Floor plan for a level**
-- **Ceiling plan**
-- **Section (draw a cut line)**
-- **Elevation (draw view plane)**
-- **3D view**
-- **Detail view (drawing-only)**, for lines, text and dimensions only
-- **New schedule…**
-- Diagrams drawn from the model, such as **One-line diagram** and
-  **Riser diagram**
+- **某个楼层的楼层平面图**
+- **天花平面图**
+- **剖面**（绘制剖切线）
+- **立面**（绘制视图平面）
+- **3D 视图**
+- **详图视图**（仅图纸），仅用于线条、文字和尺寸
+- **新建明细表…**
+- 由模型绘制的图示，例如**单线图**和**立管图**
 
-The **Views** tab also has **Graphics** (**Lines and colours**,
-**What this view shows**, **Linked model look**) and **Crop**, which works in
-3D: **Crop view**, **Crop to selection**, **Reset crop** and
-**Align crop box**. On the **Model** tab, **Display** has **Fit** (`F`),
-**Lift the roof off** for the 3D model, and **Orthographic** (`5`) for a
-parallel 3D view.
+**视图**选项卡还有**图形**（**线条和颜色**、**本视图显示内容**、**链接模型外观**）和**裁剪**，后者适用于 3D：**裁剪视图**、**裁剪至所选**、**重置裁剪**和**对齐裁剪框**。在**模型**选项卡上，**显示**包含**适应**（`F`）、**3D 模型移除屋顶**，以及用于平行 3D 视图的**正交**（`5`）。
 
-Model tools work in plans, sections and the 3D model. On a sheet,
-double-click a plan or section to edit it there.
+模型工具适用于平面图、剖面和 3D 模型。在图纸上，双击某个平面图或剖面即可在原地编辑。
 
-In a shaded 3D view, the crop box fills the cut faces of opaque native
-solids such as walls and beams. Openings stay clear. Turn off **Crop to the
-box** to see the full members again. The crop only changes the view.
+在带阴影的 3D 视图中，裁剪框会填充不透明原生实体的被切面，如墙体和梁。洞口保持清晰。关闭**裁剪至框**即可再次看到完整构件。裁剪只改变视图。
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/crop-box-timber-dark.png">
-  <img alt="Three solid timber members cut by a 3D crop box" src="images/crop-box-timber-light.png" width="420">
+  <img alt="三个实心木构件被 3D 裁剪框切断" src="images/crop-box-timber-light.png" width="420">
 </picture>
 
-## Levels
+## 楼层
 
-Parts and runs sit on a level. A blank model starts with one.
+构件和管段位于某个楼层上。空白模型从一个楼层开始。
 
-To add one, use **Model › Datum › Add level**. The **Add a level** dialog
-asks for a **Name** and a **Floor (ft)** height, and lists the levels you
-already have. It can also take the height from the model:
+要添加楼层，使用**模型 › 标高 › 添加楼层**。**添加楼层**对话框要求输入**名称**和**楼层（英尺）**高度，并列出已有的楼层。它也可以从模型中获取高度：
 
-- **Pick a surface**: click a roof or floor to take its height.
-- **Use the architect's levels**, when a linked model has them.
+- **拾取表面**：点击屋顶或楼板以获取其高度。
+- **使用建筑师楼层**，当链接的模型含有它们时。
 
-Typing the name of a level you already have moves that level, with
-everything on it. You can undo adding a level.
+输入一个已存在楼层的名称会移动该楼层，楼层上的所有内容随之移动。你可以撤销添加楼层。
 
-**Show levels** draws each level in the 3D model as a faint outline with its
-name and height. In the sidebar, **Show** has a **Level (3D model)** choice
-to show one level or **All levels**.
+**显示楼层**在 3D 模型中把每个楼层绘制为带名称和高度的淡色轮廓。在边栏中，**显示**包含**楼层（3D 模型）**选项，可显示某个楼层或**所有楼层**。
 
-When a wall follows a sloped roof, check the top of each door and window in
-3D. The opening stops at its head. The remaining wall follows the roof,
-even when the low end of the roof is below the top of the door.
+当墙体跟随倾斜屋顶时，请在 3D 中检查每扇门窗的顶部。洞口到其顶部即止。剩余的墙体跟随屋顶，即使屋顶低端低于门的顶部。
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/sloped-wall-opening-dark.png">
-  <img alt="Wall above a door following a sloped roof" src="images/sloped-wall-opening-light.png" width="420">
+  <img alt="门上方跟随倾斜屋顶的墙体" src="images/sloped-wall-opening-light.png" width="420">
 </picture>
 
-## Placing parts
+## 放置构件
 
-Press **Place part** on the **Model** tab (key `P`). The left sidebar shows
-**Place a part**:
+在**模型**选项卡上按**放置构件**（快捷键 `P`）。左侧边栏显示**放置构件**：
 
-1. Search parts, or pick a category.
-2. Choose the **Level** and the **Height (ft)**.
-3. Click a part, then click in the view to place it.
+1. 搜索构件，或选择一个类别。
+2. 选择**楼层**和**高度（英尺）**。
+3. 点击某个构件，然后在视图中点击以放置它。
 
-Press the **×** (**Stop placing**) or Esc when you are done. With a part
-selected, the **Part** tab has **Rotate 90°**, **Rotate −90°**, **Move**
-(`M`), **Edit type** (values every part of that type shares) and
-**Delete…**.
+完成后按 **×**（**停止放置**）或 Esc。选中某个构件后，**构件**选项卡提供**旋转 90°**、**旋转 −90°**、**移动**（`M`）、**编辑类型**（该类型所有构件共享的值）和**删除…**。
 
-## Routing duct and pipe
+## 风管和管道路由
 
-Press **Route duct** (key `D`) or **Route pipe** on the **Model** tab. The
-left sidebar shows the route settings:
+在**模型**选项卡上按**路由风管**（快捷键 `D`）或**路由管道**。左侧边栏显示路由设置：
 
-- **System**: an existing system in this model, or a new one with a name.
-  Starting on an existing run continues its system.
-- Size: for duct, **Rectangular** (**Width (in)**, **Height (in)**) or
-  **Round** (**Diameter (in)**); for pipe, a **Pipe type**, or **Size (in)**
-  and **Material**.
-- **Level** and **Height (ft)**.
-- For pipe, **Slope** and which way it **Falls**: **Toward the main**,
-  **Down as drawn** or **Up as drawn**.
-- **Inherit from a pipe or part** takes the height, size, system and slope
-  of what you click.
+- **系统**：本模型中已有的系统，或使用名称新建的系统。在已有管段上开始会继续其系统。
+- 尺寸：风管为**矩形**（**宽（英寸）**、**高（英寸）**）或**圆形**（**直径（英寸）**）；管道为**管道类型**，或**尺寸（英寸）**和**材料**。
+- **楼层**和**高度（英尺）**。
+- 管道需要**坡度**以及**坡向**：**朝向主干**、**向下绘制**或**向上绘制**。
+- **从管道或构件继承**会获取你点击对象的楼层、高度、系统和坡度。
 
-Click a connector, a run or a point to start, then click each point. While
-you route, the **Route** tab has:
+点击某个连接件、管段或某个点开始，然后依次点击各点。路由过程中，**路由**选项卡提供：
 
-- **Rise 1 ft** (`]`) and **Drop 1 ft** (`[`).
-- **Elbow type**, **Takeoff type**, and **Offset around** (`O`), which takes
-  the leg over a beam, pipe or wall in the way and back down.
-- **Finish here** (Enter) and **Cancel** (Esc). Cancel saves nothing.
+- **升高 1 英尺**（`]`）和**降低 1 英尺**（`[`）。
+- **弯头类型**、**分支类型**，以及**绕行**（`O`），它绕过挡路的梁、管道或墙体再升回。
+- **在此结束**（Enter）和**取消**（Esc）。取消不会保存任何内容。
 
-## Sizing
+## 尺寸调整
 
-Select a run and use **Resize** on its **Duct run** or **Pipe run** tab to
-change its size or shape; the fittings follow, with transitions where it
-meets another size. **Split** (`S`) cuts a straight run where you click, so
-you can resize one stretch. Select several runs and **Resize** on the **Selection** tab gives
-them all a new size in one edit.
+选中一条管段，在**风管管段**或**管道管段**选项卡上使用**调整尺寸**来更改其尺寸或形状；管件随之移动，在与另一种尺寸相遇处形成过渡。**分割**（`S`）在点击处切断一条直管段，以便你调整其中一段。选中多条管段，在**选择**选项卡上使用**调整尺寸**可在一个编辑中统一更改它们的尺寸。
 
-The trade tabs size whole systems:
+专业选项卡会调整整个系统：
 
-- **Mechanical › Analyze › Size ducts** sizes every duct run of the air
-  systems you pick from the airflow it carries. You see each change first,
-  and it is one undo.
-- **Plumbing › Analyze › Auto-size**. Off, every pipe is checked and sizes
-  are suggested; nothing changes until you accept. On, suggested sizes apply
-  as you model.
+- **暖通 › 分析 › 风管尺寸**根据你所选空气系统输送的风量为每条风管管段定尺寸。你可以先看到每处变化，且只需一次撤销。
+- **给排水 › 分析 › 自动尺寸**。关闭时，检查每条管道并给出尺寸建议；在你接受之前不会有任何变化。开启时，建议尺寸随建模过程即时应用。
 
-## Spaces and rooms
+## 空间与房间
 
-Spaces are the rooms and zones you design for. Open them from the **Plan**
-group on the **Model** tab or a trade tab: **Spaces**,
-**Room from walls** (hover inside a room's walls, then click) and
-**Find rooms from walls** (you accept or reject each room before anything is
-saved). **Split space** draws a line wall to wall across a room to give it
-sub-rooms.
+空间是你为之设计的房间和区域。从**模型**选项卡或专业选项卡上的**平面**组打开它们：**空间**、**由墙体生成房间**（在房间墙体内部悬停，然后点击）和**从墙体查找房间**（在任何内容保存之前，你必须接受或拒绝每个房间）。**分割空间**沿房间中一条墙到墙的线绘制，以将其分为子房间。
 
-The **Spaces** panel in the sidebar has **Draw space**, **Add drawing** (an
-architect's PDF or picture to trace over; set its scale first),
-**Make from rooms** and a **Rooms from walls** menu. Spaces are drawn on the
-level of the open floor plan.
+边栏中的**空间**面板提供**绘制空间**、**添加底图**（建筑师 PDF 或图片，供描图使用；先设置比例）、**由房间生成**和**墙体房间**菜单。空间绘制在当前打开楼层平面图所在的楼层上。
 
-## Glazed swing doors
+## 带玻璃的平开门
 
-Select a single swing door and turn on **Glazed leaf** beside the hinge
-and swing controls. The moving leaf gets one clear pane and an opaque frame.
-**Reset** restores the door type's setting. In the Showcase model, look for
-D102 in the door schedule on sheet A-103.
+选中单扇平开门，在铰链和摆动控件旁打开**玻璃扇页**。活动扇页获得一块清晰玻璃和实心门框。**重置**恢复门类型的设置。在 Showcase 模型中，查找 A-103 图纸上门明细表里的 D102。
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/glazed-swing-door-dark.png">
-  <img alt="Opaque and glazed single swing doors side by side" src="images/glazed-swing-door-light.png" width="420">
+  <img alt="实体门扇与玻璃门扇的平开门并排" src="images/glazed-swing-door-light.png" width="420">
 </picture>
 
-## Schedules
+## 明细表
 
-A schedule lists items from the model as a spreadsheet. It reads the model
-live, and changes you type in it go back into the model.
+明细表把模型中的条目以电子表格形式列出。它实时读取模型，你在其中键入的变化会写回模型。
 
-- **New schedule…** (on most tabs, and in the **+** menu) asks
-  **What it lists**, a **Name** and the columns, and can place it on a
-  sheet.
-- **Open a schedule** opens one you have.
-- **Manage › Library** holds the firm's shared calculations, fields and
-  schedule templates.
+- **新建明细表…**（在大多数选项卡上，以及在 **+** 菜单中）会询问**列出内容**、**名称**和各列，并可将其放到图纸上。
+- **打开明细表**打开一个已有的明细表。
+- **管理 › 库**存放公司共享的计算、字段和明细表模板。
 
-## Notes, tags and dimensions
+## 注释、标签和尺寸
 
-The **Annotate** tab works on an open sheet, plan, section or detail view.
-It has **Dimension**, **Detail line**, **Revision cloud**, **Text** (a note;
-drag its grips to re-wrap), **Tag**, **Keynote**, **Callout**, **Tag all**
-and **Tag styles**.
+**标注**选项卡作用于打开的图纸、平面图、剖面或详图视图。它包含**尺寸**、**详图线**、**修订云**、**文字**（注释；拖动其手柄重新换行）、**标签**、**注释键**、**局部放大**、**全部标注**和**标签样式**。
 
-- **Tag** labels an element with its size, mark or CFM.
-- **Tag all** tags every untagged duct, pipe, terminal, fixture and piece of
-  equipment in the view. Undo removes them all.
-- **Keynote** gives elements a key and a keynote tag. A sheet's keynote list
-  (**Sheets › Live table › Keynote list**) shows the words.
+- **标签**用尺寸、标记或风量（CFM）为构件标注。
+- **全部标注**为视图中的每条未标注风管、管道、末端、器具和设备标注。撤销可全部移除。
+- **注释键**为构件指定一个键值和注释键标签。图纸的注释键列表（**图纸 › 实时表格 › 注释键列表**）显示这些文字。
 
-## Sheets
+## 图纸
 
-Make a sheet with **Sheets › New sheet** or **+ › New sheet**, then drag
-views onto it. Under **Title block › Built in**, choose ARCH D, ANSI B, or an
-ISO landscape size from A0 through A4. To resize an existing sheet, open
-**Edit title block**. Print the exported PDF at actual size on matching paper
-to keep the drawing scale.
+使用**图纸 › 新建图纸**或 **+ › 新建图纸**创建图纸，然后把视图拖放到上面。在**图框 › 内置**下，选择 ARCH D、ANSI B，或从 A0 到 A4 的 ISO 横向尺寸。要调整已有图纸的尺寸，打开**编辑图框**。在匹配纸张上以实际大小打印导出的 PDF，以保持绘图比例。
 
-[Title block picker in light mode](images/iso-paper-light.png) · [Dark mode](images/iso-paper-dark.png)
+[浅色模式下的图框选择器](images/iso-paper-light.png) · [深色模式](images/iso-paper-dark.png)
 
-The **Sheets** tab has:
+**图纸**选项卡包含：
 
-- **Title block**: the sheet number, name and title block fields.
-- **Arrange views**: rows or a grid inside the border.
-- **Revisions**: the sheet's revision table.
-- **Project info**: name, number, address, people, issue date and status,
-  filled in once and printed on every sheet.
-- **Print set**: the whole set to one PDF, a page per sheet, at scale.
-- **Issue set**: checks the set against its last print, adds the revision
-  row and issues it.
-- **Export IFC**: the saved model as an IFC 4.3 file for other BIM and
-  coordination software.
+- **图框**：图纸编号、名称和图框字段。
+- **排列视图**：边框内的行或网格。
+- **修订**：本图的修订表。
+- **项目信息**：名称、编号、地址、人员、日期和状态，只需填写一次，打印在每张图纸上。
+- **打印图纸集**：整组图纸输出为一个 PDF，每页一张图纸，按比例。
+- **发布图纸集**：对照上次打印检查图纸集，添加修订行并发布。
+- **导出 IFC**：把保存的模型导出为 IFC 4.3 文件，供其他 BIM 和协调软件使用。
 
-**Print set…** and **Issue set…** are also under **Sheets** in the sidebar.
+**打印图纸集…**和**发布图纸集…**也在边栏的**图纸**下。
 
-## Branches and versions
+## 分支与版本
 
-Main is the model everyone shares. A branch is a copy you can try changes in
-without touching Main. A version is a saved point you can come back to.
+Main（主干）是所有人共享的模型。分支是你可以尝试修改而不触碰 Main 的一份副本。版本是一个可返回的保存点。
 
 <!-- screenshot: the Branch: Main button and the Versions dialog -->
 
-**Branches.** The **Branch: Main** button above the model lists the
-branches. **New branch…** asks for a **Name** and what to **Start from**
-(now, or a saved version). On a branch, a banner shows it at all times with
-**Back to Main** and **Close branch…**. Closing a branch stops anyone
-editing it; Main is not changed. **Show Main beside** compares the branch
-with Main.
+**分支。** 模型上方的**分支：Main** 按钮列出各分支。**新建分支…**要求输入**名称**以及**起点**（现在，或某个已保存的版本）。在分支上，一条横幅会一直显示它，并提供**返回 Main**和**关闭分支…**。关闭分支会停止任何人继续编辑它；Main 不受影响。**在 Main 旁显示**可对比分支与 Main。
 
-To bring a branch's changes into Main, use **Propose merge to Main**.
-Main changes only when the approved parts land. If the model server does
-not merge branches yet, the editor says so.
+要把分支的修改并入 Main，使用**提议合并到 Main**。只有经批准的部分落地时 Main 才会改变。如果模型服务器尚不支持分支合并，编辑器会明确告知。
 
-**Versions.** **Manage › Versions & sign-off › Versions** lists saved
-versions and issued sets. Type a name (for example "Before VE") and press
-**Save version**. **New branch from this version** starts a branch there.
+**版本。** **管理 › 版本与签署 › 版本** 列出已保存的版本和已发布的图纸集。输入一个名称（例如“VE 之前”），然后按**保存版本**。**由此版本新建分支**会从此版本开始一个分支。
 
-You need **Can edit** access to start branches and save versions.
+你需要**可编辑**权限才能创建分支和保存版本。
 
-**Saved wall playback.** Select one native wall, then open **Versions**.
-Choose a revision under **Saved wall playback**, or step with **Older** and
-**Newer**. The centreline endpoints, length and thickness come from the
-saved wall in this model or branch. This does not change the live model, draw
-a historical scene or restore a version. The picker shows up to 20 named
-revisions of this model and reads at most 120 revisions back from the confirmed
-head. If the history is unavailable, the panel says why instead of showing the
-live wall. View-only reviewers can use playback where the server supports
-revision history.
+**已保存墙体回放。** 选中一面原生墙体，然后打开**版本**。在**已保存墙体回放**下选择某个修订，或用**更早**和**更新**逐步查看。中线端点、长度和厚度来自本模型或本分支中的已保存墙体。这不会改变实时模型、绘制历史场景或恢复某个版本。选取器最多显示本模型 20 个命名修订，并从已确认的最新修订最多回读 120 个修订。如果历史不可用，面板会说明原因，而不是显示实时墙体。支持修订历史的场景下，只读的审阅者可以使用回放。
 
-## Keys
+## 快捷键
 
-These are the keys the tooltips name.
+这些是工具提示中提到的快捷键。
 
-| Key | What it does |
+| 按键 | 作用 |
 | --- | --- |
-| `/` | Find a tool |
-| `P` | Place part |
-| `D` | Route |
-| `M` | Move |
-| `B` | Box select |
-| `S` | Split a run |
-| `F` | Fit everything in view |
-| `5` | Orthographic on or off (3D) |
-| `]` / `[` | Rise / drop 1 ft while routing |
-| `O` | Offset around, while routing |
-| Enter | Finish the route here |
-| Esc | Stop the tool, or deselect |
-| Del | Delete the selection (asks first) |
-| Ctrl+Z / Cmd+Z | Undo |
-| Shift+Ctrl+Z / Shift+Cmd+Z | Redo |
+| `/` | 查找工具 |
+| `P` | 放置构件 |
+| `D` | 路由 |
+| `M` | 移动 |
+| `B` | 框选 |
+| `S` | 分割管段 |
+| `F` | 视图内全部适应 |
+| `5` | 正交开/关（3D） |
+| `]` / `[` | 路由中升高/降低 1 英尺 |
+| `O` | 路由中绕行 |
+| Enter | 在此处完成路由 |
+| Esc | 停止工具，或取消选择 |
+| Del | 删除所选（会先询问） |
+| Ctrl+Z / Cmd+Z | 撤销 |
+| Shift+Ctrl+Z / Shift+Cmd+Z | 重做 |
 
-Next: [Connect Claude or another assistant](connect-claude.md) to have an
-assistant build and change the model by script.
+下一步：[连接 Claude 或其他助手](connect-claude.md)，让助手通过脚本构建和修改模型。

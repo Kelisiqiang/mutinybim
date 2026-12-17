@@ -42,9 +42,9 @@ const CommandDialog = ({
   return (
     <Dialog {...props}>
       <DialogContent className="overflow-hidden p-0">
-        <DialogTitle className="sr-only">Command menu</DialogTitle>
+        <DialogTitle className="sr-only">命令菜单</DialogTitle>
         <DialogDescription className="sr-only">
-          Search for a command or page to navigate to
+          搜索命令或导航到页面
         </DialogDescription>
         <Command
           value={value}
@@ -73,7 +73,7 @@ const CommandInput = React.forwardRef<
 >(({ className, loading = false, ...props }, ref) => (
   <div className="flex items-center border-b px-3" cmdk-input-wrapper="">
     {loading ? (
-      <Spinner className="mr-2 h-4 w-4 shrink-0 opacity-50" aria-label="Searching" />
+      <Spinner className="mr-2 h-4 w-4 shrink-0 opacity-50" aria-label="搜索中" />
     ) : (
       <Search className="mr-2 h-4 w-4 shrink-0 opacity-50" />
     )}

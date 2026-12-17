@@ -45,7 +45,7 @@ export function ReferenceMeasurements({ projectId, underlay, submit, editBlocked
       href = URL.createObjectURL(value.blob)
       setPage({ ...value, href })
     }, (err: unknown) => {
-      if (!controller.signal.aborted) setFailure(err instanceof Error ? err.message : 'The PDF could not be verified.')
+      if (!controller.signal.aborted) setFailure(err instanceof Error ? err.message : '无法核对该 PDF。')
     })
     return () => { controller.abort(); if (href) URL.revokeObjectURL(href) }
   }, [port, projectId, provider, ref, pageNo, format, reload])
@@ -75,53 +75,53 @@ export function ReferenceMeasurements({ projectId, underlay, submit, editBlocked
     try {
       const current = await readReferencePdf(port, projectId, underlay.source, new AbortController().signal)
       if (current.digest !== page.digest || current.info.width !== pageSize.x || current.info.height !== pageSize.y) {
-        setError('The PDF page changed while it was open. Verify the replacement and draw again.')
+        setError('打开期间 PDF 页面发生了变化。请核对其替换版本后重新绘制。')
         setReload((n) => n + 1)
         return null
       }
       return current.digest
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'The PDF could not be verified.')
+      setError(err instanceof Error ? err.message : '无法核对该 PDF。')
       return null
     } finally { setVerifying(false) }
   }
   async function pinPage() {
     const digest = await checkCurrent()
     if (digest === null || !page) return
-    setError(submit({ type: 'replace_reference_pdf', underlayId: underlay.id, source: { format: 'pdf', provider, ref, page: page.info.page, name: underlay.source.name, sourceDigest: digest } }, 'Pin PDF for reference measurement'))
+    setError(submit({ type: 'replace_reference_pdf', underlayId: underlay.id, source: { format: 'pdf', provider, ref, page: page.info.page, name: underlay.source.name, sourceDigest: digest } }, '固定 PDF 参考测量'))
   }
   async function record() {
     if (!ready || !calibrated || typeof value === 'string') return
     const digest = await checkCurrent()
     if (digest === null) return
-    const refused = submit({ type: 'record_reference_measurement', underlayId: underlay.id, measurementId: newElementId('measurement'), label, kind, expectedDigest: digest, expectedMmPerUnit: calibrated.mmPerUnit, pageSize, points: [...points] }, 'Record PDF measurement')
+    const refused = submit({ type: 'record_reference_measurement', underlayId: underlay.id, measurementId: newElementId('measurement'), label, kind, expectedDigest: digest, expectedMmPerUnit: calibrated.mmPerUnit, pageSize, points: [...points] }, '记录 PDF 测量')
     setError(refused)
     if (!refused) { setPoints([]); setLabel('') }
   }
   async function review(measurementId: string, review: ReferenceMeasurementReview) {
     const digest = review === 'accepted' ? await checkCurrent() : null
     if (review === 'accepted' && !digest) return
-    const refused = submit({ type: 'review_reference_measurement', underlayId: underlay.id, measurementId, review, ...(digest ? { observedDigest: digest } : {}), note }, 'Review PDF measurement')
+    const refused = submit({ type: 'review_reference_measurement', underlayId: underlay.id, measurementId, review, ...(digest ? { observedDigest: digest } : {}), note }, '复核 PDF 测量')
     setError(refused)
     if (!refused) setNote('')
   }
 
   return (
-    <section aria-label="PDF reference measurements" className="flex flex-col gap-3">
+    <section aria-label="PDF 参考测量" className="flex flex-col gap-3">
       {editBlocked && <p className="text-sm text-muted-foreground">{editBlocked}</p>}
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-      {failure ? <div className="flex flex-wrap items-center gap-2"><p role="alert" className="text-sm">{failure}</p><Button size="sm" variant="outline" onClick={() => setReload((n) => n + 1)}>Retry page</Button></div> : null}
-      {!page && !failure ? <p role="status" className="text-sm">Verifying the page…</p> : null}
+      {failure ? <div className="flex flex-wrap items-center gap-2"><p role="alert" className="text-sm">{failure}</p><Button size="sm" variant="outline" onClick={() => setReload((n) => n + 1)}>重试页面</Button></div> : null}
+      {!page && !failure ? <p role="status" className="text-sm">正在核对页面…</p> : null}
       {page ? <>
-        <p className="text-xs text-muted-foreground">{underlay.source.name} · page {page.info.page} · {page.digest.startsWith('preview-') ? 'Preview bytes verified' : 'PDF bytes identified by the host'}</p>
+        <p className="text-xs text-muted-foreground">{underlay.source.name} · 第 {page.info.page} 页 · {page.digest.startsWith('preview-') ? '预览字节已核对' : '由宿主识别的 PDF 字节'}</p>
         {underlay.source.sourceDigest !== page.digest ? <div className="flex flex-wrap items-center gap-2">
-          <p className="text-sm">{underlay.source.sourceDigest ? 'This page differs from the saved reference. Old measurements will be stale.' : 'Pin this page before taking measurements.'}</p>
-          <Button size="sm" variant="outline" onClick={() => void pinPage()} disabled={Boolean(editBlocked) || verifying || underlay.locked}>Use current page and reset scale</Button>
-        </div> : !calibrated ? <Button size="sm" variant="outline" className="self-start" onClick={() => setCalibrating(true)} disabled={Boolean(editBlocked) || underlay.locked}>Set scale</Button> : null}
+          <p className="text-sm">{underlay.source.sourceDigest ? '此页面与保存的参考不一致。旧测量将失效。' : '在取测量之前请先固定此页面。'}</p>
+          <Button size="sm" variant="outline" onClick={() => void pinPage()} disabled={Boolean(editBlocked) || verifying || underlay.locked}>采用当前页面并重置比例</Button>
+        </div> : !calibrated ? <Button size="sm" variant="outline" className="self-start" onClick={() => setCalibrating(true)} disabled={Boolean(editBlocked) || underlay.locked}>设置比例</Button> : null}
         <div className="max-h-[45vh] overflow-auto rounded-md border">
           <div className="relative">
             {/* eslint-disable-next-line @next/next/no-img-element -- exact verified page bytes */}
-            <img className={`block w-full select-none ${canDraw ? 'cursor-crosshair' : ''}`} src={page.href} alt={`${underlay.source.name} page ${page.info.page}`} onClick={pick} draggable={false} />
+            <img className={`block w-full select-none ${canDraw ? 'cursor-crosshair' : ''}`} src={page.href} alt={`${underlay.source.name} 第 ${page.info.page} 页`} onClick={pick} draggable={false} />
             <svg aria-hidden className="pointer-events-none absolute inset-0 h-full w-full" viewBox={`0 0 ${pageSize.x} ${pageSize.y}`} preserveAspectRatio="none">
               {displayKind === 'area' && displayPoints.length >= 3
                 ? <polygon points={displayPoints.map((p) => `${p.x},${pageSize.y - p.y}`).join(' ')} fill="none" stroke="var(--mutiny-selection)" strokeWidth={2} vectorEffect="non-scaling-stroke" />
@@ -132,33 +132,33 @@ export function ReferenceMeasurements({ projectId, underlay, submit, editBlocked
         </div>
         {ready && !editBlocked ? <>
           <div className="flex flex-wrap items-center gap-2">
-            <NativeSelect aria-label="Measurement type" value={kind} onChange={(event) => { setKind(event.target.value as ReferenceMeasurementKind); setPoints([]); setHighlight(null) }}>
-              <option value="count">Count</option><option value="length">Length</option><option value="area">Area</option>
+            <NativeSelect aria-label="测量类型" value={kind} onChange={(event) => { setKind(event.target.value as ReferenceMeasurementKind); setPoints([]); setHighlight(null) }}>
+              <option value="count">数量</option><option value="length">长度</option><option value="area">面积</option>
             </NativeSelect>
-            <Input aria-label="Measurement name" className="w-44" maxLength={120} value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Measurement name" />
-            <Button size="sm" variant="outline" onClick={() => { setPoints((ps) => ps.slice(0, -1)); setHighlight(null) }} disabled={points.length === 0 || verifying}>Undo point</Button>
-            <Button size="sm" onClick={() => void record()} disabled={!label.trim() || typeof value === 'string' || verifying}>Record for review</Button>
+            <Input aria-label="测量名称" className="w-44" maxLength={120} value={label} onChange={(e) => setLabel(e.target.value)} placeholder="测量名称" />
+            <Button size="sm" variant="outline" onClick={() => { setPoints((ps) => ps.slice(0, -1)); setHighlight(null) }} disabled={points.length === 0 || verifying}>撤销点</Button>
+            <Button size="sm" onClick={() => void record()} disabled={!label.trim() || typeof value === 'string' || verifying}>记录待复核</Button>
             <span className="text-xs text-muted-foreground" role="status">{typeof value === 'string' ? value : formatMeasure(value, PROFILE_METRIC_MM)}</span>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <Input aria-label="Page x in points" type="number" placeholder="Page x" className="w-24" value={coordinates.x} onChange={(e) => setCoordinates((c) => ({ ...c, x: e.target.value }))} />
-            <Input aria-label="Page y in points from bottom" type="number" placeholder="Page y" className="w-24" value={coordinates.y} onChange={(e) => setCoordinates((c) => ({ ...c, y: e.target.value }))} />
-            <Button size="sm" variant="outline" disabled={!canDraw || !coordinates.x || !coordinates.y} onClick={() => addPoint({ x: Number(coordinates.x), y: Number(coordinates.y) })}>Add page point</Button>
-            <span className="text-xs text-muted-foreground">PDF points from the lower left</span>
+            <Input aria-label="页面 x（点）" type="number" placeholder="页面 x" className="w-24" value={coordinates.x} onChange={(e) => setCoordinates((c) => ({ ...c, x: e.target.value }))} />
+            <Input aria-label="页面 y（自下而上的点）" type="number" placeholder="页面 y" className="w-24" value={coordinates.y} onChange={(e) => setCoordinates((c) => ({ ...c, y: e.target.value }))} />
+            <Button size="sm" variant="outline" disabled={!canDraw || !coordinates.x || !coordinates.y} onClick={() => addPoint({ x: Number(coordinates.x), y: Number(coordinates.y) })}>添加页面点</Button>
+            <span className="text-xs text-muted-foreground">PDF 点坐标自左下角起</span>
           </div>
         </> : null}
       </> : null}
-      {rows.length > 0 && !editBlocked ? <Input aria-label="Review reason" placeholder="Reason for accepting or omitting" value={note} maxLength={400} onChange={(e) => setNote(e.target.value)} /> : null}
+      {rows.length > 0 && !editBlocked ? <Input aria-label="复核原因" placeholder="接受或忽略的原因" value={note} maxLength={400} onChange={(e) => setNote(e.target.value)} /> : null}
       <ul className="space-y-1">
         {rows.map((row) => {
           const status = referenceMeasurementStatus(underlay, row, page?.digest)
           return <li key={row.id} className="flex flex-wrap items-center gap-2 rounded-md border p-2 text-sm">
             <span>{row.label} · {formatMeasure(row.quantity, PROFILE_METRIC_MM)}</span><Badge variant="secondary">{status}</Badge>
-            {row.source.sourceDigest === page?.digest && row.source.ref === ref && row.source.page === pageNo ? <Button variant="link" size="sm" onClick={() => setHighlight(row.id)}>Show on page</Button> : null}
-            {!editBlocked && status === 'pending' ? <Button variant="outline" size="sm" onClick={() => void review(row.id, 'accepted')} disabled={!ready || !note.trim() || verifying}>Accept</Button> : null}
-            {!editBlocked && status !== 'omitted' ? <Button variant="ghost" size="sm" onClick={() => void review(row.id, 'omitted')} disabled={!note.trim() || verifying}>Omit</Button> : null}
-            {!editBlocked && status === 'omitted' ? <Button variant="ghost" size="sm" onClick={() => void review(row.id, 'pending')} disabled={!note.trim() || verifying}>Reopen</Button> : null}
-            <span className="basis-full text-xs text-muted-foreground">{row.source.name} · page {row.source.page}{row.reviewNote ? ` · ${row.reviewNote}` : ''}</span>
+            {row.source.sourceDigest === page?.digest && row.source.ref === ref && row.source.page === pageNo ? <Button variant="link" size="sm" onClick={() => setHighlight(row.id)}>在页面上显示</Button> : null}
+            {!editBlocked && status === 'pending' ? <Button variant="outline" size="sm" onClick={() => void review(row.id, 'accepted')} disabled={!ready || !note.trim() || verifying}>接受</Button> : null}
+            {!editBlocked && status !== 'omitted' ? <Button variant="ghost" size="sm" onClick={() => void review(row.id, 'omitted')} disabled={!note.trim() || verifying}>忽略</Button> : null}
+            {!editBlocked && status === 'omitted' ? <Button variant="ghost" size="sm" onClick={() => void review(row.id, 'pending')} disabled={!note.trim() || verifying}>重新打开</Button> : null}
+            <span className="basis-full text-xs text-muted-foreground">{row.source.name} · 第 {row.source.page} 页{row.reviewNote ? ` · ${row.reviewNote}` : ''}</span>
           </li>
         })}
       </ul>

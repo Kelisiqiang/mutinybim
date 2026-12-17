@@ -17,7 +17,7 @@ export function calcTemplateBlocked(row: Pick<CalcSheetTemplateRow, 'subjectKind
   if (!row.subjectKinds || row.subjectKinds.length === 0) return null
   const el = selectedId ? model.elements[selectedId] : undefined
   if (el && row.subjectKinds.includes(el.kind)) return null
-  return `Select what this calculation is about first (${row.subjectKinds.map((k) => k.replace(/^[a-z0-9]+\./, '').replace(/_/g, ' ')).join(' or ')}), then come back.`
+  return `请先选择此计算所针对的对象（${row.subjectKinds.map((k) => k.replace(/^[a-z0-9]+\./, '').replace(/_/g, ' ')).join(' 或 ')}），然后返回。`
 }
 
 /**
@@ -35,7 +35,7 @@ export function InsertCalculationDialog({ sheet, model, selectedId, submit, onCl
       const key = row.discipline ?? ''
       byDiscipline.set(key, [...(byDiscipline.get(key) ?? []), row])
     }
-    return [...byDiscipline.entries()].map(([d, rows]) => ({ label: d ? disciplineLabel(d) : 'General', rows: [...rows].sort((a, b) => a.label.localeCompare(b.label)) })).sort((a, b) => a.label.localeCompare(b.label))
+    return [...byDiscipline.entries()].map(([d, rows]) => ({ label: d ? disciplineLabel(d) : '一般', rows: [...rows].sort((a, b) => a.label.localeCompare(b.label)) })).sort((a, b) => a.label.localeCompare(b.label))
   }, [])
 
   const place = (row: CalcSheetTemplateRow) => {
@@ -54,8 +54,8 @@ export function InsertCalculationDialog({ sheet, model, selectedId, submit, onCl
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="sm:max-w-lg" data-testid="insert-calculation-dialog">
         <DialogHeader>
-          <DialogTitle>Insert a calculation on {sheet.number}</DialogTitle>
-          <DialogDescription>A live calculation sheet: inputs read from the model, the table cell that decided the answer marked, checks against your design limits. It updates with every edit and freezes when the set is issued.</DialogDescription>
+          <DialogTitle>在 {sheet.number} 上插入计算</DialogTitle>
+          <DialogDescription>一个实时计算表：输入从模型中读取，标记决定答案的表格单元格，对照您的设计限值进行检查。每次编辑都会更新，图纸发布后冻结。</DialogDescription>
         </DialogHeader>
         {error && (
           <Alert variant="destructive" data-testid="insert-calculation-error">
@@ -68,8 +68,8 @@ export function InsertCalculationDialog({ sheet, model, selectedId, submit, onCl
               <EmptyMedia variant="icon">
                 <Calculator />
               </EmptyMedia>
-              <EmptyTitle>No calculations in this model yet</EmptyTitle>
-              <EmptyDescription>Calculations come with add-ons, and none of the add-ons on this model brings one yet. Turn one on in Manage › Model settings › Add-ons.</EmptyDescription>
+              <EmptyTitle>本模型尚无计算</EmptyTitle>
+              <EmptyDescription>计算随插件提供，本模型的插件均未提供计算。请在「管理 › 模型设置 › 插件」中开启一个。</EmptyDescription>
             </EmptyHeader>
           </Empty>
         ) : (
@@ -88,7 +88,7 @@ export function InsertCalculationDialog({ sheet, model, selectedId, submit, onCl
                         </ItemContent>
                         <ItemActions>
                           <Button size="sm" disabled={blocked !== null} onClick={() => place(row)} data-testid={`calc-template-place-${row.id}`}>
-                            Place
+                            放置
                           </Button>
                         </ItemActions>
                       </Item>
@@ -101,7 +101,7 @@ export function InsertCalculationDialog({ sheet, model, selectedId, submit, onCl
         )}
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>
-            Cancel
+            取消
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -52,15 +52,15 @@ export function PartsPanel({ catalog, levels, selectedTypeId, onSelectType, leve
   return (
     <div className="flex flex-col gap-3" data-testid="parts-panel">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-sm font-medium">Place a part</span>
+        <span className="text-sm font-medium">放置零件</span>
         <div className="flex items-center gap-1">
           {onNewPart && (
             <Button variant="outline" size="sm" onClick={onNewPart} data-testid="new-part">
               <Plus data-icon="inline-start" />
-              New part
+              新零件
             </Button>
           )}
-          <Button variant="ghost" size="icon-sm" aria-label="Stop placing" onClick={onStop}>
+          <Button variant="ghost" size="icon-sm" aria-label="停止放置" onClick={onStop}>
             <X />
           </Button>
         </div>
@@ -70,10 +70,10 @@ export function PartsPanel({ catalog, levels, selectedTypeId, onSelectType, leve
       ) : (
         <FieldGroup className="grid grid-cols-2 gap-2">
           <Field>
-            <FieldLabel htmlFor="bm-place-level">Level</FieldLabel>
+            <FieldLabel htmlFor="bm-place-level">楼层</FieldLabel>
             <Select value={levelId ?? undefined} onValueChange={onLevel}>
               <SelectTrigger id="bm-place-level" size="sm">
-                <SelectValue placeholder="Choose" />
+                <SelectValue placeholder="选择" />
               </SelectTrigger>
               <SelectContent>
                 <SelectGroup>
@@ -87,7 +87,7 @@ export function PartsPanel({ catalog, levels, selectedTypeId, onSelectType, leve
             </Select>
           </Field>
           <Field>
-            <FieldLabel htmlFor="bm-place-height">Height (ft)</FieldLabel>
+            <FieldLabel htmlFor="bm-place-height">高度（英尺）</FieldLabel>
             <Input id="bm-place-height" inputMode="decimal" value={heightFt} onChange={(e) => onHeight(e.target.value)} />
           </Field>
         </FieldGroup>
@@ -97,15 +97,15 @@ export function PartsPanel({ catalog, levels, selectedTypeId, onSelectType, leve
         <InputGroupAddon>
           <Search />
         </InputGroupAddon>
-        <InputGroupInput placeholder="Search parts" aria-label="Search parts" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <InputGroupInput placeholder="搜索零件" aria-label="搜索零件" value={search} onChange={(e) => setSearch(e.target.value)} />
       </InputGroup>
       <Select value={category} onValueChange={setCategory}>
-        <SelectTrigger size="sm" aria-label="Category">
+        <SelectTrigger size="sm" aria-label="类别">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
           <SelectGroup>
-            <SelectItem value="all">All categories</SelectItem>
+            <SelectItem value="all">所有类别</SelectItem>
             {categories.map(([key, label]) => (
               <SelectItem key={key} value={key}>
                 {label}
@@ -116,16 +116,16 @@ export function PartsPanel({ catalog, levels, selectedTypeId, onSelectType, leve
       </Select>
       {firmLibrary?.status.state === 'loading' && (
         <p className="flex items-center gap-2 text-xs text-muted-foreground">
-          <Spinner /> Loading the firm library…
+          <Spinner /> 正在加载事务所库…
         </p>
       )}
       {firmLibrary?.status.state === 'failed' && (
         <Alert variant="destructive" data-testid="firm-library-failed">
-          <AlertTitle>The firm library didn’t load</AlertTitle>
+          <AlertTitle>事务所库未能加载</AlertTitle>
           <AlertDescription className="flex flex-col items-start gap-2">
-            {firmLibrary.status.message}. Project and starter parts are still here.
+            {firmLibrary.status.message}。项目和起始零件仍可用。
             <Button size="sm" variant="outline" onClick={firmLibrary.retry}>
-              Try again
+              重试
             </Button>
           </AlertDescription>
         </Alert>
@@ -155,7 +155,7 @@ export function AddLevel({
     e.preventDefault()
     const ft = Number(elevation)
     if (name.trim() === '' || !Number.isFinite(ft)) {
-      setError('Give the level a name and a floor elevation in feet.')
+      setError('请为楼层命名并输入楼层标高（英尺）。')
       return
     }
     setError(onAddLevel(name.trim(), ft * MM_PER_FT))
@@ -166,24 +166,24 @@ export function AddLevel({
         <EmptyMedia variant="icon">
           <Layers />
         </EmptyMedia>
-        <EmptyTitle>Add a level first</EmptyTitle>
-        <EmptyDescription>{what} sit on a level. This model has none yet, so clicks in the view can&apos;t add anything.</EmptyDescription>
+        <EmptyTitle>请先添加楼层</EmptyTitle>
+        <EmptyDescription>{what}位于楼层上。此模型尚无楼层，因此无法在视图中点击添加。</EmptyDescription>
       </EmptyHeader>
       <EmptyContent>
         {onUseArchitectLevels && (
           <Button type="button" variant="outline" size="sm" className="w-full" onClick={onUseArchitectLevels} data-testid={`${idPrefix}-use-architect-levels`}>
             <Building2 data-icon="inline-start" />
-            Use the architect&apos;s levels
+            使用建筑师的楼层
           </Button>
         )}
         <form onSubmit={submit} className="flex w-full flex-col gap-2">
           <FieldGroup className="grid grid-cols-2 gap-2">
             <Field>
-              <FieldLabel htmlFor={`${idPrefix}-name`}>Name</FieldLabel>
+              <FieldLabel htmlFor={`${idPrefix}-name`}>名称</FieldLabel>
               <Input id={`${idPrefix}-name`} value={name} onChange={(e) => setName(e.target.value)} />
             </Field>
             <Field>
-              <FieldLabel htmlFor={`${idPrefix}-elev`}>Floor (ft)</FieldLabel>
+              <FieldLabel htmlFor={`${idPrefix}-elev`}>楼层标高（英尺）</FieldLabel>
               <Input id={`${idPrefix}-elev`} inputMode="decimal" value={elevation} onChange={(e) => setElevation(e.target.value)} />
             </Field>
           </FieldGroup>
@@ -194,7 +194,7 @@ export function AddLevel({
           )}
           <Button type="submit" size="sm" data-testid={`${idPrefix}-add`}>
             <Plus data-icon="inline-start" />
-            Add level
+            添加楼层
           </Button>
         </form>
       </EmptyContent>

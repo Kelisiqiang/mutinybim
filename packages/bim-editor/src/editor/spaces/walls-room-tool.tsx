@@ -26,7 +26,7 @@ export function wallsRoomHover(model: ModelState, levelId: ElementId, seed: Vec2
   if (!found.ok) return { kind: 'gap', message: found.message, at: found.gap?.at ?? null, elementId: found.gap?.elementId ?? null }
   const there = spaceAt(model.elements, levelId, seed)
   const label = there ? [there.name, there.number].filter((t) => t.trim() !== '').join(' ') : ''
-  if (there && there.bounds.kind === 'bounded') return { kind: 'taken', outline: found.outline, message: `${label || 'A space'} already fills this room` }
+  if (there && there.bounds.kind === 'bounded') return { kind: 'taken', outline: found.outline, message: `${label || '一个空间'} 已占据此房间` }
   return { kind: 'room', outline: found.outline, area: formatFt2(found.areaM2 * FT2_PER_M2) }
 }
 
@@ -79,7 +79,7 @@ export function WallsRoomTool({ model, levelId, view, z, paperPerPixel, toPaper,
   const hover = useMemo(() => (at ? wallsRoomHover(model, levelId, at) : null), [model, levelId, key])
 
   useEffect(() => {
-    hint('Room from walls: click a closed room to make it, or click inside open walls to check for a repair. Esc stops.')
+    hint('由墙体生成房间：点击封闭的墙体区域生成，或点击开放的墙体区域检查缺口。Esc 停止。')
   }, [hint])
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -87,10 +87,10 @@ export function WallsRoomTool({ model, levelId, view, z, paperPerPixel, toPaper,
       e.stopPropagation()
       if (reviewing) {
         setPending(null)
-        hint('Wall extension cancelled. Nothing changed.')
+        hint('已取消墙体延伸。模型未作任何改变。')
         return
       }
-      hint('Stopped; nothing changed.')
+      hint('已停止；模型未作任何改变。')
       onCancel()
     }
     window.addEventListener('keydown', onKey, true)
@@ -118,7 +118,7 @@ export function WallsRoomTool({ model, levelId, view, z, paperPerPixel, toPaper,
         return
       }
       setPending({ model, levelId, seed, proposal })
-      hint('Review the proposed wall extension. Nothing has changed.')
+      hint('请审查拟议的墙体延伸。模型尚未改变。')
       return
     }
     if (now.kind !== 'room') {
@@ -126,12 +126,12 @@ export function WallsRoomTool({ model, levelId, view, z, paperPerPixel, toPaper,
       return
     }
     const { command, spaceId } = roomFromWallsCommand(model, levelId, seed)
-    const refused = submit(command, 'Room from walls')
+    const refused = submit(command, '由墙体生成房间')
     if (refused) {
       hint(refused)
       return
     }
-    hint(`Made a space of ${now.area} from the walls around it. Name it and give it a use in the Spaces panel.`)
+    hint(`已由周围墙体生成面积 ${now.area} 的空间。在"空间"面板中为其命名并设置用途。`)
     onDrawn(spaceId)
   }
 
@@ -143,13 +143,13 @@ export function WallsRoomTool({ model, levelId, view, z, paperPerPixel, toPaper,
       hint(checked.message)
       return
     }
-    const refused = submit(checked.command, 'Extend wall to close room gap')
+    const refused = submit(checked.command, '延伸墙体封闭房间缺口')
     if (refused) {
       hint(refused)
       return
     }
     setPending(null)
-    hint('Closed the wall gap. Click inside the room to place a space if needed.')
+    hint('已封闭墙体缺口。如需可在房间内点击放置空间。')
   }
 
   const points = (o: readonly Vec2[]) => o.map((p) => { const q = toPaper(p); return `${q.x},${q.y}` }).join(' ')
@@ -192,7 +192,7 @@ export function WallsRoomTool({ model, levelId, view, z, paperPerPixel, toPaper,
         onPointerLeave={() => setAt(null)}
         data-testid="walls-room-hit"
       >
-        <title>Room from walls: click inside the walls to place a room or check a gap. Esc stops.</title>
+        <title>由墙体生成房间：在墙体内部点击放置房间或检查缺口。Esc 停止。</title>
       </rect>
       {proposal ? (
         <g pointerEvents="none" data-testid="wall-gap-repair-geometry" data-moving-wall={proposal.from.wallId} data-target-wall={proposal.target.wallId}>
@@ -209,17 +209,17 @@ export function WallsRoomTool({ model, levelId, view, z, paperPerPixel, toPaper,
       {pending && reviewOrigin ? (
         <g transform={`translate(${reviewOrigin.x} ${reviewOrigin.y}) scale(${paperPerPixel})`}>
           <foreignObject width={340} height={230}>
-            <Card className="gap-2 p-3 text-xs" aria-label="Review wall gap repair" onPointerDown={(e) => e.stopPropagation()} data-testid="wall-gap-repair-review">
-              <p role="status">{stale ? 'The model changed. Cancel and pick the gap again.' : `Extend ${pending.proposal.from.label} by ${lengthText(measureIn(pending.proposal.gap, 'mm'), unitSystemOf(model))} to meet ${pending.proposal.target.label}.`}</p>
+            <Card className="gap-2 p-3 text-xs" aria-label="审查墙体缺口修复" onPointerDown={(e) => e.stopPropagation()} data-testid="wall-gap-repair-review">
+              <p role="status">{stale ? '模型已改变。请取消并重新选择缺口。' : `将 ${pending.proposal.from.label} 延伸 ${lengthText(measureIn(pending.proposal.gap, 'mm'), unitSystemOf(model))} 以连接 ${pending.proposal.target.label}。`}</p>
               {!stale ? (
                 <div className="max-h-24 space-y-1 overflow-auto break-words">
-                  <p>Changes {affectedWords(model, pending.proposal.changedIds)}.</p>
-                  {pending.proposal.reviewIds.length ? <p>Also review {affectedWords(model, pending.proposal.reviewIds)}.</p> : null}
+                  <p>改动：{affectedWords(model, pending.proposal.changedIds)}。</p>
+                  {pending.proposal.reviewIds.length ? <p>同时审查：{affectedWords(model, pending.proposal.reviewIds)}。</p> : null}
                 </div>
               ) : null}
               <div className="flex flex-wrap gap-2">
-                <Button type="button" size="sm" onClick={apply} disabled={stale}>Apply wall extension</Button>
-                <Button type="button" size="sm" variant="outline" onClick={() => { setPending(null); hint('Wall extension cancelled. Nothing changed.') }}>Cancel</Button>
+                <Button type="button" size="sm" onClick={apply} disabled={stale}>应用墙体延伸</Button>
+                <Button type="button" size="sm" variant="outline" onClick={() => { setPending(null); hint('已取消墙体延伸。模型未作任何改变。') }}>取消</Button>
               </div>
             </Card>
           </foreignObject>

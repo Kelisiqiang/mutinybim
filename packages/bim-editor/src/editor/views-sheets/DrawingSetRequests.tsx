@@ -24,9 +24,9 @@ const Export3dDialog = dynamic(() => import('../export-3d/Export3dDialog').then(
 /** Where the host has no agent that takes a drafted request: what to do instead, and where to connect an AI when the host has such a page. */
 function noAgentToMakeDrawings(host: Pick<EditorHost, 'shell' | 'capabilities'>): void {
   const href = host.shell.connectAgentHref ?? null
-  const message = `Making sheets, views and schedules with an agent needs a connected AI, and ${host.capabilities.hostName} has none built in.`
-  const description = href ? 'Connect your own AI to this model, then ask it to make them.' : 'Connect your own AI to this model through its tool server, then ask it to make them.'
-  toast.info(message, href ? { description, action: { label: 'How to connect an AI', onClick: () => window.open(href, '_blank', 'noopener') } } : { description })
+  const message = `使用智能体制作图纸、视图和明细表需要已连接的 AI，而 ${host.capabilities.hostName} 未内置。`
+  const description = href ? '将您自己的 AI 连接到该模型，然后请它制作。' : '通过其工具服务器将您自己的 AI 连接到该模型，然后请它制作。'
+  toast.info(message, href ? { description, action: { label: '如何连接 AI', onClick: () => window.open(href, '_blank', 'noopener') } } : { description })
 }
 
 /** "Make sheets, views and schedules with the agent": a new Cmd+J thread on this project with the drafted prompt in its composer, unsent. */
@@ -47,10 +47,10 @@ export function openAgentToMakeDrawings(
   const index = documentIndex(model)
   const text = agentDrawingPrompt({ projectNumber: project.projectNumber, projectName: project.projectName, levels, sheetCount: index.sheets.length, scheduleCount: index.views.filter((v) => v.viewType === 'schedule').length })
   agent.seedComposer({ text, modelRef: project.projectId })
-  toast('Cmd+J has a drafted request in a new thread. Edit it and press Send; nothing changes until you approve.')
+  toast('Cmd+J 已在新线程中生成了起草请求。编辑后按发送；在您批准之前不会有任何更改。')
 }
 
-const NO_MODEL_SERVER = "Printing and issuing a set needs the model server, which isn't connected for this project. Reload, or ask an admin to connect it."
+const NO_MODEL_SERVER = "打印和发布图纸集需要模型服务器，而此项目未连接。请重新加载，或联系管理员连接。"
 
 /** The drawing-set dialogs a Views & Sheets or ribbon request opens (arrange, revisions, print set, issue set, IFC export). */
 export function DrawingSetRequests({
@@ -110,7 +110,7 @@ export function DrawingSetRequests({
   useEffect(() => {
     if (request?.kind !== 'agent_make') return
     if (model) openAgentToMakeDrawings(host, model, { projectId, projectName, projectNumber })
-    else toast.error("The model hasn't finished opening yet. Wait for it to load, then try again.")
+    else toast.error("模型尚未加载完成。请等待加载完成后再试。")
     onDone()
   }, [host, request, model, projectId, projectName, projectNumber, onDone])
 
@@ -128,10 +128,10 @@ export function DrawingSetRequests({
     return <Dialog open onOpenChange={(open) => { if (!open) onDone() }}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Export 3D Model / AutoCAD DWG</DialogTitle>
-          <DialogDescription>A complete saved model is not available in this editor yet. Open the full model or reconnect to prepare an export.</DialogDescription>
+          <DialogTitle>导出 3D 模型 / AutoCAD DWG</DialogTitle>
+          <DialogDescription>此编辑器中暂无可导出的完整已保存模型。请打开完整模型或重新连接以准备导出。</DialogDescription>
         </DialogHeader>
-        <DialogFooter><Button type="button" onClick={onDone}>Close</Button></DialogFooter>
+        <DialogFooter><Button type="button" onClick={onDone}>关闭</Button></DialogFooter>
       </DialogContent>
     </Dialog>
   }

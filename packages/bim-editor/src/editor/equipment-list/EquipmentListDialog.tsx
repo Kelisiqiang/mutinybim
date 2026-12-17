@@ -29,9 +29,9 @@ import { useWindowedRows, windowSlice } from '../use-windowed-rows'
 export type EquipmentListTrade = 'electrical' | 'mechanical' | 'plumbing'
 
 const TRADE_WORDS: Readonly<Record<EquipmentListTrade, string>> = {
-  electrical: 'Paste any multi-discipline equipment schedule (kitchen, lab, manufacturing, AV/assembly, office, mechanical): each row becomes planned equipment with its electrical, gas, plumbing, structural, and airflow requirements.',
-  mechanical: 'Paste any equipment schedule (RTUs, fume hoods, process tools, kitchen hoods): each row becomes planned equipment with airflow, heat gain, weight, flue, electrical, and gas requirements.',
-  plumbing: 'Paste any fixture or owner equipment schedule: each row becomes a planned item with water, sanitary, grease/indirect waste, condensate, vent, and fuel gas connections.',
+  electrical: '粘贴任意跨专业设备明细表（厨房、实验室、制造、视听/集会、办公、暖通）：每行都会成为计划设备及其电气、燃气、给排水、结构与风量需求。',
+  mechanical: '粘贴任意设备明细表（空调机组、通风柜、工艺设备、厨房排风罩）：每行都会成为计划设备及其风量、热负荷、重量、烟道、电气与燃气需求。',
+  plumbing: '粘贴任意洁具或业主设备明细表：每行都会成为计划项，并给出给水、卫生、隔油/间接排水、冷凝、透气与燃气连接。',
 }
 
 const EXAMPLE = 'Mark\tDescription\tQty\tVolts\tPhase\tkW\tGas MBH\tCW\tHW\tW\nK-14\tFryer, gas\t2\t120\t1\t0.5\t80\t\t\t\nK-18\tDishwasher, door type\t1\t208\t3\t15\t\t1/2\t3/4\t2'
@@ -168,7 +168,7 @@ export function EquipmentListDialog({ model, necEdition, trade, editBlocked, sub
     return submit({ type: 'set_view_properties', viewId, props: { scheduleV2: next } }, `add the ${p.label} column to the Equipment list`)
   }
   const shownNames = new Set<string>([...DRAFT_FIELDS, 'description', 'voltage', 'phases', 'load_va', 'load_class', 'circuit', 'input_mbh', 'cw_size', 'hw_size', 'waste_size', 'connection', ...columns.flatMap((c) => (c.parameter ? [c.parameter] : []))])
-  const addColumnBlocked = editBlocked ?? (!model ? 'The model is still loading.' : null)
+  const addColumnBlocked = editBlocked ?? (!model ? '模型仍在加载。' : null)
 
   const openFile = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
@@ -179,7 +179,7 @@ export function EquipmentListDialog({ model, necEdition, trade, editBlocked, sub
       .then(read)
       .catch((err: unknown) => {
         console.error('[EquipmentListDialog] reading the file failed', { name: file.name, err })
-        setFileError(`Couldn't read ${file.name}: ${err instanceof Error ? err.message : String(err)}`)
+        setFileError(`无法读取 ${file.name}：${err instanceof Error ? err.message : String(err)}`)
       })
   }
 
@@ -187,7 +187,7 @@ export function EquipmentListDialog({ model, necEdition, trade, editBlocked, sub
   const remove = (key: string) => setRows((rs) => rs.filter((r) => r.key !== key))
   const addRow = () => setRows((rs) => [...rs, { key: `new-${Date.now()}-${rs.length}`, mark: '', description: '', quantity: '1', voltage: '', phase: '', load: '', gasMbh: '', coldWater: '', hotWater: '', waste: '', connection: '' }])
 
-  const why = editBlocked ?? (!model ? 'The model is still loading.' : rows.length === 0 ? 'Paste a list first.' : problemRows > 0 ? `Fix the ${problemRows === 1 ? 'row' : `${problemRows} rows`} marked in red first.` : null)
+  const why = editBlocked ?? (!model ? '模型仍在加载。' : rows.length === 0 ? '请先粘贴清单。' : problemRows > 0 ? `请先修正标红的${problemRows === 1 ? '一行' : `${problemRows} 行`}。` : null)
 
   const add = () => {
     if (why || !model) return
@@ -211,13 +211,13 @@ export function EquipmentListDialog({ model, necEdition, trade, editBlocked, sub
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-6xl" data-testid="equipment-list-dialog">
         <DialogHeader>
-          <DialogTitle>Equipment list</DialogTitle>
-          <DialogDescription>{TRADE_WORDS[trade]} You can correct any cell. Nothing changes in the model until you add them, and you can undo it.</DialogDescription>
+          <DialogTitle>设备清单</DialogTitle>
+          <DialogDescription>{TRADE_WORDS[trade]} 您可以修正任意单元格。在添加之前模型不会有任何变化，且操作可撤销。</DialogDescription>
         </DialogHeader>
         {editBlocked && (
           <Alert data-testid="equipment-list-denied">
             <CircleAlert />
-            <AlertTitle>You can read this list but not add it</AlertTitle>
+            <AlertTitle>您可以查看此清单，但不能添加</AlertTitle>
             <AlertDescription>{editBlocked}</AlertDescription>
           </Alert>
         )}
@@ -225,21 +225,21 @@ export function EquipmentListDialog({ model, necEdition, trade, editBlocked, sub
           <Alert data-testid="equipment-list-added">
             <ListPlus />
             <AlertTitle>
-              Added {added} planned item{added === 1 ? '' : 's'}
-              {addedLoads > 0 ? ` and ${addedLoads} plumbing and gas load${addedLoads === 1 ? '' : 's'}` : ''}
+              已添加 {added} 个计划条目
+              {addedLoads > 0 ? `及 ${addedLoads} 个给排水与燃气负荷` : ''}
             </AlertTitle>
             <AlertDescription className="flex flex-col items-start gap-2">
-              They are in Not placed yet and in the Equipment list schedule. Circuit them now, or place them on a plan when you know where they go.
+              它们处于「未放置」状态，并在设备清单明细表中。请现在为它们规划回路，等知道放置位置时再放到图纸上。
               {withLoad.length > 0 && (
                 <Button size="sm" onClick={() => setCircuiting(true)} disabled={editBlocked !== null} title={editBlocked ?? undefined} data-testid="equipment-list-circuit">
                   <Cable data-icon="inline-start" />
-                  Put {withLoad.length === 1 ? 'it' : `the ${withLoad.length} with a load`} on circuits
+                  将{withLoad.length === 1 ? '它' : `带负荷的 ${withLoad.length} 个`}规划到回路
                 </Button>
               )}
               {onOpenSchedule && (
                 <Button size="sm" variant="outline" onClick={onOpenSchedule} data-testid="equipment-list-open-schedule">
                   <TableProperties data-icon="inline-start" />
-                  Open the Equipment list schedule
+                  打开设备清单明细表
                 </Button>
               )}
             </AlertDescription>
@@ -248,12 +248,12 @@ export function EquipmentListDialog({ model, necEdition, trade, editBlocked, sub
           <>
             <div className="flex flex-wrap items-end gap-3">
               <Field className="min-w-72 flex-[2]">
-                <FieldLabel htmlFor="bm-equipment-paste">Paste the schedule</FieldLabel>
+                <FieldLabel htmlFor="bm-equipment-paste">粘贴明细表</FieldLabel>
                 <Textarea id="bm-equipment-paste" rows={4} value={pasted} onChange={(e) => read(e.target.value)} placeholder={EXAMPLE} data-testid="equipment-list-paste" />
-                <FieldDescription>Copy the table out of the PDF or spreadsheet, header row included, and paste it here.</FieldDescription>
+                <FieldDescription>从 PDF 或电子表格中复制表格（含表头行），粘贴到这里。</FieldDescription>
               </Field>
               <Field className="min-w-56 flex-1">
-                <FieldLabel htmlFor="bm-equipment-file">Or open a CSV or text file</FieldLabel>
+                <FieldLabel htmlFor="bm-equipment-file">或打开 CSV 或文本文件</FieldLabel>
                 <Input id="bm-equipment-file" type="file" accept=".csv,.txt,.tsv,text/csv,text/plain" onChange={openFile} data-testid="equipment-list-file" />
                 {fileError && (
                   <FieldDescription className="text-danger-600" role="alert">
@@ -261,32 +261,32 @@ export function EquipmentListDialog({ model, necEdition, trade, editBlocked, sub
                   </FieldDescription>
                 )}
               </Field>
-              <Button variant="outline" onClick={() => setAddingColumn(true)} disabled={addColumnBlocked !== null} title={addColumnBlocked ?? 'Show another parameter as a column: MCA, Hood ID, or a new one for this project'} data-testid="equipment-list-add-column">
+              <Button variant="outline" onClick={() => setAddingColumn(true)} disabled={addColumnBlocked !== null} title={addColumnBlocked ?? '将另一参数显示为列：MCA、风罩编号，或为本项目新建一列'} data-testid="equipment-list-add-column">
                 <Columns3 data-icon="inline-start" />
-                Add column
+                添加列
               </Button>
             </div>
             {addColumnBlocked && (
               <p className="text-xs text-muted-foreground" data-testid="equipment-list-add-column-why">
-                Add column is off: {addColumnBlocked}
+                添加列不可用：{addColumnBlocked}
               </p>
             )}
             {library.error && (
               <Alert data-testid="equipment-list-columns-error">
                 <CircleAlert />
-                <AlertTitle>Only the built-in columns are offered</AlertTitle>
+                <AlertTitle>仅提供内置列</AlertTitle>
                 <AlertDescription className="flex flex-col items-start gap-2">
                   {library.error}
                   <Button size="sm" variant="outline" onClick={library.retry}>
-                    Try again
+                    重试
                   </Button>
                 </AlertDescription>
               </Alert>
             )}
             {columns.some((c) => c.index >= 0) && (
               <FieldSet data-testid="equipment-list-mapping">
-                <FieldLegend variant="label">More columns in this sheet</FieldLegend>
-                <FieldDescription>Choose the parameter each one fills, or Not used. Matching names are chosen for you.</FieldDescription>
+                <FieldLegend variant="label">此表中的更多列</FieldLegend>
+                <FieldDescription>选择每列填充的参数，或设为「不使用」。名称匹配的会自动选择。</FieldDescription>
                 <FieldGroup className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                   {columns
                     .filter((c) => c.index >= 0)
@@ -299,7 +299,7 @@ export function EquipmentListDialog({ model, necEdition, trade, editBlocked, sub
                           </SelectTrigger>
                           <SelectContent>
                             <SelectGroup>
-                              <SelectItem value={NOT_USED}>Not used</SelectItem>
+                              <SelectItem value={NOT_USED}>不使用</SelectItem>
                               {parameters.map((p) => (
                                 <SelectItem key={p.name} value={p.name}>
                                   {p.label}
@@ -319,20 +319,20 @@ export function EquipmentListDialog({ model, necEdition, trade, editBlocked, sub
                   <EmptyMedia variant="icon">
                     <ClipboardList />
                   </EmptyMedia>
-                  <EmptyTitle>{pasted.trim() ? 'No rows could be read from that' : 'No rows yet'}</EmptyTitle>
+                  <EmptyTitle>{pasted.trim() ? '无法从该内容读取任何行' : '暂无数据行'}</EmptyTitle>
                   <EmptyDescription>
-                    {pasted.trim() ? 'Each row needs a description or a load. Check that the header row came with it, or add rows by hand.' : 'Paste a schedule above, or add rows by hand.'}
+                    {pasted.trim() ? '每行都需要描述或负荷。请确认表头行已包含在内，或手动添加行。' : '请在上方粘贴明细表，或手动添加行。'}
                   </EmptyDescription>
                 </EmptyHeader>
                 <Button variant="outline" size="sm" onClick={addRow} data-testid="equipment-list-add-row-empty">
                   <Plus data-icon="inline-start" />
-                  Add a row
+                  添加一行
                 </Button>
               </Empty>
             ) : (
               <div ref={windowRows.scrollRef} className="max-h-[48vh] overflow-auto rounded-md border">
                 <Table data-testid="equipment-list-rows">
-                  <TableCaption className="sr-only">Rows read from the equipment list, editable</TableCaption>
+                  <TableCaption className="sr-only">从设备清单读取的行，可编辑</TableCaption>
                   <TableHeader>
                     <TableRow>
                       {DRAFT_FIELDS.map((f) => (
@@ -346,14 +346,14 @@ export function EquipmentListDialog({ model, necEdition, trade, editBlocked, sub
                           {p.unit && p.unit !== '1' ? ` (${p.unit})` : ''}
                         </TableHead>
                       ))}
-                      <TableHead className="text-xs">Reads as</TableHead>
+                      <TableHead className="text-xs">解读为</TableHead>
                       {computedColumns.map((col) => (
                         <TableHead key={col.id} className="text-xs" data-testid={`equipment-computed-head-${col.id}`}>
                           {col.label}
                         </TableHead>
                       ))}
                       <TableHead>
-                        <span className="sr-only">Remove</span>
+                        <span className="sr-only">移除</span>
                       </TableHead>
                     </TableRow>
                   </TableHeader>
@@ -377,7 +377,7 @@ export function EquipmentListDialog({ model, necEdition, trade, editBlocked, sub
                           <TableCell className="min-w-48 p-1 align-top text-xs">
                             {c && !bad && (
                               <span className="text-muted-foreground">
-                                {[c.va !== null ? `${(c.va / 1000).toLocaleString('en-US', { maximumFractionDigits: 2 })} kVA${c.vaBasis ? ` (${c.vaBasis})` : ''}` : null, c.mbh !== null ? `${c.mbh} MBH gas` : null, c.quantity > 1 ? `as ${unitMarks(r.mark.trim(), c.quantity).join(', ')}` : null].filter(Boolean).join(' · ') || 'Water and waste only'}
+                                {[c.va !== null ? `${(c.va / 1000).toLocaleString('en-US', { maximumFractionDigits: 2 })} kVA${c.vaBasis ? `（${c.vaBasis}）` : ''}` : null, c.mbh !== null ? `${c.mbh} MBH 燃气` : null, c.quantity > 1 ? `共 ${unitMarks(r.mark.trim(), c.quantity).join('、')}` : null].filter(Boolean).join(' · ') || '仅给水与排水'}
                               </span>
                             )}
                             {c?.problems.map((p) => (
@@ -395,7 +395,7 @@ export function EquipmentListDialog({ model, necEdition, trade, editBlocked, sub
                             )
                           })}
                           <TableCell className="p-1 align-top">
-                            <Button variant="ghost" size="icon" aria-label={`Remove row ${i + 1}${r.mark ? ` (${r.mark})` : ''}`} onClick={() => remove(r.key)} data-testid={`equipment-remove-${i}`}>
+                            <Button variant="ghost" size="icon" aria-label={`移除第 ${i + 1} 行${r.mark ? `（${r.mark}）` : ''}`} onClick={() => remove(r.key)} data-testid={`equipment-remove-${i}`}>
                               <Trash2 />
                             </Button>
                           </TableCell>
@@ -412,18 +412,18 @@ export function EquipmentListDialog({ model, necEdition, trade, editBlocked, sub
               <div className="flex flex-wrap items-center gap-3 text-sm">
                 <Button variant="outline" size="sm" onClick={addRow} data-testid="equipment-list-add-row">
                   <Plus data-icon="inline-start" />
-                  Add a row
+                  添加一行
                 </Button>
                 <span className={problemRows > 0 ? 'text-danger-600' : 'text-muted-foreground'} data-testid="equipment-list-summary">
-                  {rows.length} row{rows.length === 1 ? '' : 's'}, {items} item{items === 1 ? '' : 's'}
-                  {problemRows > 0 ? `; ${problemRows} to fix` : '; ready to add'}
+                  {rows.length} 行，{items} 项
+                  {problemRows > 0 ? `；${problemRows} 行待修正` : '；可以添加'}
                 </span>
               </div>
             )}
             {refusal && (
               <Alert variant="destructive" data-testid="equipment-list-refusal">
                 <CircleAlert />
-                <AlertTitle>Nothing was added</AlertTitle>
+                <AlertTitle>未添加任何内容</AlertTitle>
                 <AlertDescription>{refusal}</AlertDescription>
               </Alert>
             )}
@@ -431,12 +431,12 @@ export function EquipmentListDialog({ model, necEdition, trade, editBlocked, sub
         )}
         <DialogFooter>
           <Button variant="outline" onClick={onClose} data-testid="equipment-list-close">
-            {added > 0 ? 'Done' : 'Cancel'}
+            {added > 0 ? '完成' : '取消'}
           </Button>
           {added === 0 && (
             <Button onClick={add} disabled={why !== null} title={why ?? undefined} data-testid="equipment-list-add">
               <ListPlus data-icon="inline-start" />
-              {items > 0 ? `Add ${items} as planned equipment${loadCount > 0 ? ` with ${loadCount} load${loadCount === 1 ? '' : 's'}` : ''}` : 'Add as planned equipment'}
+              {items > 0 ? `添加 ${items} 项为计划设备${loadCount > 0 ? `，含 ${loadCount} 个负荷` : ''}` : '添加为计划设备'}
             </Button>
           )}
         </DialogFooter>

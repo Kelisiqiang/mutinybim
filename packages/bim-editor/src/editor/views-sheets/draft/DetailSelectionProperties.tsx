@@ -11,30 +11,30 @@ import { Switch } from '../../../ui/switch'
 import { newId } from '../types'
 
 const REGION_HATCH_LABEL: Record<HatchPattern, string> = {
-  solid: 'Solid fill',
-  diagonal: 'Diagonal',
-  diagonal_reverse: 'Diagonal (reverse)',
-  crosshatch: 'Crosshatch',
-  horizontal: 'Horizontal',
-  vertical: 'Vertical',
-  dots: 'Dots',
-  concrete: 'Concrete',
-  earth: 'Earth',
-  insulation_rigid: 'Rigid insulation',
-  masonry: 'Masonry / CMU',
-  steel_section: 'Steel section',
-  gravel: 'Gravel',
-  sand: 'Sand / plaster',
-  gypsum: 'Gypsum board',
-  wood_grain: 'Wood grain',
-  metal_deck: 'Metal deck',
-  roofing_membrane: 'Roofing membrane',
-  acoustic: 'Acoustic liner',
+  solid: '实心填充',
+  diagonal: '斜线',
+  diagonal_reverse: '反向斜线',
+  crosshatch: '网格线',
+  horizontal: '水平线',
+  vertical: '垂直线',
+  dots: '点',
+  concrete: '混凝土',
+  earth: '土',
+  insulation_rigid: '硬保温',
+  masonry: '砌体 / 加气块',
+  steel_section: '型钢截面',
+  gravel: '碎石',
+  sand: '砂 / 抹灰',
+  gypsum: '石膏板',
+  wood_grain: '木纹',
+  metal_deck: '金属屋面板',
+  roofing_membrane: '屋面卷材',
+  acoustic: '吸音内衬',
 }
 const REGION_TONE_LABEL: Record<RegionTone, string> = {
-  ink: 'Ink (black)',
-  halftone: 'Halftone (50% grey)',
-  screened: 'Screened (32% grey)',
+  ink: '墨色（黑色）',
+  halftone: '半调色（50% 灰）',
+  screened: '筛色（32% 灰）',
 }
 
 /**
@@ -44,7 +44,7 @@ const REGION_TONE_LABEL: Record<RegionTone, string> = {
  * agents send.
  */
 
-const SHAPE_WORD: Record<string, string> = { line: 'detail line', rect: 'rectangle', cloud: 'revision cloud', arc: 'arc', circle: 'circle', polyline: 'polyline', spline: 'spline', region: 'region', component: 'component', repeat: 'repeating detail', batt: 'insulation run', dimension: 'dimension', tag: 'tag', text: 'note' }
+const SHAPE_WORD: Record<string, string> = { line: '详图线', rect: '矩形', cloud: '修订云线', arc: '弧线', circle: '圆', polyline: '多段线', spline: '样条曲线', region: '区域', component: '构件', repeat: '重复详图', batt: '保温管线', dimension: '尺寸标注', tag: '标记', text: '注释' }
 const STYLED = new Set(['line', 'rect', 'arc', 'circle', 'polyline', 'spline', 'region'])
 
 function batch(commands: ViewCommand[], label: string): ViewCommand | BatchCommand | null {
@@ -79,7 +79,7 @@ export function DetailSelectionProperties({
   const n = items.length
   const first = items[0]
   if (!first) return null
-  const what = n === 1 ? (first.component ? (detailComponent(first.component.symbolId)?.name ?? 'Component') : (SHAPE_WORD[first.shape] ?? first.shape)) : `${n} drawn items`
+  const what = n === 1 ? (first.component ? (detailComponent(first.component.symbolId)?.name ?? '构件') : (SHAPE_WORD[first.shape] ?? first.shape)) : `${n} 个绘图项目`
   const styled = items.filter((i) => STYLED.has(i.shape) && !i.fill?.masking)
   const styleIds = new Set(styled.map((i) => detailLineStyleOf(i.lineStyle) ?? 'custom'))
   const styleId = styleIds.size === 1 ? [...styleIds][0] : undefined
@@ -88,20 +88,20 @@ export function DetailSelectionProperties({
   const index = documentIndex(model)
   const targets = [
     ...index.views.filter((v) => !v.deleted && v.id !== ownerId && v.viewType !== 'three_d' && v.viewType !== 'schedule').map((v) => ({ id: v.id as string, label: v.name })),
-    ...index.sheets.filter((sh) => !sh.deleted && sh.id !== ownerId).map((sh) => ({ id: sh.id as string, label: `Sheet ${sh.number} ${sh.title}` })),
+    ...index.sheets.filter((sh) => !sh.deleted && sh.id !== ownerId).map((sh) => ({ id: sh.id as string, label: `图纸 ${sh.number} ${sh.title}` })),
   ]
   const restyle = (id: DetailLineStyleId) => {
     const lineStyle = lineStyleFor(id)
     const command = batch(
       styled.map((i) => ({ type: 'update_drawing_item', itemId: i.id, lineStyle })),
-      `Restyle ${styled.length} items`,
+      `重设 ${styled.length} 个项目的线型`,
     )
     if (command) send(command, 'change the line style')
   }
   const regroup = (group: string | null) => {
     const command = batch(
       items.map((i) => ({ type: 'update_drawing_item', itemId: i.id, detailGroup: group })),
-      group ? `Group ${n} items` : `Ungroup ${n} items`,
+      group ? `将 ${n} 个项目编组为 ${group}` : `取消 ${n} 个项目的编组`,
     )
     if (command) send(command, group ? `group as ${group}` : 'ungroup')
   }
@@ -109,18 +109,18 @@ export function DetailSelectionProperties({
     <div className="flex flex-col gap-3" data-testid="detail-selection">
       <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{what}</span>
       {!canEdit && <span className="text-xs text-muted-foreground">{blockedReason}</span>}
-      {n > 1 && <span className="text-xs text-muted-foreground">Shift+click adds or removes items. The Modify tools work on all of them.</span>}
+      {n > 1 && <span className="text-xs text-muted-foreground">Shift+点击添加或移除项目。「修改」工具对全部项目生效。</span>}
       {pinned > 0 && (
         <span className="text-xs text-muted-foreground" data-testid="detail-pinned">
-          {pinned === n ? (n === 1 ? 'Pinned' : 'All pinned') : `${pinned} of ${n} pinned`}: Move, trims, splits and Delete refuse {pinned === 1 ? 'it' : 'them'}. Modify › Unpin frees {pinned === 1 ? 'it' : 'them'}.
+          {pinned === n ? (n === 1 ? '已固定' : '全部固定') : `${pinned}/${n} 已固定`}：移动、修剪、分割和删除拒绝{pinned === 1 ? '该项目' : '这些项目'}。「修改 › 取消固定」可解除。
         </span>
       )}
       {styled.length > 0 && (
         <Field>
-          <FieldLabel htmlFor="detail-line-style">Line style</FieldLabel>
+          <FieldLabel htmlFor="detail-line-style">线型</FieldLabel>
           <Select value={styleId === 'custom' || !styleId ? '' : styleId} onValueChange={(v) => { const style = DETAIL_LINE_STYLES.find((x) => x.id === v); if (style) restyle(style.id) }} disabled={!canEdit}>
             <SelectTrigger id="detail-line-style" size="sm" data-testid="detail-line-style">
-              <SelectValue placeholder={styleId === 'custom' ? 'Custom' : 'Mixed'} />
+              <SelectValue placeholder={styleId === 'custom' ? '自定义' : '混合'} />
             </SelectTrigger>
             <SelectContent>
               <SelectGroup>
@@ -137,7 +137,7 @@ export function DetailSelectionProperties({
       {n === 1 && first.shape === 'region' && (
         <>
           <Field>
-            <FieldLabel htmlFor="detail-region-hatch">Fill pattern</FieldLabel>
+            <FieldLabel htmlFor="detail-region-hatch">填充图案</FieldLabel>
             <Select
               value={first.fill?.masking ? 'masking' : (first.fill?.pattern ?? 'diagonal')}
               disabled={!canEdit || first.pinned === true}
@@ -159,7 +159,7 @@ export function DetailSelectionProperties({
               </SelectTrigger>
               <SelectContent>
                 <SelectGroup>
-                  <SelectItem value="masking">Masking region (opaque white)</SelectItem>
+                  <SelectItem value="masking">遮罩区域（不透明白）</SelectItem>
                   {HATCH_PATTERNS.map((p) => (
                     <SelectItem key={p} value={p}>
                       {REGION_HATCH_LABEL[p]}
@@ -171,7 +171,7 @@ export function DetailSelectionProperties({
           </Field>
           {!first.fill?.masking && (
             <Field>
-              <FieldLabel htmlFor="detail-region-tone">Fill tone</FieldLabel>
+              <FieldLabel htmlFor="detail-region-tone">填充色调</FieldLabel>
               <Select
                 value={first.fill?.tone ?? 'ink'}
                 disabled={!canEdit || first.pinned === true}
@@ -200,7 +200,7 @@ export function DetailSelectionProperties({
           )}
           {!first.fill?.masking && (
             <Field orientation="horizontal">
-              <FieldLabel htmlFor="detail-region-boundary">Show boundary lines</FieldLabel>
+              <FieldLabel htmlFor="detail-region-boundary">显示边界线</FieldLabel>
               <Switch
                 id="detail-region-boundary"
                 checked={first.fill?.boundary !== false}
@@ -218,35 +218,35 @@ export function DetailSelectionProperties({
       {n === 1 && first.shape === 'region' && onEditBoundary && (
         <Field>
           <Button variant="outline" size="sm" disabled={!canEdit || editingBoundary || first.pinned === true} onClick={() => onEditBoundary(first.id)} data-testid="detail-edit-boundary">
-            Edit boundary
+            编辑边界
           </Button>
-          <FieldDescription>{!canEdit ? blockedReason : first.pinned ? 'Unpin it first (Modify › Unpin).' : editingBoundary ? 'Finish or cancel the edit in the bar over the drawing.' : 'Drag its corners, add or remove corners, then Finish (Enter) or Cancel (Esc).'}</FieldDescription>
+          <FieldDescription>{!canEdit ? blockedReason : first.pinned ? '先取消固定（修改 › 取消固定）。' : editingBoundary ? '在绘图上方的工具条中完成或取消编辑。' : '拖动角点、添加或移除角点，然后完成（Enter）或取消（Esc）。'}</FieldDescription>
         </Field>
       )}
       <Field>
-        <FieldLabel htmlFor="detail-group">Detail group</FieldLabel>
+        <FieldLabel htmlFor="detail-group">详图组</FieldLabel>
         {groups.length > 0 ? (
           <div className="flex items-center gap-2">
             <span className="flex-1 text-sm" data-testid="detail-group-name">
               {groups.join(', ')}
             </span>
             <Button variant="outline" size="sm" disabled={!canEdit} onClick={() => regroup(null)} data-testid="detail-ungroup">
-              Ungroup
+              取消编组
             </Button>
           </div>
         ) : (
           <div className="flex items-center gap-2">
-            <Input id="detail-group" value={groupName} placeholder="e.g. Hanger" onChange={(e) => setGroupName(e.target.value)} className="h-8" disabled={!canEdit} />
+            <Input id="detail-group" value={groupName} placeholder="例如：吊架" onChange={(e) => setGroupName(e.target.value)} className="h-8" disabled={!canEdit} />
             <Button variant="outline" size="sm" disabled={!canEdit || !groupName.trim()} onClick={() => regroup(groupName.trim())} data-testid="detail-group-apply">
-              Group
+              编组
             </Button>
           </div>
         )}
-        <FieldDescription>Grouped items select, move and copy together.</FieldDescription>
+        <FieldDescription>编组的项目一起选择、移动和复制。</FieldDescription>
       </Field>
       {targets.length > 0 && (
         <Field>
-          <FieldLabel htmlFor="detail-copy-to">Copy into</FieldLabel>
+          <FieldLabel htmlFor="detail-copy-to">复制到</FieldLabel>
           <Select
             value=""
             disabled={!canEdit}
@@ -256,7 +256,7 @@ export function DetailSelectionProperties({
             }}
           >
             <SelectTrigger id="detail-copy-to" size="sm" data-testid="detail-copy-to">
-              <SelectValue placeholder="Another view or sheet…" />
+              <SelectValue placeholder="另一个视图或图纸…" />
             </SelectTrigger>
             <SelectContent>
               <SelectGroup>
@@ -268,7 +268,7 @@ export function DetailSelectionProperties({
               </SelectGroup>
             </SelectContent>
           </Select>
-          <FieldDescription>Copies keep their place; dimensions between copied items follow the copies.</FieldDescription>
+          <FieldDescription>复制项保持其位置；复制项之间的尺寸随复制项。</FieldDescription>
         </Field>
       )}
       <Button
@@ -277,18 +277,18 @@ export function DetailSelectionProperties({
         className="text-danger-600"
         disabled={!canEdit}
         onClick={() => {
-          const command = batch(items.map((i) => ({ type: 'delete_drawing_item', itemId: i.id })), `Delete ${n} items`)
-          if (command && send(command, 'delete')) onCleared()
+          const command = batch(items.map((i) => ({ type: 'delete_drawing_item', itemId: i.id })), `删除 ${n} 个项目`)
+          if (command && send(command, '删除')) onCleared()
         }}
         data-testid="detail-delete"
       >
-        Delete
+        删除
       </Button>
-      <span className="text-xs text-muted-foreground">Delete key also removes them. Ctrl+Z brings them back.</span>
+      <span className="text-xs text-muted-foreground">Delete 键也可删除。按 Ctrl+Z 可恢复。</span>
     </div>
   )
 }
 
 function toastCopied(label: string, n: number) {
-  toast.success(`Copied ${n} item${n === 1 ? '' : 's'} into ${label}. Open it from the Views and sheets panel.`)
+  toast.success(`已复制 ${n} 个项目到 ${label}。从「视图与图纸」面板打开。`)
 }

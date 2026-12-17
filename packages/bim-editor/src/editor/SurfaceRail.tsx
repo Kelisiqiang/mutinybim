@@ -34,12 +34,12 @@ import { NewViewOrSheetMenu, ViewsSheetsPanel } from './views-sheets/ViewsSheets
 import { ChecklistRailButton } from './checklist/ChecklistRailButton'
 
 // Off the page's first download (`ui.first_chunk.kb`): the linked-models list (and its link, import and IFC dialogs), rooms list, parts and route drawers load on demand.
-const LinkedModels = dynamic(() => import('./LinkedModelsPanel').then((m) => m.LinkedModelsPanel), { ssr: false, loading: () => <LoadingLine label="Loading linked models…" /> })
-const RoomsAndSpaces = dynamic(() => import('./spaces/SpacesPanel').then((m) => m.SpacesPanel), { ssr: false, loading: () => <LoadingLine label="Loading rooms and spaces…" /> })
-const NotPlacedYetPanel = dynamic(() => import('./planned/NotPlacedYetPanel').then((m) => m.NotPlacedYetPanel), { ssr: false, loading: () => <LoadingLine label="Loading not placed yet…" /> })
-const PartsPanel = dynamic(() => import('./PartsPanel').then((m) => m.PartsPanel), { ssr: false, loading: () => <LoadingLine label="Loading parts…" /> })
-const RoutePanel = dynamic(() => import('./RoutePanel').then((m) => m.RoutePanel), { ssr: false, loading: () => <LoadingLine label="Loading route…" /> })
-const LinkedModelDisplaySelect = dynamic(() => import('./linked-display/LinkedModelDisplayControls').then((m) => m.LinkedModelDisplaySelect), { ssr: false, loading: () => <LoadingLine label="Loading display choices…" /> })
+const LinkedModels = dynamic(() => import('./LinkedModelsPanel').then((m) => m.LinkedModelsPanel), { ssr: false, loading: () => <LoadingLine label="正在加载关联模型…" /> })
+const RoomsAndSpaces = dynamic(() => import('./spaces/SpacesPanel').then((m) => m.SpacesPanel), { ssr: false, loading: () => <LoadingLine label="正在加载房间与空间…" /> })
+const NotPlacedYetPanel = dynamic(() => import('./planned/NotPlacedYetPanel').then((m) => m.NotPlacedYetPanel), { ssr: false, loading: () => <LoadingLine label="正在加载未布置项…" /> })
+const PartsPanel = dynamic(() => import('./PartsPanel').then((m) => m.PartsPanel), { ssr: false, loading: () => <LoadingLine label="正在加载零件…" /> })
+const RoutePanel = dynamic(() => import('./RoutePanel').then((m) => m.RoutePanel), { ssr: false, loading: () => <LoadingLine label="正在加载管路绘制…" /> })
+const LinkedModelDisplaySelect = dynamic(() => import('./linked-display/LinkedModelDisplayControls').then((m) => m.LinkedModelDisplaySelect), { ssr: false, loading: () => <LoadingLine label="正在加载显示选项…" /> })
 
 /** The rail's saved layout (`bim_ui_layout_prefs.surface`). */
 export const RAIL_SURFACE = 'rail'
@@ -49,9 +49,9 @@ export const RAIL_DEFAULT_WIDTH_PX = 288
 
 const HUB_ZONES: ReadonlySet<string> = new Set([GLOBAL_PARTITION.zone, ORGANIZATION_ZONE])
 const BROWSER_PAGES = [
-  { id: 'drawings', label: 'Drawings', icon: Files },
-  { id: 'display', label: 'Display', icon: SlidersHorizontal },
-  { id: 'project', label: 'Project', icon: LayoutGrid },
+  { id: 'drawings', label: '图纸', icon: Files },
+  { id: 'display', label: '显示', icon: SlidersHorizontal },
+  { id: 'project', label: '项目', icon: LayoutGrid },
 ] as const
 const DOCUMENT_ZONES: ReadonlySet<string> = new Set([DOCUMENT_ZONE])
 
@@ -140,7 +140,7 @@ export const SurfaceRail = memo<(props: SurfaceRailProps) => ReactNode>(function
     <ResizableSideRail
       side="left"
       surface={RAIL_SURFACE}
-      title="Browser"
+      title="浏览器"
       defaultWidthPx={RAIL_DEFAULT_WIDTH_PX}
       shortcut={props.collapseShortcut}
       onWidthChange={props.onWidthChange}
@@ -154,9 +154,9 @@ export const SurfaceRail = memo<(props: SurfaceRailProps) => ReactNode>(function
         {prefs.status === 'error' && (
           <Alert className="mx-3 w-auto" data-testid="rail-layout-load-error">
             <AlertDescription className="text-xs">
-              Showing the default layout: {prefs.loadError}.{' '}
+              显示默认布局：{prefs.loadError}。{' '}
               <Button variant="link" size="sm" className="h-auto p-0 text-xs" onClick={prefs.retryLoad}>
-                Try again
+                重试
               </Button>
             </AlertDescription>
           </Alert>
@@ -188,7 +188,7 @@ export const SurfaceRail = memo<(props: SurfaceRailProps) => ReactNode>(function
           </ToolPanel>
         )}
         <Tabs value={page} onValueChange={setPage} className="@container flex min-h-48 min-w-0 flex-1 flex-col">
-          <TabsList className="mx-3 grid h-8 shrink-0 grid-cols-3 p-0.5" aria-label="Browser sections">
+          <TabsList className="mx-3 grid h-8 shrink-0 grid-cols-3 p-0.5" aria-label="浏览器分区">
             {BROWSER_PAGES.map(({ id, label, icon: Icon }) => (
               <TabsTrigger key={id} value={id} className="h-7 gap-1 px-1 text-xs">
                 <Icon className="size-3.5 @[215px]:hidden @[300px]:block" aria-hidden />
@@ -201,7 +201,7 @@ export const SurfaceRail = memo<(props: SurfaceRailProps) => ReactNode>(function
             <LayoutSection
               surface={RAIL_SURFACE}
               id={RAIL_SECTIONS.viewsSheets}
-              title="Views and sheets"
+              title="视图与图纸"
               testId="views-sheets-panel"
               action={<NewViewOrSheetMenu onRequest={props.onRequest} canEdit={canEdit} blockedReason={blockedReason} />}
             >
@@ -209,7 +209,7 @@ export const SurfaceRail = memo<(props: SurfaceRailProps) => ReactNode>(function
             </LayoutSection>
           </TabsContent>
           <TabsContent value="display" forceMount className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain px-3 pb-4 [scrollbar-width:thin] data-[state=inactive]:hidden">
-            <LayoutSection surface={RAIL_SURFACE} id={RAIL_SECTIONS.linkedModels} title="Linked models" meta={props.references.length > 0 ? props.references.length : undefined}>
+            <LayoutSection surface={RAIL_SURFACE} id={RAIL_SECTIONS.linkedModels} title="关联模型" meta={props.references.length > 0 ? props.references.length : undefined}>
               <LinkedModels
                 headerless
                 projectId={props.projectId}
@@ -231,7 +231,7 @@ export const SurfaceRail = memo<(props: SurfaceRailProps) => ReactNode>(function
             )}
           </TabsContent>
           <TabsContent value="project" className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain px-3 pb-4 [scrollbar-width:thin]">
-            <LayoutSection surface={RAIL_SURFACE} id={RAIL_SECTIONS.projectHub} title="Project hub" testId="project-hub-rail-section">
+            <LayoutSection surface={RAIL_SURFACE} id={RAIL_SECTIONS.projectHub} title="项目中心" testId="project-hub-rail-section">
               <ProjectHub store={store} projectId={props.projectId} open={props.open} onOpen={props.onOpen} />
             </LayoutSection>
             {props.onOpenChecklist && <ChecklistRailButton store={store} onOpen={props.onOpenChecklist} />}
@@ -248,16 +248,16 @@ function DisplaySettings(props: SurfaceRailProps) {
   const { store, canEdit, blockedReason, openView, showDrawing, displayContext, linkedDisplay } = props
   const organization = useModelSelector(store, selectModel)
   return (
-    <LayoutSection surface={RAIL_SURFACE} id={RAIL_SECTIONS.show} title={`Show${openView ? ` in ${openView.name}` : ''}`}>
+    <LayoutSection surface={RAIL_SURFACE} id={RAIL_SECTIONS.show} title={`显示${openView ? `：${openView.name}` : ''}`}>
       <Field>
-        <FieldLabel htmlFor="bm-level">Level (3D model)</FieldLabel>
+        <FieldLabel htmlFor="bm-level">楼层（3D 模型）</FieldLabel>
         <Select value={props.level} onValueChange={props.onLevel} disabled={props.referenceLevels.length === 0}>
           <SelectTrigger id="bm-level" size="sm">
-            <SelectValue placeholder="All levels" />
+            <SelectValue placeholder="全部楼层" />
           </SelectTrigger>
           <SelectContent>
             <SelectGroup>
-              <SelectItem value="all">All levels</SelectItem>
+              <SelectItem value="all">全部楼层</SelectItem>
               {props.referenceLevels.map((name) => (
                 <SelectItem key={name} value={name}>
                   {name}
@@ -268,12 +268,12 @@ function DisplaySettings(props: SurfaceRailProps) {
         </Select>
       </Field>
       <FieldSet className="min-w-0 gap-2">
-        <FieldLegend variant="label">Work groups</FieldLegend>
-        <p className="text-[11px] text-muted-foreground">Show, dim or hide each group in this view.</p>
+        <FieldLegend variant="label">工作组</FieldLegend>
+        <p className="text-[11px] text-muted-foreground">在此视图中显示、变暗或隐藏每个工作组。</p>
         {organization && (
           <GroupVisibilityList
             model={organization}
-            scope={openView ? openView.name : 'the 3D model'}
+            scope={openView ? openView.name : '3D 模型'}
             visibility={(id) => displayContext.groupDisplay?.[id] ?? organizationOf(organization).groupById.get(id)?.entry.defaultVisibility ?? 'show'}
             blockedReason={openView && !canEdit ? blockedReason : null}
             onChange={(id, visibility) => props.onGroupVisibility(id, visibility)}
@@ -281,7 +281,7 @@ function DisplaySettings(props: SurfaceRailProps) {
         )}
       </FieldSet>
       <FieldSet className="min-w-0 gap-2 [&_[role=combobox]]:min-w-0">
-        <FieldLegend variant="label">Phases &amp; 4D build stages</FieldLegend>
+        <FieldLegend variant="label">阶段与 4D 施工阶段</FieldLegend>
         {organization && !openView && !showDrawing && (
           <ViewPhaseFields
             idPrefix="free"
@@ -318,7 +318,7 @@ function DisplaySettings(props: SurfaceRailProps) {
           return (
             <div className="mt-1 flex flex-col gap-1.5 rounded-md border bg-muted/20 p-2 text-xs" data-testid="phases-and-stages-tree">
               <div className="text-[11px] font-medium text-muted-foreground">
-                Timeline ({org.phases.length} phases · {stages.length} 4D stages)
+                时间轴（{org.phases.length} 个阶段 · {stages.length} 个 4D 阶段）
               </div>
               {org.phases.map((phase) => {
                 const children = byPhase.get(phase.id) ?? []
@@ -333,12 +333,12 @@ function DisplaySettings(props: SurfaceRailProps) {
                       disabled={!canPickPhase}
                       onClick={() => canPickPhase && props.onFreeDisplay({ phaseId: phase.id })}
                       className="h-auto w-full flex-col items-start justify-between gap-1 px-1 py-0.5 text-left text-xs font-medium @[240px]:flex-row @[240px]:items-center"
-                      title={canPickPhase ? `View model as of ${phase.entry.name}` : undefined}
+                      title={canPickPhase ? `按 ${phase.entry.name} 查看模型` : undefined}
                     >
                       <span className="max-w-full truncate">{phase.entry.name}</span>
                       <span className="flex shrink-0 items-center gap-1 text-[10px] font-normal text-muted-foreground">
-                        {isViewed && <span>viewing</span>}
-                        {isAuthoring && <span>authoring</span>}
+                        {isViewed && <span>查看中</span>}
+                        {isAuthoring && <span>编辑中</span>}
                       </span>
                     </Button>
                     {children.map((st) => {
@@ -359,7 +359,7 @@ function DisplaySettings(props: SurfaceRailProps) {
               })}
               {unlinked.length > 0 && (
                 <div className="flex flex-col gap-0.5 border-t pt-1">
-                  <div className="text-[11px] font-medium text-muted-foreground">Unlinked stages</div>
+                  <div className="text-[11px] font-medium text-muted-foreground">未关联阶段</div>
                   {unlinked.map((st) => {
                     const count = members.byStage.get(st.id)?.size ?? 0
                     return (
@@ -378,7 +378,7 @@ function DisplaySettings(props: SurfaceRailProps) {
       {props.references.length > 0 && (
         <FieldSet className="min-w-0 gap-2">
           {/* The Linked models section manages the links; this set only shows or hides them when references exist. */}
-          <FieldLegend variant="label">Linked models</FieldLegend>
+          <FieldLegend variant="label">关联模型</FieldLegend>
           <FieldGroup className="gap-2">
             {props.references.map((ref) => {
               const loading = props.loadingReferenceIds?.has(ref.id) ?? false
@@ -395,7 +395,7 @@ function DisplaySettings(props: SurfaceRailProps) {
                       {loading && (
                         <Spinner
                           className="size-3 shrink-0 text-muted-foreground"
-                          aria-label={`Loading ${ref.label}`}
+                          aria-label={`正在加载 ${ref.label}`}
                           data-testid={`bm-ref-loading-${ref.id}`}
                         />
                       )}
@@ -461,16 +461,16 @@ function ProjectHub(props: Pick<SurfaceRailProps, 'store' | 'projectId' | 'open'
   const codeCount = elements ? codesOfRecord(elements).length + elementsOfKind(elements, 'rule', 'issued_artifact').length : 0
   const groupCount = model ? organizationOf(model).groups.length : 0
   const hubItems = [
-    { id: 'storybook' as const, label: 'Storybook & Decisions', badge: storyCount > 0 ? String(storyCount) : undefined, icon: BookOpen },
-    { id: 'schedule' as const, label: '4D Schedule & Gantt', badge: stageCount > 0 ? String(stageCount) : undefined, icon: CalendarRange },
-    { id: 'pricing' as const, label: '5D Pricing & Bids', badge: costBookCount !== null && costBookCount > 0 ? String(costBookCount) : undefined, icon: Calculator },
-    { id: 'coordination' as const, label: 'RFIs & Submittals', badge: qCount + subCount > 0 ? String(qCount + subCount) : undefined, icon: MessageSquareWarning },
-    { id: 'change-orders' as const, label: 'Change Orders', badge: changeOrderCount !== null && changeOrderCount > 0 ? String(changeOrderCount) : undefined, icon: FilePen },
-    { id: 'governance' as const, label: 'Codes & Sign-off', badge: codeCount > 0 ? String(codeCount) : undefined, icon: BookOpenCheck },
-    { id: 'versions' as const, label: 'Versions & Groups', badge: groupCount > 0 ? String(groupCount) : undefined, icon: GitBranch },
+    { id: 'storybook' as const, label: '故事与决策', badge: storyCount > 0 ? String(storyCount) : undefined, icon: BookOpen },
+    { id: 'schedule' as const, label: '4D 进度与甘特图', badge: stageCount > 0 ? String(stageCount) : undefined, icon: CalendarRange },
+    { id: 'pricing' as const, label: '5D 计价与投标', badge: costBookCount !== null && costBookCount > 0 ? String(costBookCount) : undefined, icon: Calculator },
+    { id: 'coordination' as const, label: '问询与报批', badge: qCount + subCount > 0 ? String(qCount + subCount) : undefined, icon: MessageSquareWarning },
+    { id: 'change-orders' as const, label: '变更单', badge: changeOrderCount !== null && changeOrderCount > 0 ? String(changeOrderCount) : undefined, icon: FilePen },
+    { id: 'governance' as const, label: '规范与签认', badge: codeCount > 0 ? String(codeCount) : undefined, icon: BookOpenCheck },
+    { id: 'versions' as const, label: '版本与分组', badge: groupCount > 0 ? String(groupCount) : undefined, icon: GitBranch },
   ]
   return (
-    <nav className="flex flex-col gap-0.5" aria-label="Project hub sections">
+    <nav className="flex flex-col gap-0.5" aria-label="项目中心分区">
       {hubItems.map((item) => {
         const Icon = item.icon
         const active = props.open.kind === 'hub' && props.open.section === item.id
@@ -513,7 +513,7 @@ function UnplacedNote({ state }: { state: UnplacedState | undefined }) {
   if (state?.status === 'ready' && state.count > 0) {
     return (
       <FieldDescription className="text-xs">
-        {state.count} device{state.count === 1 ? '' : 's'} with no 3D shape shown as symbols
+        {state.count} 个无 3D 形状的设备以符号显示
       </FieldDescription>
     )
   }

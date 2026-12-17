@@ -47,39 +47,39 @@ import { newId, type SubmitCommand } from '../views-sheets/types'
  */
 
 export const TAG_STYLE_KIND_LABEL: Record<TagStyleCategory, string> = {
-  duct: 'Duct',
-  pipe: 'Pipe',
-  air_terminal: 'Air terminals',
-  equipment: 'Equipment',
-  fixture: 'Plumbing fixtures',
-  part: 'Other parts',
-  room: 'Rooms',
-  space: 'Spaces',
+  duct: '风管',
+  pipe: '管道',
+  air_terminal: '风口',
+  equipment: '设备',
+  fixture: '卫生器具',
+  part: '其他构件',
+  room: '房间',
+  space: '空间',
 }
 
 const SHAPE_LABEL: Record<(typeof TAG_STYLE_BOXES)[number], string> = {
-  none: 'No outline',
-  box: 'Box',
-  rounded: 'Rounded box',
-  circle: 'Circle',
-  hexagon: 'Hexagon',
-  diamond: 'Diamond',
-  pill: 'Pill',
+  none: '无外框',
+  box: '矩形框',
+  rounded: '圆角框',
+  circle: '圆形',
+  hexagon: '六边形',
+  diamond: '菱形',
+  pill: '胶囊形',
 }
 
 const UNITS_LABEL: Record<(typeof TAG_STYLE_UNITS)[number], string> = {
-  ft_in: `Feet and inches (12'-6")`,
-  ft: `Decimal feet (12.5')`,
-  in: 'Inches (150")',
-  mm: 'Millimetres (3810)',
-  m: 'Metres (3.81)',
+  ft_in: `英尺与英寸（12'-6"）`,
+  ft: `十进制英尺（12.5'）`,
+  in: `英寸（150"）`,
+  mm: `毫米（3810）`,
+  m: `米（3.81）`,
 }
 
 const LEADER_END_LABEL: Record<(typeof TAG_LEADER_ENDS)[number], string> = {
-  dot: 'Dot',
-  arrow: 'Arrow',
-  tick: 'Tick',
-  none: 'Nothing',
+  dot: '圆点',
+  arrow: '箭头',
+  tick: '短划线',
+  none: '无',
 }
 
 /** "Start from" value for a blank style. */
@@ -87,10 +87,10 @@ const BLANK = 'blank'
 
 /** Cap heights a tag can print at, mm, with how they read on paper. */
 export const TAG_TEXT_SIZES: ReadonlyArray<{ readonly mm: number; readonly label: string }> = [
-  { mm: 1.6, label: '1/16" (small)' },
-  { mm: 2.4, label: '3/32" (standard)' },
+  { mm: 1.6, label: '1/16"（小）' },
+  { mm: 2.4, label: '3/32"（标准）' },
   { mm: 3.2, label: '1/8"' },
-  { mm: 4.8, label: '3/16" (large)' },
+  { mm: 4.8, label: '3/16"（大）' },
 ]
 
 interface Props {
@@ -130,8 +130,8 @@ export function TagStylesDialog({ model, canEdit, blockedReason, submit, onClose
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl" data-testid="tag-styles-dialog">
         <DialogHeader>
-          <DialogTitle>Tag styles</DialogTitle>
-          <DialogDescription>What a tag says, how big, with or without a box and leader. Every tag that uses a style changes when you change it here.</DialogDescription>
+          <DialogTitle>标签样式</DialogTitle>
+          <DialogDescription>标签显示什么内容、多大尺寸、有无外框和引线。在这里更改样式时，所有使用它的标签都会随之变更。</DialogDescription>
         </DialogHeader>
         {!canEdit && (
           <Alert>
@@ -140,15 +140,15 @@ export function TagStylesDialog({ model, canEdit, blockedReason, submit, onClose
         )}
         <div className="grid gap-4 sm:grid-cols-[14rem_1fr]">
           <div className="flex flex-col gap-3">
-            <ItemGroup className="gap-1" aria-label="Tag styles">
+            <ItemGroup className="gap-1" aria-label="标签样式">
               {org.tagStyles.map((s) => (
                 <Item key={s.id} asChild size="sm" variant={s.id === selectedId ? 'muted' : 'outline'}>
                   <Button variant="ghost" className="h-auto justify-start text-left whitespace-normal" onClick={() => setSelectedId(s.id)} data-testid={`tag-style-${s.id}`} aria-pressed={s.id === selectedId}>
                     <ItemContent>
                       <ItemTitle>{s.entry.name}</ItemTitle>
                       <ItemDescription>
-                        {usage.get(s.id) ? `${usage.get(s.id)} tag${usage.get(s.id) === 1 ? '' : 's'}` : 'Not used yet'}
-                        {s.entry.defaultFor.length > 0 ? ` · default for ${s.entry.defaultFor.map((k) => TAG_STYLE_KIND_LABEL[k].toLowerCase()).join(', ')}` : ''}
+                        {usage.get(s.id) ? `${usage.get(s.id)} 个标签` : '尚未使用'}
+                        {s.entry.defaultFor.length > 0 ? ` · ${s.entry.defaultFor.map((k) => TAG_STYLE_KIND_LABEL[k]).join('、')}的默认样式` : ''}
                       </ItemDescription>
                     </ItemContent>
                   </Button>
@@ -175,14 +175,14 @@ export function TagStylesDialog({ model, canEdit, blockedReason, submit, onClose
               }}
             >
               <Field>
-                <FieldLabel htmlFor="new-tag-style-from">Start from</FieldLabel>
+                <FieldLabel htmlFor="new-tag-style-from">起始样式</FieldLabel>
                 <Select value={startFrom} disabled={!canEdit} onValueChange={setStartFrom}>
                   <SelectTrigger id="new-tag-style-from" size="sm" data-testid="tag-style-start-from">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectGroup>
-                      <SelectItem value={BLANK}>A blank style</SelectItem>
+                      <SelectItem value={BLANK}>空白样式</SelectItem>
                       {presets.map((p) => (
                         <SelectItem key={p.id} value={p.id}>
                           {p.name}
@@ -194,12 +194,12 @@ export function TagStylesDialog({ model, canEdit, blockedReason, submit, onClose
                 {startFrom !== BLANK && <FieldDescription className="text-xs">{tagStylePreset(startFrom)?.description}</FieldDescription>}
               </Field>
               <Field>
-                <FieldLabel htmlFor="new-tag-style-name">New style name</FieldLabel>
-                <Input id="new-tag-style-name" value={draftName} placeholder={startFrom === BLANK ? 'e.g. Duct size + CFM' : (tagStylePreset(startFrom)?.name ?? '')} disabled={!canEdit} onChange={(e) => setDraftName(e.target.value)} />
+                <FieldLabel htmlFor="new-tag-style-name">新样式名称</FieldLabel>
+                <Input id="new-tag-style-name" value={draftName} placeholder={startFrom === BLANK ? '例如：风管尺寸 + CFM' : (tagStylePreset(startFrom)?.name ?? '')} disabled={!canEdit} onChange={(e) => setDraftName(e.target.value)} />
               </Field>
-              <Button type="submit" size="sm" disabled={!canEdit || (draftName.trim() === '' && startFrom === BLANK)} title={!canEdit ? blockedReason : draftName.trim() === '' && startFrom === BLANK ? 'Name the style, or start from a ready-made one' : undefined} data-testid="tag-style-add">
+              <Button type="submit" size="sm" disabled={!canEdit || (draftName.trim() === '' && startFrom === BLANK)} title={!canEdit ? blockedReason : draftName.trim() === '' && startFrom === BLANK ? '请为样式命名，或从一个现成的样式开始' : undefined} data-testid="tag-style-add">
                 <Plus data-icon="inline-start" />
-                Add style
+                添加样式
               </Button>
             </form>
           </div>
@@ -217,7 +217,7 @@ export function TagStylesDialog({ model, canEdit, blockedReason, submit, onClose
               usedBy={usage.get(selected.id) ?? 0}
             />
           ) : (
-            <p className="text-sm text-muted-foreground">Add a style to start.</p>
+            <p className="text-sm text-muted-foreground">添加一个样式以开始。</p>
           )}
         </div>
         {error && (
@@ -227,18 +227,18 @@ export function TagStylesDialog({ model, canEdit, blockedReason, submit, onClose
         )}
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>
-            Done
+            完成
           </Button>
         </DialogFooter>
       </DialogContent>
       <AlertDialog open={confirmDelete !== null} onOpenChange={(open) => !open && setConfirmDelete(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete the tag style &quot;{confirmDelete?.name}&quot;?</AlertDialogTitle>
-            <AlertDialogDescription>Tags that use it must be given another style first. Ctrl+Z brings it back.</AlertDialogDescription>
+            <AlertDialogTitle>删除标签样式“{confirmDelete?.name}”？</AlertDialogTitle>
+            <AlertDialogDescription>使用它的标签必须先指定其他样式。Ctrl+Z 可恢复。</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Keep it</AlertDialogCancel>
+            <AlertDialogCancel>保留</AlertDialogCancel>
             <AlertDialogAction
               onClick={() => {
                 if (!confirmDelete) return
@@ -247,7 +247,7 @@ export function TagStylesDialog({ model, canEdit, blockedReason, submit, onClose
                 setConfirmDelete(null)
               }}
             >
-              Delete style
+              删除样式
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -301,7 +301,7 @@ function StyleEditor({
   const update = (patch: Partial<Omit<TagStyleEntry, 'type' | 'order' | 'arrow'>> & { readonly arrow?: TagStyleEntry['arrow'] | 'none' }, label: string) => run(submit({ type: 'update_tag_style', styleId, ...patch }, label))
   const saveLines = () => {
     if (draftLines.length === 0) {
-      run('A tag style needs at least one line. Type what it should say, like {size}.')
+      run('标签样式至少需要一行。请输入应显示的内容，例如 {size}。')
       return
     }
     if (draftLines.join('\n') !== entry.lines.join('\n')) update({ lines: draftLines }, `change what "${entry.name}" says`)
@@ -327,7 +327,7 @@ function StyleEditor({
   return (
     <FieldGroup className="gap-3" data-testid="tag-style-editor">
       <Field>
-        <FieldLabel htmlFor="tag-style-name">Name</FieldLabel>
+        <FieldLabel htmlFor="tag-style-name">名称</FieldLabel>
         <Input
           key={entry.name}
           id="tag-style-name"
@@ -341,10 +341,10 @@ function StyleEditor({
         />
       </Field>
       <Field>
-        <FieldLabel htmlFor="tag-style-lines">What it says (one line per row)</FieldLabel>
+        <FieldLabel htmlFor="tag-style-lines">显示内容（每行一条）</FieldLabel>
         <Textarea id="tag-style-lines" ref={textRef} rows={3} value={linesText} disabled={!canEdit} onChange={(e) => setLinesText(e.target.value)} onBlur={saveLines} className="font-mono text-xs" data-testid="tag-style-lines" />
-        <FieldDescription className="text-xs">Words print as typed; a field in braces prints the element&apos;s value. A row whose fields are all empty is left out.</FieldDescription>
-        <div className="flex flex-wrap gap-1" aria-label="Insert a field">
+        <FieldDescription className="text-xs">文字按输入原样打印；花括号中的字段打印构件的值。所有字段都为空的行会被省略。</FieldDescription>
+        <div className="flex flex-wrap gap-1" aria-label="插入字段">
           {fields.map((name) => (
             <Button key={name} type="button" size="xs" variant="outline" disabled={!canEdit} onMouseDown={(e) => e.preventDefault()} onClick={() => insert(name)} title={`Insert {${name}}`}>
               {labelOf(name)}
@@ -353,11 +353,11 @@ function StyleEditor({
         </div>
       </Field>
       <div className="rounded-md border bg-muted/40 p-2 text-center font-mono text-xs" data-testid="tag-style-preview">
-        {sample ? (preview.length > 0 ? preview.map((l, i) => <div key={i}>{l}</div>) : <span className="text-muted-foreground">Nothing to print on this element</span>) : <span className="text-muted-foreground">Place or select something to preview</span>}
+        {sample ? (preview.length > 0 ? preview.map((l, i) => <div key={i}>{l}</div>) : <span className="text-muted-foreground">此构件无可打印内容</span>) : <span className="text-muted-foreground">放置或选择一个构件以预览</span>}
       </div>
       <div className="grid grid-cols-2 gap-3">
         <Field>
-          <FieldLabel htmlFor="tag-style-size">Text size on paper</FieldLabel>
+          <FieldLabel htmlFor="tag-style-size">纸面文字大小</FieldLabel>
           <Select value={String(entry.textSizeMm)} disabled={!canEdit} onValueChange={(v) => {
               const mm = Number(v)
               if (Number.isFinite(mm) && mm !== entry.textSizeMm) update({ textSizeMm: mm }, `resize "${entry.name}" text`)
@@ -377,7 +377,7 @@ function StyleEditor({
           </Select>
         </Field>
         <Field>
-          <FieldLabel htmlFor="tag-style-shape">Outline</FieldLabel>
+          <FieldLabel htmlFor="tag-style-shape">外框</FieldLabel>
           <Select value={entry.box} disabled={!canEdit} onValueChange={(v) => {
               const shape = TAG_STYLE_BOXES.find((b) => b === v)
               if (shape && shape !== entry.box) update({ box: shape }, `give "${entry.name}" a ${SHAPE_LABEL[shape].toLowerCase()}`)
@@ -398,46 +398,46 @@ function StyleEditor({
         </Field>
       </div>
       <Field>
-        <FieldLabel>Words read</FieldLabel>
-        <ToggleGroup type="single" size="sm" variant="outline" value={entry.orientation ?? 'horizontal'} disabled={!canEdit} aria-label="Which way the words read" data-testid="tag-style-orientation" onValueChange={(v) => (v === 'horizontal' || v === 'along') && v !== (entry.orientation ?? 'horizontal') && update({ orientation: v }, v === 'along' ? `turn "${entry.name}" along what it labels` : `keep "${entry.name}" level`)}>
-          <ToggleGroupItem value="horizontal">Level on the sheet</ToggleGroupItem>
-          <ToggleGroupItem value="along">Along the duct or pipe</ToggleGroupItem>
+        <FieldLabel>文字方向</FieldLabel>
+        <ToggleGroup type="single" size="sm" variant="outline" value={entry.orientation ?? 'horizontal'} disabled={!canEdit} aria-label="文字的阅读方向" data-testid="tag-style-orientation" onValueChange={(v) => (v === 'horizontal' || v === 'along') && v !== (entry.orientation ?? 'horizontal') && update({ orientation: v }, v === 'along' ? `让“${entry.name}”沿所标注对象方向` : `保持“${entry.name}”水平`)}>
+          <ToggleGroupItem value="horizontal">图纸上水平</ToggleGroupItem>
+          <ToggleGroupItem value="along">沿风管或管道</ToggleGroupItem>
         </ToggleGroup>
-        <FieldDescription className="text-xs">Along turns the words with the run, never upside down.</FieldDescription>
+        <FieldDescription className="text-xs">"Along" 使文字随管段方向旋转，但从不倒置。</FieldDescription>
       </Field>
       <Field>
-        <FieldLabel>Arrow along the run</FieldLabel>
+        <FieldLabel>沿管段方向的箭头</FieldLabel>
         <ToggleGroup
           type="single"
           size="sm"
           variant="outline"
           value={entry.arrow ?? 'none'}
           disabled={!canEdit}
-          aria-label="Arrow along the run"
+          aria-label="沿管段方向的箭头"
           data-testid="tag-style-arrow"
           onValueChange={(v) => {
             if (v !== 'none' && v !== 'down_slope' && v !== 'up_slope') return
             if (v === (entry.arrow ?? 'none')) return
-            update({ arrow: v }, v === 'none' ? `take the arrow off "${entry.name}"` : `point "${entry.name}" ${v === 'down_slope' ? 'downhill' : 'uphill'}`)
+            update({ arrow: v }, v === 'none' ? `去掉“${entry.name}”的箭头` : `让“${entry.name}”的箭头指向${v === 'down_slope' ? '下坡' : '上坡'}`)
           }}
         >
-          <ToggleGroupItem value="none">None</ToggleGroupItem>
-          <ToggleGroupItem value="down_slope">Downhill</ToggleGroupItem>
-          <ToggleGroupItem value="up_slope">Uphill</ToggleGroupItem>
+          <ToggleGroupItem value="none">无</ToggleGroupItem>
+          <ToggleGroupItem value="down_slope">下坡</ToggleGroupItem>
+          <ToggleGroupItem value="up_slope">上坡</ToggleGroupItem>
         </ToggleGroup>
-        <FieldDescription className="text-xs">An arrow under the words points to the run&apos;s lower (or higher) end, the right way on a turned plan. Level runs show none.</FieldDescription>
+        <FieldDescription className="text-xs">文字下方的箭头指向管段的较低（或较高）端，在旋转图纸上方向正确。水平管段不显示箭头。</FieldDescription>
       </Field>
       <div className="grid grid-cols-3 gap-3">
         <Field>
-          <FieldLabel htmlFor="tag-style-prefix">Before</FieldLabel>
+          <FieldLabel htmlFor="tag-style-prefix">前缀</FieldLabel>
           <Input key={`p:${entry.prefix ?? ''}`} id="tag-style-prefix" defaultValue={entry.prefix ?? ''} placeholder="(N) " maxLength={20} disabled={!canEdit} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} onBlur={(e) => e.target.value !== (entry.prefix ?? '') && update({ prefix: e.target.value }, `change what "${entry.name}" starts with`)} />
         </Field>
         <Field>
-          <FieldLabel htmlFor="tag-style-suffix">After</FieldLabel>
+          <FieldLabel htmlFor="tag-style-suffix">后缀</FieldLabel>
           <Input key={`s:${entry.suffix ?? ''}`} id="tag-style-suffix" defaultValue={entry.suffix ?? ''} placeholder=" TYP." maxLength={20} disabled={!canEdit} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} onBlur={(e) => e.target.value !== (entry.suffix ?? '') && update({ suffix: e.target.value }, `change what "${entry.name}" ends with`)} />
         </Field>
         <Field>
-          <FieldLabel htmlFor="tag-style-units">Lengths and heights</FieldLabel>
+          <FieldLabel htmlFor="tag-style-units">长度与高度</FieldLabel>
           <Select value={entry.units ?? defaultUnits} disabled={!canEdit} onValueChange={(v) => {
               const units = TAG_STYLE_UNITS.find((u) => u === v)
               if (units && units !== entry.units) update({ units }, `print "${entry.name}" lengths in ${UNITS_LABEL[units].toLowerCase()}`)
@@ -459,12 +459,12 @@ function StyleEditor({
       </div>
       <div className="flex flex-wrap items-end gap-3">
         <Field orientation="horizontal" className="w-auto">
-          <Switch id="tag-style-leader" checked={entry.leader} disabled={!canEdit} onCheckedChange={(checked) => update({ leader: checked }, checked ? `add leaders to "${entry.name}"` : `remove leaders from "${entry.name}"`)} />
-          <FieldLabel htmlFor="tag-style-leader">Leader to the element</FieldLabel>
+          <Switch id="tag-style-leader" checked={entry.leader} disabled={!canEdit} onCheckedChange={(checked) => update({ leader: checked }, checked ? `为“${entry.name}”添加引线` : `去掉“${entry.name}”的引线`)} />
+          <FieldLabel htmlFor="tag-style-leader">指向构件的引线</FieldLabel>
         </Field>
         {entry.leader && (
           <Field className="w-40">
-            <FieldLabel htmlFor="tag-style-leader-end">Leader ends in</FieldLabel>
+            <FieldLabel htmlFor="tag-style-leader-end">引线末端形式</FieldLabel>
             <Select value={entry.leaderEnd ?? 'dot'} disabled={!canEdit} onValueChange={(v) => {
                 const end = TAG_LEADER_ENDS.find((x) => x === v)
                 if (end && end !== (entry.leaderEnd ?? 'dot')) update({ leaderEnd: end }, `end "${entry.name}" leaders in ${LEADER_END_LABEL[end].toLowerCase()}`)
@@ -486,7 +486,7 @@ function StyleEditor({
         )}
       </div>
       <FieldSet>
-        <FieldLegend variant="label">It labels</FieldLegend>
+        <FieldLegend variant="label">标注对象</FieldLegend>
         <FieldGroup className="grid grid-cols-2 gap-1.5">
           {TAG_STYLE_CATEGORIES.map((k) => (
             <Field key={k} orientation="horizontal">
@@ -500,7 +500,7 @@ function StyleEditor({
                   if (v === true) all.add(k)
                   else all.delete(k)
                   if (all.size === 0) {
-                    run('A tag style has to label something. Tick at least one kind.')
+                    run('标签样式必须标注某种类型。请至少勾选一种。')
                     return
                   }
                   const next = all.size === TAG_STYLE_CATEGORIES.length ? [] : TAG_STYLE_CATEGORIES.filter((x) => all.has(x))
@@ -515,10 +515,10 @@ function StyleEditor({
             </Field>
           ))}
         </FieldGroup>
-        <FieldDescription className="text-xs">Only these kinds can take it. A kind it is the default for stays ticked; untick the default first.</FieldDescription>
+        <FieldDescription className="text-xs">只有这些类型可以使用它。它作为默认样式的类型保持勾选；先取消默认类型的勾选。</FieldDescription>
       </FieldSet>
       <FieldSet>
-        <FieldLegend variant="label">New tags on these use it</FieldLegend>
+        <FieldLegend variant="label">这些类型的新标签使用它</FieldLegend>
         <FieldGroup className="grid grid-cols-2 gap-1.5">
           {TAG_STYLE_CATEGORIES.map((k) => (
             <Field key={k} orientation="horizontal">
@@ -540,13 +540,13 @@ function StyleEditor({
             </Field>
           ))}
         </FieldGroup>
-        <FieldDescription className="text-xs">Tag and Tag all use it for these. Another style that was the default for one of them stops being it.</FieldDescription>
+        <FieldDescription className="text-xs">"标注"和"全部标注"对它们使用它。曾作为其中一种默认样式的其他样式将不再是默认。</FieldDescription>
       </FieldSet>
-      <Button variant="outline" size="sm" className="w-fit text-danger-600" disabled={!canEdit || usedBy > 0} onClick={onDelete} title={usedBy > 0 ? `${usedBy} tag${usedBy === 1 ? '' : 's'} use this style; give them another style first` : undefined}>
+      <Button variant="outline" size="sm" className="w-fit text-danger-600" disabled={!canEdit || usedBy > 0} onClick={onDelete} title={usedBy > 0 ? `${usedBy} 个标签使用此样式；请先为它们指定其他样式` : undefined}>
         <Trash2 data-icon="inline-start" />
-        Delete style
+        删除样式
       </Button>
-      {usedBy > 0 && <FieldDescription className="text-xs">Used by {usedBy} tag{usedBy === 1 ? '' : 's'}, so it can&apos;t be deleted until they use another style.</FieldDescription>}
+      {usedBy > 0 && <FieldDescription className="text-xs">有 {usedBy} 个标签使用它，因此在它们改用其他样式之前无法删除。</FieldDescription>}
     </FieldGroup>
   )
 }

@@ -29,7 +29,7 @@ const CHOICE_H_PX = 190
 const CLICK_SLOP_PX = 5
 const HUB_PX = 22
 
-export const ORIGIN_HOVER_HINT = 'Right-click for origin options'
+export const ORIGIN_HOVER_HINT = '右键打开原点选项'
 
 interface Props {
   readonly viewer: ModelViewer3D
@@ -255,11 +255,11 @@ export function OriginOverlay({ viewer, model, site, which, editing, toolArmed =
     if (!at) return
     if (!northStart) {
       setNorthStart(at)
-      onHint('Now click a second point in the direction of true north. Esc cancels.')
+      onHint('现在点击第二个点，方向为真北。Esc 取消。')
       return
     }
     if (bearingDeg(northStart, at) === null) {
-      onHint('That is the same point. Click a second point toward true north.')
+      onHint('这是同一个点。请点击朝向真北的另一个点。')
       return
     }
     const refusal = onCommit({ type: 'set_true_north', from: northStart, to: at }, 'set true north')
@@ -282,8 +282,8 @@ export function OriginOverlay({ viewer, model, site, which, editing, toolArmed =
   const height = viewer.renderer.domElement.clientHeight
   const labelLeft = o !== null && o.x + LABEL_ROOM_PX > width
   const startPx = northStart ? viewer.canvasPointOf(northStart.x, northStart.y, site.basePoint.z) : null
-  const resetBlocked = editBlocked ?? (resetOriginCommand(site, which) ? null : 'Already on model zero.')
-  const pointName = which === 'survey_point' ? 'site point' : 'project origin'
+  const resetBlocked = editBlocked ?? (resetOriginCommand(site, which) ? null : '已在模型零点上。')
+  const pointName = which === 'survey_point' ? '场地点' : '项目原点'
 
   const use3dDepthAxes = typeof viewer.usesDepthAwareOriginAxes === 'function' && viewer.usesDepthAwareOriginAxes()
 
@@ -317,8 +317,8 @@ export function OriginOverlay({ viewer, model, site, which, editing, toolArmed =
               variant="ghost"
               data-testid="origin-hub"
               data-hovered={hovered || undefined}
-              aria-label={`${label.title}: origin options`}
-              title={`${label.title}. ${ORIGIN_HOVER_HINT}; double-click to move it.`}
+              aria-label={`${label.title}：原点选项`}
+              title={`${label.title}。${ORIGIN_HOVER_HINT}；双击移动。`}
               className={cn(
                 'absolute cursor-pointer rounded-full border-2 border-transparent p-0 hover:border-info-600 hover:bg-info-500/15 focus-visible:border-info-600',
                 // While dragging, the marker sits under the pointer: let the placing click through to the view.
@@ -339,12 +339,12 @@ export function OriginOverlay({ viewer, model, site, which, editing, toolArmed =
             />
           </ContextMenuTrigger>
           <ContextMenuContent className="w-64" data-testid="origin-menu">
-            <MenuItem testId="origin-menu-move" icon={<Move3d />} label="Move origin…" blocked={editBlocked} onSelect={onStartMove} />
-            <MenuItem testId="origin-menu-type" icon={<Keyboard />} label="Type coordinates…" blocked={null} onSelect={onOpenDialog} />
-            <MenuItem testId="origin-menu-reset" icon={<RotateCcw />} label="Reset to model zero" blocked={resetBlocked} onSelect={reset} />
+            <MenuItem testId="origin-menu-move" icon={<Move3d />} label="移动原点…" blocked={editBlocked} onSelect={onStartMove} />
+            <MenuItem testId="origin-menu-type" icon={<Keyboard />} label="输入坐标…" blocked={null} onSelect={onOpenDialog} />
+            <MenuItem testId="origin-menu-reset" icon={<RotateCcw />} label="重置到模型零点" blocked={resetBlocked} onSelect={reset} />
             <ContextMenuSeparator />
-            <MenuItem testId="origin-menu-north" icon={<Compass />} label="Set true north…" blocked={editBlocked} onSelect={onSetTrueNorth} />
-            <MenuItem testId="origin-menu-hide" icon={<EyeOff />} label="Hide origin" blocked={null} onSelect={onHide} />
+            <MenuItem testId="origin-menu-north" icon={<Compass />} label="设置真北…" blocked={editBlocked} onSelect={onSetTrueNorth} />
+            <MenuItem testId="origin-menu-hide" icon={<EyeOff />} label="隐藏原点" blocked={null} onSelect={onHide} />
           </ContextMenuContent>
         </ContextMenu>
       )}
@@ -355,13 +355,13 @@ export function OriginOverlay({ viewer, model, site, which, editing, toolArmed =
           data-testid="origin-label"
         >
           <span className="font-medium text-info-700">{label.title}</span>
-          <span className="text-muted-foreground">Shared site:</span>
+          <span className="text-muted-foreground">共享场地：</span>
           {label.lines.map((l) => (
             <span key={l.key} className="tabular-nums text-info-700" data-testid={`origin-label-${l.key.toLowerCase().replace('/', '')}`}>
               {l.key} {l.value}
             </span>
           ))}
-          {preview?.snappedTo && <span className="text-success-700">Snapped to {preview.snappedTo}</span>}
+          {preview?.snappedTo && <span className="text-success-700">捕捉到 {preview.snappedTo}</span>}
           {hovered && !editing && (
             <span className="text-muted-foreground" data-testid="origin-hint">
               {ORIGIN_HOVER_HINT}
@@ -376,7 +376,7 @@ export function OriginOverlay({ viewer, model, site, which, editing, toolArmed =
           data-testid="move-origin-bar"
         >
           <span className="text-sm font-medium">
-            {placed ? `Choose how this move applies — Esc puts the ${pointName} back` : `Dragging the ${pointName} — click to place, Esc to cancel`}
+            {placed ? `选择此移动的应用方式 — Esc 将${pointName}放回原位` : `正在拖动${pointName} — 点击放置，Esc 取消`}
           </span>
           <span className="flex gap-2 text-xs tabular-nums text-muted-foreground" data-testid="move-origin-readout">
             {label.lines.map((l) => (
@@ -384,15 +384,15 @@ export function OriginOverlay({ viewer, model, site, which, editing, toolArmed =
                 {l.key} {l.value}
               </span>
             ))}
-            {preview?.snappedTo && <span className="text-success-700">Snapped to {preview.snappedTo}</span>}
-            {!placed && <span>Shift keeps it on one axis</span>}
+            {preview?.snappedTo && <span className="text-success-700">捕捉到 {preview.snappedTo}</span>}
+            {!placed && <span>按 Shift 保持在一根轴线上</span>}
           </span>
           <span className="flex gap-1">
             <Button size="sm" variant="ghost" onClick={onOpenDialog} data-testid="move-origin-type">
-              Type coordinates…
+              输入坐标…
             </Button>
             <Button size="sm" variant="outline" onClick={onExit} data-testid="move-origin-cancel">
-              Cancel
+              取消
             </Button>
           </span>
         </div>
@@ -404,7 +404,7 @@ export function OriginOverlay({ viewer, model, site, which, editing, toolArmed =
           data-testid="move-origin-choice"
         >
           <MoveModeChoice value={mode} testIdPrefix="move-origin-choose" onCommit={choose} />
-          <span className="px-1 text-xs text-muted-foreground">Geometry, drawings and linked models never move. Undo is in the message that follows.</span>
+          <span className="px-1 text-xs text-muted-foreground">几何、图纸和关联模型永远不会移动。撤销在随后的消息中。</span>
         </div>
       )}
       {pickingNorth && (

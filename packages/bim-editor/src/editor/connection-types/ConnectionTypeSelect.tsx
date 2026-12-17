@@ -61,12 +61,12 @@ export function ConnectionTypeSelect({
   return (
     <Select value={value} onValueChange={onChange} disabled={disabled}>
       <SelectTrigger id={id} size="sm" className="w-full" data-testid={testId}>
-        <SelectValue placeholder="Pick a connection type" />
+        <SelectValue placeholder="选择连接类型" />
       </SelectTrigger>
       <SelectContent>
         <SelectGroup>
           {noneLabel && <SelectItem value={NO_CONNECTION_TYPE}>{noneLabel}</SelectItem>}
-          {!known && value !== '' && <SelectItem value={value}>{value} (not in the project&apos;s types)</SelectItem>}
+          {!known && value !== '' && <SelectItem value={value}>{value}（不在本项目类型中）</SelectItem>}
           {project.map((e) => (
             <SelectItem key={e.designator} value={e.designator}>
               {e.designator} · {connectionTypeLine(e)}
@@ -75,7 +75,7 @@ export function ConnectionTypeSelect({
         </SelectGroup>
         {starters.length > 0 && (
           <SelectGroup>
-            <SelectLabel>Starter types (added with it, verify for permit work)</SelectLabel>
+            <SelectLabel>起始类型（随其添加，许可工作时需验证）</SelectLabel>
             {starters.map((e) => (
               <SelectItem key={e.designator} value={e.designator}>
                 {e.designator} · {connectionTypeLine(e)}

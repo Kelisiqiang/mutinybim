@@ -54,21 +54,21 @@ export function PartPositionControls({ part, type, canEdit, onPreview, onShowTra
   }
 
   return (
-    <section className="flex flex-col gap-2" aria-label="Position" data-testid="part-position-controls"
+    <section className="flex flex-col gap-2" aria-label="位置" data-testid="part-position-controls"
       onKeyDown={(event) => {
         if (event.key !== 'Escape' || !preview) return
         event.preventDefault()
         event.stopPropagation()
         show(null)
       }}>
-      <span className="text-sm font-medium">Position</span>
+      <span className="text-sm font-medium">位置</span>
       <div className="flex flex-wrap gap-2">
         {positions.filter((position) => position.role !== 'travel').map((position) => (
           <Button key={position.id} type="button" size="sm" title={position.name}
             data-testid={`part-position-${position.id}`} aria-pressed={shown?.id === position.id}
             variant={shown?.id === position.id ? 'default' : 'outline'} disabled={!canEdit}
             onClick={() => show({ values: position.values ?? {}, positionId: position.id })}>
-            {position.role === 'open' ? 'Open' : position.role === 'closed' ? 'Closed' : position.name}
+            {position.role === 'open' ? '开启' : position.role === 'closed' ? '关闭' : position.name}
           </Button>
         ))}
       </div>
@@ -95,11 +95,11 @@ export function PartPositionControls({ part, type, canEdit, onPreview, onShowTra
         )
       })}
       <div className="flex items-center gap-2">
-        <Button type="button" size="sm" data-testid="part-position-set" disabled={!canEdit || !preview} onClick={save}>Set</Button>
+        <Button type="button" size="sm" data-testid="part-position-set" disabled={!canEdit || !preview} onClick={save}>设定</Button>
         {onShowTravel && !part.planned && positions.some((p) => p.role === 'travel' && p.sweep) && (
           <ShowTravelButton onShowTravel={onShowTravel} onError={setError} />
         )}
-        {preview && <span role="status" className="text-xs text-(--mutiny-muted)" data-testid="part-position-preview-tell">Preview · Only you</span>}
+        {preview && <span role="status" className="text-xs text-(--mutiny-muted)" data-testid="part-position-preview-tell">预览 · 仅您可见</span>}
       </div>
       {error && <Alert variant="destructive" data-testid="part-position-error"><AlertDescription>{error}</AlertDescription></Alert>}
     </section>
@@ -118,6 +118,6 @@ function ShowTravelButton({ onShowTravel, onError }: {
         const refusal = onShowTravel(!visible)
         onError(refusal)
         setVisible(!visible && !refusal)
-      }}>Show travel</Button>
+      }}>显示 travel</Button>
   )
 }

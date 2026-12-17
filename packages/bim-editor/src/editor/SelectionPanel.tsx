@@ -37,7 +37,7 @@ const RunProperties = dynamic(() => import('./RunProperties').then((m) => m.RunP
 // Reads the firm library only when a placed part is selected.
 const PartUpdateReview = dynamic(() => import('./part-editor/PartUpdateReview').then((m) => m.PartUpdateReview), { ssr: false })
 
-const INSPECTOR_BLOCKED = "Live editing isn't connected, so changes can't be saved"
+const INSPECTOR_BLOCKED = "实时编辑未连接，无法保存更改"
 
 const NON_SURFACE_KINDS: ReadonlySet<string> = new Set([
   'room',
@@ -124,7 +124,7 @@ export function SelectionPanel({
     return refusal
   }, [session, partId, onPartPositionPreview])
   const showTravel = useCallback((enabled: boolean) => {
-    if (!session?.viewer || !partId) return enabled ? 'Open a live model view to see the travel.' : null
+    if (!session?.viewer || !partId) return enabled ? '打开一个实时模型视图以查看行程。' : null
     return session.viewer.setTravelGhost(partId, enabled)
   }, [session, partId])
   if (selection.kind === 'reference') {
@@ -164,7 +164,7 @@ export function SelectionPanel({
       <MountingPlaneProperties
         key={`${el.id}:${el.version}`}
         plane={el}
-        levelName={level?.kind === 'level' ? level.name : 'No level'}
+        levelName={level?.kind === 'level' ? level.name : '无楼层'}
         partsOnIt={session.partsOnPlane(el.id)}
         canEdit={canEdit}
         onSave={(change) => session.setMountingPlane(el.id, change)}
@@ -200,7 +200,7 @@ export function SelectionPanel({
         type={definition}
         typeId={el.typeId}
         elements={view?.elements}
-        levelName={level?.kind === 'level' ? level.name : 'No level'}
+        levelName={level?.kind === 'level' ? level.name : '无楼层'}
         {...(units === 'metric' ? { profile: displayProfileOf(units) } : {})}
         canEdit={canEdit}
         saving={saveLabel}
@@ -212,10 +212,10 @@ export function SelectionPanel({
         typeChoices={definition ? session.partCatalog().filter((t) => t.definition.category === definition.category).map((t) => ({ typeId: t.typeId, label: `${t.definition.familyName} — ${t.definition.typeName}` })).sort((a, b) => a.label.localeCompare(b.label)) : []}
         onChangeType={(typeId) => {
           const entry = session.partCatalog().find((t) => t.typeId === typeId)
-          if (!entry) return "That type isn't in the library."
+          if (!entry) return "该类型不在库中。"
           return session.submitCommand(
-            { type: 'set_part_type', partIds: [el.id], typeId, ...(entry.inModel ? {} : { partType: entry.definition }), label: `Change ${el.mark || 'part'} to ${entry.definition.typeName}` },
-            `Change ${el.mark || 'part'} to ${entry.definition.familyName}`,
+            { type: 'set_part_type', partIds: [el.id], typeId, ...(entry.inModel ? {} : { partType: entry.definition }), label: `将${el.mark || '零件'}更改为 ${entry.definition.typeName}` },
+            `将${el.mark || '零件'}更改为 ${entry.definition.familyName}`,
           )
         }}
         onInstance={submitInstance}
@@ -241,7 +241,7 @@ export function SelectionPanel({
               <MaterialFinishPanel
                 model={view}
                 el={el}
-                what={el.mark || definition?.typeName || 'part'}
+                what={el.mark || definition?.typeName || '零件'}
                 submit={(c, label) => session.submitCommand(c, label)}
                 editBlocked={canEdit ? null : INSPECTOR_BLOCKED}
                 notify={notifyMaterial}
@@ -320,7 +320,7 @@ export function SelectionPanel({
           onSelectElement={session ? (id) => void session.selectElement(id).catch((err: unknown) => console.error('[SelectionPanel] selecting a wall of the space failed', { id, err })) : undefined}
         />
       ) : null}
-      {selection.element.kind === 'tap' && <p className="min-w-0 break-words whitespace-normal text-xs text-muted-foreground">Drag it in the view to slide the branch along the trunk.</p>}
+      {selection.element.kind === 'tap' && <p className="min-w-0 break-words whitespace-normal text-xs text-muted-foreground">在视图中拖动以沿干管滑动分支。</p>}
       {selection.element.kind === 'duct_segment' && selection.element.profile.shape === 'rect' && (
         <ResizeForm key={`${selection.element.id}:${selection.element.version}:${units}`} element={selection.element} units={units} onResize={onResize} canEdit={canEdit} />
       )}
@@ -328,7 +328,7 @@ export function SelectionPanel({
   )
 }
 
-const SKIP_COMPUTED_GROUPS: ReadonlySet<string> = new Set(['Identity', 'Location', 'Quantities'])
+const SKIP_COMPUTED_GROUPS: ReadonlySet<string> = new Set(['标识', '位置', '数量'])
 
 /** Read-only computed fields contributed by active field providers for the selected element's class, grouped generically. */
 function ComputedFieldsSection({ model, element }: { readonly model: ModelState; readonly element: BimElement }) {
@@ -344,7 +344,7 @@ function ComputedFieldsSection({ model, element }: { readonly model: ModelState;
     if (typeof raw === 'number' && f.valueType === 'quantity' && f.kind) {
       text = quantityText(model, f.kind, raw, f.unit)
     } else if (typeof raw === 'boolean') {
-      text = raw ? 'Yes' : 'No'
+      text = raw ? '是' : '否'
     } else {
       text = String(raw)
     }
@@ -398,7 +398,7 @@ function ResizeForm({
     const w = Number(width)
     const h = Number(height)
     if (!(w > 0 && h > 0)) {
-      setError(`Enter a width and height in ${units === 'metric' ? 'millimetres' : 'inches'}.`)
+      setError(`请输入 ${units === 'metric' ? '毫米' : '英寸'} 为单位的宽度和高度。`)
       return
     }
     const refusal = onResize(element.id, w * mmPerUnit, h * mmPerUnit)
@@ -409,11 +409,11 @@ function ResizeForm({
       <Separator />
       <FieldGroup className="grid grid-cols-2 gap-2">
         <Field>
-          <FieldLabel htmlFor="bm-w">Width ({unitWord})</FieldLabel>
+          <FieldLabel htmlFor="bm-w">宽度（{unitWord}）</FieldLabel>
           <Input id="bm-w" inputMode="numeric" value={width} onChange={(e) => setWidth(e.target.value)} disabled={!canEdit} />
         </Field>
         <Field>
-          <FieldLabel htmlFor="bm-h">Height ({unitWord})</FieldLabel>
+          <FieldLabel htmlFor="bm-h">高度（{unitWord}）</FieldLabel>
           <Input id="bm-h" inputMode="numeric" value={height} onChange={(e) => setHeight(e.target.value)} disabled={!canEdit} />
         </Field>
       </FieldGroup>
@@ -422,11 +422,11 @@ function ResizeForm({
         <TooltipTrigger asChild>
           <span>
             <Button type="submit" size="sm" disabled={!canEdit} className="w-full">
-              Resize run
+              调整管段尺寸
             </Button>
           </span>
         </TooltipTrigger>
-        {!canEdit && <TooltipContent>Live editing isn&apos;t connected, so changes can&apos;t be saved</TooltipContent>}
+        {!canEdit && <TooltipContent>实时编辑未连接，无法保存更改</TooltipContent>}
       </Tooltip>
     </form>
   )

@@ -55,29 +55,29 @@ const PAPER_PRESETS: ReadonlyArray<{ readonly id: string; readonly label: string
 ]
 
 const STANDARD_FIELD_CHOICES: ReadonlyArray<{ readonly key: string; readonly label: string }> = [
-  { key: '', label: 'Static text / {field} template' },
-  { key: 'sheet_number', label: 'sheet_number' },
-  { key: 'sheet_title', label: 'sheet_title' },
-  { key: 'project_name', label: 'project_name' },
-  { key: 'project_number', label: 'project_number' },
-  { key: 'project_address', label: 'project_address' },
-  { key: 'firm_name', label: 'firm_name' },
-  { key: 'date', label: 'date' },
-  { key: 'scale', label: 'scale' },
-  { key: 'drawn_by', label: 'drawn_by' },
-  { key: 'checked_by', label: 'checked_by' },
-  { key: 'issue_purpose', label: 'issue_purpose' },
-  { key: 'latest_revision', label: 'latest_revision' },
+  { key: '', label: '静态文字 / {field} 模板' },
+  { key: 'sheet_number', label: '图纸编号' },
+  { key: 'sheet_title', label: '图纸名称' },
+  { key: 'project_name', label: '项目名称' },
+  { key: 'project_number', label: '项目编号' },
+  { key: 'project_address', label: '项目地址' },
+  { key: 'firm_name', label: '设计单位' },
+  { key: 'date', label: '日期' },
+  { key: 'scale', label: '比例' },
+  { key: 'drawn_by', label: '绘图' },
+  { key: 'checked_by', label: '校核' },
+  { key: 'issue_purpose', label: '用途' },
+  { key: 'latest_revision', label: '最新修订' },
 ]
 
 const STANDARD_SLOT_KINDS: ReadonlyArray<{ readonly kind: Exclude<TitleBlockSlot['kind'], 'graphic'>; readonly label: string }> = [
-  { kind: 'firm', label: 'Firm header' },
-  { kind: 'project', label: 'Project block' },
-  { kind: 'sheet_data', label: 'Sheet data grid' },
-  { kind: 'revisions', label: 'Revisions table' },
-  { kind: 'qr', label: 'Verify QR slot' },
-  { kind: 'sheet_id', label: 'Sheet title & number' },
-  { kind: 'footer', label: 'Footer note' },
+  { kind: 'firm', label: '单位栏' },
+  { kind: 'project', label: '项目栏' },
+  { kind: 'sheet_data', label: '图纸信息栏' },
+  { kind: 'revisions', label: '修订表' },
+  { kind: 'qr', label: '核验二维码栏' },
+  { kind: 'sheet_id', label: '图纸标题与编号' },
+  { kind: 'footer', label: '页脚' },
 ]
 
 function strokeInk(tone: Tone | undefined, color: string | undefined, monochrome: boolean): string {
@@ -199,7 +199,7 @@ export function TitleBlockSvgPreview({
     >
       <svg
         role="img"
-        aria-label={`${definition.paperName} title block preview`}
+        aria-label={`${definition.paperName} 标题栏预览`}
         viewBox={`0 0 ${scene.paper.x} ${scene.paper.y}`}
         className="block h-auto w-full border border-(--mutiny-border)"
         style={{ background: 'var(--mutiny-viewer-plan-background)' }}
@@ -450,9 +450,9 @@ export function TitleBlockGraphicDialog({
     if (!validation.success) return
     try {
       await navigator.clipboard.writeText(JSON.stringify(validation.data, null, 2))
-      toast.success('Title block definition JSON copied to clipboard')
+      toast.success('标题栏定义 JSON 已复制到剪贴板')
     } catch {
-      toast.error('Could not copy to clipboard in this browser context')
+      toast.error('此浏览器环境无法复制到剪贴板')
     }
   }
 
@@ -470,7 +470,7 @@ export function TitleBlockGraphicDialog({
     a.download = `${slug}.title-block.json`
     a.click()
     URL.revokeObjectURL(url)
-    toast.success(`Exported ${slug}.title-block.json`)
+    toast.success(`已导出 ${slug}.title-block.json`)
   }
 
   const handlePublish = async () => {
@@ -478,10 +478,10 @@ export function TitleBlockGraphicDialog({
     setPublishing(true)
     try {
       await onPublish({ name: name.trim() || `${validation.data.paperName} Graphic`, definition: validation.data })
-      toast.success(`Published ${name.trim() || validation.data.paperName} to the title block library`)
+      toast.success(`已将 ${name.trim() || validation.data.paperName} 发布到标题栏库`)
       onClose()
     } catch (err) {
-      toast.error(`Title block couldn't be published: ${err instanceof Error ? err.message : 'unknown error'}`)
+      toast.error(`标题栏无法发布：${err instanceof Error ? err.message : '未知错误'}`)
     } finally {
       setPublishing(false)
     }
@@ -495,9 +495,9 @@ export function TitleBlockGraphicDialog({
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
       <DialogContent className="max-w-5xl">
         <DialogHeader>
-          <DialogTitle>Graphic title block inspector</DialogTitle>
+          <DialogTitle>图形标题栏检查器</DialogTitle>
           <DialogDescription>
-            Preview how the title block plots in color and monochrome, edit right-edge or bottom-edge layout, and compose vector graphic slots with bound sheet fields.
+            预览标题栏的彩色与单色出图效果，编辑右缘或底缘布局，并用绑定的图纸字段组合矢量图形栏。
           </DialogDescription>
         </DialogHeader>
 
@@ -519,10 +519,10 @@ export function TitleBlockGraphicDialog({
                 }}
               >
                 <ToggleGroupItem value="color" className="w-auto px-2.5 text-xs">
-                  Color
+                  彩色
                 </ToggleGroupItem>
                 <ToggleGroupItem value="mono" className="w-auto px-2.5 text-xs">
-                  Monochrome plot
+                  单色出图
                 </ToggleGroupItem>
               </ToggleGroup>
               <Button
@@ -531,7 +531,7 @@ export function TitleBlockGraphicDialog({
                 variant={showDrawingArea ? 'default' : 'outline'}
                 onClick={() => setShowDrawingArea((prev) => !prev)}
               >
-                {showDrawingArea ? 'Hide drawing area' : 'Show drawing area'}
+                {showDrawingArea ? '隐藏绘图区' : '显示绘图区'}
               </Button>
             </div>
 
@@ -543,19 +543,19 @@ export function TitleBlockGraphicDialog({
 
             <div className="grid grid-cols-3 gap-2 rounded-(--mutiny-radius) border border-(--mutiny-border) bg-(--mutiny-surface) p-2.5 text-xs">
               <div>
-                <div className="text-(--mutiny-muted)">Paper</div>
+                <div className="text-(--mutiny-muted)">纸张</div>
                 <div className="font-medium text-(--mutiny-text)">
                   {previewDef.paperName} ({round1(previewDef.paperMm.x)} × {round1(previewDef.paperMm.y)} mm)
                 </div>
               </div>
               <div>
-                <div className="text-(--mutiny-muted)">Strip ({titleBlockOrientationOf(previewDef)})</div>
+                <div className="text-(--mutiny-muted)">栏位 ({titleBlockOrientationOf(previewDef)})</div>
                 <div className="font-medium text-(--mutiny-text)">
                   {round1(strip.right - strip.left)} × {round1(strip.bottom - strip.top)} mm
                 </div>
               </div>
               <div>
-                <div className="text-(--mutiny-muted)">Drawing area</div>
+                <div className="text-(--mutiny-muted)">绘图区</div>
                 <div className="font-medium text-(--mutiny-text)">
                   {mmToIn(area.max.x - area.min.x)} × {mmToIn(area.max.y - area.min.y)} in
                 </div>
@@ -573,29 +573,29 @@ export function TitleBlockGraphicDialog({
               }}
             >
               <ToggleGroupItem value="slots" className="w-auto px-2.5 text-xs">
-                Slots &amp; graphics ({draft.slots.length})
+                栏位与图形 ({draft.slots.length})
               </ToggleGroupItem>
               <ToggleGroupItem value="layout" className="w-auto px-2.5 text-xs">
-                Layout &amp; ink
+                布局与墨色
               </ToggleGroupItem>
             </ToggleGroup>
 
             {section === 'layout' ? (
               <div className="flex flex-col gap-3">
                 <Field>
-                  <Label htmlFor="tb-name">Title block name</Label>
+                  <Label htmlFor="tb-name">标题栏名称</Label>
                   <Input id="tb-name" value={name} maxLength={200} onChange={(e) => setName(e.target.value)} />
                 </Field>
 
                 <div className="grid grid-cols-2 gap-2">
                   <Field>
-                    <Label htmlFor="tb-preset">Paper preset</Label>
+                    <Label htmlFor="tb-preset">纸张预设</Label>
                     <NativeSelect
                       id="tb-preset"
                       value={PAPER_PRESETS.find((p) => p.paperName === draft.paperName)?.id ?? ''}
                       onChange={(e) => applyPaperPreset(e.target.value)}
                     >
-                      <option value="">Custom ({draft.paperName})</option>
+                      <option value="">自定义 ({draft.paperName})</option>
                       {PAPER_PRESETS.map((p) => (
                         <option key={p.id} value={p.id}>
                           {p.label}
@@ -604,7 +604,7 @@ export function TitleBlockGraphicDialog({
                     </NativeSelect>
                   </Field>
                   <Field>
-                    <Label htmlFor="tb-paper-name">Paper label</Label>
+                    <Label htmlFor="tb-paper-name">纸张名称</Label>
                     <Input
                       id="tb-paper-name"
                       value={draft.paperName}
@@ -615,7 +615,7 @@ export function TitleBlockGraphicDialog({
 
                 <div className="grid grid-cols-2 gap-2">
                   <Field>
-                    <Label htmlFor="tb-paper-x">Paper width (mm)</Label>
+                    <Label htmlFor="tb-paper-x">纸张宽度 (mm)</Label>
                     <Input
                       id="tb-paper-x"
                       type="number"
@@ -627,7 +627,7 @@ export function TitleBlockGraphicDialog({
                     />
                   </Field>
                   <Field>
-                    <Label htmlFor="tb-paper-y">Paper height (mm)</Label>
+                    <Label htmlFor="tb-paper-y">纸张高度 (mm)</Label>
                     <Input
                       id="tb-paper-y"
                       type="number"
@@ -641,7 +641,7 @@ export function TitleBlockGraphicDialog({
                 </div>
 
                 <Field>
-                  <Label>Strip orientation</Label>
+                  <Label>栏位方向</Label>
                   <ToggleGroup
                     type="single"
                     value={orientation}
@@ -650,17 +650,17 @@ export function TitleBlockGraphicDialog({
                     }}
                   >
                     <ToggleGroupItem value="right" className="w-auto px-2.5 text-xs">
-                      Right edge (vertical)
+                      右缘（竖向）
                     </ToggleGroupItem>
                     <ToggleGroupItem value="bottom" className="w-auto px-2.5 text-xs">
-                      Bottom edge (horizontal)
+                      底缘（横向）
                     </ToggleGroupItem>
                   </ToggleGroup>
                 </Field>
 
                 <Field>
                   <Label htmlFor="tb-strip-size">
-                    {orientation === 'bottom' ? 'Strip height (mm)' : 'Strip width (mm)'}
+                    {orientation === 'bottom' ? '栏位高度 (mm)' : '栏位宽度 (mm)'}
                   </Label>
                   <Input
                     id="tb-strip-size"
@@ -706,13 +706,13 @@ export function TitleBlockGraphicDialog({
                     return (
                       <Field key={key}>
                         <Label htmlFor={`tb-color-${key}`} className="capitalize">
-                          {key} color
+                          {key === 'ink' ? '墨色' : key === 'label' ? '标签色' : key === 'accent' ? '强调色' : '底色'}色
                         </Label>
                         <div className="flex items-center gap-1.5">
                           <Input
                             id={`tb-color-${key}`}
                             value={val}
-                            placeholder={key === 'tint' ? 'Optional (#rrggbb)' : '#1C1E1B'}
+                            placeholder={key === 'tint' ? '可选 (#rrggbb)' : '#1C1E1B'}
                             onChange={(e) => {
                               const next = e.target.value.trim()
                               setDraft((prev) => ({
@@ -727,7 +727,7 @@ export function TitleBlockGraphicDialog({
                           {HEX_COLOR.test(val) && (
                             <Input
                               type="color"
-                              aria-label={`${key} swatch`}
+                              aria-label={`${key} 色板`}
                               value={val}
                               onChange={(e) =>
                                 setDraft((prev) => ({ ...prev, colors: { ...prev.colors, [key]: e.target.value.toUpperCase() } }))
@@ -771,9 +771,9 @@ export function TitleBlockGraphicDialog({
                           onClick={() => setSelectedSlotIdx(idx)}
                           className="h-auto min-w-0 flex-1 justify-start gap-2 px-0 py-0 text-left font-normal hover:bg-transparent"
                         >
-                          <Badge variant={slot.kind === 'graphic' ? 'default' : 'secondary'}>{slot.kind}</Badge>
+                          <Badge variant={slot.kind === 'graphic' ? 'default' : 'secondary'}>{slot.kind === 'graphic' ? '图形' : slot.kind}</Badge>
                           <span className="truncate font-medium text-(--mutiny-text)">
-                            {slot.kind === 'graphic' && slot.label ? slot.label : `Slot ${idx + 1}`}
+                            {slot.kind === 'graphic' && slot.label ? slot.label : `栏位 ${idx + 1}`}
                           </span>
                           <span className="text-(--mutiny-muted)">{sizeLabel}</span>
                         </Button>
@@ -782,7 +782,7 @@ export function TitleBlockGraphicDialog({
                             type="button"
                             size="icon-sm"
                             variant="ghost"
-                            aria-label="Move slot up"
+                            aria-label="栏位上移"
                             disabled={idx === 0}
                             onClick={() => {
                               updateSlots((slots) => {
@@ -800,7 +800,7 @@ export function TitleBlockGraphicDialog({
                             type="button"
                             size="icon-sm"
                             variant="ghost"
-                            aria-label="Move slot down"
+                            aria-label="栏位下移"
                             disabled={idx === draft.slots.length - 1}
                             onClick={() => {
                               updateSlots((slots) => {
@@ -818,7 +818,7 @@ export function TitleBlockGraphicDialog({
                             type="button"
                             size="icon-sm"
                             variant="ghost"
-                            aria-label="Remove slot"
+                            aria-label="删除栏位"
                             disabled={draft.slots.length <= 1}
                             onClick={() => {
                               updateSlots((slots) => slots.filter((_, k) => k !== idx))
@@ -847,11 +847,11 @@ export function TitleBlockGraphicDialog({
                     }}
                   >
                     <Plus className="mr-1 h-3.5 w-3.5" />
-                    Add graphic slot
+                    添加图形栏位
                   </Button>
                   <div className="flex flex-1 items-center gap-1.5">
                     <NativeSelect
-                      aria-label="Standard slot kind"
+                      aria-label="标准栏位类型"
                       value={addKind}
                       onChange={(e) => setAddKind(e.target.value as Exclude<TitleBlockSlot['kind'], 'graphic'>)}
                     >
@@ -872,7 +872,7 @@ export function TitleBlockGraphicDialog({
                         setSelectedSlotIdx(nextIdx)
                       }}
                     >
-                      Add
+                      添加
                     </Button>
                   </div>
                 </div>
@@ -884,14 +884,14 @@ export function TitleBlockGraphicDialog({
                   <div className="flex flex-col gap-3 rounded-(--mutiny-radius) border border-(--mutiny-border) bg-(--mutiny-surface) p-3">
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-semibold uppercase tracking-wide text-(--mutiny-muted)">
-                        Editing slot {selectedSlotIdx + 1}: {selectedSlot.kind}
+                        编辑栏位 {selectedSlotIdx + 1}：{selectedSlot.kind}
                       </span>
                     </div>
 
                     <div className="grid grid-cols-2 gap-2">
                       {orientation === 'bottom' ? (
                         <Field>
-                          <Label htmlFor="slot-width">Width mm (blank = flex)</Label>
+                          <Label htmlFor="slot-width">宽度 mm（留空 = 自动伸展）</Label>
                           <Input
                             id="slot-width"
                             type="number"
@@ -915,7 +915,7 @@ export function TitleBlockGraphicDialog({
                       ) : (
                         <Field>
                           <Label htmlFor="slot-height">
-                            Height mm {selectedSlot.kind === 'revisions' || selectedSlot.kind === 'graphic' ? '(blank = flex)' : ''}
+                            高度 mm {selectedSlot.kind === 'revisions' || selectedSlot.kind === 'graphic' ? '（留空 = 自动伸展）' : ''}
                           </Label>
                           <Input
                             id="slot-height"
@@ -941,11 +941,11 @@ export function TitleBlockGraphicDialog({
 
                       {selectedSlot.kind === 'graphic' && (
                         <Field>
-                          <Label htmlFor="slot-label">Label</Label>
+                          <Label htmlFor="slot-label">标签</Label>
                           <Input
                             id="slot-label"
                             value={selectedSlot.label ?? ''}
-                            placeholder="Graphic block"
+                            placeholder="图形栏位"
                             onChange={(e) => {
                               const val = e.target.value
                               updateGraphicSlot(selectedSlotIdx, (g) => {
@@ -966,7 +966,7 @@ export function TitleBlockGraphicDialog({
                         <div className="flex flex-col gap-2">
                           <div className="flex items-center justify-between">
                             <span className="text-xs font-medium text-(--mutiny-text)">
-                              Bound texts & fields ({selectedSlot.texts?.length ?? 0})
+                              绑定的文字与字段 ({selectedSlot.texts?.length ?? 0})
                             </span>
                             <Button
                               type="button"
@@ -983,7 +983,7 @@ export function TitleBlockGraphicDialog({
                               }
                             >
                               <Plus className="mr-1 h-3 w-3" />
-                              Text / field
+                              文字 / 字段
                             </Button>
                           </div>
                           {(selectedSlot.texts ?? []).map((t: TitleBlockGraphicText, ti: number) => (
@@ -993,7 +993,7 @@ export function TitleBlockGraphicDialog({
                             >
                               <div className="flex items-center gap-1.5">
                                 <NativeSelect
-                                  aria-label={`Text ${ti + 1} bound field`}
+                                  aria-label={`文字 ${ti + 1} 绑定字段`}
                                   value={t.field ?? ''}
                                   onChange={(e) => {
                                     const key = e.target.value
@@ -1021,7 +1021,7 @@ export function TitleBlockGraphicDialog({
                                   type="button"
                                   size="icon-sm"
                                   variant="ghost"
-                                  aria-label={`Remove text ${ti + 1}`}
+                                  aria-label={`删除文字 ${ti + 1}`}
                                   onClick={() =>
                                     updateGraphicSlot(selectedSlotIdx, (g) => ({
                                       ...g,
@@ -1034,8 +1034,8 @@ export function TitleBlockGraphicDialog({
                               </div>
                               {!t.field && (
                                 <Input
-                                  aria-label={`Text ${ti + 1} content`}
-                                  placeholder="Static text or {sheet_number} template"
+                                  aria-label={`文字 ${ti + 1} 内容`}
+                                  placeholder="静态文字或 {sheet_number} 模板"
                                   value={t.template ?? t.text ?? ''}
                                   onChange={(e) => {
                                     const val = e.target.value
@@ -1050,11 +1050,11 @@ export function TitleBlockGraphicDialog({
                               )}
                               <div className="grid grid-cols-4 gap-1.5">
                                 <Input
-                                  aria-label={`Text ${ti + 1} x`}
+                                  aria-label={`文字 ${ti + 1} X`}
                                   type="number"
                                   step="0.5"
                                   value={t.x}
-                                  title="X (mm)"
+                                  title="X 坐标 (mm)"
                                   onChange={(e) =>
                                     updateGraphicSlot(selectedSlotIdx, (g) => {
                                       const texts = [...(g.texts ?? [])]
@@ -1064,11 +1064,11 @@ export function TitleBlockGraphicDialog({
                                   }
                                 />
                                 <Input
-                                  aria-label={`Text ${ti + 1} y`}
+                                  aria-label={`文字 ${ti + 1} Y`}
                                   type="number"
                                   step="0.5"
                                   value={t.y}
-                                  title="Y (mm)"
+                                  title="Y 坐标 (mm)"
                                   onChange={(e) =>
                                     updateGraphicSlot(selectedSlotIdx, (g) => {
                                       const texts = [...(g.texts ?? [])]
@@ -1078,11 +1078,11 @@ export function TitleBlockGraphicDialog({
                                   }
                                 />
                                 <Input
-                                  aria-label={`Text ${ti + 1} cap height`}
+                                  aria-label={`文字 ${ti + 1} 字高`}
                                   type="number"
                                   step="0.2"
                                   value={t.capMm}
-                                  title="Cap height (mm)"
+                                  title="字高 (mm)"
                                   onChange={(e) =>
                                     updateGraphicSlot(selectedSlotIdx, (g) => {
                                       const texts = [...(g.texts ?? [])]
@@ -1092,7 +1092,7 @@ export function TitleBlockGraphicDialog({
                                   }
                                 />
                                 <NativeSelect
-                                  aria-label={`Text ${ti + 1} anchor`}
+                                  aria-label={`文字 ${ti + 1} 对齐`}
                                   value={t.anchor ?? 'start'}
                                   onChange={(e) =>
                                     updateGraphicSlot(selectedSlotIdx, (g) => {
@@ -1102,9 +1102,9 @@ export function TitleBlockGraphicDialog({
                                     })
                                   }
                                 >
-                                  <option value="start">Left</option>
-                                  <option value="middle">Center</option>
-                                  <option value="end">Right</option>
+                                  <option value="start">左</option>
+                                  <option value="middle">居中</option>
+                                  <option value="end">右</option>
                                 </NativeSelect>
                               </div>
                             </div>
@@ -1115,7 +1115,7 @@ export function TitleBlockGraphicDialog({
                         <div className="flex flex-col gap-2">
                           <div className="flex items-center justify-between">
                             <span className="text-xs font-medium text-(--mutiny-text)">
-                              Rectangles ({selectedSlot.rects?.length ?? 0})
+                              矩形 ({selectedSlot.rects?.length ?? 0})
                             </span>
                             <Button
                               type="button"
@@ -1129,7 +1129,7 @@ export function TitleBlockGraphicDialog({
                               }
                             >
                               <Plus className="mr-1 h-3 w-3" />
-                              Rect
+                              矩形
                             </Button>
                           </div>
                           {(selectedSlot.rects ?? []).map((r: TitleBlockGraphicRect, ri: number) => (
@@ -1140,7 +1140,7 @@ export function TitleBlockGraphicDialog({
                               {(['x', 'y', 'width', 'height'] as const).map((prop) => (
                                 <Input
                                   key={prop}
-                                  aria-label={`Rect ${ri + 1} ${prop}`}
+                                  aria-label={`矩形 ${ri + 1} ${prop}`}
                                   type="number"
                                   step="0.5"
                                   title={`${prop} (mm)`}
@@ -1158,7 +1158,7 @@ export function TitleBlockGraphicDialog({
                                 type="button"
                                 size="icon-sm"
                                 variant="ghost"
-                                aria-label={`Remove rect ${ri + 1}`}
+                                aria-label={`删除矩形 ${ri + 1}`}
                                 onClick={() =>
                                   updateGraphicSlot(selectedSlotIdx, (g) => ({
                                     ...g,
@@ -1176,7 +1176,7 @@ export function TitleBlockGraphicDialog({
                         <div className="flex flex-col gap-2">
                           <div className="flex items-center justify-between">
                             <span className="text-xs font-medium text-(--mutiny-text)">
-                              Lines ({selectedSlot.lines?.length ?? 0})
+                              线条 ({selectedSlot.lines?.length ?? 0})
                             </span>
                             <Button
                               type="button"
@@ -1190,7 +1190,7 @@ export function TitleBlockGraphicDialog({
                               }
                             >
                               <Plus className="mr-1 h-3 w-3" />
-                              Line
+                              线条
                             </Button>
                           </div>
                           {(selectedSlot.lines ?? []).map((l: TitleBlockGraphicLine, li: number) => (
@@ -1201,7 +1201,7 @@ export function TitleBlockGraphicDialog({
                               {(['x1', 'y1', 'x2', 'y2'] as const).map((prop) => (
                                 <Input
                                   key={prop}
-                                  aria-label={`Line ${li + 1} ${prop}`}
+                                  aria-label={`线条 ${li + 1} ${prop}`}
                                   type="number"
                                   step="0.5"
                                   title={`${prop} (mm)`}
@@ -1219,7 +1219,7 @@ export function TitleBlockGraphicDialog({
                                 type="button"
                                 size="icon-sm"
                                 variant="ghost"
-                                aria-label={`Remove line ${li + 1}`}
+                                aria-label={`删除线条 ${li + 1}`}
                                 onClick={() =>
                                   updateGraphicSlot(selectedSlotIdx, (g) => ({
                                     ...g,
@@ -1236,7 +1236,7 @@ export function TitleBlockGraphicDialog({
                         {/* Polygons summary */}
                         <div className="flex items-center justify-between">
                           <span className="text-xs font-medium text-(--mutiny-text)">
-                            Polygons ({selectedSlot.polygons?.length ?? 0})
+                            多边形 ({selectedSlot.polygons?.length ?? 0})
                           </span>
                           <div className="flex items-center gap-1.5">
                             <Button
@@ -1263,7 +1263,7 @@ export function TitleBlockGraphicDialog({
                               }
                             >
                               <Plus className="mr-1 h-3 w-3" />
-                              Polygon badge
+                              多边形徽章
                             </Button>
                             {(selectedSlot.polygons?.length ?? 0) > 0 && (
                               <Button
@@ -1277,14 +1277,14 @@ export function TitleBlockGraphicDialog({
                                   }))
                                 }
                               >
-                                Remove last
+                                删除最后一个
                               </Button>
                             )}
                           </div>
                         </div>
 
                         <FieldHint>
-                          Graphic primitive coordinates are in paper millimetres relative to this slot&apos;s top-left corner (0, 0).
+                          图形基本体坐标以毫米为单位，相对于此栏位的左上角 (0, 0)。
                         </FieldHint>
                       </>
                     )}
@@ -1305,25 +1305,25 @@ export function TitleBlockGraphicDialog({
                 if (validation.success) onApplyToSheet({ name: name.trim(), definition: validation.data })
               }}
             >
-              Use on this sheet
+              用于本图纸
             </Button>
           )}
           <Button type="button" variant="outline" size="sm" disabled={!validation.success} onClick={() => void copyJson()}>
             <Copy className="mr-1.5 h-3.5 w-3.5" />
-            Copy JSON
+            复制 JSON
           </Button>
           <Button type="button" variant="outline" size="sm" disabled={!validation.success} onClick={exportJson}>
             <Download className="mr-1.5 h-3.5 w-3.5" />
-            Export JSON
+            导出 JSON
           </Button>
           {onPublish && canPublish && (
             <Button type="button" size="sm" disabled={!validation.success || publishing} onClick={() => void handlePublish()}>
               <Upload className="mr-1.5 h-3.5 w-3.5" />
-              {publishing ? 'Publishing…' : 'Publish to library'}
+              {publishing ? '发布中…' : '发布到库'}
             </Button>
           )}
           <Button type="button" variant="outline" size="sm" onClick={onClose}>
-            Close
+            关闭
           </Button>
         </DialogFooter>
       </DialogContent>

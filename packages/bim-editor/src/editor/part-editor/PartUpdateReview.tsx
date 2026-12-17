@@ -46,38 +46,38 @@ function SelectedImpact({ impact, model }: { readonly impact: PartReloadImpact |
     [p.x, p.y, p.z].map((v) => lengthText(measureIn(v, 'mm'), unitSystem)).join(', ')
   return (
     <div className="flex flex-col gap-1 break-words text-sm" data-testid="part-reload-impact">
-      <span className="font-medium">Selected instance {impact.partId} · type {impact.typeId}</span>
-      <CardDescription>Model {impact.modelId} · revision {impact.revision}. Other instances and their dependencies are not checked here.</CardDescription>
+      <span className="font-medium">选中的实例 {impact.partId} · 类型 {impact.typeId}</span>
+      <CardDescription>模型 {impact.modelId} · 版本 {impact.revision}。其他实例及其依赖未在此检查。</CardDescription>
       {impact.defaults.rows.map((row) =>
-        <p key={row.id}>Default for {row.label} ({row.id}): {row.before} → {row.after}</p>
+        <p key={row.id}>{row.label}（{row.id}）的默认值：{row.before} → {row.after}</p>
       )}
       {impact.overrides.rows.map((row) =>
-        <p key={row.id}>Override {row.label} ({row.id}): {row.stored} ({OVERRIDE_STATUS[row.status]})</p>
+        <p key={row.id}>{row.label}（{row.id}）的覆盖值：{row.stored}（{OVERRIDE_STATUS[row.status]}）</p>
       )}
       {'notChecked' in impact.connectors
-        ? <p>Connector positions not checked: {impact.connectors.notChecked}</p>
+        ? <p>未检查连接件位置：{impact.connectors.notChecked}</p>
         : impact.connectors.rows.map((row) => (
           <p key={row.id}>
-            Connector {row.label} ({row.id}) {row.change}
-            {row.changedFields && row.changedFields.length > 0 ? ` · ${row.changedFields.join(', ')}` : ''}
-            {row.before ? ` · old local XYZ (${position(row.before)})` : ''}
-            {row.after ? ` · new local XYZ (${position(row.after)})` : ''}
+            连接件 {row.label}（{row.id}）{row.change}
+            {row.changedFields && row.changedFields.length > 0 ? ` · ${row.changedFields.join('、')}` : ''}
+            {row.before ? ` · 旧局部 XYZ（${position(row.before)}）` : ''}
+            {row.after ? ` · 新局部 XYZ（${position(row.after)}）` : ''}
           </p>
         ))}
       {impact.references.rows.map((row) => (
         <p key={`${row.kind}:${row.id}:${row.port ?? ''}`}>
-          {row.kind === 'route' ? 'Route' : 'Service link'} {row.id}{row.port ? ` · ${row.port}` : ''}
-          {row.status === 'not_read' ? ' · reference record not verified in this view' : ''}
-          {row.status === 'not_confirmed' ? ' · matching return link not found' : ''}
+          {row.kind === 'route' ? '路由' : '服务连接'} {row.id}{row.port ? ` · ${row.port}` : ''}
+          {row.status === 'not_read' ? ' · 此视图未验证引用记录' : ''}
+          {row.status === 'not_confirmed' ? ' · 未找到匹配的返回连接' : ''}
         </p>
       ))}
       {(impact.defaults.total > impact.defaults.rows.length || impact.overrides.total > impact.overrides.rows.length ||
         impact.references.total > impact.references.rows.length || ('rows' in impact.connectors && impact.connectors.total > impact.connectors.rows.length)) &&
-        <CardDescription>Only the first 12 details per group are shown.</CardDescription>}
+        <CardDescription>每组仅显示前 12 项详情。</CardDescription>}
       {impact.connectedRun && (
         <Alert variant="destructive">
-          <AlertTitle>Connected route would block this update</AlertTitle>
-          <AlertDescription>{impact.connectedRun.reason}. Keep the current version or address the connection before updating.</AlertDescription>
+          <AlertTitle>关联路由会阻止此更新</AlertTitle>
+          <AlertDescription>{impact.connectedRun.reason}。请保留当前版本，或在更新前处理连接。</AlertDescription>
         </Alert>
       )}
     </div>
@@ -87,13 +87,13 @@ function SelectedImpact({ impact, model }: { readonly impact: PartReloadImpact |
 function DiffLines({ newer }: { readonly newer: NewerPartVersion }) {
   const d = partUpdateDiff(newer.before, newer.after)
   const groups: [string, string[]][] = [
-    ['Parameters', d.parameters],
-    ['Connectors', d.connectors],
-    ['Clearances', d.clearances],
-    ['Other', d.other],
+    ['参数', d.parameters],
+    ['连接件', d.connectors],
+    ['净空', d.clearances],
+    ['其他', d.other],
   ]
   const shown = groups.filter(([, lines]) => lines.length > 0)
-  if (shown.length === 0) return <CardDescription>Other part properties changed.</CardDescription>
+  if (shown.length === 0) return <CardDescription>其他部件属性已更改。</CardDescription>
   return (
     <div className="flex flex-col gap-1 text-sm">
       {shown.map(([title, lines]) => (
@@ -153,8 +153,8 @@ export function PartUpdateReview({ modelTypes, placedCopies, focus, canEdit, edi
   if (loaded.state === 'failed') {
     return (
       <Alert data-testid="part-update-failed">
-        <AlertTitle>Couldn&apos;t check the firm library for newer versions</AlertTitle>
-        <AlertDescription>{loaded.message}. The part is unchanged.</AlertDescription>
+        <AlertTitle>无法检查企业库中的新版本</AlertTitle>
+        <AlertDescription>{loaded.message}。部件未更改。</AlertDescription>
       </Alert>
     )
   }
@@ -188,51 +188,51 @@ export function PartUpdateReview({ modelTypes, placedCopies, focus, canEdit, edi
   return (
     <>
       <Alert data-testid="part-update-available" className="gap-2">
-        <AlertTitle className="flex items-center gap-2"><ArrowUpCircle className="size-4" aria-hidden="true" />A newer version is in the library</AlertTitle>
-        <AlertDescription>{first && newer.length === 1 ? `This copy of ${first.name} matches revision ${first.placedRevision}. The library has revision ${first.latestRevision}.` : `${newer.length} sizes have a newer library revision.`}</AlertDescription>
+        <AlertTitle className="flex items-center gap-2"><ArrowUpCircle className="size-4" aria-hidden="true" />库中有更新的版本</AlertTitle>
+        <AlertDescription>{first && newer.length === 1 ? `此副本的 ${first.name} 匹配版本 ${first.placedRevision}。库中已有版本 ${first.latestRevision}。` : `${newer.length} 个尺寸有更新的库版本。`}</AlertDescription>
         <Button size="sm" variant="outline" onClick={() => setOpen(true)} data-testid="part-update-review" className="justify-self-start">
-          Review update
+          查看更新
         </Button>
       </Alert>
       <Dialog open={open} onOpenChange={(o) => !sending && setOpen(o)}>
         <DialogContent data-testid="part-update-dialog" container={portal}>
           <DialogHeader>
-            <DialogTitle>Review update</DialogTitle>
-            <DialogDescription>Choose Update or Keep for each size. Nothing changes until you press Update; it is one step to undo.</DialogDescription>
+            <DialogTitle>查看更新</DialogTitle>
+            <DialogDescription>为每个尺寸选择「更新」或「保留」。在按下更新之前不会有任何更改；更新是一次可撤销的步骤。</DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-3">
             {newer.map((n) => (
               <Card key={n.typeId} className="gap-3" data-testid={`part-update-${n.typeId}`}>
                 <CardContent className="gap-1">
                   <CardTitle>
-                    {n.name}: revision {n.placedRevision} → {n.latestRevision}
+                    {n.name}：版本 {n.placedRevision} → {n.latestRevision}
                   </CardTitle>
                   <CardDescription>
-                    {placedCopies[n.typeId] ?? 0} placed cop{(placedCopies[n.typeId] ?? 0) === 1 ? 'y' : 'ies'}
+                    {placedCopies[n.typeId] ?? 0} 个已放置副本
                   </CardDescription>
                   <DiffLines newer={n} />
                   {focus && <SelectedImpact impact={impacts.get(n.typeId)} model={focus.model} />}
                 </CardContent>
-                <ToggleGroup type="single" className="self-start" value={choiceOf(n.typeId)} onValueChange={(v) => v && setChoices((c) => ({ ...c, [n.typeId]: v === 'keep' ? 'keep' : 'update' }))} aria-label={`Update or keep ${n.name}`}>
-                  <ToggleGroupItem className="w-auto px-2 text-sm" value="update">Update</ToggleGroupItem>
-                  <ToggleGroupItem className="w-auto px-2 text-sm" value="keep">Keep</ToggleGroupItem>
+                <ToggleGroup type="single" className="self-start" value={choiceOf(n.typeId)} onValueChange={(v) => v && setChoices((c) => ({ ...c, [n.typeId]: v === 'keep' ? 'keep' : 'update' }))} aria-label={`更新或保留 ${n.name}`}>
+                  <ToggleGroupItem className="w-auto px-2 text-sm" value="update">更新</ToggleGroupItem>
+                  <ToggleGroupItem className="w-auto px-2 text-sm" value="keep">保留</ToggleGroupItem>
                 </ToggleGroup>
               </Card>
             ))}
           </div>
           {refusal && (
             <Alert variant="destructive">
-              <AlertTitle>Not updated</AlertTitle>
+              <AlertTitle>未更新</AlertTitle>
               <AlertDescription>{refusal}</AlertDescription>
             </Alert>
           )}
           <DialogFooter>
             <Button type="button" variant="outline" disabled={sending} onClick={() => setOpen(false)}>
-              Cancel
+              取消
             </Button>
-            <Button onClick={() => void apply()} disabled={!canEdit || chosen.length === 0 || sending || blocked} title={!canEdit ? (editBlockedReason ?? "You can view this model but not change it") : blocked ? 'A selected update would strand a connected route' : chosen.length === 0 ? 'Every size is set to Keep, so there is nothing to update' : undefined} data-testid="part-update-apply">
+            <Button onClick={() => void apply()} disabled={!canEdit || chosen.length === 0 || sending || blocked} title={!canEdit ? (editBlockedReason ?? '你可以查看此模型但不能更改它') : blocked ? '所选更新会让关联路由中断' : chosen.length === 0 ? '所有尺寸都设为保留，没有可更新的内容' : undefined} data-testid="part-update-apply">
               {sending && <Spinner data-icon="inline-start" />}
-              {sending ? 'Updating…' : chosen.length === 0 ? 'Nothing to update' : `Update ${copies} placed cop${copies === 1 ? 'y' : 'ies'}`}
+              {sending ? '更新中…' : chosen.length === 0 ? '无可更新内容' : `更新 ${copies} 个已放置副本`}
             </Button>
           </DialogFooter>
         </DialogContent>

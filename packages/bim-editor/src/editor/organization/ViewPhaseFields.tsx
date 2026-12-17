@@ -23,7 +23,7 @@ export function ViewPhaseFields({ model, context, onChange, disabledReason, onEd
   return (
     <div className="flex flex-col gap-3" data-testid={`${idPrefix}-phase-fields`}>
       <Field>
-        <FieldLabel htmlFor={`${idPrefix}-phase`}>Phase</FieldLabel>
+        <FieldLabel htmlFor={`${idPrefix}-phase`}>阶段</FieldLabel>
         <Select value={phase} disabled={disabledReason !== null} onValueChange={(id) => onChange({ phaseId: id })}>
           <SelectTrigger id={`${idPrefix}-phase`} size="sm" data-testid={`${idPrefix}-phase`}>
             <SelectValue />
@@ -38,10 +38,10 @@ export function ViewPhaseFields({ model, context, onChange, disabledReason, onEd
             </SelectGroup>
           </SelectContent>
         </Select>
-        <FieldDescription>{disabledReason ?? 'The model as it stands at the end of this phase. Later work does not show.'}</FieldDescription>
+        <FieldDescription>{disabledReason ?? '模型截至本阶段结束时的状态。后续工作不显示。'}</FieldDescription>
       </Field>
       <Field>
-        <FieldLabel htmlFor={`${idPrefix}-phase-filter`}>Phase filter</FieldLabel>
+        <FieldLabel htmlFor={`${idPrefix}-phase-filter`}>阶段过滤器</FieldLabel>
         <div className="flex items-center gap-2">
           <Select value={filter} disabled={disabledReason !== null} onValueChange={(id) => onChange({ phaseFilterId: id })}>
             <SelectTrigger id={`${idPrefix}-phase-filter`} size="sm" className="flex-1" data-testid={`${idPrefix}-phase-filter`}>
@@ -58,10 +58,10 @@ export function ViewPhaseFields({ model, context, onChange, disabledReason, onEd
             </SelectContent>
           </Select>
           <Button variant="ghost" size="sm" onClick={onEditFilters}>
-            Edit…
+            编辑…
           </Button>
         </div>
-        <FieldDescription>How new, existing and demolished work draws here.</FieldDescription>
+        <FieldDescription>新建、既有和拆除的工作在此如何绘制。</FieldDescription>
       </Field>
     </div>
   )

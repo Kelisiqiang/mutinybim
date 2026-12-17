@@ -21,17 +21,17 @@ export function SheetLinkedRecords({ model, sheetId, onOpen, onFocus }: {
   return (
     <section className="flex flex-col gap-1 border-t pt-3 text-xs" data-testid="sheet-coordination-strip">
       <div className="flex min-h-7 items-center justify-between">
-        <h3 className="text-[13px] font-semibold">Linked records</h3>
+        <h3 className="text-[13px] font-semibold">关联记录</h3>
         {ids.length > 0 && (
-          <TooltipHint text={`Focus ${ids.length} linked elements from ${links.sheetNumber} in 3D`}>
+          <TooltipHint text={`在 3D 中聚焦来自 ${links.sheetNumber} 的 ${ids.length} 个关联构件`}>
             <Button size="sm" variant="ghost" className="text-xs" onClick={() => onFocus(ids)} data-testid="sheet-link-focus-3d">
-              <Focus aria-hidden /> Show in 3D
+              <Focus aria-hidden /> 在 3D 中显示
             </Button>
           </TooltipHint>
         )}
       </div>
       {decision && (
-        <TooltipHint text="Open linked engineering decisions in Storybook">
+        <TooltipHint text="在图集中打开关联的工程决策">
           <Button size="sm" variant="ghost" className="justify-start gap-2 px-1 text-xs" onClick={() => onOpen(decision.hubSection, decision.id)} data-testid="sheet-link-storybook">
             <BookOpen aria-hidden /> {links.determinations.length} decision{links.determinations.length === 1 ? '' : 's'}
           </Button>
@@ -46,7 +46,7 @@ export function SheetLinkedRecords({ model, sheetId, onOpen, onFocus }: {
             onClick={() => onOpen(record.hubSection, record.id)}
             data-testid={`sheet-link-${record.kind === 'question' ? 'rfi' : record.kind}-${record.id}`}
           >
-            <span className="truncate">{record.kind === 'divergence' && 'Divergence · '}{record.numberOrTitle}</span>
+            <span className="truncate">{record.kind === 'divergence' && '差异 · '}{record.numberOrTitle}</span>
           </Button>
         </TooltipHint>
       ))}

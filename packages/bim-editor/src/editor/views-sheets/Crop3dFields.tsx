@@ -32,7 +32,7 @@ export interface Crop3dControls {
 
 type BoxField = 'width' | 'depth' | 'height' | 'bottom' | 'turn'
 
-const LABEL: Record<BoxField, string> = { width: 'Width, east–west (ft)', depth: 'Depth, north–south (ft)', height: 'Height (ft)', bottom: 'Bottom elevation (ft)', turn: 'Turn (degrees)' }
+const LABEL: Record<BoxField, string> = { width: '宽度，东西向（英尺）', depth: '进深，南北向（英尺）', height: '高度（英尺）', bottom: '底部标高（英尺）', turn: '旋转角度（度）' }
 
 /** A box with one of its numbers changed: sizes grow about the centre; the bottom moves the box up or down. */
 export function boxWith(box: CropBox3d, field: BoxField, value: number): CropBox3d {
@@ -73,24 +73,24 @@ export function Crop3dFields({ controls, canEdit, disabledHint }: { controls: Cr
   const fields: readonly BoxField[] = ['width', 'depth', 'height', 'bottom', 'turn']
   return (
     <FieldSet data-testid="crop-3d-properties">
-      <FieldLegend variant="label">3D crop box</FieldLegend>
+      <FieldLegend variant="label">3D 裁剪框</FieldLegend>
       <FieldGroup className="gap-2">
         <Field orientation="horizontal">
           <Checkbox id="vp-crop3d-on" checked={on} disabled={!canEdit} onCheckedChange={(v) => controls.set({ enabled: v === true })} />
           <FieldContent>
             <FieldLabel htmlFor="vp-crop3d-on" className="font-normal">
-              Crop to the box
+              裁剪到框内
             </FieldLabel>
-            <FieldDescription className="text-xs">{on ? 'Only what is inside the box shows, live and on sheets.' : 'Showing everything.'}</FieldDescription>
+            <FieldDescription className="text-xs">{on ? '仅显示框内内容，实时显示并体现在图纸上。' : '显示全部内容。'}</FieldDescription>
           </FieldContent>
         </Field>
         <Field orientation="horizontal">
           <Checkbox id="vp-crop3d-show" checked={shown} disabled={!canEdit} onCheckedChange={(v) => controls.set({ show: v === true })} />
           <FieldContent>
             <FieldLabel htmlFor="vp-crop3d-show" className="font-normal">
-              Show crop box
+              显示裁剪框
             </FieldLabel>
-            <FieldDescription className="text-xs">Its outline and six grips show while working. It never prints.</FieldDescription>
+            <FieldDescription className="text-xs">工作时显示其轮廓和六个控制点，但从不打印。</FieldDescription>
           </FieldContent>
         </Field>
         {box && (
@@ -103,12 +103,12 @@ export function Crop3dFields({ controls, canEdit, disabledHint }: { controls: Cr
                 value={valueOf(box, f)}
                 disabled={!canEdit}
                 allowNegative={f === 'bottom' || f === 'turn'}
-                onCommit={(n) => setError(controls.setBox(boxWith(box, f, n), `change the 3D crop box ${f}`))}
+                onCommit={(n) => setError(controls.setBox(boxWith(box, f, n), `修改 3D 裁剪框 ${f}`))}
               />
             ))}
           </div>
         )}
-        <FieldDescription className="text-xs">{disabledHint ?? 'Drag the grips on the box in the view (Shift moves both sides), or type its size and turn here.'}</FieldDescription>
+        <FieldDescription className="text-xs">{disabledHint ?? '在视图中拖动框上的控制点（按住 Shift 同时移动两侧），或在此处输入尺寸和旋转角度。'}</FieldDescription>
         <div className="flex flex-col gap-1" data-testid="crop-3d-align">
           <div className="grid grid-cols-2 gap-2">
             <Tooltip>
@@ -123,26 +123,26 @@ export function Crop3dFields({ controls, canEdit, disabledHint }: { controls: Cr
                     data-testid="crop-3d-align-working"
                   >
                     <Axis3d data-icon="inline-start" />
-                    Align to working angle
+                    对齐到工作角度
                   </Button>
                 </span>
               </TooltipTrigger>
-              <TooltipContent>{controls.alignBlocked ?? (box !== null && Math.abs(box.rotationDeg - controls.workingAngleDeg) < 1e-6 ? 'Already square to the working angle.' : 'Turn the box about its middle so it is square to the building. Its size stays.')}</TooltipContent>
+              <TooltipContent>{controls.alignBlocked ?? (box !== null && Math.abs(box.rotationDeg - controls.workingAngleDeg) < 1e-6 ? '已与工作角度垂直。' : '绕框中心旋转，使框与建筑正交。尺寸保持不变。')}</TooltipContent>
             </Tooltip>
             <Tooltip>
               <TooltipTrigger asChild>
                 <span>
                   <Button variant="outline" size="sm" className="w-full" disabled={controls.alignBlocked !== null} onClick={controls.alignToEdge} data-testid="crop-3d-align-edge">
                     <Ruler data-icon="inline-start" />
-                    Align to an edge…
+                    对齐到边…
                   </Button>
                 </span>
               </TooltipTrigger>
-              <TooltipContent>{controls.alignBlocked ?? 'Click a wall, or two points along a building edge, and the box turns square to it.'}</TooltipContent>
+              <TooltipContent>{controls.alignBlocked ?? '点击一面墙，或建筑边缘上的两个点，框即转为与其正交。'}</TooltipContent>
             </Tooltip>
           </div>
           <FieldDescription className="text-xs" data-testid="crop-3d-working-angle">
-            Working angle here: {describeWorkingAngle(controls.workingAngleDeg).toLowerCase()}.
+            此处的角度：{describeWorkingAngle(controls.workingAngleDeg).toLowerCase()}。
           </FieldDescription>
         </div>
         <div className="grid grid-cols-2 gap-2">
@@ -151,22 +151,22 @@ export function Crop3dFields({ controls, canEdit, disabledHint }: { controls: Cr
               <span>
                 <Button variant="outline" size="sm" className="w-full" disabled={!canEdit} onClick={controls.reset} data-testid="crop-3d-reset">
                   <Expand data-icon="inline-start" />
-                  Reset crop
+                  重置裁剪框
                 </Button>
               </span>
             </TooltipTrigger>
-            <TooltipContent>{disabledHint ?? 'Put the box back around the whole model, linked models included'}</TooltipContent>
+            <TooltipContent>{disabledHint ?? '将框移回包围整个模型，包括关联模型'}</TooltipContent>
           </Tooltip>
           <Tooltip>
             <TooltipTrigger asChild>
               <span>
                 <Button variant="outline" size="sm" className="w-full" disabled={!canEdit} onClick={() => setError(controls.useCamera())} data-testid="crop-3d-use-camera">
                   <Camera data-icon="inline-start" />
-                  Use this camera
+                  使用当前相机
                 </Button>
               </span>
             </TooltipTrigger>
-            <TooltipContent>{disabledHint ?? 'Save where you are looking from now: the view opens here, and prints from here on a sheet'}</TooltipContent>
+            <TooltipContent>{disabledHint ?? '保存当前的观察位置：视图从此位置打开，在图纸上也从此位置打印'}</TooltipContent>
           </Tooltip>
         </div>
         {error && (
@@ -185,7 +185,7 @@ function BoxNumber({ id, label, value, disabled, allowNegative, onCommit }: { id
   const commit = () => {
     const n = Number(text)
     if (text.trim() === '' || !Number.isFinite(n) || (!allowNegative && n <= 0)) {
-      setError(allowNegative ? 'Enter a number, like 10 or -2.5.' : 'Enter a size in feet above zero, like 12 or 12.5.')
+      setError(allowNegative ? '请输入数字，如 10 或 -2.5。' : '请输入大于零的英尺尺寸，如 12 或 12.5。')
       return
     }
     setError(null)

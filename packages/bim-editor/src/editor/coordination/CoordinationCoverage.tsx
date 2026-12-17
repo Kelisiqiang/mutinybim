@@ -6,10 +6,10 @@ type Ready = Extract<CoordinationState, { readonly status: 'ready' }>
 
 function linkedWords(links: ReturnType<typeof coordinationCoverage>['links']): string {
   switch (links.status) {
-    case 'not_checked': return 'Linked models were excluded by the current settings.'
-    case 'not_read': return `Linked model input was incomplete. Read ${links.readCount}. ${links.reason}`
-    case 'not_found': return 'No linked models were found for this check.'
-    case 'read': return `Read ${links.readCount} linked model${links.readCount === 1 ? '' : 's'}.`
+    case 'not_checked': return '关联模型被当前设置排除。'
+    case 'not_read': return `关联模型输入不完整。已读取 ${links.readCount}。${links.reason}`
+    case 'not_found': return '未找到本检查的关联模型。'
+    case 'read': return `已读取 ${links.readCount} 个关联模型。`
   }
 }
 
@@ -32,20 +32,20 @@ export function CoordinationCoverage({ state, current }: {
   }
   return (
     <Alert data-testid="coordination-coverage" className="min-w-0 max-w-full overflow-hidden">
-      <AlertTitle className="min-w-0">Check coverage at revision {state.revision}</AlertTitle>
+      <AlertTitle className="min-w-0">版本 {state.revision} 的检查覆盖范围</AlertTitle>
       <AlertDescription className="flex min-w-0 flex-col items-start gap-2">
-        <p>{coverage.rulesAvailable} configured {coverage.rulesAvailable === 1 ? 'rule' : 'rules'} available to run. This does not mean every element could be checked.</p>
+        <p>{coverage.rulesAvailable} 条已配置规则可供运行。这并不意味着每个构件都能被检查。</p>
         <p>{linkedWords(coverage.links)}</p>
         {coverage.rulesNotAssessable.length > 0 && (
           <details className="min-w-0 max-w-full">
-            <summary>{coverage.rulesNotAssessable.length} {coverage.rulesNotAssessable.length === 1 ? 'rule' : 'rules'} could not run</summary>
+            <summary>{coverage.rulesNotAssessable.length} 条规则无法运行</summary>
             <ul className="list-disc pl-5">
               {coverage.rulesNotAssessable.map(({ rule, reason }) => <li key={rule}>{ruleTitle(rule)}{reason ? ` — ${reason}` : ''}</li>)}
             </ul>
           </details>
         )}
-        {stale && <p role="status">Wait for checks on the latest revision before downloading.</p>}
-        <Button type="button" size="sm" variant="outline" className="max-w-full whitespace-normal text-left" disabled={stale} onClick={download}>Download check evidence</Button>
+        {stale && <p role="status">下载前请等待最新版本的检查完成。</p>}
+        <Button type="button" size="sm" variant="outline" className="max-w-full whitespace-normal text-left" disabled={stale} onClick={download}>下载检查证据</Button>
       </AlertDescription>
     </Alert>
   )

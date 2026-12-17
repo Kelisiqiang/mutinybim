@@ -25,24 +25,24 @@ interface Section {
 /** The sections the panel shows, in order: the element itself, its own sets, its type's sets, systems, connections. */
 export function propertySections(properties: ReferenceItemProperties): Section[] {
   const element: PropertyRow[] = [
-    ...(properties.ifcClass ? [{ name: 'IFC class', value: properties.ifcClass }] : []),
-    ...(properties.typeName ? [{ name: 'Type', value: properties.typeName }] : []),
-    ...(properties.container ? [{ name: 'Located in', value: properties.container }] : []),
+    ...(properties.ifcClass ? [{ name: 'IFC 类', value: properties.ifcClass }] : []),
+    ...(properties.typeName ? [{ name: '类型', value: properties.typeName }] : []),
+    ...(properties.container ? [{ name: '位于', value: properties.container }] : []),
     ...properties.attributes,
   ]
   return [
-    { key: 'element', title: 'Element', badge: null, origin: 'ifc', rows: element },
+    { key: 'element', title: '构件', badge: null, origin: 'ifc', rows: element },
     ...properties.groups.map((g, i) => ({
       key: `group-${i}`,
       title: g.name,
-      badge: g.source === 'type' ? 'Type' : g.kind === 'quantities' ? 'Quantities' : null,
+      badge: g.source === 'type' ? '类型' : g.kind === 'quantities' ? '数量' : null,
       origin: 'ifc' as const,
       rows: g.rows,
     })),
     ...(properties.systems.length > 0
-      ? [{ key: 'systems', title: 'Systems', badge: null, origin: 'ifc' as const, rows: properties.systems.map((s) => ({ name: 'System', value: s })) }]
+      ? [{ key: 'systems', title: '系统', badge: null, origin: 'ifc' as const, rows: properties.systems.map((s) => ({ name: '系统', value: s })) }]
       : []),
-    ...(properties.ports.length > 0 ? [{ key: 'ports', title: 'Connections', badge: null, origin: 'ifc' as const, rows: properties.ports }] : []),
+    ...(properties.ports.length > 0 ? [{ key: 'ports', title: '连接件', badge: null, origin: 'ifc' as const, rows: properties.ports }] : []),
   ]
 }
 
@@ -58,7 +58,7 @@ export function revitSections(parameters: RevitElementParameters, showEmpty: boo
     const index = counters[g.source]++
     const rows = g.parameters.filter((p) => showEmpty || !p.empty).map((p) => ({ name: p.name, value: withUnit(p.value, p.unit) }))
     if (rows.length === 0) return []
-    return [{ key: `revit-${g.source}-${index}`, title: g.name, badge: g.source === 'type' ? 'Type' : 'Instance', origin: 'revit' as const, rows }]
+    return [{ key: `revit-${g.source}-${index}`, title: g.name, badge: g.source === 'type' ? '类型' : '实例', origin: 'revit' as const, rows }]
   })
 }
 
@@ -84,7 +84,7 @@ function SectionList({ sections, open, onOpenChange, filtering }: { sections: re
             <span className="flex min-w-0 flex-1 items-center gap-1.5">
               <span className="min-w-0 truncate" title={section.title}>{section.title}</span>
               {section.badge && (
-                <Badge variant={section.badge === 'Type' ? 'secondary' : 'outline'} className="shrink-0 text-[10px]">
+                <Badge variant={section.badge === '类型' ? 'secondary' : 'outline'} className="shrink-0 text-[10px]">
                   {section.badge}
                 </Badge>
               )}
@@ -121,7 +121,7 @@ function SourceHeading({ children, detail }: { children: string; detail?: string
 function exportedLabel(iso: string | null): string | null {
   if (!iso) return null
   const d = new Date(iso)
-  return Number.isNaN(d.getTime()) ? null : `exported ${d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}`
+  return Number.isNaN(d.getTime()) ? null : `导出于 ${d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}`
 }
 
 export function LinkedElementProperties({
@@ -151,7 +151,7 @@ export function LinkedElementProperties({
   const hasIfcPsets = (properties?.groups.length ?? 0) > 0
   const emptyCount = revitData ? emptyRevitCount(revitData) : 0
   const canFilter = properties !== null || revitData !== null
-  const name = revitData?.element.name ?? properties?.name ?? unplaced?.name ?? 'Linked element'
+  const name = revitData?.element.name ?? properties?.name ?? unplaced?.name ?? '关联构件'
   const noRevitAnywhere = !revitData && revit?.status !== 'loading' && revit?.status !== 'error'
 
   return (
@@ -159,17 +159,17 @@ export function LinkedElementProperties({
       <div className="flex min-w-0 flex-col gap-0.5">
         <span className="min-w-0 break-words whitespace-normal text-sm font-medium">{name}</span>
         <span className="min-w-0 break-words whitespace-normal text-xs text-muted-foreground" data-testid="linked-element-readonly">
-          {referenceLabel} · read only
+          {referenceLabel} · 只读
         </span>
       </div>
 
       {unplaced && (
         <Alert>
           <MapPin />
-          <AlertTitle>No 3D shape in the model</AlertTitle>
+          <AlertTitle>模型中没有 3D 形状</AlertTitle>
           <AlertDescription>
-            Revit draws this {unplaced.category?.toLowerCase().replace(/s$/, '') ?? 'device'} as a plan symbol, so the IFC file leaves it out. The symbol sits where Revit places it
-            {unplaced.level ? ` on ${unplaced.level}` : ''}.
+            Revit 将此{unplaced.category?.toLowerCase().replace(/s$/, '') ?? '设备'}绘制为平面符号，因此 IFC 文件未包含它。该符号位于 Revit 放置的位置
+            {unplaced.level ? `，在 ${unplaced.level}` : ''}。
           </AlertDescription>
         </Alert>
       )}
@@ -177,7 +177,7 @@ export function LinkedElementProperties({
       {problem && (
         <Alert variant="destructive">
           <CircleAlert />
-          <AlertTitle>Properties unavailable</AlertTitle>
+          <AlertTitle>属性不可用</AlertTitle>
           <AlertDescription>{problem}</AlertDescription>
         </Alert>
       )}
@@ -185,14 +185,14 @@ export function LinkedElementProperties({
       {revit?.status === 'loading' && (
         <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground" role="status">
           <Spinner className="shrink-0" />
-          <span className="min-w-0 break-words whitespace-normal">Loading Revit parameters…</span>
+          <span className="min-w-0 break-words whitespace-normal">正在加载 Revit 参数…</span>
         </div>
       )}
 
       {revit?.status === 'error' && (
         <Alert variant="destructive">
           <CircleAlert />
-          <AlertTitle>Revit parameters unavailable</AlertTitle>
+          <AlertTitle>Revit 参数不可用</AlertTitle>
           <AlertDescription>{revit.message}</AlertDescription>
         </Alert>
       )}
@@ -203,11 +203,11 @@ export function LinkedElementProperties({
             <EmptyMedia variant="icon">
               <ListX />
             </EmptyMedia>
-            <EmptyTitle className="w-full min-w-0 break-words whitespace-normal text-sm">No Revit parameters on this element</EmptyTitle>
+            <EmptyTitle className="w-full min-w-0 break-words whitespace-normal text-sm">此构件没有 Revit 参数</EmptyTitle>
             <EmptyDescription className="w-full min-w-0 break-words whitespace-normal text-xs" data-testid="revit-unavailable-message">
               {revit?.status === 'unavailable'
                 ? revit.message
-                : 'This linked model was exported without its Revit parameters. Export it again from Revit to see type and instance values here.'}
+                : '此关联模型导出时未包含 Revit 参数。请从 Revit 重新导出，即可在此查看类型和实例值。'}
             </EmptyDescription>
           </EmptyHeader>
         </Empty>
@@ -220,25 +220,25 @@ export function LinkedElementProperties({
       )}
 
       {canFilter && (
-        <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Filter properties" aria-label="Filter properties" className="h-8 min-w-0 text-xs" />
+        <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="筛选属性" aria-label="筛选属性" className="h-8 min-w-0 text-xs" />
       )}
 
       {canFilter && filtering && visibleRevit.length === 0 && visibleIfc.length === 0 && (
         <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground" role="status">
-          <span className="min-w-0 break-words whitespace-normal">No properties match “{query.trim()}”.</span>
+          <span className="min-w-0 break-words whitespace-normal">没有属性匹配“{query.trim()}”。</span>
           <Button variant="ghost" size="sm" className="shrink-0" onClick={() => setQuery('')}>
-            Clear filter
+            清除筛选
           </Button>
         </div>
       )}
 
       {revitData && (visibleRevit.length > 0 || !filtering) && (
         <div className="flex min-w-0 flex-col gap-1" data-testid="revit-parameters">
-          <SourceHeading detail={exportedLabel(revitData.exportedAt)}>From Revit</SourceHeading>
+          <SourceHeading detail={exportedLabel(revitData.exportedAt)}>来自 Revit</SourceHeading>
           <SectionList sections={visibleRevit} open={open} onOpenChange={setOpen} filtering={filtering} />
           {emptyCount > 0 && (
             <Button variant="ghost" size="sm" className="h-auto max-w-full self-start whitespace-normal text-left text-xs" onClick={() => setShowEmpty((v) => !v)} aria-pressed={showEmpty}>
-              {showEmpty ? 'Hide parameters with no value' : `Show ${emptyCount} parameter${emptyCount === 1 ? '' : 's'} with no value`}
+              {showEmpty ? '隐藏无值的参数' : `显示 ${emptyCount} 个无值的参数`}
             </Button>
           )}
         </div>
@@ -246,7 +246,7 @@ export function LinkedElementProperties({
 
       {visibleIfc.length > 0 && (
         <div className="flex min-w-0 flex-col gap-1">
-          {revitData && <SourceHeading>From the IFC file</SourceHeading>}
+          {revitData && <SourceHeading>来自 IFC 文件</SourceHeading>}
           <SectionList sections={visibleIfc} open={open} onOpenChange={setOpen} filtering={filtering} />
         </div>
       )}

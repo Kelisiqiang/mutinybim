@@ -101,7 +101,7 @@ export function RailResizeHandle({ edge, width, maximum = LAYOUT_WIDTH_MAX_PX, o
           <div className="pointer-events-none absolute top-1/2 left-1/2 h-10 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full bg-border transition-colors group-hover:bg-primary/70 group-data-[dragging=true]:bg-primary" />
         </div>
       </TooltipTrigger>
-      <TooltipContent side={edge === 'right' ? 'right' : 'left'}>Drag to resize. Double-click for the default width.</TooltipContent>
+      <TooltipContent side={edge === 'right' ? 'right' : 'left'}>拖动以调整大小。双击恢复默认宽度。</TooltipContent>
     </Tooltip>
   )
 }

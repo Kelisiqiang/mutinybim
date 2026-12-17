@@ -26,17 +26,17 @@ export function syncStoreysOf(model: LinkedModelStoreys): Extract<Command, { typ
 export function actionText(row: LevelSyncRow, units?: UnitSystem): string {
   switch (row.action) {
     case 'add':
-      return row.name === row.storeyName ? 'New level' : `New level ${row.name}`
+      return row.name === row.storeyName ? '新楼层' : `新楼层 ${row.name}`
     case 'match':
-      return row.before && Math.abs(row.before.elevationMm - row.elevationMm) >= 0.5 ? `Your ${row.name}, moved from ${levelHeightLabel(row.before.elevationMm, units)}` : `Your ${row.name}`
+      return row.before && Math.abs(row.before.elevationMm - row.elevationMm) >= 0.5 ? `您的 ${row.name}，从 ${levelHeightLabel(row.before.elevationMm, units)} 移动` : `您的 ${row.name}`
     case 'update': {
       const before = row.before
-      if (!before) return 'Updated'
-      const parts = [before.name !== row.name ? `renamed from ${before.name}` : null, Math.abs(before.elevationMm - row.elevationMm) >= 0.5 ? `moved from ${levelHeightLabel(before.elevationMm, units)}` : null].filter((p): p is string => p !== null)
-      return parts.length > 0 ? `${row.name}, ${parts.join(', ')}` : `${row.name}, tied to the renamed storey`
+      if (!before) return '已更新'
+      const parts = [before.name !== row.name ? `原为 ${before.name}` : null, Math.abs(before.elevationMm - row.elevationMm) >= 0.5 ? `从 ${levelHeightLabel(before.elevationMm, units)} 移动` : null].filter((p): p is string => p !== null)
+      return parts.length > 0 ? `${row.name}，${parts.join('，')}` : `${row.name}，与更名后的楼层绑定`
     }
     case 'unchanged':
-      return 'Up to date'
+      return '已是最新'
   }
 }
 
@@ -44,10 +44,10 @@ export function actionText(row: LevelSyncRow, units?: UnitSystem): string {
 export function applyLabel(rows: readonly LevelSyncRow[]): string {
   const added = rows.filter((r) => r.action === 'add').length
   const changed = rows.filter((r) => r.action === 'update' || r.action === 'match').length
-  if (added === 0 && changed === 0) return 'Up to date'
-  if (added > 0 && changed === 0) return `Create ${added} level${added === 1 ? '' : 's'}`
-  if (added === 0) return `Update ${changed} level${changed === 1 ? '' : 's'}`
-  return `Create ${added}, update ${changed}`
+  if (added === 0 && changed === 0) return '已是最新'
+  if (added > 0 && changed === 0) return `创建 ${added} 个楼层`
+  if (added === 0) return `更新 ${changed} 个楼层`
+  return `创建 ${added} 个，更新 ${changed} 个`
 }
 
 /**
@@ -88,7 +88,7 @@ export function ArchitectLevelsDialog({
       .catch((err: unknown) => {
         if (abort.signal.aborted) return
         console.error("[ArchitectLevelsDialog] reading the architect's storeys failed", err)
-        setLoad({ state: 'failed', message: err instanceof Error ? err.message : "The linked models' storeys couldn't be read." })
+        setLoad({ state: 'failed', message: err instanceof Error ? err.message : '无法读取关联模型的楼层。' })
       })
     return () => abort.abort()
   }, [levels, projectId, attempt])
@@ -100,29 +100,29 @@ export function ArchitectLevelsDialog({
 
   const apply = useCallback(() => {
     if (!source || !plan) return
-    const refusal = submit({ type: 'sync_levels', referenceId: source.referenceId, storeys }, `levels from ${source.label}`)
+    const refusal = submit({ type: 'sync_levels', referenceId: source.referenceId, storeys }, `来自 ${source.label} 的楼层`)
     if (refusal) setError(refusal)
     else onClose()
   }, [source, plan, storeys, submit, onClose])
 
-  const disabledReason = !canEdit ? blockedReason : plan && !plan.changes ? `The levels already match ${source?.label ?? 'the linked model'}. Run this again after the architect changes their levels.` : null
+  const disabledReason = !canEdit ? blockedReason : plan && !plan.changes ? `楼层已与 ${source?.label ?? '关联模型'} 一致。建筑师的楼层变更后请再次运行。` : null
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="sm:max-w-xl" data-testid="architect-levels-dialog">
         <DialogHeader>
-          <DialogTitle>Use the architect&apos;s levels</DialogTitle>
-          <DialogDescription>Each storey in the linked model becomes a level at the height it sits in this model. It is one change; you can undo it.</DialogDescription>
+          <DialogTitle>使用建筑师的楼层</DialogTitle>
+          <DialogDescription>关联模型中的每个楼层都会在此模型中其所在高度处成为一个楼层。这是一次更改；可撤销。</DialogDescription>
         </DialogHeader>
         {load.state === 'loading' && (
           <div className="flex items-center gap-2 text-sm text-muted-foreground" role="status">
             <Spinner />
-            Reading the linked model&apos;s storeys…
+            正在读取关联模型的楼层…
           </div>
         )}
         {load.state === 'failed' && (
           <Alert variant="destructive">
-            <AlertTitle>The storeys couldn&apos;t be read</AlertTitle>
+            <AlertTitle>无法读取楼层</AlertTitle>
             <AlertDescription className="flex flex-col items-start gap-2">
               {load.message}
               <Button
@@ -134,7 +134,7 @@ export function ArchitectLevelsDialog({
                 }}
               >
                 <RotateCw data-icon="inline-start" />
-                Try again
+                重试
               </Button>
             </AlertDescription>
           </Alert>
@@ -145,23 +145,23 @@ export function ArchitectLevelsDialog({
               <EmptyMedia variant="icon">
                 <Layers />
               </EmptyMedia>
-              <EmptyTitle>No linked model to take levels from</EmptyTitle>
-              <EmptyDescription>Link the architect&apos;s model in the Linked models panel, then come back here. Or close this and add a level by hand.</EmptyDescription>
+              <EmptyTitle>无关联模型可取楼层</EmptyTitle>
+              <EmptyDescription>请先在「关联模型」面板中关联建筑师的模型，然后返回此处。或关闭此窗口并手动添加楼层。</EmptyDescription>
             </EmptyHeader>
           </Empty>
         )}
         {models.length > 1 && (
           <Field>
-            <FieldLabel htmlFor="bm-levels-source">From</FieldLabel>
+            <FieldLabel htmlFor="bm-levels-source">来源</FieldLabel>
             <Select value={chosen ?? undefined} onValueChange={setChosen}>
               <SelectTrigger id="bm-levels-source">
-                <SelectValue placeholder="Pick a linked model" />
+                <SelectValue placeholder="选择关联模型" />
               </SelectTrigger>
               <SelectContent>
                 <SelectGroup>
                   {models.map((m) => (
                     <SelectItem key={m.referenceId} value={m.referenceId}>
-                      {m.label} ({m.storeys.length} storeys)
+                      {m.label}（{m.storeys.length} 个楼层）
                     </SelectItem>
                   ))}
                 </SelectGroup>
@@ -177,12 +177,12 @@ export function ArchitectLevelsDialog({
         )}
         {plan && (
           <Table data-testid="architect-levels-preview">
-            <TableCaption className="sr-only">Each storey in {source?.label}, its height in this model and what happens to it</TableCaption>
+            <TableCaption className="sr-only">{source?.label} 中每个楼层在本模型中的高度及其处理方式</TableCaption>
             <TableHeader>
               <TableRow>
-                <TableHead>Storey</TableHead>
-                <TableHead className="text-right">Floor</TableHead>
-                <TableHead>What happens</TableHead>
+                <TableHead>楼层</TableHead>
+                <TableHead className="text-right">地面</TableHead>
+                <TableHead>操作</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -198,7 +198,7 @@ export function ArchitectLevelsDialog({
         )}
         {plan && plan.orphaned.length > 0 && (
           <FieldDescription>
-            No longer in {source?.label}: {plan.orphaned.map((o) => o.name).join(', ')}. They stay; delete them yourself if you don&apos;t need them.
+            不再属于 {source?.label}：{plan.orphaned.map((o) => o.name).join('、')}。它们保留；如不需要请自行删除。
           </FieldDescription>
         )}
         {(error ?? disabledReason) && (
@@ -208,11 +208,11 @@ export function ArchitectLevelsDialog({
         )}
         <DialogFooter>
           <Button type="button" variant="outline" onClick={onClose}>
-            Cancel
+            取消
           </Button>
           <Button type="button" onClick={apply} disabled={!plan || disabledReason !== null} data-testid="architect-levels-apply">
             <Layers data-icon="inline-start" />
-            {plan ? applyLabel(plan.rows) : 'Create levels'}
+            {plan ? applyLabel(plan.rows) : '创建楼层'}
           </Button>
         </DialogFooter>
       </DialogContent>

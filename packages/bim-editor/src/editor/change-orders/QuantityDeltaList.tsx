@@ -23,18 +23,18 @@ export function QuantityDeltaList({ state, onRetry, onSelect, versions, projectI
   if (state.status === 'loading') {
     return (
       <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
-        <Spinner aria-hidden /> Working out what this changes in quantities…
+        <Spinner aria-hidden /> 正在计算本变更涉及到的工程量…
       </p>
     )
   }
   if (state.status === 'error') {
     return (
       <Alert variant="destructive">
-        <AlertTitle>The quantity change didn’t load</AlertTitle>
+        <AlertTitle>工程量变更未能加载</AlertTitle>
         <AlertDescription className="flex flex-wrap items-center gap-2">
           {state.message}
           <Button size="sm" variant="outline" onClick={onRetry}>
-            <RotateCwIcon aria-hidden /> Retry
+            <RotateCwIcon aria-hidden /> 重试
           </Button>
         </AlertDescription>
       </Alert>
@@ -44,26 +44,26 @@ export function QuantityDeltaList({ state, onRetry, onSelect, versions, projectI
   if (deltas.length === 0) {
     return (
       <p className="text-sm text-muted-foreground">
-        {changedIds.length === 0 ? 'Nothing changed in this range.' : `${changedIds.length} element${changedIds.length === 1 ? '' : 's'} changed, with no change in quantities.`}
+        {changedIds.length === 0 ? '该范围内没有任何变化。' : `${changedIds.length} 个构件发生变化，但工程量没有变化。`}
       </p>
     )
   }
   return (
     <div className="flex flex-col gap-1">
       <p className="text-xs text-muted-foreground">
-        What this changes in quantities ({changedIds.length} element{changedIds.length === 1 ? '' : 's'} changed):
+        本变更对工程量的影响（共 {changedIds.length} 个构件发生变化）：
       </p>
       <p className="text-xs text-muted-foreground">
-        {evidence ? `Model revision ${evidence.from} → ${evidence.to}. Values below are measured at those revisions.` : 'Current Main → current branch. These values can change as either model is edited.'}
+        {evidence ? `${evidence.from} → ${evidence.to} 版模型。下方的数值按这两个版本测量。` : '当前 Main → 当前分支。任一模型被编辑后，这些数值都可能变化。'}
       </p>
       {evidence && projectId && IssuedSheetLinks ? versions?.map((entry) => entry.kind === 'issued' && (entry.revision === evidence.from || entry.revision === evidence.to) ? (
         <details key={entry.key} className="text-xs">
-          <summary className="cursor-pointer">Issued set at revision {entry.revision} · {entry.label}</summary>
-          <p className="text-muted-foreground">These are the issued pages for this revision. An element may not appear in the set.</p>
+          <summary className="cursor-pointer">版本 {entry.revision} · {entry.label} 发出的图纸集</summary>
+          <p className="text-muted-foreground">这是该版本发出的图纸页。某个构件可能不出现在该图纸集中。</p>
           <IssuedSheetLinks modelRef={projectId} issueId={entry.set.issueId} />
         </details>
       ) : null) : null}
-      <ul aria-label="Quantity change" className="flex flex-col gap-0.5 text-sm">
+      <ul aria-label="工程量变更" className="flex flex-col gap-0.5 text-sm">
         {deltas.map((d) => <QuantityReviewRow key={JSON.stringify([d.group, d.measure])} row={d} onSelect={onSelect} />)}
       </ul>
     </div>
@@ -88,14 +88,14 @@ function QuantityReviewRow({ row, onSelect }: { readonly row: QuantityDeltaEvide
             <li key={c.elementId} className="flex flex-wrap items-center gap-x-2 text-xs">
               <span className="break-all font-mono">{c.elementId}</span>
               <span>{c.before} → {c.after} {row.unit}</span>
-              {!c.existsBefore ? <span>Added</span> : null}
-              {!c.existsAfter ? <span>Removed</span> : null}
-              {onSelect && c.existsAfter ? <Button size="sm" variant="link" onClick={() => onSelect(c.elementId)}>Select in current model</Button> : null}
-              {c.changedHostedIds.length > 0 ? <span className="basis-full break-all text-muted-foreground">Changed hosted elements · {c.changedHostedIds.join(', ')}</span> : null}
+              {!c.existsBefore ? <span>新增</span> : null}
+              {!c.existsAfter ? <span>删除</span> : null}
+              {onSelect && c.existsAfter ? <Button size="sm" variant="link" onClick={() => onSelect(c.elementId)}>在当前模型中选择</Button> : null}
+              {c.changedHostedIds.length > 0 ? <span className="basis-full break-all text-muted-foreground">受影响的托管构件 · {c.changedHostedIds.join(', ')}</span> : null}
             </li>
           ))}
         </ul>
-        {limit < contributors.length ? <Button size="sm" variant="ghost" onClick={() => setLimit(limit + CONTRIBUTOR_PAGE)}>Show more ({contributors.length - limit} remaining)</Button> : null}
+        {limit < contributors.length ? <Button size="sm" variant="ghost" onClick={() => setLimit(limit + CONTRIBUTOR_PAGE)}>显示更多（还剩 {contributors.length - limit} 条）</Button> : null}
       </>}
     </details>
   </li>

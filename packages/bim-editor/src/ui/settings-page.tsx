@@ -194,7 +194,7 @@ export function SettingsSaveFooter({
   onSave,
   onReset,
   invalidReason,
-  saveLabel = "Save changes",
+  saveLabel = "保存更改",
 }: {
   dirty: boolean;
   state: SettingsSaveState;
@@ -211,7 +211,7 @@ export function SettingsSaveFooter({
     : invalidReason
       ? invalidReason
       : !dirty
-        ? "No changes to save"
+        ? "没有可保存的更改"
         : null;
   return (
     <div className="flex w-full flex-wrap items-center justify-end gap-3">
@@ -222,21 +222,21 @@ export function SettingsSaveFooter({
             {state.message}
           </span>
         ) : saving ? (
-          "Saving…"
+          "保存中…"
         ) : state.kind === "saved" && !dirty ? (
           <span className="inline-flex items-center gap-1 text-success-700 dark:text-success-300">
             <CheckIcon className="size-3.5" aria-hidden />
-            Saved
+            已保存
           </span>
         ) : dirty ? (
-          "Unsaved changes"
+          "有未保存的更改"
         ) : (
           disabledReason
         )}
       </p>
       {onReset && dirty && !saving ? (
         <Button type="button" variant="ghost" size="sm" onClick={onReset}>
-          Discard
+          放弃
         </Button>
       ) : null}
       <Button
@@ -247,7 +247,7 @@ export function SettingsSaveFooter({
         title={disabledReason ?? undefined}
       >
         {saving ? <Spinner data-icon="inline-start" /> : null}
-        {state.kind === "error" && dirty ? "Try again" : saveLabel}
+        {state.kind === "error" && dirty ? "重试" : saveLabel}
       </Button>
     </div>
   );
@@ -276,12 +276,12 @@ export function SettingsSaveStatus({
       {state.kind === "saving" ? (
         <>
           <Spinner className="size-3.5" />
-          Saving…
+          保存中…
         </>
       ) : state.kind === "saved" ? (
         <span className="inline-flex items-center gap-1 text-success-700 dark:text-success-300">
           <CheckIcon className="size-3.5" aria-hidden />
-          Saved
+          已保存
         </span>
       ) : state.kind === "error" ? (
         <>
@@ -291,7 +291,7 @@ export function SettingsSaveStatus({
           </span>
           {onRetry ? (
             <Button type="button" variant="outline" size="xs" onClick={onRetry}>
-              Retry
+              重试
             </Button>
           ) : null}
         </>
@@ -386,7 +386,7 @@ export function SettingsDangerAction({
             <AlertDialogDescription>{confirmDescription}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>取消</AlertDialogCancel>
             <AlertDialogAction variant="destructive" onClick={() => void onConfirm()}>
               {confirmLabel ?? actionLabel}
             </AlertDialogAction>
@@ -402,7 +402,7 @@ export function SettingsDangerAction({
  * in plain words and who can grant it, never "Forbidden".
  */
 export function SettingsAccessDenied({
-  title = "You don't have access to this page",
+  title = "你没有访问此页面的权限",
   need,
   backHref = "/settings",
 }: {
@@ -419,14 +419,13 @@ export function SettingsAccessDenied({
         </EmptyMedia>
         <EmptyTitle>{title}</EmptyTitle>
         <EmptyDescription>
-          This page is for people who can {need}. Ask an administrator to give you that access in
-          Access control.
+          本页面供能够{need}的人使用。请管理员在「访问控制」中授予你该权限。
         </EmptyDescription>
       </EmptyHeader>
       <EmptyContent>
         <Button asChild variant="outline" size="sm">
           <Link href={backHref} prefetch={false}>
-            Back to Settings
+            返回设置
           </Link>
         </Button>
       </EmptyContent>
@@ -435,7 +434,7 @@ export function SettingsAccessDenied({
 }
 
 /** Skeleton for a loading settings card. */
-export function SettingsLoading({ rows = 3, label = "Loading settings" }: { rows?: number; label?: string }) {
+export function SettingsLoading({ rows = 3, label = "正在加载设置" }: { rows?: number; label?: string }) {
   return (
     <Card aria-busy="true" aria-label={label}>
       <CardHeader>
@@ -453,7 +452,7 @@ export function SettingsLoading({ rows = 3, label = "Loading settings" }: { rows
 
 /** A section's data didn't load: name the fault and offer Retry. */
 export function SettingsLoadError({
-  title = "This didn't load",
+  title = "加载失败",
   message,
   onRetry,
 }: {

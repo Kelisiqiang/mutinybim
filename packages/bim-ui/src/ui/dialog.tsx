@@ -26,7 +26,7 @@ function DialogContent({ children, className, container, ...props }: ContentProp
       >
         {children}
         <Primitive.Close asChild>
-          <Button type="button" aria-label="Close dialog" variant="ghost" size="icon-sm" className="absolute right-3 top-3">
+          <Button type="button" aria-label="关闭对话框" variant="ghost" size="icon-sm" className="absolute right-3 top-3">
             <X aria-hidden="true" />
           </Button>
         </Primitive.Close>

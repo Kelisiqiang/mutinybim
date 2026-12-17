@@ -9,7 +9,7 @@ import { Input } from '../../ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../ui/select'
 import { Textarea } from '../../ui/textarea'
 
-const SEVERITY_WORDS: Readonly<Record<DesignLimitSeverity, string>> = { error: 'Holds the issue until fixed', warning: 'Warning', info: 'Note only' }
+const SEVERITY_WORDS: Readonly<Record<DesignLimitSeverity, string>> = { error: '问题在修正前挂起', warning: '警告', info: '仅提示' }
 
 interface Draft {
   label: string
@@ -88,64 +88,64 @@ export function DesignLimitEditor({ initial, fallback, onCancel, onSave }: { rea
     const bad = [limit.band.min, limit.band.max, limit.band.target].some((v) => v !== undefined && !Number.isFinite(v))
     const { designLimitSchema } = await import('@permitzip/bim-kernel/policy')
     const parsed = designLimitSchema.safeParse(limit)
-    const found = [...(bad ? ['Minimum, maximum and target must be numbers.'] : []), ...(parsed.success ? [] : parsed.error.issues.map((i) => `${i.path.join(' ') || 'Limit'}: ${i.message}`))]
+    const found = [...(bad ? ['最小值、最大值和目标必须为数字。'] : []), ...(parsed.success ? [] : parsed.error.issues.map((i) => `${i.path.join(' ') || '限制'}: ${i.message}`))]
     setProblems(found)
     if (found.length > 0) return
     setSaving(true)
     const ok = await onSave(limit)
     setSaving(false)
-    if (!ok) setProblems(['It wasn\u2019t saved; the reason is shown above the list.'])
+    if (!ok) setProblems(['\u672a\u80fd\u4fdd\u5b58\uff0c\u539f\u56e0\u663e\u793a\u5728\u4e0a\u65b9\u5217\u8868\u4e2d\u3002'])
   }
 
   return (
     <Dialog open onOpenChange={(open) => !open && onCancel()}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>{initial ? `Change ${initial.label}` : 'Add a design limit'}</DialogTitle>
-          <DialogDescription>{fallback ? `The default is ${fallback.band.max ?? fallback.band.min ?? fallback.band.target} ${fallback.unit} (${fallback.citation.source}).` : 'Say what it measures, the band to stay inside and where the number comes from.'}</DialogDescription>
+          <DialogTitle>{initial ? `修改 ${initial.label}` : '添加设计限制'}</DialogTitle>
+          <DialogDescription>{fallback ? `默认值是 ${fallback.band.max ?? fallback.band.min ?? fallback.band.target} ${fallback.unit}（${fallback.citation.source}）。` : '说明它测量什么、允许的区间以及数值来源。'}</DialogDescription>
         </DialogHeader>
         <FieldGroup>
           <Field>
-            <FieldLabel htmlFor="dl-label">Name</FieldLabel>
-            <Input id="dl-label" value={draft.label} onChange={set('label')} placeholder="Domestic cold water velocity" />
+            <FieldLabel htmlFor="dl-label">名称</FieldLabel>
+            <Input id="dl-label" value={draft.label} onChange={set('label')} placeholder="住宅冷水流速" />
           </Field>
           <div className="grid grid-cols-2 gap-3">
             <Field>
-              <FieldLabel htmlFor="dl-quantity">What it measures</FieldLabel>
-              <Input id="dl-quantity" value={draft.quantity} onChange={set('quantity')} placeholder="velocity" disabled={initial !== null} />
+              <FieldLabel htmlFor="dl-quantity">测量对象</FieldLabel>
+              <Input id="dl-quantity" value={draft.quantity} onChange={set('quantity')} placeholder="流速" disabled={initial !== null} />
             </Field>
             <Field>
-              <FieldLabel htmlFor="dl-unit">Unit</FieldLabel>
+              <FieldLabel htmlFor="dl-unit">单位</FieldLabel>
               <Input id="dl-unit" value={draft.unit} onChange={set('unit')} placeholder="ft/s" />
             </Field>
           </div>
           <div className="grid grid-cols-3 gap-3">
             <Field>
-              <FieldLabel htmlFor="dl-min">At least</FieldLabel>
+              <FieldLabel htmlFor="dl-min">最小值</FieldLabel>
               <Input id="dl-min" inputMode="decimal" value={draft.min} onChange={set('min')} />
             </Field>
             <Field>
-              <FieldLabel htmlFor="dl-max">At most</FieldLabel>
+              <FieldLabel htmlFor="dl-max">最大值</FieldLabel>
               <Input id="dl-max" inputMode="decimal" value={draft.max} onChange={set('max')} data-testid="design-limit-max" />
             </Field>
             <Field>
-              <FieldLabel htmlFor="dl-target">Aim for</FieldLabel>
+              <FieldLabel htmlFor="dl-target">目标值</FieldLabel>
               <Input id="dl-target" inputMode="decimal" value={draft.target} onChange={set('target')} />
             </Field>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <Field>
-              <FieldLabel htmlFor="dl-discipline">Discipline</FieldLabel>
-              <Input id="dl-discipline" value={draft.discipline} onChange={set('discipline')} placeholder="Any" />
+              <FieldLabel htmlFor="dl-discipline">专业</FieldLabel>
+              <Input id="dl-discipline" value={draft.discipline} onChange={set('discipline')} placeholder="任意" />
             </Field>
             <Field>
-              <FieldLabel htmlFor="dl-systems">Systems</FieldLabel>
-              <Input id="dl-systems" value={draft.systems} onChange={set('systems')} placeholder="Any" />
-              <FieldDescription>Separate with commas.</FieldDescription>
+              <FieldLabel htmlFor="dl-systems">系统</FieldLabel>
+              <Input id="dl-systems" value={draft.systems} onChange={set('systems')} placeholder="任意" />
+              <FieldDescription>用逗号分隔。</FieldDescription>
             </Field>
           </div>
           <Field>
-            <FieldLabel htmlFor="dl-severity">When it&apos;s broken</FieldLabel>
+            <FieldLabel htmlFor="dl-severity">违反时的级别</FieldLabel>
             <Select value={draft.severity} onValueChange={(v) => setDraft((d) => ({ ...d, severity: v === 'error' || v === 'info' ? v : 'warning' }))}>
               <SelectTrigger id="dl-severity">
                 <SelectValue />
@@ -160,21 +160,21 @@ export function DesignLimitEditor({ initial, fallback, onCancel, onSave }: { rea
             </Select>
           </Field>
           <Field>
-            <FieldLabel htmlFor="dl-source">Source</FieldLabel>
-            <Input id="dl-source" value={draft.source} onChange={set('source')} placeholder="PermitZIP practice, design review Nov 2026" />
+            <FieldLabel htmlFor="dl-source">来源</FieldLabel>
+            <Input id="dl-source" value={draft.source} onChange={set('source')} placeholder="PermitZIP 实践，2026 年 11 月设计审查" />
           </Field>
           <Field>
-            <FieldLabel htmlFor="dl-note">Note</FieldLabel>
+            <FieldLabel htmlFor="dl-note">备注</FieldLabel>
             <Textarea id="dl-note" value={draft.note} onChange={set('note')} rows={2} />
           </Field>
           {problems.length > 0 && <FieldError errors={problems.map((message) => ({ message }))} />}
         </FieldGroup>
         <DialogFooter>
           <Button variant="outline" onClick={onCancel}>
-            Cancel
+            取消
           </Button>
           <Button onClick={() => void submit()} disabled={saving} data-testid="design-limit-save">
-            {saving ? 'Saving…' : 'Save'}
+            {saving ? '保存中…' : '保存'}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -69,13 +69,13 @@ export function GroupedPartsList({ entries, filter, onClearFilter, selectedTypeI
           <EmptyMedia variant="icon">
             <SearchX />
           </EmptyMedia>
-          <EmptyTitle>{words === '' ? 'No parts to show' : `No parts match "${words}".`}</EmptyTitle>
-          <EmptyDescription>{words === '' ? 'Choose All categories, or use New part to make one.' : 'Clear the filter, or choose All categories.'}</EmptyDescription>
+          <EmptyTitle>{words === '' ? '没有可显示的部件' : `没有部件匹配“${words}”。`}</EmptyTitle>
+          <EmptyDescription>{words === '' ? '选择「全部类别」，或使用「新建部件」创建一个。' : '清除筛选条件，或选择「全部类别」。'}</EmptyDescription>
         </EmptyHeader>
         {words !== '' && (
           <EmptyContent>
             <Button variant="outline" size="sm" onClick={onClearFilter}>
-              Clear the filter
+              清除筛选条件
             </Button>
           </EmptyContent>
         )}
@@ -90,14 +90,14 @@ export function GroupedPartsList({ entries, filter, onClearFilter, selectedTypeI
           <Info />
           <AlertDescription className="flex items-start justify-between gap-2">
             <span role="status">{notice}</span>
-            <Button variant="ghost" size="icon-sm" aria-label="Dismiss" onClick={() => setNotice(null)}>
+            <Button variant="ghost" size="icon-sm" aria-label="关闭" onClick={() => setNotice(null)}>
               <X />
             </Button>
           </AlertDescription>
         </Alert>
       )}
       <div ref={windowRows.scrollRef} className={windowRows.windowed ? 'overflow-y-auto' : undefined} style={windowBoxStyle(windowRows)}>
-        <ItemGroup className="gap-1" aria-label="Part types">
+        <ItemGroup className="gap-1" aria-label="部件类型">
           {windowRows.padTop > 0 && <div aria-hidden="true" style={{ height: windowRows.padTop }} />}
           {windowSlice(rows, windowRows).map(({ item: row, index }) => (
             <div key={row.key} ref={windowRows.measure} data-index={index}>
@@ -140,15 +140,15 @@ function GroupHeader({ row, onToggle }: { row: Extract<PartsListRow, { kind: 'ca
       <span className="truncate">{name}</span>
       <span className="ml-auto text-xs text-muted-foreground">
         <span aria-hidden="true">{row.count}</span>
-        <span className="sr-only">, {row.count} {row.count === 1 ? 'type' : 'types'}</span>
-        {!row.open && row.holdsSelected ? ' · chosen' : ''}
+        <span className="sr-only">，共 {row.count} {row.count === 1 ? '个类型' : '个类型'}</span>
+        {!row.open && row.holdsSelected ? ' · 已选中' : ''}
       </span>
     </Button>
   )
 }
 
 function TypeRow({ entry, selected, onSelect, onOpenEditor, canEdit }: { entry: CatalogEntry; selected: boolean; onSelect: () => void; onOpenEditor: () => void; canEdit: boolean }) {
-  const origin = entry.inModel ? null : entry.library === 'firm' ? 'firm library' : 'starter library'
+  const origin = entry.inModel ? null : entry.library === 'firm' ? '企业库' : '初始库'
   const why = canEdit && entry.definition.model ? partEditBlockedReason(entry, true) : null
   return (
     <Item size="sm" variant={selected ? 'outline' : 'default'} className={selected ? 'ml-8 border-primary bg-primary-50' : 'ml-8'} asChild>
@@ -159,7 +159,7 @@ function TypeRow({ entry, selected, onSelect, onOpenEditor, canEdit }: { entry: 
           onClick={onSelect}
           onDoubleClick={onOpenEditor}
           aria-pressed={selected}
-          title="Click to place. Double-click to open in the part editor."
+          title="单击放置。双击在部件编辑器中打开。"
           data-testid={`part-type-${entry.typeId}`}
         >
           <ItemContent>
@@ -170,7 +170,7 @@ function TypeRow({ entry, selected, onSelect, onOpenEditor, canEdit }: { entry: 
         {canEdit && entry.definition.model && (
           <ItemActions>
             {why === null ? (
-              <Button variant="ghost" size="icon-sm" aria-label={`Edit part ${partGroupName(entry.definition)}`} title="Edit part" onClick={onOpenEditor} data-testid={`edit-part-${entry.typeId}`}>
+              <Button variant="ghost" size="icon-sm" aria-label={`编辑部件：${partGroupName(entry.definition)}`} title="编辑部件" onClick={onOpenEditor} data-testid={`edit-part-${entry.typeId}`}>
                 <PencilRuler />
               </Button>
             ) : (

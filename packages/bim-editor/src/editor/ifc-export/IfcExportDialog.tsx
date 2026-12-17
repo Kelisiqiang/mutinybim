@@ -23,7 +23,7 @@ import { ifcExportUnavailableReason } from '../host-capability-reasons'
  * the reason and Retry.
  */
 
-const STATUS_WORDS: Readonly<Record<IfcExportView['status'], string>> = { exporting: 'Exporting', ready: 'Ready', failed: 'Failed' }
+const STATUS_WORDS: Readonly<Record<IfcExportView['status'], string>> = { exporting: '导出中', ready: '就绪', failed: '失败' }
 
 function sizeWords(bytes: number): string {
   return bytes >= 1024 * 1024 ? `${(bytes / (1024 * 1024)).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`
@@ -37,7 +37,7 @@ function whenWords(iso: string): string {
 function summary(e: IfcExportView): string {
   const parts = [e.revision !== null ? `Rev ${e.revision}` : null, e.byName, whenWords(e.startedAt)]
   const c = e.counts
-  if (c) parts.push(`${c.spaces} spaces, ${c.systems} systems, ${c.elements} elements (${c.planned} planned)`)
+  if (c) parts.push(`${c.spaces} 个空间、${c.systems} 个系统、${c.elements} 个构件（${c.planned} 个已计划）`)
   return parts.filter((p): p is string => !!p).join(' · ')
 }
 
@@ -64,7 +64,7 @@ export function IfcExportDialog({ projectId, modelId, pendingEdits, onClose }: {
         (list) => ({ list, error: null }),
         (err: unknown) => {
           console.error('[IfcExportDialog] loading exports failed', err)
-          return { list: null, error: err instanceof Error ? err.message : "This project's IFC exports couldn't be loaded. Try again." }
+          return { list: null, error: err instanceof Error ? err.message : '无法加载此项目的 IFC 导出，请重试。' }
         },
       ),
     [ifcExport, projectId],
@@ -96,11 +96,11 @@ export function IfcExportDialog({ projectId, modelId, pendingEdits, onClose }: {
     try {
       const done = await startIfcExportFrom(ifcExport, projectId, modelId)
       setExports((list) => [done, ...(list ?? []).filter((e) => e.jobId !== done.jobId)])
-      if (done.status === 'ready') toast.success(`IFC file ready${done.file ? `: ${done.file.name}` : ''}.`)
-      else toast.error(done.error ?? "The IFC export didn't finish.")
+      if (done.status === 'ready') toast.success(`IFC 文件已就绪${done.file ? `：${done.file.name}` : ''}。`)
+      else toast.error(done.error ?? 'IFC 导出未完成。')
     } catch (err) {
       console.error('[IfcExportDialog] export failed', err)
-      toast.error(err instanceof Error ? err.message : "The IFC export couldn't start. Try again.")
+      toast.error(err instanceof Error ? err.message : 'IFC 导出无法启动，请重试。')
       await load()
     } finally {
       setRunning(false)
@@ -114,33 +114,33 @@ export function IfcExportDialog({ projectId, modelId, pendingEdits, onClose }: {
       window.open(await ifcExportDownloadUrlFrom(ifcExport, projectId, e.file.artifactId), '_blank', 'noopener,noreferrer')
     } catch (err) {
       console.error('[IfcExportDialog] download link failed', err)
-      toast.error(err instanceof Error ? err.message : "The download link couldn't be made. Try again.")
+      toast.error(err instanceof Error ? err.message : '无法生成下载链接，请重试。')
     } finally {
       setDownloading(null)
     }
   }
 
-  const exportDisabled = unavailable ?? (!modelId ? "This project's model server isn't connected, so there is no saved model to export. Reload, or ask an admin to connect it." : running ? 'An export is running.' : null)
+  const exportDisabled = unavailable ?? (!modelId ? '此项目的模型服务器未连接，因此没有可导出的已保存模型。请重新加载，或联系管理员接入。' : running ? '正在导出。' : null)
   const anyRunning = running || (exports ?? []).some((e) => e.status === 'exporting')
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-w-xl" data-testid="ifc-export-dialog">
         <DialogHeader>
-          <DialogTitle>Export IFC</DialogTitle>
+          <DialogTitle>导出 IFC</DialogTitle>
           <DialogDescription>
-            An IFC 4.3 file of the last saved model for Revit, Navisworks and contractors: levels, spaces, zones, systems and circuits, and every element with its parameters. Planned equipment is listed without a body. Exporting again keeps every element&apos;s IFC id.
+            最后保存模型的 IFC 4.3 文件，供 Revit、Navisworks 与承包商使用：楼层、空间、区域、系统与回路，以及带有各自参数的每个构件。已计划设备仅列出而无实体。重新导出会保留每个构件的 IFC id。
           </DialogDescription>
         </DialogHeader>
-        {pendingEdits > 0 && <p className="text-xs text-muted-foreground">{pendingEdits} of your changes {pendingEdits === 1 ? "isn't" : "aren't"} saved yet; the export writes the model as last saved.</p>}
+        {pendingEdits > 0 && <p className="text-xs text-muted-foreground">您的 {pendingEdits} 项修改尚未保存；导出按最后保存的模型写入。</p>}
         {loadError && (
           <Alert variant="destructive">
-            <AlertTitle>Couldn&apos;t load the exports</AlertTitle>
+            <AlertTitle>无法加载导出列表</AlertTitle>
             <AlertDescription className="flex flex-col gap-2">
               {loadError}
               <Button variant="outline" size="sm" className="self-start" onClick={() => void load()}>
                 <RotateCcw data-icon="inline-start" />
-                Try again
+                重试
               </Button>
             </AlertDescription>
           </Alert>
@@ -148,7 +148,7 @@ export function IfcExportDialog({ projectId, modelId, pendingEdits, onClose }: {
         {unavailable ? null : exports === null && !loadError ? (
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
             <Spinner />
-            Loading exports…
+            正在加载导出…
           </div>
         ) : exports && exports.length === 0 ? (
           <Empty>
@@ -156,8 +156,8 @@ export function IfcExportDialog({ projectId, modelId, pendingEdits, onClose }: {
               <EmptyMedia variant="icon">
                 <FileBox />
               </EmptyMedia>
-              <EmptyTitle>No IFC exports yet</EmptyTitle>
-              <EmptyDescription>Export IFC writes the first one; it is kept here for everyone on the project.</EmptyDescription>
+              <EmptyTitle>尚无 IFC 导出</EmptyTitle>
+              <EmptyDescription>导出 IFC 会写入第一个；此处保留供项目所有人使用。</EmptyDescription>
             </EmptyHeader>
           </Empty>
         ) : exports ? (
@@ -166,13 +166,13 @@ export function IfcExportDialog({ projectId, modelId, pendingEdits, onClose }: {
               <Item key={e.jobId} variant="outline" size="sm" data-testid="ifc-export-row" data-status={e.status}>
                 <ItemContent>
                   <ItemTitle>
-                    {e.file?.name ?? (e.status === 'exporting' ? 'Writing the file…' : 'No file')}
+                    {e.file?.name ?? (e.status === 'exporting' ? '正在写入文件…' : '无文件')}
                     <Badge variant={e.status === 'failed' ? 'destructive' : e.status === 'ready' ? 'secondary' : 'outline'}>{STATUS_WORDS[e.status]}</Badge>
                   </ItemTitle>
-                  <ItemDescription>{e.status === 'failed' ? e.error : `${summary(e)}${e.file ? ` · ${sizeWords(e.file.bytes)}` : ''}${e.warnings > 0 ? ` · ${e.warnings} written as generic or adjusted` : ''}`}</ItemDescription>
+                  <ItemDescription>{e.status === 'failed' ? e.error : `${summary(e)}${e.file ? ` · ${sizeWords(e.file.bytes)}` : ''}${e.warnings > 0 ? ` · ${e.warnings} 项已按通用或调整后写入` : ''}`}</ItemDescription>
                   {e.status === 'ready' && e.workspace && (
                     <ItemDescription data-testid="ifc-export-files-status">
-                      {e.workspace.status === 'filed' ? `Also in the project's Files › ${e.workspace.folder} as ${e.workspace.name}` : `Not added to the project's Files: ${e.workspace.reason}. Download it here instead.`}
+                      {e.workspace.status === 'filed' ? `已同步到项目「文件 › ${e.workspace.folder}」，名称为 ${e.workspace.name}` : `未添加到项目「文件」：${e.workspace.reason}。请在此下载。`}
                     </ItemDescription>
                   )}
                 </ItemContent>
@@ -181,13 +181,13 @@ export function IfcExportDialog({ projectId, modelId, pendingEdits, onClose }: {
                   {e.status === 'ready' && e.file && (
                     <Button variant="outline" size="sm" onClick={() => void download(e)} disabled={downloading !== null} data-testid="ifc-export-download">
                       {downloading === e.jobId ? <Spinner data-icon="inline-start" /> : <Download data-icon="inline-start" />}
-                      Download
+                      下载
                     </Button>
                   )}
                   {e.status === 'failed' && (
-                    <Button variant="outline" size="sm" onClick={() => void run()} disabled={exportDisabled !== null || anyRunning} title={exportDisabled ?? (anyRunning ? 'An export is running.' : undefined)} data-testid="ifc-export-retry">
+                    <Button variant="outline" size="sm" onClick={() => void run()} disabled={exportDisabled !== null || anyRunning} title={exportDisabled ?? (anyRunning ? '正在导出。' : undefined)} data-testid="ifc-export-retry">
                       <RotateCcw data-icon="inline-start" />
-                      Retry
+                      重试
                     </Button>
                   )}
                 </ItemActions>
@@ -198,11 +198,11 @@ export function IfcExportDialog({ projectId, modelId, pendingEdits, onClose }: {
         {exportDisabled && !running && <p className="text-xs text-muted-foreground">{exportDisabled}</p>}
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>
-            Close
+            关闭
           </Button>
           <Button onClick={() => void run()} disabled={exportDisabled !== null || anyRunning} data-testid="ifc-export-start">
             {running ? <Spinner data-icon="inline-start" /> : <FileBox data-icon="inline-start" />}
-            {running ? 'Exporting…' : 'Export IFC'}
+            {running ? '导出中…' : '导出 IFC'}
           </Button>
         </DialogFooter>
       </DialogContent>

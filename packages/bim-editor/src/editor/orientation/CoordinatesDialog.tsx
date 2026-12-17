@@ -28,10 +28,10 @@ import { MoveModeChoice } from './MoveModeChoice'
 export type { CoordinatesTab } from './coordinates-tab'
 
 const TAB_LABEL: Readonly<Record<CoordinatesTab, string>> = {
-  origin: 'Project origin',
-  site_point: 'Site point',
-  north: 'North',
-  working_angle: 'Working angle',
+  origin: '项目原点',
+  site_point: '场地点',
+  north: '正北',
+  working_angle: '工作角度',
 }
 
 const TABS: readonly CoordinatesTab[] = ['origin', 'site_point', 'north', 'working_angle']
@@ -134,17 +134,17 @@ export function CoordinatesDialog({ site, initialTab, initialMode, editBlocked, 
   const angleDeg = parseDeg(angle)
   const angleChanged = angleDeg !== null && normalizeWorkingAngleDeg(angleDeg) !== modelAngle
   const changed = originChanged || siteChanged || northChanged || angleChanged
-  const saveBlocked = editBlocked ?? (changed ? null : 'Change a value to save.')
+  const saveBlocked = editBlocked ?? (changed ? null : '修改一个值后再保存。')
 
   const pointCommand = (which: Exclude<OriginPoint, 'internal_origin'>, v: PointValues): { command: Command; label: string } | string | null => {
     if (mode === 'move_point') {
       const [x, y, z] = [parseFt(v.x), parseFt(v.y), parseFt(v.z)]
-      if (x === null || y === null || z === null) return 'Type the position in this model in feet: east, north and height.'
+      if (x === null || y === null || z === null) return '输入此模型中的位置，单位为英尺：东、北、高程。'
       const command = moveOriginCommand(which, mode, { position: { x, y, z } })
       return command ? { command, label: moveOriginLabel(which, mode) } : null
     }
     const [ns, ew, elev] = [parseFt(v.ns), parseFt(v.ew), parseFt(v.elev)]
-    if (ns === null || ew === null || elev === null) return 'Type the site coordinates in feet: north–south, east–west and elevation.'
+    if (ns === null || ew === null || elev === null) return '输入场地坐标，单位为英尺：南北、东西和高程。'
     const command = moveOriginCommand(which, mode, { shared: { northSouth: ns, eastWest: ew, elevation: elev } })
     return command ? { command, label: moveOriginLabel(which, mode) } : null
   }
@@ -200,21 +200,21 @@ export function CoordinatesDialog({ site, initialTab, initialMode, editBlocked, 
     return (
       <>
         <FieldSet>
-          <FieldLegend variant="label">In this model (ft)</FieldLegend>
+          <FieldLegend variant="label">本模型内（英尺）</FieldLegend>
           <FieldGroup className="grid grid-cols-3 gap-2">
-            {field('x', 'East', mode === 'move_point')}
-            {field('y', 'North', mode === 'move_point')}
-            {field('z', 'Height', mode === 'move_point')}
+            {field('x', '东', mode === 'move_point')}
+            {field('y', '北', mode === 'move_point')}
+            {field('z', '高度', mode === 'move_point')}
           </FieldGroup>
         </FieldSet>
         <FieldSet>
-          <FieldLegend variant="label">On the site (ft)</FieldLegend>
+          <FieldLegend variant="label">在场地坐标上（英尺）</FieldLegend>
           <FieldGroup className="grid grid-cols-3 gap-2">
-            {field('ns', 'North–south', mode === 'relocate_project')}
-            {field('ew', 'East–west', mode === 'relocate_project')}
-            {field('elev', 'Elevation', mode === 'relocate_project')}
+            {field('ns', '南北', mode === 'relocate_project')}
+            {field('ew', '东西', mode === 'relocate_project')}
+            {field('elev', '高程', mode === 'relocate_project')}
           </FieldGroup>
-          <FieldDescription>{mode === 'move_point' ? 'Moving the marker only: type where it sits in this model; its site coordinates follow.' : 'Moving the building on the site: type the site coordinates this point should have.'}</FieldDescription>
+          <FieldDescription>{mode === 'move_point' ? '只移动标记：输入它在本模型中的位置，其场地坐标会自动跟随。' : '在场地内移动建筑：输入此点应具有哪些场地坐标。'}</FieldDescription>
         </FieldSet>
       </>
     )
@@ -226,14 +226,14 @@ export function CoordinatesDialog({ site, initialTab, initialMode, editBlocked, 
       <DialogContent className="sm:max-w-xl" data-testid="coordinates-dialog">
         <form onSubmit={save} className="flex flex-col gap-4">
           <DialogHeader>
-            <DialogTitle>Coordinates</DialogTitle>
-            <DialogDescription>Where this building sits on the real site, which way is north, and which way you draw. Nothing here moves geometry, drawings or linked models. Every change can be undone.</DialogDescription>
+            <DialogTitle>坐标</DialogTitle>
+            <DialogDescription>这座建筑在真实场地上的位置、正北方向，以及绘制方向。此处不会移动几何、图纸或关联模型。所有更改均可撤销。</DialogDescription>
           </DialogHeader>
 
           <CoordinatesDiagram topic={tab} mode={mode} />
 
           <Tabs value={tab} onValueChange={chooseTab}>
-            <TabsList className="w-full" aria-label="What to set">
+            <TabsList className="w-full" aria-label="要设置的项">
               {TABS.map((t) => (
                 <TabsTrigger key={t} value={t} data-testid={`coord-tab-${t}`}>
                   {TAB_LABEL[t]}
@@ -242,19 +242,19 @@ export function CoordinatesDialog({ site, initialTab, initialMode, editBlocked, 
             </TabsList>
 
             <TabsContent value="origin" className="flex flex-col gap-3 pt-2" data-testid="coord-panel-origin">
-              <FieldDescription>The point your drawings and site coordinates are measured from, usually a building corner or a grid crossing. Other tools call it the project base point.</FieldDescription>
+              <FieldDescription>图纸和场地坐标的测量基准点，通常是建筑角或网格交点。其他工具称之为项目基点。</FieldDescription>
               <MoveModeChoice value={mode} testIdPrefix="coord-mode" onChange={setMode} />
               {pointFields('origin', origin, setOrigin)}
             </TabsContent>
 
             <TabsContent value="site_point" className="flex flex-col gap-3 pt-2" data-testid="coord-panel-site_point">
-              <FieldDescription>A fixed mark on the land, usually the surveyor’s benchmark. You only need it when someone gives you survey coordinates to match. Other tools call it the survey point.</FieldDescription>
+              <FieldDescription>地面上固定的标志，通常是测量基准点。只有在有人给你勘察坐标需要匹配时才需要。其他工具称之为场地测量点。</FieldDescription>
               <MoveModeChoice value={mode} testIdPrefix="coord-site-mode" onChange={setMode} />
               {pointFields('site', sitePoint, setSitePoint)}
             </TabsContent>
 
             <TabsContent value="north" className="flex flex-col gap-3 pt-2" data-testid="coord-panel-north">
-              <FieldDescription>True north is real-world north. Plan north is straight up on a plan. One angle for the whole model: true-north plans, the compass in 3D, solar orientation, and sheet north arrows follow it.</FieldDescription>
+              <FieldDescription>真北是现实世界的正北方向。图纸北是平面图上朝上的方向。整个模型共用一个角度：真北平面图、3D 罗盘、太阳方向以及图纸北箭头都遵循它。</FieldDescription>
               <SiteOrientationControl
                 site={site}
                 canEdit={editBlocked === null}
@@ -276,50 +276,50 @@ export function CoordinatesDialog({ site, initialTab, initialMode, editBlocked, 
             </TabsContent>
 
             <TabsContent value="working_angle" className="flex flex-col gap-3 pt-2" data-testid="coord-panel-working_angle">
-              <FieldDescription>Turns the directions you draw in to match the building. Route snaps, the placement grid, drafting ortho and polar steps and new crop boxes follow it. Nothing moves and site coordinates don’t change.</FieldDescription>
+              <FieldDescription>将绘制方向调整以匹配建筑。路径捕捉、放置网格、制图正交和极轴步长、以及新裁剪框都遵循它。不移动任何内容，场地坐标也不变。</FieldDescription>
               <div className="flex flex-wrap items-end gap-2">
                 <Field className="w-72">
-                  <FieldLabel htmlFor="bm-coord-working-angle">Working angle (degrees counter-clockwise)</FieldLabel>
+                  <FieldLabel htmlFor="bm-coord-working-angle">工作角度（逆时针度数）</FieldLabel>
                   <Input id="bm-coord-working-angle" inputMode="decimal" value={angle} onChange={(e) => setAngle(e.target.value)} data-testid="coord-working-angle" />
                 </Field>
                 <Button type="button" variant="outline" disabled={editBlocked !== null} onClick={onPickWorkingAngle} data-testid="coord-pick-working-angle">
                   <Ruler data-icon="inline-start" />
-                  Align axes to an edge
+                  对齐到建筑边缘
                 </Button>
                 <Button
                   type="button"
                   variant="ghost"
                   disabled={editBlocked !== null || modelAngle === 0}
-                  title={modelAngle === 0 ? 'Already square to the model.' : undefined}
+                  title={modelAngle === 0 ? '已与模型正交。' : undefined}
                   onClick={() => act({ type: 'set_working_angle', angleDeg: 0 }, 'put the working angle back square')}
                   data-testid="coord-working-angle-reset"
                 >
                   <RotateCcw data-icon="inline-start" />
-                  Square to the model
+                  与模型正交
                 </Button>
               </div>
-              <FieldDescription data-testid="coord-working-angle-now">Now: {describeWorkingAngle(modelAngle)}.</FieldDescription>
+              <FieldDescription data-testid="coord-working-angle-now">当前：{describeWorkingAngle(modelAngle)}。</FieldDescription>
               {view && viewOwn !== undefined && (
                 <div className="flex flex-wrap items-center gap-2 text-sm" data-testid="coord-view-own-angle">
                   <span>
-                    {view.name} uses its own angle: {describeWorkingAngle(viewOwn).toLowerCase()}.
+                    {view.name} 使用自己的角度：{describeWorkingAngle(viewOwn).toLowerCase()}。
                   </span>
                   <Button type="button" size="sm" variant="outline" disabled={editBlocked !== null} onClick={() => act({ type: 'set_view_properties', viewId: view.id, props: { workingAngleDeg: null } }, `use the model's working angle in ${view.name}`)}>
-                    Use the model’s angle here
+                    在此处使用模型角度
                   </Button>
                 </div>
               )}
               {view?.isPlan && (
                 <div className="flex flex-wrap items-center gap-2 text-sm" data-testid="coord-plan-turn">
-                  <span>{view.orientation === 'working_angle' ? `${view.name} is drawn turned to the working angle.` : `${view.name} is drawn with ${view.orientation === 'true_north' ? 'true' : 'plan'} north up.`}</span>
+                  <span>{view.orientation === 'working_angle' ? `${view.name} 按工作角度方向绘制。` : `${view.name} 以${view.orientation === 'true_north' ? '真北' : '图纸北'}朝上绘制。`}</span>
                   {view.orientation !== 'working_angle' ? (
                     <Button type="button" size="sm" variant="outline" disabled={editBlocked !== null} onClick={() => act({ type: 'set_view_properties', viewId: view.id, props: { orientation: 'working_angle' } }, 'turn the plan to the working angle')} data-testid="coord-plan-turn-working">
                       <Compass data-icon="inline-start" />
-                      Turn this plan to it
+                      将此平面图旋转至工作角度
                     </Button>
                   ) : (
                     <Button type="button" size="sm" variant="outline" disabled={editBlocked !== null} onClick={() => act({ type: 'set_view_properties', viewId: view.id, props: { orientation: 'plan_north' } }, 'turn the plan to plan north')} data-testid="coord-plan-turn-plan-north">
-                      Back to plan north up
+                      回到图纸北朝上
                     </Button>
                   )}
                 </div>
@@ -334,10 +334,10 @@ export function CoordinatesDialog({ site, initialTab, initialMode, editBlocked, 
           )}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onCancel}>
-              Cancel
+              取消
             </Button>
             <Button type="submit" disabled={saveBlocked !== null} title={saveBlocked ?? undefined} data-testid="coord-save">
-              Save
+              保存
             </Button>
           </DialogFooter>
         </form>

@@ -1,61 +1,38 @@
-# Performance
+# 性能
 
-MutinyBIM is built for 250,000- and 1,000,000-element models with many people
-editing at once. Performance is checked like correctness: by measured budgets
-that block a change.
+MutinyBIM 为 250,000 和 1,000,000 构件规模、且多人同时编辑的模型而构建。性能像正确性一样被检查：用会阻断变更的实测预算来检查。
 
-## The budgets
+## 预算
 
-`docs/perf/mutinybim-budgets.json` holds one row per measured operation: its
-unit, scope (in-process, browser, server), cache state, and a p50 and p95
-budget. It also holds **invariants**, exact limits that prove selective loading
-and incremental updates (for example, how many elements one edit rewrites).
+`docs/perf/mutinybim-budgets.json` 为每个实测操作保存一行：它的单位、作用域（进程内、浏览器、服务器）、缓存状态，以及 p50 和 p95 预算。它还保存**不变量（invariants）**——证明选择性加载与增量更新的确切限制（例如一次编辑会重写多少个构件）。
 
-Budgets are set from measurements and only ever tightened. **Never raise a
-budget to get a green build.** If your change is slower, fix the hot path; if
-that is not possible, say why in the pull request and let a maintainer decide.
+预算基于测量设定，且只会收紧。**永远不要为了得到绿色构建而放宽预算。** 如果你的变更变慢了，就修复热点路径；如果做不到，在拉取请求中说明原因，让维护者决定。
 
-## Running it
+## 运行方式
 
 ```bash
-npm run perf:bim:ci                 # the gate: 250k synthetic building and the suites CI runs, 3 runs each
-npm run perf:bim -- --suites=parts  # one suite, day to day
-npm run perf:suites                 # the perf tests that build a full-size model, one per process
-npm run perf:suites -- --only=k9,o8 # some of them
+npm run perf:bim:ci                 # 关卡：250k 合成建筑，以及 CI 运行的各套测试，每套 3 次
+npm run perf:bim -- --suites=parts  # 日常开发只跑一套
+npm run perf:suites                 # 构建满规模模型的性能测试，每个进程一个
+npm run perf:suites -- --only=k9,o8 # 只跑其中一部分
 ```
 
-`perf:bim` writes `results.json` and `report.md` under `.perf-results/`. The
-report lists every row with its budget, verdict and the counts that prove the
-work was incremental.
+`perf:bim` 在 `.perf-results/` 下写出 `results.json` 和 `report.md`。报告列出每一行，附预算、判定结果以及证明工作是增量的那些计数。
 
-Close other heavy programs first; a busy machine is marked "noisy" in the
-report. A 250k run needs about 4 GB of free memory.
+先关闭其他占用资源较多的程序；繁忙的机器会在报告中标记为 "noisy"。一次 250k 的运行需要约 4 GB 可用内存。
 
-## Absolute and relative budgets
+## 绝对预算与相对预算
 
-A timing means something only on known hardware.
+时机只有在已知硬件上才有意义。
 
-- **Absolute** (the default): every timing must meet its budget, at
-  `ci.budgetFactor` times the budget in CI. Use this on the reference laptop
-  class or a calibrated runner.
-- **Relative** (`MUTINYBIM_PERF_BUDGETS=relative`): for shared runners whose
-  speed varies. Invariants, sizes (MB, KB), counts and same-run ratios ("the
-  incremental path is faster than the full one") still block. Timings are
-  measured and reported against their budgets, and do not block.
+- **绝对（默认）**：每个计时都必须满足其预算，在 CI 中按 `ci.budgetFactor` 倍的预算执行。适用于参考笔记本级别或经过校准的运行器。
+- **相对**（`MUTINYBIM_PERF_BUDGETS=relative`）：适用于速度会波动的共享运行器。不变量、大小（MB、KB）、计数以及同一次运行内的比值（"增量路径比全量路径快"）仍然会阻断。计时会按预算测量并报告，但不会阻断。
 
-## In CI
+## 在 CI 中
 
-The **Perf gate** workflow (`.github/workflows/perf-gate.yml`) runs on every
-pull request and push to `main`. On a pull request that touches none of
-`packages/bim-kernel`, `packages/bim-sync`, `packages/bim-viewer*`,
-`packages/bim-editor`, `services/bim-authority` or the gate itself, it reports
-success without measuring, so it can be a required check.
+**Perf gate** 工作流（`.github/workflows/perf-gate.yml`）在每次拉取请求和推送到 `main` 时运行。如果某个拉取请求没有触及 `packages/bim-kernel`、`packages/bim-sync`、`packages/bim-viewer*`、`packages/bim-editor`、`services/bim-authority` 或关卡本身，它会直接报告成功而不做测量，因此可以作为必需检查。
 
-- With the repository variable `PERF_RUNNER` set to a calibrated runner label,
-  pushes and pull requests from this repository's branches run there with
-  absolute budgets.
-- Without it, and always for pull requests from forks, the gate runs on
-  `ubuntu-latest` with relative budgets.
+- 当仓库变量 `PERF_RUNNER` 设为经过校准的运行器标签时，来自本仓库分支的推送和拉取请求在那里以绝对预算运行。
+- 未设置时，以及对所有来自 fork 的拉取请求，关卡以相对预算在 `ubuntu-latest` 上运行。
 
-The run summary shows the gate's full report; the results are uploaded as the
-`perf-gate-results` artifact.
+运行摘要显示关卡的完整报告；结果会作为 `perf-gate-results` 制品上传。

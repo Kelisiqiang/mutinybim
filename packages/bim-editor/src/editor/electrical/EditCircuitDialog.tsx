@@ -51,8 +51,8 @@ export function EditCircuitDialog({ model, linkId, submit, onClose, sizing }: { 
       <Dialog open onOpenChange={(open) => !open && onClose()}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>That circuit is gone</DialogTitle>
-            <DialogDescription>Someone deleted it, or undo took it back. Close this and pick another.</DialogDescription>
+            <DialogTitle>该回路已不存在</DialogTitle>
+            <DialogDescription>他人已删除，或撤销已将其恢复。关闭后选择其他回路。</DialogDescription>
           </DialogHeader>
         </DialogContent>
       </Dialog>
@@ -68,7 +68,7 @@ export function EditCircuitDialog({ model, linkId, submit, onClose, sizing }: { 
   const setPhase = (existing: boolean) => {
     const phaseId = existing ? earlier?.id : org.activePhaseId
     if (!phaseId) return
-    const refusal = submit({ type: 'set_element_phases', ids: [linkId], phaseCreated: phaseId }, existing ? `mark ${circuit.name} existing` : `mark ${circuit.name} new work`)
+    const refusal = submit({ type: 'set_element_phases', ids: [linkId], phaseCreated: phaseId }, existing ? `将 ${circuit.name} 标记为现有` : `将 ${circuit.name} 标记为新建工程`)
     setSubmitError(refusal)
   }
   const breakerA = breaker.trim() === '' ? null : Number(breaker)
@@ -81,7 +81,7 @@ export function EditCircuitDialog({ model, linkId, submit, onClose, sizing }: { 
   const fedId = circuit.role === 'feeder' ? circuit.feeds?.elementId : undefined
   const fedPart = fedId ? els[fedId] : undefined
   const fedInfo = fedPart?.kind === 'part' ? distributionOf(els, fedPart) : null
-  const sizeBlocked = !sizing || !sizing.edition ? 'Set the NEC edition in the Code Study to size feeders.' : !fedInfo ? 'This feeder serves nothing to size it for.' : lengthBad ? 'The length is feet, a number above 0.' : null
+  const sizeBlocked = !sizing || !sizing.edition ? '请在规范研究中设置 NEC 版本以确定馈线尺寸。' : !fedInfo ? '此馈线所服务的对象为空，无法据此确定尺寸。' : lengthBad ? '长度单位为英尺，须为大于 0 的数字。' : null
   const sizeIt = () => {
     if (!sizing || !fedInfo || !fedId) return
     const report = sizing.engine.report(model, fedId)
@@ -94,7 +94,7 @@ export function EditCircuitDialog({ model, linkId, submit, onClose, sizing }: { 
     setWire(s.entry.conductors.phaseSize)
     setMaterial(s.entry.conductors.material)
     setSizedSet(s.entry.conductors)
-    setSized(`Sized for ${fedInfo.name}'s calculated load: ${feederTypeText(s.entry)}. ${s.entry.description}. Save to use it.`)
+    setSized(`已按 ${fedInfo.name} 的计算负荷确定尺寸：${feederTypeText(s.entry)}。${s.entry.description}。保存后生效。`)
   }
   const plan = planEditCircuit(model, linkId, {
     description,
@@ -103,7 +103,7 @@ export function EditCircuitDialog({ model, linkId, submit, onClose, sizing }: { 
     ...(wireChanged ? { conductors: nextConductors } : {}),
     ...(circuit.role === 'feeder' && !lengthBad ? { lengthFt: lengthNum } : {}),
   })
-  const why = breakerBad ? 'The breaker is amps, a number above 0.' : lengthBad ? 'The length is feet, a number above 0.' : !plan.ok && plan.reason !== 'Nothing changed.' ? plan.reason : null
+  const why = breakerBad ? '断路器单位为安培，须为大于 0 的数字。' : lengthBad ? '长度单位为英尺，须为大于 0 的数字。' : !plan.ok && plan.reason !== 'Nothing changed.' ? plan.reason : null
 
   const save = (e: React.FormEvent) => {
     e.preventDefault()
@@ -119,12 +119,12 @@ export function EditCircuitDialog({ model, linkId, submit, onClose, sizing }: { 
   }
 
   const takeOff = (elementId: string, name: string) => {
-    const refusal = submit({ type: 'remove_link_members', linkId, elementIds: [elementId] }, `take ${name} off ${circuit.name}`)
+    const refusal = submit({ type: 'remove_link_members', linkId, elementIds: [elementId] }, `将 ${name} 从 ${circuit.name} 移除`)
     if (refusal) setSubmitError(refusal)
   }
 
   const remove = () => {
-    const refusal = submit({ type: 'delete_elements', ids: [linkId], policy: 'disconnect' }, `delete circuit ${circuit.name}`)
+    const refusal = submit({ type: 'delete_elements', ids: [linkId], policy: 'disconnect' }, `删除回路 ${circuit.name}`)
     setConfirmDelete(false)
     if (refusal) setSubmitError(refusal)
     else onClose()
@@ -136,41 +136,41 @@ export function EditCircuitDialog({ model, linkId, submit, onClose, sizing }: { 
         <DialogContent className="sm:max-w-lg" data-testid="edit-circuit-dialog">
           <form onSubmit={save} className="flex flex-col gap-4">
             <DialogHeader>
-              <DialogTitle>Circuit {circuit.name}</DialogTitle>
+              <DialogTitle>回路 {circuit.name}</DialogTitle>
               <DialogDescription>
-                {circuit.role === 'feeder' ? `Feeds ${circuit.feeds?.name ?? 'nothing (a spare)'}.` : `${circuit.members.length} on it, ${Math.round(load?.inventory.va ?? 0)} VA connected.`} Changes save together; you can undo them.
+                {circuit.role === 'feeder' ? `供电至 ${circuit.feeds?.name ?? '无（备用）'}。` : `上有 ${circuit.members.length} 项，连接 ${Math.round(load?.inventory.va ?? 0)} VA。`}修改将一并保存，可撤销。
               </DialogDescription>
             </DialogHeader>
             <FieldGroup className="grid grid-cols-2 gap-3">
               <Field className="col-span-2">
-                <FieldLabel htmlFor="bm-edit-circuit-description">Description</FieldLabel>
+                <FieldLabel htmlFor="bm-edit-circuit-description">描述</FieldLabel>
                 <Input id="bm-edit-circuit-description" value={description} maxLength={120} onChange={(e) => setDescription(e.target.value)} />
               </Field>
               <Field className="col-span-2">
-                <FieldLabel>On this renovation</FieldLabel>
+                <FieldLabel>本次改造</FieldLabel>
                 <ToggleGroup
                   type="single"
                   variant="outline"
                   value={circuit.existing ? 'existing' : 'new'}
                   onValueChange={(v) => (v === 'existing' || v === 'new') && setPhase(v === 'existing')}
                   disabled={!earlier}
-                  aria-label="New work or existing circuit"
+                  aria-label="新建工程或现有回路"
                   data-testid="edit-circuit-phase"
                 >
-                  <ToggleGroupItem value="new">New work</ToggleGroupItem>
-                  <ToggleGroupItem value="existing">Existing</ToggleGroupItem>
+                  <ToggleGroupItem value="new">新建工程</ToggleGroupItem>
+                  <ToggleGroupItem value="existing">现有</ToggleGroupItem>
                 </ToggleGroup>
                 <FieldDescription>
                   {!earlier
-                    ? `You are drawing the ${org.phases[designing]?.entry.name ?? 'first'} phase, so nothing is earlier; switch the active phase to the one you are designing to mark existing circuits.`
+                    ? `您正在绘制 ${org.phases[designing]?.entry.name ?? '第一'} 阶段，没有更早的阶段；将活动阶段切换到您正在设计的阶段，即可标记现有回路。`
                     : circuit.existing
-                      ? `Existing (${circuit.existing.phase}): keeps its panel and circuit number, and Rebalance leaves it alone.`
-                      : 'Existing circuits keep their panel and circuit number, and Rebalance leaves them alone.'}
+                      ? `现有（${circuit.existing.phase}）：保持其配电箱和回路编号，重新平衡不会改动它。`
+                      : '现有回路保持其配电箱和回路编号，重新平衡不会改动它们。'}
                 </FieldDescription>
               </Field>
               {choices.length > 0 && (
                 <Field>
-                  <FieldLabel htmlFor="bm-edit-circuit-slots">Slots</FieldLabel>
+                  <FieldLabel htmlFor="bm-edit-circuit-slots">空位</FieldLabel>
                   <Select value={slotsKey} onValueChange={setSlotsKey} disabled={circuit.existing !== undefined}>
                     <SelectTrigger id="bm-edit-circuit-slots" data-testid="edit-circuit-slots">
                       <SelectValue />
@@ -185,22 +185,22 @@ export function EditCircuitDialog({ model, linkId, submit, onClose, sizing }: { 
                       </SelectGroup>
                     </SelectContent>
                   </Select>
-                  {circuit.existing && <FieldDescription>An existing circuit keeps its number; mark it New work to move it.</FieldDescription>}
+                  {circuit.existing && <FieldDescription>现有回路保持编号不变；标记为新建工程才可移动。</FieldDescription>}
                 </Field>
               )}
               <Field>
-                <FieldLabel htmlFor="bm-edit-circuit-breaker">Breaker (A)</FieldLabel>
+                <FieldLabel htmlFor="bm-edit-circuit-breaker">断路器 (A)</FieldLabel>
                 <Input id="bm-edit-circuit-breaker" inputMode="numeric" value={breaker} onChange={(e) => setBreaker(e.target.value)} data-testid="edit-circuit-breaker" />
               </Field>
               <Field>
-                <FieldLabel htmlFor="bm-edit-circuit-wire">Wire</FieldLabel>
+                <FieldLabel htmlFor="bm-edit-circuit-wire">导线</FieldLabel>
                 <Select value={wire} onValueChange={setWire}>
                   <SelectTrigger id="bm-edit-circuit-wire">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectGroup>
-                      <SelectItem value={DEFAULT_WIRE}>Default for the breaker</SelectItem>
+                      <SelectItem value={DEFAULT_WIRE}>断路器默认值</SelectItem>
                       {WIRE_SIZES.map((w) => (
                         <SelectItem key={w} value={w}>
                           #{w}
@@ -209,44 +209,44 @@ export function EditCircuitDialog({ model, linkId, submit, onClose, sizing }: { 
                     </SelectGroup>
                   </SelectContent>
                 </Select>
-                <FieldDescription>Upsize for voltage drop here; it prints as the real size.</FieldDescription>
+                <FieldDescription>此处可放大以补偿电压降，打印为实际尺寸。</FieldDescription>
               </Field>
               {circuit.role === 'feeder' && (
                 <Field className="col-span-2">
-                  <FieldLabel htmlFor="bm-edit-circuit-length">Length (ft)</FieldLabel>
+                  <FieldLabel htmlFor="bm-edit-circuit-length">长度 (ft)</FieldLabel>
                   <div className="flex items-center gap-2">
                     <Input id="bm-edit-circuit-length" inputMode="decimal" className="w-28" value={lengthFt} onChange={(e) => setLengthFt(e.target.value)} aria-invalid={lengthBad} data-testid="edit-circuit-length" />
                     <Button type="button" variant="outline" size="sm" onClick={sizeIt} disabled={sizeBlocked !== null} title={sizeBlocked ?? undefined} data-testid="edit-circuit-size-it">
                       <Ruler data-icon="inline-start" />
-                      Size it
+                      确定尺寸
                     </Button>
                   </div>
-                  <FieldDescription data-testid="edit-circuit-sizing">{sized ?? sizeBlocked ?? 'Sizes the breaker and conductors from what it feeds (NEC demand, continuous loads at 125%); the length also sets voltage drop and fault current.'}</FieldDescription>
+                  <FieldDescription data-testid="edit-circuit-sizing">{sized ?? sizeBlocked ?? '按所供负荷确定断路器和导体尺寸（NEC 需求，连续负荷按 125%）；长度还决定电压降和故障电流。'}</FieldDescription>
                 </Field>
               )}
               {wire !== DEFAULT_WIRE && (
                 <Field>
-                  <FieldLabel>Conductor</FieldLabel>
-                  <ToggleGroup type="single" variant="outline" value={material} onValueChange={(v) => (v === 'cu' || v === 'al') && setMaterial(v)} aria-label="Conductor material">
-                    <ToggleGroupItem value="cu">Copper</ToggleGroupItem>
-                    <ToggleGroupItem value="al">Aluminum</ToggleGroupItem>
+                  <FieldLabel>导体</FieldLabel>
+                  <ToggleGroup type="single" variant="outline" value={material} onValueChange={(v) => (v === 'cu' || v === 'al') && setMaterial(v)} aria-label="导体材料">
+                    <ToggleGroupItem value="cu">铜</ToggleGroupItem>
+                    <ToggleGroupItem value="al">铝</ToggleGroupItem>
                   </ToggleGroup>
                 </Field>
               )}
             </FieldGroup>
             {circuit.role === 'branch' && (
-              <ItemGroup className="max-h-48 gap-1 overflow-y-auto" aria-label="On this circuit">
-                {circuit.members.length === 0 && <p className="text-sm text-muted-foreground">Nothing on it: a spare. Select devices and press Add to circuit to use it.</p>}
+              <ItemGroup className="max-h-48 gap-1 overflow-y-auto" aria-label="本回路上的设备">
+                {circuit.members.length === 0 && <p className="text-sm text-muted-foreground">上面没有设备：备用。选择设备并按"添加到回路"使用。</p>}
                 {circuit.members.map((m) => (
                   <Item key={m.elementId} size="sm" variant="outline">
                     <ItemContent>
                       <ItemTitle className="text-xs">{m.name}</ItemTitle>
-                      <ItemDescription className="text-xs">{memberVa.get(m.elementId) ? `${Math.round(memberVa.get(m.elementId) ?? 0)} VA` : 'no load set'}</ItemDescription>
+                      <ItemDescription className="text-xs">{memberVa.get(m.elementId) ? `${Math.round(memberVa.get(m.elementId) ?? 0)} VA` : '未设置负荷'}</ItemDescription>
                     </ItemContent>
                     <ItemActions>
-                      <Button type="button" variant="ghost" size="sm" onClick={() => takeOff(m.elementId, m.name)} aria-label={`Take ${m.name} off ${circuit.name}`}>
+                      <Button type="button" variant="ghost" size="sm" onClick={() => takeOff(m.elementId, m.name)} aria-label={`将 ${m.name} 从 ${circuit.name} 移除`}>
                         <X data-icon="inline-start" />
-                        Take off
+                        移除
                       </Button>
                     </ItemActions>
                   </Item>
@@ -256,11 +256,11 @@ export function EditCircuitDialog({ model, linkId, submit, onClose, sizing }: { 
             {why && (
               <Alert variant="destructive" data-testid="edit-circuit-refusal">
                 <CircleAlert />
-                <AlertTitle>Can’t save this</AlertTitle>
+                <AlertTitle>无法保存</AlertTitle>
                 <AlertDescription>{why}</AlertDescription>
               </Alert>
             )}
-            {plan.ok && <p className="text-sm text-muted-foreground">Saves as {plan.summary}</p>}
+            {plan.ok && <p className="text-sm text-muted-foreground">保存为 {plan.summary}</p>}
             {submitError && (
               <FieldDescription className="text-danger-600" role="alert">
                 {submitError}
@@ -269,15 +269,15 @@ export function EditCircuitDialog({ model, linkId, submit, onClose, sizing }: { 
             <DialogFooter className="sm:justify-between">
               <Button type="button" variant="ghost" onClick={() => setConfirmDelete(true)} data-testid="edit-circuit-delete">
                 <Trash2 data-icon="inline-start" />
-                Delete circuit…
+                删除回路…
               </Button>
               <div className="flex gap-2">
                 <Button type="button" variant="outline" onClick={onClose}>
-                  Cancel
+                  取消
                 </Button>
                 <Button type="submit" disabled={!plan.ok || why !== null} data-testid="edit-circuit-save">
                   <Save data-icon="inline-start" />
-                  {plan.ok ? 'Save' : 'No changes'}
+                  {plan.ok ? '保存' : '无修改'}
                 </Button>
               </div>
             </DialogFooter>
@@ -287,14 +287,14 @@ export function EditCircuitDialog({ model, linkId, submit, onClose, sizing }: { 
       <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete circuit {circuit.name}?</AlertDialogTitle>
+            <AlertDialogTitle>删除回路 {circuit.name}？</AlertDialogTitle>
             <AlertDialogDescription>
-              {circuit.role === 'feeder' ? `${circuit.feeds?.name ?? 'The panel'} is left with no feeder.` : `${circuit.members.length} device${circuit.members.length === 1 ? '' : 's'} go back to no circuit, and the slots are freed.`} Undo brings it back.
+              {circuit.role === 'feeder' ? `${circuit.feeds?.name ?? '配电箱'} 将失去馈线。` : `${circuit.members.length} 台设备回到未接入回路状态，空位被释放。`} 可通过撤销恢复。
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Keep it</AlertDialogCancel>
-            <AlertDialogAction onClick={remove}>Delete circuit</AlertDialogAction>
+            <AlertDialogCancel>保留</AlertDialogCancel>
+            <AlertDialogAction onClick={remove}>删除回路</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

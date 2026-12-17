@@ -67,7 +67,7 @@ function dropProps(slot: PanelSlot, drop: PanelDrop | undefined): React.TdHTMLAt
 function notPlacedText(c: PanelCircuit): string | null {
   const n = c.members.filter((m) => m.notPlaced).length
   if (n === 0) return null
-  return n === c.members.length ? 'not placed yet' : `${n} not placed yet`
+  return n === c.members.length ? '尚未放置' : `${n} 项尚未放置`
 }
 
 /** One half-row of the schedule: a slot and, on a breaker's first slot, its circuit. */
@@ -95,10 +95,10 @@ function SlotCells({ slot, onEdit, side, linkVa, drop }: { readonly slot: PanelS
               e.dataTransfer.effectAllowed = 'move'
             }}
           >
-            {c.role === 'feeder' ? `Feeder to ${c.feeds?.name ?? 'spare'}${c.typicalCount ? ` (typical, ×${c.typicalCount})` : ''}` : c.description || `${c.members.length} device${c.members.length === 1 ? '' : 's'}`}
+            {c.role === 'feeder' ? `馈线至 ${c.feeds?.name ?? '备用'}${c.typicalCount ? `（典型，×${c.typicalCount}）` : ''}` : c.description || `${c.members.length} 个设备`}
             {c.existing && (
-              <span className="ml-1 font-normal text-muted-foreground no-underline" title={`Existing (${c.existing.phase}): keeps its panel and number; Rebalance leaves it alone`} data-testid={`panel-circuit-existing-${c.positions.join('-')}`}>
-                · existing
+              <span className="ml-1 font-normal text-muted-foreground no-underline" title={`现有（${c.existing.phase}）：保持其配电箱和编号；重新平衡不会改动它`} data-testid={`panel-circuit-existing-${c.positions.join('-')}`}>
+                · 现有
               </span>
             )}
             {notPlacedText(c) && (
@@ -111,7 +111,7 @@ function SlotCells({ slot, onEdit, side, linkVa, drop }: { readonly slot: PanelS
           <span className="text-muted-foreground">↳ {c.name}</span>
         )
       ) : (
-        <span className="text-muted-foreground">Space</span>
+        <span className="text-muted-foreground">空位</span>
       )}
     </TableCell>,
     <TableCell key="b" className="w-10 text-xs tabular-nums">
@@ -179,10 +179,10 @@ export function PanelView({
   const [countError, setCountError] = useState<string | null>(null)
   if (!s) {
     return (
-      <section className="flex flex-col gap-2 p-3" aria-label="Panel view" data-testid="panel-view">
-        <p className="text-sm">That panel is gone (deleted, or undo took it back).</p>
+      <section className="flex flex-col gap-2 p-3" aria-label="配电箱视图" data-testid="panel-view">
+        <p className="text-sm">该配电箱已不存在（已删除，或撤销已将其恢复）。</p>
         <Button variant="outline" size="sm" onClick={onClose}>
-          Close
+          关闭
         </Button>
       </section>
     )
@@ -198,11 +198,11 @@ export function PanelView({
     if (!refusal) setName('')
   }
   return (
-    <section className="flex max-h-full min-h-0 flex-col gap-2 p-3" aria-label={`Panel view: ${s.name}`} data-testid="panel-view" data-panel={s.name}>
+    <section className="flex max-h-full min-h-0 flex-col gap-2 p-3" aria-label={`配电箱视图：${s.name}`} data-testid="panel-view" data-panel={s.name}>
       <header className="flex flex-wrap items-center gap-2">
         <CircleDot className="size-4 text-muted-foreground" aria-hidden />
         <Select value={panelId} onValueChange={onPanel}>
-          <SelectTrigger size="sm" className="w-48" aria-label="Panel shown" data-testid="panel-view-select">
+          <SelectTrigger size="sm" className="w-48" aria-label="显示的配电箱" data-testid="panel-view-select">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -216,24 +216,24 @@ export function PanelView({
           </SelectContent>
         </Select>
         <Badge variant="outline">{s.system}</Badge>
-        {!hasPositions(s.kind) ? <Badge variant="outline">{[s.kva ? `${s.kva} kVA` : null, s.busA ? `${s.busA} A` : null, s.mainA ? `${s.mainA} A fuses` : null, s.supply ? `fed at ${s.supply}` : null].filter(Boolean).join(', ') || s.kind.replace(/_/g, ' ')}</Badge> : <Badge variant="outline">{s.busA ? `${s.busA} A bus` : 'no bus rating'}, {s.mainA ? `${s.mainA} A main` : 'main lugs'}</Badge>}
+        {!hasPositions(s.kind) ? <Badge variant="outline">{[s.kva ? `${s.kva} kVA` : null, s.busA ? `${s.busA} A` : null, s.mainA ? `${s.mainA} A 熔断器` : null, s.supply ? `供电电压 ${s.supply}` : null].filter(Boolean).join(', ') || s.kind.replace(/_/g, ' ')}</Badge> : <Badge variant="outline">{s.busA ? `${s.busA} A 母线` : '无母线额定值'}, {s.mainA ? `${s.mainA} A 主开关` : '主接线端子'}</Badge>}
         <span className="text-xs text-muted-foreground" data-testid="panel-view-supply">
-          Supply from: {s.fedBy ? `${s.fedBy.sourceName}${s.fedBy.positions.length > 0 ? ` via ${s.fedBy.ratingA ? `${s.fedBy.ratingA} A ` : ''}breaker ${s.fedBy.positions.join(',')}` : ''}` : 'not fed yet'}
+          供电来源：{s.fedBy ? `${s.fedBy.sourceName}${s.fedBy.positions.length > 0 ? ` 经 ${s.fedBy.ratingA ? `${s.fedBy.ratingA} A ` : ''}断路器 ${s.fedBy.positions.join(',')}` : ''}` : '尚未供电'}
         </span>
-        {s.spaces !== null && <span className="text-xs text-muted-foreground">{s.freeSlots} of {s.spaces} slots free</span>}
+        {s.spaces !== null && <span className="text-xs text-muted-foreground">{s.freeSlots} / {s.spaces} 个空位空闲</span>}
         {onRebalance && hasPositions(s.kind) && s.circuits.length > 1 && (
-          <Button variant="outline" size="sm" onClick={() => onRebalance(panelId)} disabled={!canEdit} title={canEdit ? 'Even out the load on A, B and C' : (editBlocked ?? undefined)} data-testid="panel-view-rebalance">
+          <Button variant="outline" size="sm" onClick={() => onRebalance(panelId)} disabled={!canEdit} title={canEdit ? '均衡 A、B、C 三相负荷' : (editBlocked ?? undefined)} data-testid="panel-view-rebalance">
             <Scale data-icon="inline-start" />
-            Rebalance
+            重新平衡
           </Button>
         )}
         {!s.fedBy && (
           <Button variant="outline" size="sm" onClick={() => onFeed(panelId)} disabled={!canEdit} title={canEdit ? undefined : (editBlocked ?? undefined)}>
             <Unplug data-icon="inline-start" />
-            Feed {s.name}
+            供电给 {s.name}
           </Button>
         )}
-        <Button variant="ghost" size="icon-sm" className="ml-auto" aria-label="Close panel view" onClick={onClose}>
+        <Button variant="ghost" size="icon-sm" className="ml-auto" aria-label="关闭配电箱视图" onClick={onClose}>
           <X />
         </Button>
       </header>
@@ -242,19 +242,19 @@ export function PanelView({
         <form className="flex items-end gap-2" onSubmit={saveName}>
           <Field className="w-56">
             <FieldLabel htmlFor="bm-panel-name" className="text-xs">
-              Name this panel so its circuits read L1-3, not “{s.name}-3”
+              为此配电箱命名，使其回路显示为 L1-3 而非“{s.name}-3”
             </FieldLabel>
             <Input id="bm-panel-name" placeholder="L1" value={name} maxLength={20} onChange={(e) => setName(e.target.value)} disabled={!canEdit} />
           </Field>
           <Button type="submit" size="sm" disabled={!canEdit || name.trim() === ''}>
             <Pencil data-icon="inline-start" />
-            Name it
+            命名
           </Button>
         </form>
       )}
       {drop && hasPositions(s.kind) && dragLoads && dragLoads.length > 0 && (
-        <div className="flex flex-wrap items-center gap-1 text-xs" data-testid="panel-view-drag-strip" aria-label="Drag onto a slot or a circuit">
-          <span className="text-muted-foreground">Drag onto a slot or a circuit:</span>
+        <div className="flex flex-wrap items-center gap-1 text-xs" data-testid="panel-view-drag-strip" aria-label="拖放到空位或回路上">
+          <span className="text-muted-foreground">拖放到空位或回路上：</span>
           {dragLoads.map((d) => (
             <Badge
               key={d.ids.join(',')}
@@ -275,8 +275,8 @@ export function PanelView({
       {!hasPositions(s.kind) ? (
         <div className="text-sm" data-testid="panel-view-feeds">
           {s.circuits.length === 0
-            ? `Feeds nothing yet. Select what it should feed and press Electrical › Feed panel (or Add to circuit for a load), then choose ${s.name}.`
-            : `Feeds ${s.circuits.map((c) => c.feeds?.name ?? (c.members.map((m) => m.name).join(', ') || 'a spare')).join(', ')}${s.kind === 'transformer' ? ' from its secondary' : ''}.`}
+            ? `尚未为任何对象供电。选中应供电的对象并按「电气 › 为配电箱供电」（负荷按「电气 › 添加到回路」），然后选择 ${s.name}。`
+            : `供电至 ${s.circuits.map((c) => c.feeds?.name ?? (c.members.map((m) => m.name).join(', ') || '一个备用')).join(', ')}${s.kind === 'transformer' ? '，取自其二次侧' : ''}。`}
         </div>
       ) : s.circuits.length === 0 ? (
         <Empty
@@ -293,26 +293,26 @@ export function PanelView({
             <EmptyMedia variant="icon">
               <CircleDot />
             </EmptyMedia>
-            <EmptyTitle>No circuits on {s.name} yet</EmptyTitle>
-            <EmptyDescription>Select receptacles, lights or equipment (box select with B), then press Electrical › Add to circuit and choose {s.name}, or drag them here.</EmptyDescription>
+            <EmptyTitle>{s.name} 上暂无回路</EmptyTitle>
+            <EmptyDescription>选中插座、灯具或设备（用 B 框选），然后按「电气 › 添加到回路」并选择 {s.name}，或将其拖放到此处。</EmptyDescription>
           </EmptyHeader>
         </Empty>
       ) : (
         <div className="min-h-40 flex-1 overflow-auto rounded-md border">
           <Table data-testid="panel-view-table">
-            <TableCaption className="sr-only">Slots of {s.name}: odd slots on the left, even on the right</TableCaption>
+            <TableCaption className="sr-only">{s.name} 的空位：奇数在左，偶数在右</TableCaption>
             <TableHeader>
               <TableRow>
                 <TableHead className="text-xs">#</TableHead>
-                <TableHead className="text-xs">Description</TableHead>
-                <TableHead className="text-xs">Bkr</TableHead>
-                <TableHead className="text-xs">P</TableHead>
+                <TableHead className="text-xs">描述</TableHead>
+                <TableHead className="text-xs">断路器</TableHead>
+                <TableHead className="text-xs">极数</TableHead>
                 <TableHead className="text-right text-xs">kVA</TableHead>
-                <TableHead className="w-8 text-center text-xs">Ph</TableHead>
+                <TableHead className="w-8 text-center text-xs">相</TableHead>
                 <TableHead className="text-right text-xs">kVA</TableHead>
-                <TableHead className="text-xs">P</TableHead>
-                <TableHead className="text-xs">Bkr</TableHead>
-                <TableHead className="text-xs">Description</TableHead>
+                <TableHead className="text-xs">极数</TableHead>
+                <TableHead className="text-xs">断路器</TableHead>
+                <TableHead className="text-xs">描述</TableHead>
                 <TableHead className="text-xs">#</TableHead>
               </TableRow>
             </TableHeader>
@@ -334,11 +334,11 @@ export function PanelView({
       )}
       {report?.estimates && report.estimates.length > 0 && (
         <div className="flex flex-col gap-1 text-xs" data-testid="panel-view-estimates">
-          <span className="font-medium">Also counted here, not on a circuit yet</span>
+          <span className="font-medium">也计入此处，但尚未接入回路</span>
           {report.estimates.map((e) => (
             <span key={e.loadIds.join(',')} data-testid="panel-view-estimate">
               {e.label}: <span className="tabular-nums">{kva(e.va)} kVA</span>
-              <span className="text-muted-foreground">{e.kind === 'estimate' ? ' (counts until the devices inside it are more)' : ' (circuit it to move it onto a breaker)'}</span>
+              <span className="text-muted-foreground">{e.kind === 'estimate' ? '（计入直至其中的设备更明确）' : '（接入回路以将其移至断路器上）'}</span>
             </span>
           ))}
         </div>
@@ -346,23 +346,23 @@ export function PanelView({
       {unassigned.length > 0 && hasPositions(s.kind) && (
         <div className="flex flex-wrap items-center gap-2 text-xs" data-testid="panel-view-unassigned">
           <span className="text-muted-foreground">
-            Estimates no panel counts yet: {unassigned.map((u) => `${u.label} ${kva(u.va)} kVA`).join(', ')}
+            尚无配电箱计入的估算：{unassigned.map((u) => `${u.label} ${kva(u.va)} kVA`).join(', ')}
           </span>
           <Button
             variant="outline"
             size="sm"
             disabled={!canEdit}
-            title={canEdit ? `${s.name} counts them in its connected load (and everything above it counts them too)` : (editBlocked ?? undefined)}
+            title={canEdit ? `${s.name} 将其计入连接负荷（其上方的所有项也都计入）` : (editBlocked ?? undefined)}
             onClick={() => {
               const command = countEstimatesAtCommand(panelId, s.name, unassigned.map((u) => u.loadId))
               if (!command) return
-              const refusal = submit(command, `count ${unassigned.length === 1 ? 'the estimate' : `${unassigned.length} estimates`} on ${s.name}`)
+              const refusal = submit(command, `在 ${s.name} 上计入 ${unassigned.length === 1 ? '该估算' : `${unassigned.length} 项估算`}`)
               setCountError(refusal)
             }}
             data-testid="panel-view-count-estimates"
           >
             <Plus data-icon="inline-start" />
-            Count {unassigned.length === 1 ? 'it' : 'them'} on {s.name}
+            在 {s.name} 上计入{unassigned.length === 1 ? '它' : '它们'}
           </Button>
           {countError && (
             <span className="text-danger-600" role="alert">
@@ -387,18 +387,18 @@ function PanelTotals({ report, nec, targets, canEdit }: { readonly report: Elect
     <footer className="flex flex-col gap-2 text-xs" data-testid="panel-view-totals">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
         <span data-testid="panel-view-connected">
-          Connected: <span className="font-medium tabular-nums">{kva(report.connectedVa)} kVA, {amps(report.connectedA)}</span>
+          连接负荷：<span className="font-medium tabular-nums">{kva(report.connectedVa)} kVA, {amps(report.connectedA)}</span>
         </span>
         <span data-testid="panel-view-demand">
-          {report.rules.placeholder ? 'Demand (no code)' : 'NEC demand'}: <span className="font-medium tabular-nums">{kva(d.demandVa)} kVA, {amps(report.demandA)}</span>
+          {report.rules.placeholder ? '需求（无规范）' : 'NEC 需求'}: <span className="font-medium tabular-nums">{kva(d.demandVa)} kVA, {amps(report.demandA)}</span>
         </span>
         <span>
-          Sized for: <span className="font-medium tabular-nums">{kva(d.sizingVa)} kVA, {amps(report.sizingA)}</span>
-          {d.minimumDeviceA ? ` (at least a ${d.minimumDeviceA} A device)` : ''}
+          设计容量：<span className="font-medium tabular-nums">{kva(d.sizingVa)} kVA, {amps(report.sizingA)}</span>
+          {d.minimumDeviceA ? `（至少一个 ${d.minimumDeviceA} A 设备）` : ''}
         </span>
         {report.perPhase.map((p) => (
           <span key={p.phase} data-testid={`panel-view-phase-${p.phase}`}>
-            Phase {p.phase}: <span className="font-medium tabular-nums">{kva(p.va)} kVA, {amps(p.amps)}</span>
+            {p.phase} 相：<span className="font-medium tabular-nums">{kva(p.va)} kVA, {amps(p.amps)}</span>
           </span>
         ))}
       </div>
@@ -408,12 +408,12 @@ function PanelTotals({ report, nec, targets, canEdit }: { readonly report: Elect
         </span>
         {nec.source !== 'project' && (
           <Select value={nec.picked ?? 'none'} onValueChange={(v) => nec.pick(v === 'none' ? null : (NEC_EDITIONS.find((e) => e === v) ?? null))}>
-            <SelectTrigger size="sm" className="w-44" aria-label="NEC edition for these totals" data-testid="panel-view-nec">
+            <SelectTrigger size="sm" className="w-44" aria-label="这些合计的 NEC 版本" data-testid="panel-view-nec">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
               <SelectGroup>
-                <SelectItem value="none">Connected loads only</SelectItem>
+                <SelectItem value="none">仅连接负荷</SelectItem>
                 {NEC_EDITIONS.map((e) => (
                   <SelectItem key={e} value={e}>
                     NEC {e}

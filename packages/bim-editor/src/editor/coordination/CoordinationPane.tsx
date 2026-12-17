@@ -38,10 +38,10 @@ import { ruleTitle, useCoordinationFrom, type Acceptance } from './use-coordinat
  */
 
 const RULESET_LABEL: Readonly<Record<(typeof RULESETS)[number], string>> = {
-  default: 'Everything',
-  coordination: 'Clashes and placement',
-  documents: 'Drawings and sheets',
-  issue: 'Before issuing a set',
+  default: '全部',
+  coordination: '碰撞与布置',
+  documents: '图纸与图框',
+  issue: '发布图集前',
 }
 
 const SEVERITY_VARIANT = { error: 'destructive', warning: 'secondary', info: 'outline' } as const
@@ -74,8 +74,8 @@ interface Props {
 type PaneView = 'needs' | 'checks' | 'questions' | 'submittals' | 'rules' | 'storybook'
 
 function scopeText(c: LintConfig, linkedCount: number): string {
-  const linked = c.include_linked ? (linkedCount > 0 ? `with ${linkedCount} linked model${linkedCount === 1 ? '' : 's'}` : 'no linked models loaded') : 'linked models excluded'
-  return `${c.tolerance_in} in. tolerance, ${linked}`
+  const linked = c.include_linked ? (linkedCount > 0 ? `含 ${linkedCount} 个关联模型` : '未加载关联模型') : '已排除关联模型'
+  return `${c.tolerance_in} 英寸容差，${linked}`
 }
 
 function FindingRow({ finding, onSelect, acceptBlocked, onAccept }: { finding: Finding; onSelect: (ids: readonly string[]) => void; acceptBlocked: string | null; onAccept: (reason: string) => Promise<void> }) {
@@ -91,12 +91,12 @@ function FindingRow({ finding, onSelect, acceptBlocked, onAccept }: { finding: F
           <span className="truncate text-xs text-muted-foreground">{finding.at.level || 'No level'}</span>
         </span>
         <ItemActions className="ml-auto">
-          <Button size="sm" variant="outline" data-testid="coordination-select" onClick={() => onSelect(finding.elementIds)} disabled={finding.elementIds.length === 0} title={finding.elementIds.length === 0 ? 'It names only linked-model elements, which you can’t select' : 'Select what it names'}>
-            Select
+          <Button size="sm" variant="outline" data-testid="coordination-select" onClick={() => onSelect(finding.elementIds)} disabled={finding.elementIds.length === 0} title={finding.elementIds.length === 0 ? '它仅命名了关联模型中的构件，你无法选择' : '选择它所命名的内容'}>
+            选择
           </Button>
           {!accepting && (
-            <Button size="sm" variant="ghost" data-testid="coordination-accept" disabled={acceptBlocked !== null} title={acceptBlocked ?? 'Accept it with a reason'} onClick={() => setAccepting(true)}>
-              Accept…
+            <Button size="sm" variant="ghost" data-testid="coordination-accept" disabled={acceptBlocked !== null} title={acceptBlocked ?? '以理由接受'} onClick={() => setAccepting(true)}>
+              接受…
             </Button>
           )}
         </ItemActions>
@@ -108,34 +108,34 @@ function FindingRow({ finding, onSelect, acceptBlocked, onAccept }: { finding: F
         {accepting && (
           <div className="mt-2 flex flex-col gap-2">
             <Field>
-              <FieldLabel htmlFor={`accept-${finding.id}`}>Why is this acceptable?</FieldLabel>
-              <Textarea id={`accept-${finding.id}`} data-testid="coordination-accept-reason" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Field-verified, the duct drops under the beam here" rows={2} maxLength={500} />
+              <FieldLabel htmlFor={`accept-${finding.id}`}>为何可以接受？</FieldLabel>
+              <Textarea id={`accept-${finding.id}`} data-testid="coordination-accept-reason" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="现场核实，风管在此处从梁下穿过" rows={2} maxLength={500} />
             </Field>
             <div className="flex gap-2">
               <Button
                 size="sm"
                 data-testid="coordination-accept-confirm"
                 disabled={tooShort || saving}
-                title={tooShort ? 'Say why in a few words first' : undefined}
+                title={tooShort ? '请先写几句理由' : undefined}
                 onClick={async () => {
                   setSaving(true)
                   try {
                     await onAccept(reason.trim())
-                    toast.success('Finding accepted')
+                    toast.success('已接受该发现')
                     setAccepting(false)
                   } catch (err) {
                     console.error('[coordination] accepting failed', err)
-                    toast.error(err instanceof Error ? err.message : 'Accepting failed')
+                    toast.error(err instanceof Error ? err.message : '接受失败')
                   } finally {
                     setSaving(false)
                   }
                 }}
               >
                 {saving ? <Spinner /> : null}
-                Accept
+                接受
               </Button>
               <Button size="sm" variant="ghost" onClick={() => setAccepting(false)}>
-                Cancel
+                取消
               </Button>
             </div>
           </div>
@@ -161,7 +161,7 @@ function ClusterBlock({ cluster, onSelect, acceptBlocked, onAccept }: { cluster:
     <Collapsible open={open} onOpenChange={setOpen} className="flex min-w-0 flex-col gap-2 rounded-lg border border-dashed p-2" data-testid="coordination-cluster" data-element={cluster.key}>
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         <CollapsibleTrigger asChild>
-          <Button variant="ghost" size="sm" className="min-w-0 max-w-full justify-start" aria-label={`${open ? 'Hide' : 'Show'} the ${cluster.findings.length} findings about ${cluster.label}`} data-testid="coordination-cluster-toggle">
+          <Button variant="ghost" size="sm" className="min-w-0 max-w-full justify-start" aria-label={`${open ? '收起' : '展开'}关于 ${cluster.label} 的 ${cluster.findings.length} 项发现`} data-testid="coordination-cluster-toggle">
             <ChevronRight data-icon="inline-start" className={open ? 'rotate-90 transition-transform' : 'transition-transform'} />
             <span className="truncate">{cluster.label}</span>
           </Button>
@@ -170,8 +170,8 @@ function ClusterBlock({ cluster, onSelect, acceptBlocked, onAccept }: { cluster:
           {cluster.findings.length}
           {errors > 0 && errors < cluster.findings.length ? ` (${errors} error${errors === 1 ? '' : 's'})` : ''}
         </Badge>
-        <Button size="sm" variant="outline" className="ml-auto" data-testid="coordination-cluster-select" onClick={() => onSelect(cluster.elementIds)} title={`Select ${cluster.label} and the rest of what these findings name`}>
-          Select all
+        <Button size="sm" variant="outline" className="ml-auto" data-testid="coordination-cluster-select" onClick={() => onSelect(cluster.elementIds)} title={`选择 ${cluster.label} 及这些发现所命名的其余内容`}>
+          全选
         </Button>
       </div>
       <CollapsibleContent>{rows}</CollapsibleContent>
@@ -195,23 +195,23 @@ function RetractButton({ what, acceptance, blocked, onRetract }: { what: string;
       }}
     >
       <AlertDialogTrigger asChild>
-        <Button size="sm" variant="ghost" data-testid="coordination-retract" disabled={blocked !== null} title={blocked ?? 'Undo this acceptance; the finding shows again'}>
-          Retract…
+        <Button size="sm" variant="ghost" data-testid="coordination-retract" disabled={blocked !== null} title={blocked ?? '撤销此接受；该发现将重新显示'}>
+          撤销…
         </Button>
       </AlertDialogTrigger>
       <AlertDialogContent onEscapeKeyDown={(e) => e.stopPropagation()}>
         <AlertDialogHeader>
-          <AlertDialogTitle>Retract this acceptance?</AlertDialogTitle>
+          <AlertDialogTitle>撤销此接受？</AlertDialogTitle>
           <AlertDialogDescription>
-            {what} was accepted {new Date(acceptance.acceptedAt).toLocaleString()} because &ldquo;{acceptance.reason}&rdquo;. Retracting shows it again for everyone, people and agents. Who accepted it, who retracted it, and why are kept.
+            {what} 于 {new Date(acceptance.acceptedAt).toLocaleString()} 因“{acceptance.reason}”而被接受。撤销后将对所有人（人员和智能体）重新显示。谁接受了、谁撤销的以及原因都会被保留。
           </AlertDialogDescription>
         </AlertDialogHeader>
         <Field>
-          <FieldLabel htmlFor={`retract-${acceptance.findingId}`}>Why retract it?</FieldLabel>
-          <Textarea id={`retract-${acceptance.findingId}`} data-testid="coordination-retract-reason" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Accepted by mistake; this isn't a real finding" rows={2} maxLength={500} />
+          <FieldLabel htmlFor={`retract-${acceptance.findingId}`}>撤销原因？</FieldLabel>
+          <Textarea id={`retract-${acceptance.findingId}`} data-testid="coordination-retract-reason" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="误接受；这不是真实发现" rows={2} maxLength={500} />
         </Field>
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={saving}>Cancel</AlertDialogCancel>
+          <AlertDialogCancel disabled={saving}>取消</AlertDialogCancel>
           <Button
             variant="destructive"
             data-testid="coordination-retract-confirm"
@@ -221,19 +221,19 @@ function RetractButton({ what, acceptance, blocked, onRetract }: { what: string;
               setSaving(true)
               try {
                 await onRetract(reason.trim())
-                toast.success('Acceptance retracted; the finding shows again')
+                toast.success('已撤销接受；该发现重新显示')
                 setOpen(false)
                 setReason('')
               } catch (err) {
                 console.error('[coordination] retracting failed', err)
-                toast.error(err instanceof Error ? err.message : 'Retracting failed')
+                toast.error(err instanceof Error ? err.message : '撤销失败')
               } finally {
                 setSaving(false)
               }
             }}
           >
             {saving ? <Spinner /> : null}
-            Retract
+            撤销
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>
@@ -246,10 +246,10 @@ function AcceptedRow({ finding, acceptance, blocked, onRetract }: { finding: Fin
     <Item variant="muted" size="sm" data-testid="coordination-accepted" data-finding-id={finding.id}>
       <ItemContent className="min-w-0">
         <ItemTitle className="line-clamp-none text-xs [overflow-wrap:anywhere]">{finding.message}</ItemTitle>
-        <ItemDescription className="[overflow-wrap:anywhere]">Accepted: {acceptance.reason}</ItemDescription>
+        <ItemDescription className="[overflow-wrap:anywhere]">已接受：{acceptance.reason}</ItemDescription>
       </ItemContent>
       <ItemActions className="ml-auto shrink-0">
-        <RetractButton what="This finding" acceptance={acceptance} blocked={blocked} onRetract={onRetract} />
+        <RetractButton what="本发现" acceptance={acceptance} blocked={blocked} onRetract={onRetract} />
       </ItemActions>
     </Item>
   )
@@ -260,7 +260,7 @@ function UnmatchedRow({ acceptance, blocked, onRetract }: { acceptance: Acceptan
     <Item variant="muted" size="sm" data-testid="coordination-unmatched" data-finding-id={acceptance.findingId}>
       <ItemContent className="min-w-0">
         <ItemTitle className="font-mono text-xs break-all">{acceptance.findingId}</ItemTitle>
-        <ItemDescription className="[overflow-wrap:anywhere]">Accepted: {acceptance.reason}</ItemDescription>
+        <ItemDescription className="[overflow-wrap:anywhere]">已接受：{acceptance.reason}</ItemDescription>
       </ItemContent>
       <ItemActions className="ml-auto shrink-0">
         <RetractButton what={`"${acceptance.findingId}"`} acceptance={acceptance} blocked={blocked} onRetract={onRetract} />
@@ -314,15 +314,15 @@ export function CoordinationPane({ projectId, modelId, model, acceptBlocked, onS
           {strictProvenanceActive && (
             <Badge variant="default" className="text-[10px]" data-testid="coordination-strict-provenance-badge">
               <ShieldCheck className="mr-1 size-3" aria-hidden />
-              Strict provenance
+              严格溯源
             </Badge>
           )}
         </CardTitle>
         <CardDescription>
-          {state.status === 'ready' ? `${errors} error${errors === 1 ? '' : 's'}, ${warnings} warning${warnings === 1 ? '' : 's'} at Rev ${state.revision}: ${scopeText(state.settings, state.linkedCount)}` : 'Clashes with our work and linked models, equipment placement, systems and sheets.'}
+          {state.status === 'ready' ? `${errors} 项错误，${warnings} 项警告（版本 ${state.revision}）：${scopeText(state.settings, state.linkedCount)}` : '与我们的工作和关联模型的碰撞、设备布置、系统及图纸。'}
         </CardDescription>
         <CardAction>
-          <Button variant="ghost" size="icon" aria-label={`Close ${title.toLowerCase()} (Esc)`} onClick={onClose} data-testid="coordination-close">
+          <Button variant="ghost" size="icon" aria-label={`关闭 ${title.toLowerCase()}（Esc）`} onClick={onClose} data-testid="coordination-close">
             <X />
           </Button>
         </CardAction>
@@ -332,24 +332,24 @@ export function CoordinationPane({ projectId, modelId, model, acceptBlocked, onS
         {needs && (
           <ToggleGroup type="single" variant="outline" size="sm" value={view} onValueChange={(v) => v && setView(v as PaneView)} aria-label="Show" className="max-w-full flex-wrap justify-start" data-testid="checklist-filters">
             <ToggleGroupItem value="needs" data-testid="checklist-filter-needs">
-              Needs {needs.count}
+              待满足 {needs.count}
             </ToggleGroupItem>
             <ToggleGroupItem value="checks" data-testid="checklist-filter-checks">
-              Checks{state.status === 'ready' ? ` ${state.open.length}` : ''}
+              检查{state.status === 'ready' ? ` ${state.open.length}` : ''}
             </ToggleGroupItem>
             <ToggleGroupItem value="questions" data-testid="checklist-filter-questions">
-              Questions
+              问题
             </ToggleGroupItem>
             {submittals ? (
               <ToggleGroupItem value="submittals" data-testid="checklist-filter-submittals">
-                Submittals
+                提交资料
               </ToggleGroupItem>
             ) : null}
             <ToggleGroupItem value="rules" data-testid="checklist-filter-rules">
-              Rules
+              规则
             </ToggleGroupItem>
             <ToggleGroupItem value="storybook" data-testid="checklist-filter-storybook">
-              Storybook
+              溯源簿
             </ToggleGroupItem>
           </ToggleGroup>
         )}
@@ -370,7 +370,7 @@ export function CoordinationPane({ projectId, modelId, model, acceptBlocked, onS
         {showChecks && (
         <div className="flex flex-wrap items-end gap-2">
           <Field className="min-w-40 flex-1">
-            <FieldLabel htmlFor="coordination-ruleset">Check</FieldLabel>
+            <FieldLabel htmlFor="coordination-ruleset">检查</FieldLabel>
             <Select value={config.ruleset} onValueChange={(v) => setConfig({ ...config, ruleset: v as LintConfig['ruleset'] })}>
               <SelectTrigger id="coordination-ruleset" data-testid="coordination-ruleset">
                 <SelectValue />
@@ -385,7 +385,7 @@ export function CoordinationPane({ projectId, modelId, model, acceptBlocked, onS
             </Select>
           </Field>
           <Field className="w-24">
-            <FieldLabel htmlFor="coordination-tolerance">Tolerance (in.)</FieldLabel>
+            <FieldLabel htmlFor="coordination-tolerance">容差（英寸）</FieldLabel>
             <Input
               id="coordination-tolerance"
               inputMode="decimal"
@@ -394,7 +394,7 @@ export function CoordinationPane({ projectId, modelId, model, acceptBlocked, onS
               onBlur={() => {
                 const v = Number(tolerance)
                 if (Number.isFinite(v) && v >= 0 && v <= 12) setConfig({ ...config, tolerance_in: v })
-                else toast.error('Tolerance is inches, 0 to 12')
+                else toast.error('容差为英寸，范围 0 到 12')
                 setToleranceDraft(null)
               }}
             />
@@ -402,17 +402,17 @@ export function CoordinationPane({ projectId, modelId, model, acceptBlocked, onS
           <Button
             variant="outline"
             size="sm"
-            title="Save this check and tolerance as your default on this model"
+            title="将此检查和容差保存为该模型的默认设置"
             onClick={() =>
               saveSettings(config)
-                .then(() => toast.success('Saved as your default for this model'))
+                .then(() => toast.success('已保存为该模型的默认设置'))
                 .catch((err: unknown) => {
                   console.error('[coordination] saving settings failed', err)
-                  toast.error(err instanceof Error ? err.message : 'Saving failed')
+                  toast.error(err instanceof Error ? err.message : '保存失败')
                 })
             }
           >
-            Save default
+            保存默认
           </Button>
           {needs === undefined ? (
             <>
@@ -424,7 +424,7 @@ export function CoordinationPane({ projectId, modelId, model, acceptBlocked, onS
                 data-testid="coordination-rules-toggle"
               >
                 <SlidersHorizontal data-icon="inline-start" className="size-3.5" aria-hidden />
-                Rules
+                规则
               </Button>
               <Button
                 variant={storybookExpanded ? 'secondary' : 'outline'}
@@ -434,7 +434,7 @@ export function CoordinationPane({ projectId, modelId, model, acceptBlocked, onS
                 data-testid="coordination-storybook-toggle"
               >
                 <BookOpen data-icon="inline-start" className="size-3.5" aria-hidden />
-                Storybook
+                溯源簿
               </Button>
             </>
           ) : null}
@@ -469,7 +469,7 @@ export function CoordinationPane({ projectId, modelId, model, acceptBlocked, onS
             <AlertDescription>
               {state.message}
               <Button variant="outline" size="sm" className="mt-2" onClick={retry}>
-                <RefreshCw /> Try again
+                <RefreshCw /> 重试
               </Button>
             </AlertDescription>
           </Alert>
@@ -483,15 +483,15 @@ export function CoordinationPane({ projectId, modelId, model, acceptBlocked, onS
               <EmptyMedia variant="icon">
                 <ShieldCheck />
               </EmptyMedia>
-              <EmptyTitle>Nothing to coordinate</EmptyTitle>
+              <EmptyTitle>无需协调</EmptyTitle>
               <EmptyDescription>
-                No findings ({RULESET_LABEL[state.settings.ruleset].toLowerCase()}) at {scopeText(state.settings, state.linkedCount)}.
+                无发现（{RULESET_LABEL[state.settings.ruleset]}）：{scopeText(state.settings, state.linkedCount)}。
               </EmptyDescription>
             </EmptyHeader>
           </Empty>
         )}
         {showChecks && state.status === 'ready' && (state.open.length > 0 || state.accepted.length > 0 || state.unmatched.length > 0) && (
-          <div ref={windowRows.scrollRef} className="-mr-2 min-h-48 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain pr-2" data-testid="coordination-list" tabIndex={0} aria-label="Coordination findings">
+          <div ref={windowRows.scrollRef} className="-mr-2 min-h-48 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain pr-2" data-testid="coordination-list" tabIndex={0} aria-label="协调发现">
             <div className="flex min-w-0 flex-col gap-4">
               <CoordinationCoverage state={state} current={model} />
               {windowRows.windowed && (
@@ -532,7 +532,7 @@ export function CoordinationPane({ projectId, modelId, model, acceptBlocked, onS
               {state.accepted.length > 0 && (
                 <section className="flex min-w-0 flex-col gap-2" data-testid="coordination-accepted-group">
                   <h3 className="flex items-center gap-2 text-sm font-medium">
-                    <CheckCircle2 className="size-4" /> Accepted
+                    <CheckCircle2 className="size-4" /> 已接受
                     <Badge variant="outline">{state.accepted.length}</Badge>
                   </h3>
                   <ItemGroup className="gap-2">
@@ -545,11 +545,11 @@ export function CoordinationPane({ projectId, modelId, model, acceptBlocked, onS
               {state.unmatched.length > 0 && (
                 <section className="flex min-w-0 flex-col gap-2" data-testid="coordination-unmatched-group">
                   <h3 className="flex items-center gap-2 text-sm font-medium">
-                    <CircleHelp className="size-4" /> Accepted, not in this check
+                    <CircleHelp className="size-4" /> 已接受，但不在本次检查中
                     <Badge variant="outline">{state.unmatched.length}</Badge>
                   </h3>
                   <p className="text-xs text-muted-foreground">
-                    No finding has these ids in this check ({RULESET_LABEL[state.settings.ruleset].toLowerCase()}). They may belong to another check, their elements changed, or they were never real findings. Retract any that shouldn&apos;t be there.
+                    本次检查中没有发现具有这些 ID 的条目。它们可能属于其他检查、其构件已变更，或从来就不是真实发现。请撤销不应存在的条目。
                   </p>
                   <ItemGroup className="gap-2">
                     {state.unmatched.map((acceptance) => (

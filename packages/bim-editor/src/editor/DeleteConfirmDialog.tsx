@@ -20,28 +20,28 @@ export function DeleteConfirmDialog({ pending, onClose, onConfirm }: { readonly 
     <AlertDialog open={pending !== null} onOpenChange={(open) => !open && onClose()}>
       <AlertDialogContent data-testid="delete-confirmation">
         <AlertDialogHeader>
-          <AlertDialogTitle>Delete {pending?.title}?</AlertDialogTitle>
+          <AlertDialogTitle>删除 {pending?.title}？</AlertDialogTitle>
           <AlertDialogDescription asChild>
             <div className="flex flex-col gap-2">
-              {pending?.plan.kind === 'clear' && <p>Nothing else depends on it. You can undo this.</p>}
+              {pending?.plan.kind === 'clear' && <p>没有其他内容依赖它。你可以撤销此操作。</p>}
               {pending?.plan.kind === 'refused' && <p>{pending.plan.message}</p>}
               {pending?.plan.kind === 'dependents' && (
                 <>
                   {(pending.plan.dependents.length > 0 || pending.plan.connections > 0 || !pending.plan.unlinked?.length) && (
                     <p>
                       {pending.plan.dependents.length > 0
-                        ? 'These depend on it and would be deleted too:'
-                        : `It has ${pending.plan.connections} connection${pending.plan.connections === 1 ? '' : 's'} that would be cut.`}
+                        ? '以下内容依赖它，也会被一并删除：'
+                        : `它有 ${pending.plan.connections} 个连接会被切断。`}
                     </p>
                   )}
                   {pending.plan.dependents.length === 0 && pending.plan.unlinked && pending.plan.unlinked.length > 0 && (
                     <>
-                      <p>These stay but would stop naming it:</p>
+                      <p>以下内容会保留，但不再引用它：</p>
                       <ul className="list-disc pl-5" data-testid="delete-unlinked">
                         {pending.plan.unlinked.slice(0, 8).map((d) => (
                           <li key={d.id}>{d.label}</li>
                         ))}
-                        {pending.plan.unlinked.length > 8 && <li>and {pending.plan.unlinked.length - 8} more</li>}
+                        {pending.plan.unlinked.length > 8 && <li>等 {pending.plan.unlinked.length - 8} 项</li>}
                       </ul>
                     </>
                   )}
@@ -50,25 +50,25 @@ export function DeleteConfirmDialog({ pending, onClose, onConfirm }: { readonly 
                       {pending.plan.dependents.slice(0, 8).map((d) => (
                         <li key={d.id}>{d.label}</li>
                       ))}
-                      {pending.plan.dependents.length > 8 && <li>and {pending.plan.dependents.length - 8} more</li>}
+                      {pending.plan.dependents.length > 8 && <li>等 {pending.plan.dependents.length - 8} 项</li>}
                     </ul>
                   )}
-                  <p>You can undo this.</p>
+                  <p>你可以撤销此操作。</p>
                 </>
               )}
             </div>
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>Keep it</AlertDialogCancel>
+          <AlertDialogCancel>保留</AlertDialogCancel>
           {pending?.plan.kind === 'clear' && (
             <AlertDialogAction variant="destructive" onClick={() => onConfirm('refuse')}>
-              Delete
+              删除
             </AlertDialogAction>
           )}
           {pending?.plan.kind === 'dependents' && (
             <AlertDialogAction variant="destructive" onClick={() => onConfirm(pending.plan.kind === 'dependents' && pending.plan.dependents.length > 0 ? 'cascade' : 'disconnect')}>
-              {pending.plan.dependents.length > 0 ? 'Delete all of these' : 'Delete and cut connections'}
+              {pending.plan.dependents.length > 0 ? '一并删除这些' : '删除并切断连接'}
             </AlertDialogAction>
           )}
         </AlertDialogFooter>

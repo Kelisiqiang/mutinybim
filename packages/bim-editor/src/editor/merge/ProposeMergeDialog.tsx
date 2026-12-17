@@ -78,7 +78,7 @@ export function ProposeMergeDialog({ open, onOpenChange, projectId, branchId, bl
       .catch((err: unknown) => {
         if (!live) return
         console.error('[ProposeMerge] loading the merge failed', err)
-        setAnswer({ key, load: { state: 'error', message: err instanceof Error ? err.message : 'The merge preview didn’t load.' } })
+        setAnswer({ key, load: { state: 'error', message: err instanceof Error ? err.message : '合并预览未能加载。' } })
       })
     return () => {
       live = false
@@ -99,11 +99,11 @@ export function ProposeMergeDialog({ open, onOpenChange, projectId, branchId, bl
     setNotice(null)
     try {
       const saved = await proposeMergeFrom(responsibilities, projectId, preview)
-      setNotice({ tone: 'ok', text: saved.refreshed ? 'Proposal updated. Approvers see this version.' : 'Proposed. Each approver sees it in Checklist › Merges waiting for you.' })
+      setNotice({ tone: 'ok', text: saved.refreshed ? '提案已更新。审批人看到的是此版本。' : '已提议。每位审批人在“清单 › 等待你处理的合并”中看到它。' })
       reload()
     } catch (err) {
       console.error('[ProposeMerge] proposing failed', err)
-      setNotice({ tone: 'error', text: err instanceof Error ? err.message : 'Couldn’t propose the merge. Try again.' })
+      setNotice({ tone: 'error', text: err instanceof Error ? err.message : '无法提议合并。请重试。' })
     } finally {
       setBusy(null)
     }
@@ -118,7 +118,7 @@ export function ProposeMergeDialog({ open, onOpenChange, projectId, branchId, bl
       reload()
     } catch (err) {
       console.error('[ProposeMerge] taking responsibility failed', err)
-      setNotice({ tone: 'error', text: err instanceof Error ? err.message : 'Couldn’t take responsibility. Try again.' })
+      setNotice({ tone: 'error', text: err instanceof Error ? err.message : '无法接管责任。请重试。' })
     }
   }
 
@@ -132,7 +132,7 @@ export function ProposeMergeDialog({ open, onOpenChange, projectId, branchId, bl
       reload()
     } catch (err) {
       console.error('[ProposeMerge] merging failed', err)
-      setNotice({ tone: 'error', text: err instanceof Error ? err.message : 'The merge didn’t finish. Try again.' })
+      setNotice({ tone: 'error', text: err instanceof Error ? err.message : '合并未完成。请重试。' })
     } finally {
       setBusy(null)
     }
@@ -142,54 +142,54 @@ export function ProposeMergeDialog({ open, onOpenChange, projectId, branchId, bl
   const proposal = ready?.proposal ?? null
   const mine = proposal !== null && ready !== null && proposal.proposedBy === ready.viewerId
   const nothing = ready !== null && ready.preview.parts.length === 0 && ready.preview.conflicts.length === 0
-  const proposeBlocked = blockedReason ?? (nothing ? 'This branch has no changes Main doesn’t already have.' : proposal && !mine ? `${proposal.proposedByLabel} already proposed this branch.` : null)
+  const proposeBlocked = blockedReason ?? (nothing ? '该分支没有主分支尚未拥有的更改。' : proposal && !mine ? `${proposal.proposedByLabel} 已提议过该分支。` : null)
   const anyApproved = proposal?.parts.some((p) => p.waiting === null) ?? false
   const mergeBlocked =
     blockedReason ??
     (proposal === null
-      ? 'Propose it first, so the approvers can see it.'
+      ? '请先提议，以便审批人能看到它。'
       : !mine
-        ? `Only ${proposal.proposedByLabel}, who proposed it, merges it.`
+        ? `只有提议人 ${proposal.proposedByLabel} 可以合并它。`
         : !anyApproved
-          ? 'No part is approved yet. Each part says whom it waits for.'
+          ? '尚无任何部分获批。每个部分会说明它在等待谁。'
           : null)
 
   return (
     <Dialog open={open} onOpenChange={changeOpen}>
       <DialogContent className="max-w-2xl" data-testid="propose-merge-dialog">
         <DialogHeader>
-          <DialogTitle>Propose merge to Main</DialogTitle>
-          <DialogDescription>Main changes only when the approved parts land. Design change. Not a change order.</DialogDescription>
+          <DialogTitle>提议合并到主分支</DialogTitle>
+          <DialogDescription>主分支仅在获批部分落地时更新。这是设计变更，不是变更单。</DialogDescription>
         </DialogHeader>
         {load.state === 'loading' ? (
           <div aria-busy="true" className="flex flex-col gap-2">
-            <span className="sr-only">Comparing this branch with Main</span>
+            <span className="sr-only">正在将该分支与主分支进行差异对比</span>
             <Skeleton className="h-8" />
             <Skeleton className="h-8" />
           </div>
         ) : load.state === 'error' ? (
           <Alert variant="destructive" data-testid="propose-merge-error">
-            <AlertTitle>The merge preview didn’t load</AlertTitle>
+            <AlertTitle>合并预览未能加载</AlertTitle>
             <AlertDescription className="flex flex-col items-start gap-2">
               <span>{load.message}</span>
               <Button size="sm" variant="outline" onClick={reload}>
                 <RefreshCw data-icon="inline-start" />
-                Try again
+                重试
               </Button>
             </AlertDescription>
           </Alert>
         ) : nothing ? (
           <Empty data-testid="propose-merge-empty">
             <EmptyHeader>
-              <EmptyTitle>Nothing to merge</EmptyTitle>
-              <EmptyDescription>This branch has no changes Main doesn’t already have.</EmptyDescription>
+              <EmptyTitle>没有可合并的内容</EmptyTitle>
+              <EmptyDescription>该分支没有主分支尚未拥有的更改。</EmptyDescription>
             </EmptyHeader>
           </Empty>
         ) : (
           <div className="flex max-h-[60vh] flex-col gap-3 overflow-y-auto">
             {load.preview.conflicts.length > 0 ? (
               <Alert data-testid="propose-merge-conflicts">
-                <AlertTitle>{load.preview.conflicts.length === 1 ? '1 conflict' : `${load.preview.conflicts.length} conflicts`} to resolve on the branch first</AlertTitle>
+                <AlertTitle>需先在分支上解决的冲突{load.preview.conflicts.length === 1 ? '（1 个）' : `（${load.preview.conflicts.length} 个）`}</AlertTitle>
                 <AlertDescription>
                   <ul className="list-disc pl-4">
                     {load.preview.conflicts.map((c) => (
@@ -203,14 +203,14 @@ export function ProposeMergeDialog({ open, onOpenChange, projectId, branchId, bl
               {(() => {
                 const pending = (proposal?.parts ?? []).filter((p) => p.waiting !== null)
                 if (proposal === null) {
-                  const who = load.preview.parts.map((p) => `${labelOf(p.discipline)} (${p.approvers.length > 0 ? p.approvers.join(', ') : 'no one named and no project lead'})`)
-                  return `Will need approval from: ${who.join(', ')}`
+                  const who = load.preview.parts.map((p) => `${labelOf(p.discipline)}（${p.approvers.length > 0 ? p.approvers.join(', ') : '未指定人员，也未指定项目负责人'}）`)
+                  return `将需要以下人员批准：${who.join('，')}`
                 }
-                if (pending.length === 0) return 'Every part is approved.'
-                return `Waiting for approval from: ${pending.map((p) => `${labelOf(p.discipline)} (${p.approvers.filter((a) => a.state !== 'approved').map((a) => a.label).join(', ') || 'no one named'})`).join(', ')}`
+                if (pending.length === 0) return '每个部分均已获批。'
+                return `等待以下人员批准：${pending.map((p) => `${labelOf(p.discipline)}（${p.approvers.filter((a) => a.state !== 'approved').map((a) => a.label).join(', ') || '未指定人员'}）`).join('，')}`
               })()}
             </p>
-            <ul className="divide-y" aria-label="Parts">
+            <ul className="divide-y" aria-label="部分">
               {load.preview.parts.map((p) => {
                 const view = proposal?.parts.find((v) => v.discipline === p.discipline && v.elementCount === p.elementIds.length)
                 const isSettings = p.discipline === MODEL_SETTINGS_DISCIPLINE
@@ -221,26 +221,26 @@ export function ProposeMergeDialog({ open, onOpenChange, projectId, branchId, bl
                     <span className="text-xs text-muted-foreground">
                       {isSettings
                         ? changedSettingKeys.length > 0
-                          ? `${changedSettingKeys.length} ${changedSettingKeys.length === 1 ? 'setting' : 'settings'} (${changedSettingKeys.join(', ')})`
-                          : 'Model settings'
-                        : `${p.elementIds.length} ${p.elementIds.length === 1 ? 'change' : 'changes'}`}
+                          ? `${changedSettingKeys.length} 项${changedSettingKeys.length === 1 ? '设置' : '设置'}（${changedSettingKeys.join(', ')}）`
+                          : '模型设置'
+                        : `${p.elementIds.length} 处${p.elementIds.length === 1 ? '更改' : '更改'}`}
                     </span>
-                    {view ? <Badge variant={view.waiting === null ? 'secondary' : 'outline'}>{view.waiting === null ? 'Approved' : view.waiting}</Badge> : null}
+                    {view ? <Badge variant={view.waiting === null ? 'secondary' : 'outline'}>{view.waiting === null ? '已获批' : view.waiting}</Badge> : null}
                     {p.approvers.length === 0 && !isSettings ? (
                       sentTo[p.discipline] ? (
                         <span className="text-xs" data-testid="propose-merge-take-sent">
-                          Request sent to {sentTo[p.discipline]}
+                          请求已发送给 {sentTo[p.discipline]}
                         </span>
                       ) : (
                         <ConfirmAction
-                          title={`Take responsibility for ${labelOf(p.discipline)}?`}
-                          description={`No one is named for ${labelOf(p.discipline)} and no project lead is named. You become responsible for all of it on this model (narrow it later in Manage › Responsibilities); if you can edit the project it counts at once, otherwise the project lead is asked.`}
-                          confirmLabel="Take responsibility"
+                          title={`接管 ${labelOf(p.discipline)} 的责任？`}
+                          description={`${labelOf(p.discipline)} 未指定人员，也未指定项目负责人。你将成为该模型上全部内容的责任人（之后可在“管理 › 责任”中收窄）；如果你可以编辑项目，则立即计入，否则需询问项目负责人。`}
+                          confirmLabel="接管责任"
                           onConfirm={() => take(p.discipline)}
                         >
                           <Button size="sm" variant="outline" data-testid="propose-merge-take">
                             <Hand data-icon="inline-start" />
-                            Take responsibility for this
+                            接管此部分责任
                           </Button>
                         </ConfirmAction>
                       )
@@ -251,12 +251,12 @@ export function ProposeMergeDialog({ open, onOpenChange, projectId, branchId, bl
             </ul>
             {result ? (
               <Alert data-testid="propose-merge-result">
-                <AlertTitle>{result.allLanded ? 'Merged into Main' : result.landed.length > 0 ? 'Some parts merged into Main' : 'Nothing landed yet'}</AlertTitle>
+                <AlertTitle>{result.allLanded ? '已合并到主分支' : result.landed.length > 0 ? '部分部分已合并到主分支' : '尚未落地任何内容'}</AlertTitle>
                 <AlertDescription>
                   <ul className="list-disc pl-4">
                     {result.landed.map((l) => (
                       <li key={`${l.discipline}-${l.deltaDigest}-${l.revision}`}>
-                        {labelOf(l.discipline)} landed as version {l.revision}.
+                        {labelOf(l.discipline)} 已落地为版本 {l.revision}。
                       </li>
                     ))}
                     {result.waiting.map((w) => (
@@ -275,17 +275,17 @@ export function ProposeMergeDialog({ open, onOpenChange, projectId, branchId, bl
         ) : null}
         <DialogFooter>
           <DialogClose asChild>
-            <Button variant="ghost">Close</Button>
+            <Button variant="ghost">关闭</Button>
           </DialogClose>
           {ready ? (
             <>
               <Button variant="outline" disabled={proposeBlocked !== null || busy !== null} title={proposeBlocked ?? undefined} onClick={() => void propose(ready.preview)} data-testid="propose-merge-propose">
                 {busy === 'propose' ? <Spinner aria-hidden /> : null}
-                {proposal && mine ? 'Update proposal' : 'Propose merge'}
+                {proposal && mine ? '更新提案' : '提议合并'}
               </Button>
               <Button disabled={mergeBlocked !== null || busy !== null} title={mergeBlocked ?? undefined} onClick={() => proposal && void merge(proposal)} data-testid="propose-merge-merge">
                 {busy === 'merge' ? <Spinner aria-hidden /> : <GitMerge data-icon="inline-start" />}
-                Merge approved parts
+                合并已获批部分
               </Button>
             </>
           ) : null}

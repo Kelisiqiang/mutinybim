@@ -67,7 +67,7 @@ export function ArrangeSheetDialog({ model, sheet, onCancel, submit }: { model: 
     const refusal = submit(plan.command, `arrange the views on ${sheet.number}`)
     if (refusal) setError(refusal)
     else {
-      toast(`${sheet.number} arranged. Ctrl+Z puts the views back.`)
+      toast(`${sheet.number} 已排列。Ctrl+Z 可恢复视图。`)
       onCancel()
     }
   }
@@ -75,53 +75,53 @@ export function ArrangeSheetDialog({ model, sheet, onCancel, submit }: { model: 
     <Dialog open onOpenChange={(open) => !open && onCancel()}>
       <DialogContent data-testid="arrange-sheet-dialog">
         <DialogHeader>
-          <DialogTitle>Arrange views on {sheet.number}</DialogTitle>
-          <DialogDescription>Places every view and schedule inside the border and left of the title block, with room for each view&apos;s title. Same sheet, same answer every time.</DialogDescription>
+          <DialogTitle>排列 {sheet.number} 上的视图</DialogTitle>
+          <DialogDescription>将所有视图和明细表放在图框边界内及图框左侧，为每个视图的标题留出空间。同一图纸，结果一致。</DialogDescription>
         </DialogHeader>
         <FieldGroup>
           <Field>
-            <FieldLabel>Arrangement</FieldLabel>
+            <FieldLabel>排列方式</FieldLabel>
             <ToggleGroup type="single" variant="outline" value={mode} onValueChange={(v) => (v === 'pack' || v === 'grid') && setMode(v)}>
-              <ToggleGroupItem value="pack">Rows, in order</ToggleGroupItem>
-              <ToggleGroupItem value="grid">Even grid</ToggleGroupItem>
+              <ToggleGroupItem value="pack">按顺序分行</ToggleGroupItem>
+              <ToggleGroupItem value="grid">均匀网格</ToggleGroupItem>
             </ToggleGroup>
           </Field>
           <div className="grid grid-cols-2 gap-3">
             {mode === 'grid' && (
               <Field>
-                <FieldLabel htmlFor="ar-cols">Columns</FieldLabel>
+                <FieldLabel htmlFor="ar-cols">列数</FieldLabel>
                 <Input id="ar-cols" inputMode="numeric" value={columns} onChange={(e) => setColumns(e.target.value)} />
               </Field>
             )}
             <Field>
-              <FieldLabel htmlFor="ar-gap">Space between (in)</FieldLabel>
+              <FieldLabel htmlFor="ar-gap">间距（英寸）</FieldLabel>
               <Input id="ar-gap" inputMode="decimal" value={gapIn} onChange={(e) => setGapIn(e.target.value)} />
             </Field>
           </div>
           <Field orientation="horizontal">
             <Checkbox id="ar-fit" checked={fitScales} onCheckedChange={(c) => setFitScales(c === true)} />
-            <FieldLabel htmlFor="ar-fit" className="font-normal">Shrink a view to the next standard scale when it doesn&apos;t fit (never enlarges)</FieldLabel>
+            <FieldLabel htmlFor="ar-fit" className="font-normal">视图放不下时缩小到下一个标准比例（不放大）</FieldLabel>
           </Field>
           {!valid ? (
-            <FieldError>Space is 0 to 4 inches; a grid has 1 to 12 columns.</FieldError>
+            <FieldError>间距为 0 至 4 英寸；网格为 1 至 12 列。</FieldError>
           ) : plan === null ? (
-            <FieldError>The layout couldn&apos;t be worked out for this sheet. Check its views, then try again.</FieldError>
+            <FieldError>无法为此图纸计算布局。请检查其视图后重试。</FieldError>
           ) : (
             <div className="flex flex-col gap-1 text-sm" data-testid="arrange-preview">
-              <p>{plan.command ? `${plan.layout.moves.length} view${plan.layout.moves.length === 1 ? '' : 's'} move${plan.layout.moves.length === 1 ? 's' : ''}.` : 'Everything is already where this arrangement puts it.'}</p>
+              <p>{plan.command ? `视图移动 ${plan.layout.moves.length} 处。` : '一切已在当前排列的位置。'}</p>
               {plan.layout.moves.filter((m) => m.scale !== undefined).map((m) => (
-                <p key={m.viewportId} className="text-xs text-muted-foreground">{m.viewName} drops to {scaleLabel(m.scale ?? 1)} to fit.</p>
+                <p key={m.viewportId} className="text-xs text-muted-foreground">{m.viewName} 缩小至 {scaleLabel(m.scale ?? 1)} 以适配。</p>
               ))}
               {plan.layout.unplaced.map((u) => (
-                <p key={u.viewportId} className="text-xs text-danger-600">{u.viewName} can&apos;t fit: {u.reason}</p>
+                <p key={u.viewportId} className="text-xs text-danger-600">{u.viewName} 无法放入：{u.reason}</p>
               ))}
             </div>
           )}
           {error && <FieldError>{error}</FieldError>}
         </FieldGroup>
         <DialogFooter>
-          <Button variant="outline" onClick={onCancel}>Cancel</Button>
-          <Button onClick={apply} disabled={!plan?.command} data-testid="arrange-apply">Arrange</Button>
+          <Button variant="outline" onClick={onCancel}>取消</Button>
+          <Button onClick={apply} disabled={!plan?.command} data-testid="arrange-apply">排列</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -150,32 +150,32 @@ export function RevisionsDialog({ sheet, allSheets, onCancel, submit }: { sheet:
     <Dialog open onOpenChange={(open) => !open && onCancel()}>
       <DialogContent className="max-w-2xl" data-testid="revisions-dialog">
         <DialogHeader>
-          <DialogTitle>Revisions on {sheet.number}</DialogTitle>
-          <DialogDescription>The revision table printed in the title block, oldest first. Issue set adds one row to every issued sheet for you.</DialogDescription>
+          <DialogTitle>{sheet.number} 的修订记录</DialogTitle>
+          <DialogDescription>打印在图框中的修订表，按时间先后排序。发布图纸集时会自动为每张图纸添加一行。</DialogDescription>
         </DialogHeader>
         <Table>
-          <TableCaption className="sr-only">Revision rows on {sheet.number}</TableCaption>
+          <TableCaption className="sr-only">{sheet.number} 的修订行</TableCaption>
           <TableHeader>
             <TableRow>
-              <TableHead className="w-20">Rev</TableHead>
-              <TableHead className="w-36">Date</TableHead>
-              <TableHead>Description</TableHead>
-              <TableHead className="w-10"><span className="sr-only">Remove</span></TableHead>
+              <TableHead className="w-20">修订号</TableHead>
+              <TableHead className="w-36">日期</TableHead>
+              <TableHead>说明</TableHead>
+              <TableHead className="w-10"><span className="sr-only">移除</span></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {rows.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={4} className="text-sm text-muted-foreground">No revisions yet. Add one, or let Issue set add it.</TableCell>
+                <TableCell colSpan={4} className="text-sm text-muted-foreground">暂无修订记录。可手动添加，或在发布图纸集时自动添加。</TableCell>
               </TableRow>
             ) : (
               rows.map((r, i) => (
                 <TableRow key={i}>
-                  <TableCell><Input aria-label={`Revision ${i + 1} number`} value={r.number} maxLength={10} onChange={(e) => set(i, 'number', e.target.value)} /></TableCell>
-                  <TableCell><Input aria-label={`Revision ${i + 1} date`} value={r.date} maxLength={20} onChange={(e) => set(i, 'date', e.target.value)} /></TableCell>
-                  <TableCell><Input aria-label={`Revision ${i + 1} description`} value={r.description} maxLength={80} placeholder="ISSUED FOR PERMIT" onChange={(e) => set(i, 'description', e.target.value)} /></TableCell>
+                  <TableCell><Input aria-label={`第 ${i + 1} 条修订号`} value={r.number} maxLength={10} onChange={(e) => set(i, 'number', e.target.value)} /></TableCell>
+                  <TableCell><Input aria-label={`第 ${i + 1} 条修订日期`} value={r.date} maxLength={20} onChange={(e) => set(i, 'date', e.target.value)} /></TableCell>
+                  <TableCell><Input aria-label={`第 ${i + 1} 条修订说明`} value={r.description} maxLength={80} placeholder="例：ISSUED FOR PERMIT" onChange={(e) => set(i, 'description', e.target.value)} /></TableCell>
                   <TableCell>
-                    <Button variant="ghost" size="icon-sm" aria-label={`Remove revision ${r.number || i + 1}`} onClick={() => setRows((prev) => prev.filter((_, j) => j !== i))}>
+                    <Button variant="ghost" size="icon-sm" aria-label={`移除修订 ${r.number || i + 1}`} onClick={() => setRows((prev) => prev.filter((_, j) => j !== i))}>
                       <Trash2 />
                     </Button>
                   </TableCell>
@@ -187,13 +187,13 @@ export function RevisionsDialog({ sheet, allSheets, onCancel, submit }: { sheet:
         <div>
           <Button variant="outline" size="sm" onClick={add} disabled={rows.length >= 20} data-testid="revisions-add">
             <Plus data-icon="inline-start" />
-            Add revision
+            添加修订
           </Button>
         </div>
         {error && <FieldError>{error}</FieldError>}
         <DialogFooter>
-          <Button variant="outline" onClick={onCancel}>Cancel</Button>
-          <Button onClick={save} data-testid="revisions-save">Save revisions</Button>
+          <Button variant="outline" onClick={onCancel}>取消</Button>
+          <Button onClick={save} data-testid="revisions-save">保存修订</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -207,13 +207,13 @@ function SheetPicker({ sheets, picked, disabled, onChange }: { sheets: readonly 
   const inches = (mm: number) => Math.round(mm / IN * 100) / 100
   return (
     <FieldSet>
-      <FieldLegend variant="label">Sheets ({picked.size} of {sheets.length}, in printed order)</FieldLegend>
+      <FieldLegend variant="label">图纸（已选 {picked.size} / {sheets.length}，按打印顺序）</FieldLegend>
       <div className="flex max-h-44 flex-col gap-1.5 overflow-y-auto rounded-md border p-2" data-testid="set-sheet-picker">
         {sheets.map((s) => {
           const included = picked.has(s.id)
           const paper = sheetPaperSize(s)
           const paperLabel = isoSheetPaperLabel(s) ?? `${inches(paper.x)} × ${inches(paper.y)} in`
-          const position = included ? `Planned page ${++page}` : 'Not selected'
+          const position = included ? `计划第 ${++page} 页` : '未选择'
           return <Field key={s.id} orientation="horizontal">
             <Checkbox
               id={`set-sheet-${s.id}`}
@@ -233,7 +233,7 @@ function SheetPicker({ sheets, picked, disabled, onChange }: { sheets: readonly 
           </Field>
         })}
       </div>
-      <FieldDescription>This is the sheet selection, not a finished PDF. The receipt shows the pages actually returned.</FieldDescription>
+      <FieldDescription>这是图纸选择，并非成品 PDF。凭条显示实际返回的页数。</FieldDescription>
     </FieldSet>
   )
 }
@@ -249,16 +249,16 @@ function SetPages({ revision, pages, requested, action }: {
   const notConfirmed = requested.filter((number) => !returned.has(number))
   return (
     <div className="flex flex-col gap-2" data-testid="drawing-set-receipt">
-      <p className="text-xs text-muted-foreground">{pages.length} confirmed {pages.length === 1 ? 'page' : 'pages'} from saved model Rev {revision}.</p>
-      <ol className="flex max-h-44 flex-col gap-1.5 overflow-y-auto rounded-md border p-2" aria-label={`${action} pages`}>
+      <p className="text-xs text-muted-foreground">已确认 {pages.length} 页，来自已保存的模型 Rev {revision}。</p>
+      <ol className="flex max-h-44 flex-col gap-1.5 overflow-y-auto rounded-md border p-2" aria-label={`${action} 页面`}>
         {pages.map((sheet) => <li key={sheet.page} className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-xs">
-          <Badge variant="secondary">{action} · Page {sheet.page}</Badge>
-          <span className="min-w-0 break-words"><strong>{sheet.number}</strong> {sheet.title}{sheet.revision ? ` · Sheet rev ${sheet.revision}` : ''}</span>
+          <Badge variant="secondary">{action} · 第 {sheet.page} 页</Badge>
+          <span className="min-w-0 break-words"><strong>{sheet.number}</strong> {sheet.title}{sheet.revision ? ` · 图纸修订 ${sheet.revision}` : ''}</span>
         </li>)}
       </ol>
       {notConfirmed.length > 0 && <Alert data-testid="drawing-set-output-not-confirmed">
-        <AlertTitle>Some selected sheets weren&apos;t confirmed</AlertTitle>
-        <AlertDescription>{notConfirmed.join(', ')} did not appear in the returned page list. Check the PDF before relying on them.</AlertDescription>
+        <AlertTitle>部分所选图纸未确认</AlertTitle>
+        <AlertDescription>{notConfirmed.join('，')} 未出现在返回的页列表中。在依赖它们之前请检查 PDF。</AlertDescription>
       </Alert>}
     </div>
   )
@@ -278,11 +278,11 @@ export interface SaveState {
 
 async function saveFirst(save: SaveState): Promise<string | null> {
   if (save.pending === 0) return null
-  return (await save.waitForSaved(30_000)) ? null : "Your edits still aren't saved after 30 seconds. Wait until the status says All changes saved, then try again."
+  return (await save.waitForSaved(30_000)) ? null : "30 秒后您的修改仍未保存。请等待状态显示全部已保存后再试。"
 }
 
 /** Where a host lists an issued set's Verify pages, when this one has none. */
-const NO_ISSUED_SHEET_LINKS = 'This app keeps no published copies of issued sheets, so there are no Verify pages to open here. The issued PDF is the record of the set.'
+const NO_ISSUED_SHEET_LINKS = '此应用不保存已发布图纸的副本，因此没有可打开的验证页面。已发布的 PDF 即为该图纸集的记录。'
 
 function when(iso: string): string {
   const d = new Date(iso)
@@ -316,7 +316,7 @@ export function runPrePrintQualityGate(model: ModelState): PrePrintQualityReport
 /** Format pre-print QA findings as plain-text checklist lines for review notes or clipboard export. */
 export function formatPrePrintQualityReport(report: PrePrintQualityReport): string {
   const lines = [
-    `Pre-Print Quality Gate — ${report.errors.length} error(s), ${report.warnings.length} warning(s)`,
+    `打印前质量门禁 — ${report.errors.length} 个错误，${report.warnings.length} 个警告`,
     ...report.errors.map((f) => `[ERROR] ${f.message}`),
     ...report.warnings.map((f) => `[WARN] ${f.message}`),
   ]
@@ -368,8 +368,8 @@ function PrePrintQualityGate({
           {total === 0 ? <CheckCircle2 className="size-3.5 shrink-0" /> : <AlertTriangle className="size-3.5 shrink-0" />}
           <span>
             {total === 0
-              ? 'Quality gate clear — 0 errors, 0 warnings'
-              : `Quality gate: ${errors.length} ${errors.length === 1 ? 'error' : 'errors'}, ${warnings.length} ${warnings.length === 1 ? 'warning' : 'warnings'}`}
+              ? '质量门禁通过 — 0 个错误，0 个警告'
+              : `质量门禁：${errors.length} 个错误，${warnings.length} 个警告`}
           </span>
         </div>
         {total > 0 && (
@@ -382,7 +382,7 @@ function PrePrintQualityGate({
               onClick={copyReport}
               data-testid="preprint-copy-report"
             >
-              {copied ? 'Copied' : 'Copy report'}
+              {copied ? '已复制' : '复制报告'}
             </Button>
             <Button
               type="button"
@@ -392,7 +392,7 @@ function PrePrintQualityGate({
               onClick={() => setExpanded((v) => !v)}
               aria-expanded={expanded}
             >
-              {expanded ? 'Hide details' : 'Review'}
+              {expanded ? '隐藏详情' : '查看'}
               <ChevronDown data-icon="inline-end" className={`transition-transform ${expanded ? 'rotate-180' : ''}`} />
             </Button>
           </div>
@@ -406,7 +406,7 @@ function PrePrintQualityGate({
               <span className="min-w-0 flex-1">{f.message}</span>
             </li>
           ))}
-          {total > top.length && <li className="opacity-75">…and {total - top.length} more in Manage › Coordination.</li>}
+          {total > top.length && <li className="opacity-75">…还有 {total - top.length} 项，见管理 › 协调。</li>}
         </ul>
       )}
       {errors.length > 0 && onErrorsAcceptedChange && (
@@ -419,7 +419,7 @@ function PrePrintQualityGate({
               data-testid="issue-accept-errors"
             />
             <FieldLabel htmlFor="is-accept-errors" className="text-[11px] font-normal">
-              Acknowledge {errors.length} {errors.length === 1 ? 'error' : 'errors'} and issue anyway
+              知悉 {errors.length} 个错误并继续发布
             </FieldLabel>
           </Field>
         </div>
@@ -441,19 +441,19 @@ export function PrintSetDialog({ projectId, modelId, model, save, onCancel }: { 
   const [submitted, setSubmitted] = useState<readonly string[]>([])
   const run = async () => {
     setError(null)
-    setBusy(save.pending > 0 ? 'Waiting for your edits to save…' : 'Drawing the set…')
+    setBusy(save.pending > 0 ? '正在等待您的修改保存…' : '正在绘制图纸集…')
     try {
       const notSaved = await saveFirst(save)
       if (notSaved) return setError(notSaved)
-      setBusy('Drawing the set…')
+      setBusy('正在绘制图纸集…')
       const result = await printSetFrom(drawingSets, projectId, modelId, { sheets: pickedList(sheets, picked) })
       if (result.status === 'refused') return setError(result.message)
       setSubmitted(sheets.filter((s) => picked.has(s.id)).map((s) => s.number))
       setPrinted(result)
-      toast.success(`Printed ${result.sheets.length} sheet${result.sheets.length === 1 ? '' : 's'} from Rev ${result.revision}.`)
+      toast.success(`已从 Rev ${result.revision} 打印 ${result.sheets.length} 张图纸。`)
     } catch (err) {
       console.error('[PrintSetDialog] printing the set failed', err)
-      setError(err instanceof Error ? err.message : "The set couldn't be printed. Try again.")
+      setError(err instanceof Error ? err.message : '无法打印图纸集，请重试。')
     } finally {
       setBusy(null)
     }
@@ -462,24 +462,24 @@ export function PrintSetDialog({ projectId, modelId, model, save, onCancel }: { 
     <SetDialog open onOpenChange={(open) => !open && !busy && onCancel()}>
       <SetDialogContent container={portal} className="max-h-[90vh] max-w-lg overflow-y-auto" data-testid="print-set-dialog">
         <SetDialogHeader>
-          <SetDialogTitle>Print the set</SetDialogTitle>
-          <SetDialogDescription>One vector PDF at true scale, a page per sheet, from the last saved revision. Printing doesn&apos;t issue; Issue set checks against this print.</SetDialogDescription>
+          <SetDialogTitle>打印图纸集</SetDialogTitle>
+          <SetDialogDescription>一份矢量 PDF，按真实比例，一页一张图纸，来自最近保存的修订。打印不等于发布；发布图纸集会以此打印为对照。</SetDialogDescription>
         </SetDialogHeader>
         {sheets.length === 0 ? (
-          <p className="text-sm">This model has no sheets yet. Make one with + in Views and sheets.</p>
+          <p className="text-sm">此模型尚无图纸。请在视图与图纸中用 + 创建一张。</p>
         ) : printed ? (
           <div className="flex flex-col gap-2 text-sm" data-testid="print-set-result">
             <SetPages action="Printed" revision={printed.revision} pages={printed.sheets} requested={submitted} />
             {printed.titleBlockNote && <p className="text-xs text-warning-700">{printed.titleBlockNote}</p>}
-            {printed.backgroundsMissing.length > 0 && <p className="text-xs text-warning-700">Printed without some linked backgrounds: {printed.backgroundsMissing.join('; ')}</p>}
+            {printed.backgroundsMissing.length > 0 && <p className="text-xs text-warning-700">打印时缺少部分链接的背景：{printed.backgroundsMissing.join('；')}</p>}
             {printed.printNotes.map((note) => <p key={note} className="text-xs text-warning-700">{note}</p>)}
             <Button asChild variant="outline" className="self-start">
               <a href={printed.downloadUrl} target="_blank" rel="noopener noreferrer" data-testid="print-set-download">
                 <Download data-icon="inline-start" />
-                Open the PDF
+                打开 PDF
               </a>
             </Button>
-            <p className="text-xs text-muted-foreground">The link works for {Math.round(printed.expiresInSeconds / 60)} minutes.</p>
+            <p className="text-xs text-muted-foreground">链接有效期为 {Math.round(printed.expiresInSeconds / 60)} 分钟。</p>
           </div>
         ) : (
           <div className="flex flex-col gap-3">
@@ -487,14 +487,14 @@ export function PrintSetDialog({ projectId, modelId, model, save, onCancel }: { 
             <SheetPicker sheets={sheets} picked={picked} disabled={busy !== null} onChange={setPicked} />
           </div>
         )}
-        {save.pending > 0 && !printed && <p className="text-xs text-muted-foreground">{save.pending} of your changes {save.pending === 1 ? "isn't" : "aren't"} saved yet; the set prints once they are.</p>}
+        {save.pending > 0 && !printed && <p className="text-xs text-muted-foreground">您的 {save.pending} 处修改尚未保存；保存完成后才会打印图纸集。</p>}
         {error && <p className="text-sm text-danger-600" role="alert">{error}</p>}
         <SetDialogFooter>
-          <Button variant="outline" onClick={onCancel} disabled={busy !== null}>{printed ? 'Done' : 'Cancel'}</Button>
+          <Button variant="outline" onClick={onCancel} disabled={busy !== null}>{printed ? '完成' : '取消'}</Button>
           {!printed && (
             <Button onClick={() => void run()} disabled={busy !== null || picked.size === 0} data-testid="print-set-confirm">
               {busy ? <Spinner data-icon="inline-start" /> : <Printer data-icon="inline-start" />}
-              {busy ?? 'Print set'}
+              {busy ?? '打印图纸集'}
             </Button>
           )}
         </SetDialogFooter>
@@ -522,7 +522,7 @@ export function IssueSetDialog({ projectId, modelId, model, save, canIssue, bloc
   const sheets = useMemo(() => setOrder(elementsOfKind(model.elements, 'sheet').filter((e) => !e.deleted)), [model])
   const [picked, setPicked] = useState<Set<string>>(() => new Set(sheets.map((s) => s.id)))
   const [status, setStatus] = useState<SetStatus | null>(null)
-  const [loading, setLoading] = useState<string | null>(save.pending > 0 ? 'Waiting for your edits to save…' : 'Checking the set…')
+  const [loading, setLoading] = useState<string | null>(save.pending > 0 ? '正在等待您的修改保存…' : '正在检查图纸集…')
   const [error, setError] = useState<string | null>(null)
   const [name, setName] = useState('Issued for permit')
   const [addRow, setAddRow] = useState(true)
@@ -543,7 +543,7 @@ export function IssueSetDialog({ projectId, modelId, model, save, canIssue, bloc
   /** Check again (after a refusal, or when the sheets picked change). */
   const recheck = () => {
     setError(null)
-    setLoading('Checking the set…')
+    setLoading('正在检查图纸集…')
     setCheckRun((n) => n + 1)
   }
 
@@ -564,7 +564,7 @@ export function IssueSetDialog({ projectId, modelId, model, save, canIssue, bloc
         setAccepted(false)
       } catch (err) {
         console.error('[IssueSetDialog] checking the set failed', err)
-        if (live) setError(err instanceof Error ? err.message : "The set couldn't be checked. Try again.")
+        if (live) setError(err instanceof Error ? err.message : '无法检查图纸集，请重试。')
       } finally {
         if (live) setLoading(null)
       }
@@ -599,21 +599,21 @@ export function IssueSetDialog({ projectId, modelId, model, save, canIssue, bloc
       }
     } catch (err) {
       console.error('[IssueSetDialog] issuing the set failed', err)
-      setError(err instanceof Error ? err.message : "The set couldn't be issued. Try again.")
+      setError(err instanceof Error ? err.message : '无法发布图纸集，请重试。')
     } finally {
       setBusy(false)
     }
   }
   const rowMissing = addRow && (!revNumber.trim() || !revDate.trim() || !revText.trim())
   const codeBlocked = status?.codeCheck && !status.codeCheck.ok ? status.codeCheck.words : null
-  const reason = !canIssue ? blockedReason : !ready ? null : picked.size === 0 ? 'Pick at least one sheet.' : codeBlocked ? `${codeBlocked}. Each signer opens the sheet and chooses Re-check and sign, or Override with a reason.` : !name.trim() ? 'Name the issue.' : rowMissing ? 'The revision row needs a number, a date and a description.' : differs && !accepted ? 'Print the set again, or confirm you checked the sheets that changed.' : null
+  const reason = !canIssue ? blockedReason : !ready ? null : picked.size === 0 ? '请至少选择一张图纸。' : codeBlocked ? `${codeBlocked}。每位签署人打开图纸后选择重新检查并签署，或填写理由覆盖。` : !name.trim() ? '请为发布命名。' : rowMissing ? '修订行需要编号、日期和说明。' : differs && !accepted ? '请重新打印图纸集，或确认已检查发生变化的图纸。' : null
 
   return (
     <SetDialog open onOpenChange={(open) => !open && !busy && onCancel()}>
       <SetDialogContent container={portal} className="max-h-[90vh] max-w-xl overflow-y-auto" data-testid="issue-set-dialog">
         <SetDialogHeader>
-          <SetDialogTitle>Issue the set</SetDialogTitle>
-          <SetDialogDescription>Adds the revision row, captures the model, draws the set from that capture and files the PDF in the project&apos;s Workspace › Issued drawings. Later edits never change an issued set.</SetDialogDescription>
+          <SetDialogTitle>发布图纸集</SetDialogTitle>
+          <SetDialogDescription>添加修订行，捕获模型，从该捕获绘制图纸集，并将 PDF 归档到项目的工作区 › 已发布图纸。后续编辑不会改变已发布的图纸集。</SetDialogDescription>
         </SetDialogHeader>
         {issued ? (
           <div className="flex flex-col gap-2 text-sm" data-testid="issue-set-result">
@@ -622,7 +622,7 @@ export function IssueSetDialog({ projectId, modelId, model, save, canIssue, bloc
             <Button asChild variant="outline" className="self-start">
               <a href={issued.downloadUrl} target="_blank" rel="noopener noreferrer" data-testid="issue-set-download">
                 <Download data-icon="inline-start" />
-                Open the issued PDF
+                打开已发布的 PDF
               </a>
             </Button>
             {/* V10: each sheet's Verify page and own PDF. */}
@@ -643,25 +643,25 @@ export function IssueSetDialog({ projectId, modelId, model, save, canIssue, bloc
               report={qualityReport}
             />
             <Alert className={differs ? 'border-warning-300 bg-warning-50' : 'border-success-300 bg-success-50'} data-testid="issue-print-check" data-status={ready.comparison.status}>
-              <AlertTitle>{differs ? 'Changed since the last print' : 'Matches the last print'}</AlertTitle>
+              <AlertTitle>{differs ? '与上次打印相比有变化' : '与上次打印一致'}</AlertTitle>
               <AlertDescription>
                 <p>{ready.message}</p>
                 {status?.history.lastPrint && (
                   <p className="text-xs">
-                    Last set print: Rev {status.history.lastPrint.modelRevision}, {when(status.history.lastPrint.printedAt)}
-                    {status.history.lastPrint.printedByName ? ` by ${status.history.lastPrint.printedByName}` : ''}.{' '}
-                    <a className="underline" href={status.history.lastPrint.downloadUrl} target="_blank" rel="noopener noreferrer">Open it</a>
+                    上次图纸集打印：Rev {status.history.lastPrint.modelRevision}，{when(status.history.lastPrint.printedAt)}
+                    {status.history.lastPrint.printedByName ? `，由 ${status.history.lastPrint.printedByName}` : ''}。{' '}
+                    <a className="underline" href={status.history.lastPrint.downloadUrl} target="_blank" rel="noopener noreferrer">打开它</a>
                   </p>
                 )}
                 {differs && (
                   <div className="mt-2 flex flex-col gap-2">
                     <Button variant="outline" size="sm" className="self-start" onClick={onPrintAgain} data-testid="issue-print-again">
                       <Printer data-icon="inline-start" />
-                      Print the set again
+                      重新打印图纸集
                     </Button>
                     <Field orientation="horizontal">
                       <Checkbox id="is-accept" checked={accepted} onCheckedChange={(c) => setAccepted(c === true)} data-testid="issue-accept-changes" />
-                      <FieldLabel htmlFor="is-accept" className="font-normal">I&apos;ve checked these sheets as they draw now. Issue them anyway.</FieldLabel>
+                      <FieldLabel htmlFor="is-accept" className="font-normal">我已检查这些图纸当前的绘制状态。继续发布。</FieldLabel>
                     </Field>
                   </div>
                 )}
@@ -670,26 +670,26 @@ export function IssueSetDialog({ projectId, modelId, model, save, canIssue, bloc
             {/* C10: approvals checked against an older rule block a reissue until their signer acts. */}
             {status?.codeCheck && <IssueBlockedNotice check={status.codeCheck} />}
             <Field>
-              <FieldLabel htmlFor="is-name">Issue</FieldLabel>
+              <FieldLabel htmlFor="is-name">发布名称</FieldLabel>
               <Input id="is-name" value={name} maxLength={120} onChange={(e) => setName(e.target.value)} />
-              <FieldDescription>Prints as the PDF title, e.g. Issued for permit, Bid set, Addendum 1.</FieldDescription>
+              <FieldDescription>作为 PDF 标题打印，例如许可发布、投标集、附录 1。</FieldDescription>
             </Field>
             <Field orientation="horizontal">
               <Checkbox id="is-row" checked={addRow} onCheckedChange={(c) => setAddRow(c === true)} />
-              <FieldLabel htmlFor="is-row" className="font-normal">Add a revision row to every issued sheet</FieldLabel>
+              <FieldLabel htmlFor="is-row" className="font-normal">为每张发布的图纸添加修订行</FieldLabel>
             </Field>
             {addRow && (
               <div className="grid grid-cols-[5rem_8rem_1fr] gap-2">
                 <Field>
-                  <FieldLabel htmlFor="is-rev">Rev</FieldLabel>
+                  <FieldLabel htmlFor="is-rev">修订号</FieldLabel>
                   <Input id="is-rev" value={revNumber} maxLength={10} onChange={(e) => setRevNumber(e.target.value)} />
                 </Field>
                 <Field>
-                  <FieldLabel htmlFor="is-date">Date</FieldLabel>
+                  <FieldLabel htmlFor="is-date">日期</FieldLabel>
                   <Input id="is-date" value={revDate} maxLength={20} onChange={(e) => setRevDate(e.target.value)} />
                 </Field>
                 <Field>
-                  <FieldLabel htmlFor="is-desc">Description</FieldLabel>
+                  <FieldLabel htmlFor="is-desc">说明</FieldLabel>
                   <Input id="is-desc" value={revText} maxLength={80} onChange={(e) => setRevText(e.target.value)} />
                 </Field>
               </div>
@@ -703,19 +703,19 @@ export function IssueSetDialog({ projectId, modelId, model, save, canIssue, bloc
                 recheck()
               }}
             />
-            <p className="text-xs text-muted-foreground">Issues from saved Rev {ready.revision}. If anyone saves before you press Issue, nothing is issued and you&apos;re asked to check again.</p>
+            <p className="text-xs text-muted-foreground">从已保存的 Rev {ready.revision} 发布。若在您点击发布前有人保存，则不会发布，并要求您重新检查。</p>
             {status && status.history.issues.length > 0 && (
               <FieldSet>
-                <FieldLegend variant="label">Earlier issues</FieldLegend>
+                <FieldLegend variant="label">之前的发布</FieldLegend>
                 <ul className="flex flex-col gap-1 text-xs" data-testid="issue-history">
                   {status.history.issues.map((i) => (
                     <li key={i.issueId}>
-                      <a className="underline" href={i.downloadUrl} target="_blank" rel="noopener noreferrer">{i.name}</a>, Rev {i.modelRevision}, {when(i.issuedAt)}
-                      {i.issuedByName ? ` by ${i.issuedByName}` : ''} ({i.sheets.length} sheet{i.sheets.length === 1 ? '' : 's'})
+                      <a className="underline" href={i.downloadUrl} target="_blank" rel="noopener noreferrer">{i.name}</a>，Rev {i.modelRevision}，{when(i.issuedAt)}
+                      {i.issuedByName ? `，由 ${i.issuedByName}` : ''}（{i.sheets.length} 张图纸）
                       {/* V10: the issue's Verify pages, on demand. */}
                       {IssuedSheetLinks && (
                         <Button variant="link" size="sm" onClick={() => setVerifyIssue(verifyIssue === i.issueId ? null : i.issueId)} aria-expanded={verifyIssue === i.issueId} data-testid="issue-history-verify">
-                          {verifyIssue === i.issueId ? 'Hide Verify pages' : 'Verify pages'}
+                          {verifyIssue === i.issueId ? '隐藏验证页面' : '验证页面'}
                         </Button>
                       )}
                       {IssuedSheetLinks && verifyIssue === i.issueId && <IssuedSheetLinks modelRef={projectId} issueId={i.issueId} withdraw={{ issueName: i.name, disabledReason: canIssue ? null : blockedReason }} />}
@@ -728,11 +728,11 @@ export function IssueSetDialog({ projectId, modelId, model, save, canIssue, bloc
         ) : null}
         {error && <p className="text-sm text-danger-600" role="alert">{error}</p>}
         <SetDialogFooter>
-          <Button variant="outline" onClick={onCancel} disabled={busy}>{issued ? 'Done' : 'Cancel'}</Button>
+          <Button variant="outline" onClick={onCancel} disabled={busy}>{issued ? '完成' : '取消'}</Button>
           {!issued && (
             <Button onClick={() => void issue()} disabled={busy || loading !== null || !ready || reason !== null} title={reason ?? undefined} data-testid="issue-set-confirm">
               {busy ? <Spinner data-icon="inline-start" /> : <Stamp data-icon="inline-start" />}
-              {busy ? 'Issuing…' : 'Issue set'}
+              {busy ? '正在发布…' : '发布图纸集'}
             </Button>
           )}
         </SetDialogFooter>

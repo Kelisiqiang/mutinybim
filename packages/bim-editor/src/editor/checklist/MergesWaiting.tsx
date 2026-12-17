@@ -49,7 +49,7 @@ export interface MergesWaitingProps {
 
 type Load = { readonly state: 'loading' } | { readonly state: 'error'; readonly message: string } | { readonly state: 'ready'; readonly merges: MergesResponse; readonly named: ResponsibilitiesResponse }
 
-const STATE_WORDS = { approved: 'Approved', declined: 'Declined', waiting: 'Waiting', stale: 'Changed since approval' } as const
+const STATE_WORDS = { approved: '已批准', declined: '已拒绝', waiting: '等待中', stale: '批准后有变化' } as const
 
 function PartRow({
   part,
@@ -82,12 +82,12 @@ function PartRow({
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-sm font-medium">{label}</span>
         <span className="text-xs text-muted-foreground">
-          {part.elementCount} {part.elementCount === 1 ? 'change' : 'changes'}
+          {part.elementCount} 处 {part.elementCount === 1 ? '变化' : '变化'}
         </span>
-        {mine ? <Badge>Yours{mine.asLead ? ' (as project lead)' : ''}</Badge> : null}
-        {part.waiting === null ? <Badge variant="secondary">Approved</Badge> : null}
+        {mine ? <Badge>你的{mine.asLead ? '（作为项目负责人）' : ''}</Badge> : null}
+        {part.waiting === null ? <Badge variant="secondary">已批准</Badge> : null}
       </div>
-      <ul className="flex flex-col gap-1 text-xs" aria-label={`${label} approvers`}>
+      <ul className="flex flex-col gap-1 text-xs" aria-label={`${label} 的批准人`}>
         {part.approvers.map((a) => (
           <li key={`${a.responsibilityId ?? 'lead'}-${a.label}`} className="flex flex-wrap items-center gap-1.5">
             <Badge variant="outline">
@@ -107,22 +107,22 @@ function PartRow({
       {take ? (
         take.sentTo !== null ? (
           <p className="text-xs" data-testid="merge-take-sent">
-            Request sent to {take.sentTo}
+            请求已发送给 {take.sentTo}
           </p>
         ) : (
           <ConfirmAction
-            title={`Take responsibility for ${label}?`}
+            title={`接管 ${label} 的责任？`}
             description={
               part.suggested
-                ? `You become responsible for ${label} on ${part.suggested.words}: where this part’s changes are (change it later in Manage › Responsibilities). If you can edit the project and no one is named, it counts at once; otherwise the project lead is asked.`
-                : `You become responsible for all of ${label} on this model (narrow it later in Manage › Responsibilities). If you can edit the project and no one is named, it counts at once; otherwise the project lead is asked.`
+                ? `你将负责 ${label} 的 ${part.suggested.words}：即此部分的变化所在（之后可在“管理 › 职责”中调整）。如果你可以编辑项目且无人被指定，则立即生效；否则会询问项目负责人。`
+                : `你将负责此模型上 ${label} 的全部内容（之后可在“管理 › 职责”中缩小范围）。如果你可以编辑项目且无人被指定，则立即生效；否则会询问项目负责人。`
             }
-            confirmLabel="Take responsibility"
+            confirmLabel="接管责任"
             onConfirm={take.onTake}
           >
             <Button size="sm" variant="outline" disabled={busy} className="self-start" data-testid="merge-take">
               <Hand data-icon="inline-start" />
-              Take responsibility for this
+              接管此部分的责任
             </Button>
           </ConfirmAction>
         )
@@ -131,18 +131,18 @@ function PartRow({
         <div className="flex flex-wrap items-center gap-2">
           {mine.state === 'approved' ? (
             <Badge variant="secondary" data-testid="merge-approved-by-you">
-              Approved by you
+              你已批准
             </Badge>
           ) : (
             <>
               <Button size="sm" disabled={busy} onClick={() => void onDecide('approved')} data-testid="merge-approve">
-                Approve
+                批准
               </Button>
-              <AssuranceButton size="sm" offer={signing} busy={busy} onSecure={(a) => void onDecide('approved', undefined, a)} action="Approve" testId="merge-approve-signed" />
+              <AssuranceButton size="sm" offer={signing} busy={busy} onSecure={(a) => void onDecide('approved', undefined, a)} action="批准" testId="merge-approve-signed" />
             </>
           )}
           <Button size="sm" variant="outline" disabled={busy} onClick={() => setDeclining(true)} data-testid="merge-decline">
-            Decline…
+            拒绝…
           </Button>
         </div>
       ) : null}
@@ -161,23 +161,23 @@ function PartRow({
             }
           }}
         >
-          <Textarea aria-label={`Why you decline ${label} on ${proposal.branchName}`} placeholder="What should change on the branch" value={note} maxLength={2000} autoFocus onChange={(e) => setNote(e.target.value)} />
+          <Textarea aria-label={`你在 ${proposal.branchName} 分支上拒绝 ${label} 的原因`} placeholder="分支上应作何修改" value={note} maxLength={2000} autoFocus onChange={(e) => setNote(e.target.value)} />
           <div className="flex gap-2">
-            <Button size="sm" type="submit" variant="destructive" disabled={busy || note.trim() === ''} title={note.trim() === '' ? 'Say why you decline, so the proposer knows what to change.' : undefined} data-testid="merge-decline-confirm">
-              Decline
+            <Button size="sm" type="submit" variant="destructive" disabled={busy || note.trim() === ''} title={note.trim() === '' ? '请说明拒绝原因，以便发起人知道该改什么。' : undefined} data-testid="merge-decline-confirm">
+              拒绝
             </Button>
             <AssuranceButton
               size="sm"
               variant="destructive"
               offer={signing}
               busy={busy}
-              blockedReason={note.trim() === '' ? 'Say why you decline, so the proposer knows what to change.' : null}
+              blockedReason={note.trim() === '' ? '请说明拒绝原因，以便发起人知道该改什么。' : null}
               onSecure={(a) => void onDecide('declined', note.trim(), a).then(() => setDeclining(false))}
-              action="Decline"
+              action="拒绝"
               testId="merge-decline-signed"
             />
             <Button size="sm" type="button" variant="ghost" onClick={() => setDeclining(false)}>
-              Cancel
+              取消
             </Button>
           </div>
         </form>
@@ -214,7 +214,7 @@ export function MergesWaiting({
       .catch((err: unknown) => {
         if (controller.signal.aborted) return
         console.error('[MergesWaiting] loading failed', err)
-        setLoad({ state: 'error', message: err instanceof Error ? err.message : 'Merges waiting for you didn’t load.' })
+        setLoad({ state: 'error', message: err instanceof Error ? err.message : '未能加载等待你处理的合并。' })
       })
     return () => controller.abort()
   }, [host.responsibilities, projectId, attempt])
@@ -227,7 +227,7 @@ export function MergesWaiting({
       reload()
     } catch (err) {
       console.error(`[MergesWaiting] ${what} failed`, err)
-      setNotice(err instanceof Error ? err.message : `Couldn’t ${what}. Try again.`)
+      setNotice(err instanceof Error ? err.message : `${what}未能完成，请重试。`)
     } finally {
       setBusy(false)
     }
@@ -235,14 +235,14 @@ export function MergesWaiting({
 
   if (load.state === 'loading')
     return (
-      <section aria-label="Merges waiting for you" aria-busy="true" data-testid="merges-waiting" className="flex flex-col gap-2">
-        <span className="sr-only">Loading merges waiting for you</span>
+      <section aria-label="等待你处理的合并" aria-busy="true" data-testid="merges-waiting" className="flex flex-col gap-2">
+        <span className="sr-only">正在加载等待你处理的合并</span>
         <Skeleton className="h-8" />
       </section>
     )
   if (load.state === 'error')
     return (
-      <section aria-label="Merges waiting for you" data-testid="merges-waiting" className="flex flex-col gap-2">
+      <section aria-label="等待你处理的合并" data-testid="merges-waiting" className="flex flex-col gap-2">
         {hasGovernanceImpacts(pendingGovernanceImpacts) ? (
           <GovernanceImpactBanner
             impacts={pendingGovernanceImpacts}
@@ -256,12 +256,12 @@ export function MergesWaiting({
           />
         ) : null}
         <Alert variant="destructive" data-testid="merges-waiting-error">
-          <AlertTitle>Merges waiting for you didn’t load</AlertTitle>
+          <AlertTitle>未能加载等待你处理的合并</AlertTitle>
           <AlertDescription className="flex flex-col items-start gap-2">
             <span>{load.message}</span>
             <Button size="sm" variant="outline" onClick={reload}>
               <RefreshCw data-icon="inline-start" />
-              Try again
+              重试
             </Button>
           </AlertDescription>
         </Alert>
@@ -269,16 +269,16 @@ export function MergesWaiting({
     )
 
   const toAccept = load.named.responsibilities.filter((r) => r.isMine && r.partyKind === 'person' && !r.acceptedAt)
-  const deciderWords = load.named.deciders.map((d) => d.label).join(', ') || 'the project lead'
+  const deciderWords = load.named.deciders.map((d) => d.label).join(', ') || '项目负责人'
   const myPending = (discipline: string) => (load.named.responsibilities.some((r) => r.isMine && r.pendingRequest && r.discipline === discipline) ? deciderWords : null)
   const requests = load.named.canDecideRequests ? load.named.responsibilities.filter((r) => r.pendingRequest && !r.isMine) : []
   const waitingOnMe = load.merges.proposals.filter((p) => p.parts.some((part) => part.mine && part.approvers.some((a) => a.state !== 'approved')))
   const others = load.merges.proposals.filter((p) => !waitingOnMe.includes(p))
 
   return (
-    <section aria-label="Merges waiting for you" data-testid="merges-waiting" className="flex flex-col gap-2">
+    <section aria-label="等待你处理的合并" data-testid="merges-waiting" className="flex flex-col gap-2">
       <h3 className="flex items-center gap-2 text-sm font-medium">
-        <GitMerge className="size-4" aria-hidden /> Merges waiting for you
+        <GitMerge className="size-4" aria-hidden /> 等待你处理的合并
         <Badge variant={waitingOnMe.length + toAccept.length + requests.length > 0 ? 'default' : 'outline'} data-testid="merges-waiting-count">
           {waitingOnMe.length + toAccept.length + requests.length}
         </Badge>
@@ -303,8 +303,8 @@ export function MergesWaiting({
       {toAccept.map((r) => (
         <div key={r.id} className="flex flex-wrap items-center gap-2 rounded-md border p-2 text-sm" data-testid="merges-accept-row">
           <span className="flex-1">
-            You were named responsible for {labelOf(r.discipline)}
-            {r.wholeDiscipline ? '' : ` (${r.scopeWords})`}. Accept?
+            你被指定负责 {labelOf(r.discipline)}
+            {r.wholeDiscipline ? '' : `（${r.scopeWords}）`}。是否接受？
           </span>
           <Button
             size="sm"
@@ -312,7 +312,7 @@ export function MergesWaiting({
             onClick={() =>
               void act(async () => {
                 const out = await acceptResponsibilityFrom(host.responsibilities, projectId, r.id)
-                return `Accepted. You can now approve merges in that part.${out.signoffSeq !== null ? ` ${recordedWords(out.acceptedAt, out.signoffSeq)}.` : ''}`
+                return `已接受。你现在可以在该部分批准合并。${out.signoffSeq !== null ? ` ${recordedWords(out.acceptedAt, out.signoffSeq)}。` : ''}`
               }, 'accept it')
             }
             data-testid="merges-accept"
@@ -324,30 +324,30 @@ export function MergesWaiting({
       {requests.map((r) => (
         <div key={r.id} className="flex flex-wrap items-center gap-2 rounded-md border p-2 text-sm" data-testid="merges-request-row">
           <span className="flex-1">
-            {r.label} asked to be responsible for {labelOf(r.discipline)}
-            {r.wholeDiscipline ? '' : ` (${r.scopeWords})`}. Approve or decline in Manage › Responsibilities, or approve here.
+            {r.label} 请求负责 {labelOf(r.discipline)}
+            {r.wholeDiscipline ? '' : `（${r.scopeWords}）`}。可在“管理 › 职责”中批准或拒绝，或在此批准。
           </span>
-          <Button size="sm" disabled={busy} onClick={() => void act(async () => (await decideRequestFrom(host.responsibilities, projectId, r.id, { grant: true })).granted ? `${r.label} is now responsible.` : 'Saved.', 'approve the request')} data-testid="merges-request-grant">
-            Approve
+          <Button size="sm" disabled={busy} onClick={() => void act(async () => (await decideRequestFrom(host.responsibilities, projectId, r.id, { grant: true })).granted ? `${r.label} 现已成为责任人。` : '已保存。', '批准该请求')} data-testid="merges-request-grant">
+            批准
           </Button>
         </div>
       ))}
       {waitingOnMe.length === 0 && toAccept.length === 0 && requests.length === 0 ? (
         <p className="text-xs text-muted-foreground" data-testid="merges-waiting-empty">
-          No merges are waiting for you.
+          没有正在等待你处理的合并。
         </p>
       ) : null}
       {[...waitingOnMe, ...others].map((p) => (
         <article key={p.id} className="rounded-md border p-2" data-testid="merge-proposal" data-proposal={p.id}>
           <header className="text-sm">
-            <span className="font-medium">Branch: {p.branchName}</span>
-            <span className="text-muted-foreground"> · proposed by {p.proposedByLabel} · version {p.branchHead}</span>
+            <span className="font-medium">分支：{p.branchName}</span>
+            <span className="text-muted-foreground"> · 由 {p.proposedByLabel} 提出 · 版本 {p.branchHead}</span>
           </header>
-          <p className="text-xs text-muted-foreground">Design change. Not a change order.</p>
+          <p className="text-xs text-muted-foreground">设计变更，不是变更单。</p>
           {p.conflicts.length > 0 ? (
             <Alert className="mt-2">
               <AlertTitle>
-                {p.conflicts.length === 1 ? '1 conflict' : `${p.conflicts.length} conflicts`} with Main to resolve on the branch first
+                {`与 Main 有 ${p.conflicts.length === 1 ? '1 项冲突' : `${p.conflicts.length} 项冲突`}，需先在分支上解决`}
               </AlertTitle>
               <AlertDescription>
                 <ul className="list-disc pl-4">
@@ -388,7 +388,7 @@ export function MergesWaiting({
                             const s = part.suggested
                             const scope = s ? { ...(s.scope.levels ? { levels: [...s.scope.levels] } : {}), ...(s.scope.systems ? { systems: [...s.scope.systems] } : {}) } : null
                             const out = await takeResponsibilityFrom(host.responsibilities, projectId, { discipline: part.discipline, ...(s && scope ? { scope, scopeWords: s.words } : {}) })
-                            if (out.outcome === 'requested') setSentTo((m) => ({ ...m, [part.discipline]: out.sentTo.join(', ') || 'the project lead' }))
+                            if (out.outcome === 'requested') setSentTo((m) => ({ ...m, [part.discipline]: out.sentTo.join(', ') || '项目负责人' }))
                             return takeOutcomeWords(out, labelOf(part.discipline))
                           }, 'take responsibility'),
                       }
@@ -398,7 +398,7 @@ export function MergesWaiting({
                   act(
                     async () => {
                       const out = await decideMergePartFrom(host.responsibilities, projectId, p.id, { responsibilityId: part.mine?.responsibilityId ?? null, decision, ...(note ? { note } : {}), branchHead: p.branchHead, deltaDigest: part.deltaDigest, ...(model && decision === 'approved' ? { checkingContext: writeCheckingContext(checkingContextFor(model)) } : {}) })
-                      const what = decision === 'approved' ? `Approved ${labelOf(part.discipline)} on ${p.branchName}.` : `Declined ${labelOf(part.discipline)} on ${p.branchName}. The proposer sees why.`
+                      const what = decision === 'approved' ? `已在 ${p.branchName} 分支上批准 ${labelOf(part.discipline)}。` : `已在 ${p.branchName} 分支上拒绝 ${labelOf(part.discipline)}。发起人能看到原因。`
                       if (assurance) return `${what} ${secureOutcomeWords(await secureLatestEntryFrom(host.signing, projectId, p.id, assurance))}`
                       return `${what} ${recordedWords(new Date().toISOString(), out.signoffSeq)}.`
                     },

@@ -55,14 +55,14 @@ export interface UnifiedStorybookBoardProps {
 const FIRM_LIBRARY_STORAGE_KEY = 'mutinybim.firm-decision-library.v1'
 
 const KIND_LABELS: Record<string, string> = {
-  determination: 'Decision',
-  requirement_state: 'Requirement',
+  determination: '决策',
+  requirement_state: '要求',
   question: 'RFI',
-  submittal: 'Submittal',
-  divergence: 'Divergence',
-  construction_stage: '4D Stage',
-  issued_artifact: 'PE Sign-Off',
-  change_order: 'Change Order',
+  submittal: '提交单',
+  divergence: '偏差',
+  construction_stage: '4D 阶段',
+  issued_artifact: 'PE 签章',
+  change_order: '变更单',
 }
 
 function loadSavedFirmTemplates(): readonly DecisionTemplateItem[] {
@@ -187,7 +187,7 @@ export function UnifiedStorybookBoard({
       },
       `link ${src.id} → ${target.id}`,
     )
-    setFeedback(err ? `Could not link: ${err}` : `Linked ${src.title} (${relation.replace(/_/g, ' ')}) → ${target.title}`)
+    setFeedback(err ? `无法建立关联：${err}` : `已关联 ${src.title}（${relation.replace(/_/g, ' ')}）→ ${target.title}`)
   }
 
   const handleStampTemplate = (tpl: DecisionTemplateItem) => {
@@ -225,7 +225,7 @@ export function UnifiedStorybookBoard({
       },
       `stamp firm decision "${tpl.name}"`,
     )
-    setFeedback(err ? err : `Stamped "${tpl.name}" from Firm Decision Library (pinned v${tpl.revision}).`)
+    setFeedback(err ? err : `已从事务所决策库盖戳"${tpl.name}"（固定版本 v${tpl.revision}）。`)
   }
 
   const handleSaveToFirmLibrary = (entry: UnifiedStorybookEntry) => {
@@ -243,7 +243,7 @@ export function UnifiedStorybookBoard({
     setCustomTemplates(next)
     saveFirmTemplates(next)
     setShowLibrary(true)
-    setFeedback(`Saved "${tpl.name}" to your Firm Decision Library (reuse across future projects).`)
+    setFeedback(`已保存"${tpl.name}"到事务所决策库（可在未来项目中复用）。`)
   }
 
   const openNoteEditor = (entry: UnifiedStorybookEntry) => {
@@ -272,7 +272,7 @@ export function UnifiedStorybookBoard({
     )
     if (!err) {
       setEditingNotesId(null)
-      setFeedback(`Updated public & ${party} private notes on ${entry.numberOrKey}.`)
+      setFeedback(`已更新 ${entry.numberOrKey} 的公开与 ${party} 私有备注。`)
     } else {
       setFeedback(err)
     }
@@ -297,7 +297,7 @@ export function UnifiedStorybookBoard({
     )
     if (!err) {
       setAttachingEvidenceId(null)
-      setFeedback(`Pinned ${cleanRef} (Page ${pageNum}) to ${entry.numberOrKey}.`)
+      setFeedback(`已将 ${cleanRef}（第 ${pageNum} 页）固定到 ${entry.numberOrKey}。`)
     } else {
       setFeedback(err)
     }
@@ -327,7 +327,7 @@ export function UnifiedStorybookBoard({
     )
     if (!err) {
       setShowSealForm(false)
-      setFeedback(`Recorded PE-sealed ${sealType.replace(/_/g, ' ')} "${sealNumber}" with SHA-384 digest & Reliance pin.`)
+      setFeedback(`已记录 PE 签章的 ${sealType.replace(/_/g, ' ')} "${sealNumber}"，含 SHA-384 摘要与 Reliance 锚点。`)
     } else {
       setFeedback(err)
     }
@@ -345,7 +345,7 @@ export function UnifiedStorybookBoard({
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search decisions, RFIs, notes..."
+              placeholder="搜索决策、RFI、备注…"
               className="h-8 pl-8 text-xs"
             />
           </div>
@@ -356,7 +356,7 @@ export function UnifiedStorybookBoard({
                 : k === 'stale'
                   ? storybook?.staleCount ?? 0
                   : counts[k] ?? 0
-            const label = k === 'all' ? 'All' : k === 'stale' ? 'Needs Review' : KIND_LABELS[k] ?? k
+            const label = k === 'all' ? '全部' : k === 'stale' ? '待复核' : KIND_LABELS[k] ?? k
             return (
               <Button
                 key={k}
@@ -382,18 +382,18 @@ export function UnifiedStorybookBoard({
             data-testid="toggle-firm-decision-library"
           >
             <Library className="size-3.5" data-icon="inline-start" />
-            Firm Decision Library ({allTemplates.length})
+            事务所决策库（{allTemplates.length}）
           </Button>
           <Button
             size="sm"
             variant={showSealForm ? 'default' : 'outline'}
             disabled={!canEdit}
-            title={canEdit ? 'Record a PE-sealed drawing set, calculation, or engineering report' : blockedReason}
+            title={canEdit ? '记录 PE 签章的图纸集、计算书或工程报告' : blockedReason}
             onClick={() => setShowSealForm((v) => !v)}
             data-testid="toggle-seal-deliverable"
           >
             <FileCheck2 className="size-3.5" data-icon="inline-start" />
-            Seal Issued Deliverable
+            签章发布成果
           </Button>
         </div>
       </div>
@@ -403,7 +403,7 @@ export function UnifiedStorybookBoard({
         <span className="flex items-center gap-1.5">
           <Link2 className="size-3.5 text-primary" aria-hidden />
           <span>
-            <strong>Drag &amp; Drop to link:</strong> drag any card handle onto another record to create a typed traceability link (commercial firewall enforced automatically).
+            <strong>拖放以建立关联：</strong>将任意卡片手柄拖到另一条记录上，即可创建带类型的可追溯关联（自动执行商业防火墙）。
           </span>
         </span>
         {feedback && (
@@ -421,14 +421,14 @@ export function UnifiedStorybookBoard({
             <div>
               <h2 className="flex items-center gap-1.5 text-sm font-semibold">
                 <Library className="size-4 text-primary" aria-hidden />
-                Firm Decision Library (@permitzip/bim-library)
+                事务所决策库（@permitzip/bim-library）
               </h2>
               <p className="text-xs text-muted-foreground">
-                Reusable Basis-of-Design standards with versioned pins (`libraryTemplateRef`) and firm-private QA checklists that stay invisible to external parties.
+                可复用的设计依据标准，带版本锚点（`libraryTemplateRef`）与事务所私有 QA 清单，外部方不可见。
               </p>
             </div>
             <Button size="sm" variant="ghost" onClick={() => setShowLibrary(false)}>
-              Close
+              关闭
             </Button>
           </div>
           <div className="grid gap-3 md:grid-cols-2">
@@ -454,7 +454,7 @@ export function UnifiedStorybookBoard({
                   {tpl.firmPrivateNote && (
                     <div className="mt-1 flex items-start gap-1 rounded bg-muted/50 px-2 py-1 text-[11px] text-muted-foreground">
                       <Lock className="mt-0.5 size-3 shrink-0" aria-hidden />
-                      <span>Firm QA note (party-scoped on stamp): {tpl.firmPrivateNote}</span>
+                      <span>事务所 QA 备注（盖戳时按方隔离）：{tpl.firmPrivateNote}</span>
                     </div>
                   )}
                 </div>
@@ -463,11 +463,11 @@ export function UnifiedStorybookBoard({
                     size="sm"
                     variant="outline"
                     disabled={!canEdit}
-                    title={canEdit ? 'Stamp this firm decision into the project Storybook' : blockedReason}
+                    title={canEdit ? '将此事务所决策盖戳到项目 Storybook' : blockedReason}
                     onClick={() => handleStampTemplate(tpl)}
                   >
                     <Plus className="size-3.5" data-icon="inline-start" />
-                    Stamp into Project
+                    盖戳到项目
                   </Button>
                 </div>
               </div>
@@ -482,48 +482,48 @@ export function UnifiedStorybookBoard({
           <div className="mb-3">
             <h2 className="flex items-center gap-1.5 text-sm font-semibold">
               <ShieldCheck className="size-4 text-primary" aria-hidden />
-              Seal Formal Issued Deliverable (PE Sign-Off)
+              为正式发布成果签章（PE Sign-Off）
             </h2>
             <p className="text-xs text-muted-foreground">
-              Professionals seal issued record drawings, formal calculations, or engineering reports — never the raw working model. Records an algorithm-agile SHA-384 digest and pins incremental `Reliance`.
+              专业人士为正式发布的图纸、计算书或工程报告签章——绝不签章原始工作模型。记录算法无关的 SHA-384 摘要并锚定增量 `Reliance`。
             </p>
           </div>
           <div className="grid gap-3 md:grid-cols-3">
             <div className="flex flex-col gap-1">
-              <label className="text-[11px] font-medium text-muted-foreground">Deliverable Type</label>
+              <label className="text-[11px] font-medium text-muted-foreground">交付成果类型</label>
               <Select value={sealType} onValueChange={(v) => setSealType(v as IssuedArtifactType)}>
                 <SelectTrigger className="h-8 text-xs">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="drawing_set">Issued Record Drawing Set</SelectItem>
-                  <SelectItem value="calculation">Formal Engineering Calculation</SelectItem>
-                  <SelectItem value="engineering_report">Signed Engineering Report</SelectItem>
+                  <SelectItem value="drawing_set">发布图纸集</SelectItem>
+                  <SelectItem value="calculation">正式工程计算书</SelectItem>
+                  <SelectItem value="engineering_report">已签署工程报告</SelectItem>
                 </SelectContent>
               </Select>
             </div>
             <div className="flex flex-col gap-1">
-              <label className="text-[11px] font-medium text-muted-foreground">Issue Number</label>
+              <label className="text-[11px] font-medium text-muted-foreground">发布编号</label>
               <Input value={sealNumber} onChange={(e) => setSealNumber(e.target.value)} className="h-8 text-xs" />
             </div>
             <div className="flex flex-col gap-1">
-              <label className="text-[11px] font-medium text-muted-foreground">Title</label>
+              <label className="text-[11px] font-medium text-muted-foreground">标题</label>
               <Input value={sealTitle} onChange={(e) => setSealTitle(e.target.value)} className="h-8 text-xs" />
             </div>
             <div className="flex flex-col gap-1">
-              <label className="text-[11px] font-medium text-muted-foreground">Sealed By (PE / RA)</label>
+              <label className="text-[11px] font-medium text-muted-foreground">签章人（PE / RA）</label>
               <Input value={sealBy} onChange={(e) => setSealBy(e.target.value)} className="h-8 text-xs" />
             </div>
             <div className="flex flex-col gap-1">
-              <label className="text-[11px] font-medium text-muted-foreground">Licence Reference</label>
+              <label className="text-[11px] font-medium text-muted-foreground">执照编号</label>
               <Input value={sealLicence} onChange={(e) => setSealLicence(e.target.value)} className="h-8 text-xs" />
             </div>
             <div className="flex items-end gap-2">
               <Button size="sm" onClick={submitIssuedSeal}>
-                Record PE Seal
+                记录 PE 签章
               </Button>
               <Button size="sm" variant="ghost" onClick={() => setShowSealForm(false)}>
-                Cancel
+                取消
               </Button>
             </div>
           </div>
@@ -533,7 +533,7 @@ export function UnifiedStorybookBoard({
       {/* Unified Chronological Timeline Cards */}
       {visibleEntries.length === 0 ? (
         <div className="rounded-lg border border-dashed p-8 text-center text-xs text-muted-foreground">
-          No Storybook records match this filter. Stamp a decision from the Firm Decision Library or switch filters above.
+          没有 Storybook 记录匹配此过滤器。请从事务所决策库盖戳一个决策，或切换上方过滤器。
         </div>
       ) : (
         <div className="flex flex-col gap-3">
@@ -577,7 +577,7 @@ export function UnifiedStorybookBoard({
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="flex items-start gap-2">
                     {canEdit && !entry.commercial && (
-                      <span className="mt-0.5 cursor-grab text-muted-foreground" title="Drag onto another card to link">
+                      <span className="mt-0.5 cursor-grab text-muted-foreground" title="拖到其他卡片上以建立关联">
                         <GripVertical className="size-4" aria-hidden />
                       </span>
                     )}
@@ -604,13 +604,13 @@ export function UnifiedStorybookBoard({
                         {entry.validity?.state === 'holds' && (
                           <Badge variant="secondary" className="gap-1 text-[10px]">
                             <CheckCircle2 className="size-2.5 text-primary" aria-hidden />
-                            Reliance holds
+                            依赖成立
                           </Badge>
                         )}
                         {entry.validity?.state === 'may_not_hold' && (
                           <Badge variant="destructive" className="gap-1 text-[10px]" title={entry.validity.words}>
                             <AlertTriangle className="size-2.5" aria-hidden />
-                            May no longer hold
+                            可能不再成立
                           </Badge>
                         )}
                       </div>
@@ -632,13 +632,13 @@ export function UnifiedStorybookBoard({
                         onClick={() => onShowInModel(entry.elementIds, entry.title)}
                       >
                         <Focus className="size-3" data-icon="inline-start" />
-                        Focus {entry.elementIds.length} in 3D
+                        在 3D 中聚焦 {entry.elementIds.length} 个
                       </Button>
                     )}
                     {canEdit && !entry.commercial && (
                       <>
                         <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => openNoteEditor(entry)}>
-                          Notes
+                          备注
                         </Button>
                         <Button
                           size="sm"
@@ -647,7 +647,7 @@ export function UnifiedStorybookBoard({
                           onClick={() => setAttachingEvidenceId(attachingEvidenceId === entry.id ? null : entry.id)}
                         >
                           <Paperclip className="size-3" data-icon="inline-start" />
-                          Evidence
+                          证据
                         </Button>
                       </>
                     )}
@@ -656,11 +656,11 @@ export function UnifiedStorybookBoard({
                         size="sm"
                         variant="ghost"
                         className="h-7 px-2 text-xs"
-                        title="Save this decision to your reusable Firm Decision Library"
+                        title="将此决策保存到可复用的事务所决策库"
                         onClick={() => handleSaveToFirmLibrary(entry)}
                       >
                         <BookmarkPlus className="size-3" data-icon="inline-start" />
-                        Save to Library
+                        保存到库
                       </Button>
                     )}
                   </div>
@@ -673,7 +673,7 @@ export function UnifiedStorybookBoard({
                       <div className="rounded-md border bg-background px-3 py-2 text-xs">
                         <div className="mb-0.5 flex items-center gap-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
                           <Globe className="size-3" aria-hidden />
-                          Public Rationale (permit-safe)
+                          公开依据（许可安全）
                         </div>
                         <p>{entry.publicNote}</p>
                       </div>
@@ -682,7 +682,7 @@ export function UnifiedStorybookBoard({
                       <div key={`${pn.partyId}-${pn.text}`} className="rounded-md border border-dashed bg-muted/40 px-3 py-2 text-xs">
                         <div className="mb-0.5 flex items-center gap-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
                           <Lock className="size-3" aria-hidden />
-                          Private ({pn.partyId})
+                          私有（{pn.partyId}）
                         </div>
                         <p>{pn.text}</p>
                       </div>
@@ -694,21 +694,21 @@ export function UnifiedStorybookBoard({
                 {editingNotesId === entry.id && (
                   <div className="mt-3 grid gap-2 rounded-md border bg-muted/20 p-3 md:grid-cols-2">
                     <div className="flex flex-col gap-1">
-                      <label className="text-[11px] font-medium">Public Rationale (visible across firms &amp; exports)</label>
+                      <label className="text-[11px] font-medium">公开依据（跨事务所与导出可见）</label>
                       <Input value={draftPublicNote} onChange={(e) => setDraftPublicNote(e.target.value)} className="h-8 text-xs" />
                     </div>
                     <div className="flex flex-col gap-1">
                       <label className="text-[11px] font-medium">
-                        Firm Private QA Note ({readerPartyId && readerPartyId !== '*' ? readerPartyId : 'firm:mep-eor'} only)
+                        事务所私有 QA 备注（仅限 {readerPartyId && readerPartyId !== '*' ? readerPartyId : 'firm:mep-eor'}）
                       </label>
                       <Input value={draftPrivateNote} onChange={(e) => setDraftPrivateNote(e.target.value)} className="h-8 text-xs" />
                     </div>
                     <div className="flex items-center gap-2 md:col-span-2">
                       <Button size="sm" onClick={() => saveNotes(entry)}>
-                        Save Notes
+                        保存备注
                       </Button>
                       <Button size="sm" variant="ghost" onClick={() => setEditingNotesId(null)}>
-                        Cancel
+                        取消
                       </Button>
                     </div>
                   </div>
@@ -718,18 +718,18 @@ export function UnifiedStorybookBoard({
                 {attachingEvidenceId === entry.id && (
                   <div className="mt-3 flex flex-wrap items-end gap-2 rounded-md border bg-muted/20 p-3">
                     <div className="flex flex-col gap-1">
-                      <label className="text-[11px] font-medium">Document Asset Ref (PDF / Workbook)</label>
+                      <label className="text-[11px] font-medium">文档资产引用（PDF / 工作簿）</label>
                       <Input value={evidenceFile} onChange={(e) => setEvidenceFile(e.target.value)} className="h-8 w-56 text-xs" />
                     </div>
                     <div className="flex flex-col gap-1">
-                      <label className="text-[11px] font-medium">PDF Page</label>
+                      <label className="text-[11px] font-medium">PDF 页码</label>
                       <Input value={evidencePage} onChange={(e) => setEvidencePage(e.target.value)} className="h-8 w-20 text-xs" />
                     </div>
                     <Button size="sm" onClick={() => saveEvidence(entry)}>
-                      Attach Digest Pin
+                      固定摘要锚点
                     </Button>
                     <Button size="sm" variant="ghost" onClick={() => setAttachingEvidenceId(null)}>
-                      Cancel
+                      取消
                     </Button>
                   </div>
                 )}
@@ -743,7 +743,7 @@ export function UnifiedStorybookBoard({
 
                   {entry.sheets.length > 0 && (
                     <div className="flex flex-wrap items-center gap-1">
-                      <span className="text-muted-foreground">Sheets:</span>
+                      <span className="text-muted-foreground">图纸：</span>
                       {entry.sheets.slice(0, 5).map((s) => (
                         <Button
                           key={s.sheetId}
@@ -760,7 +760,7 @@ export function UnifiedStorybookBoard({
 
                   {entry.evidence.length > 0 && (
                     <div className="flex flex-wrap items-center gap-1">
-                      <span className="text-muted-foreground">Evidence:</span>
+                      <span className="text-muted-foreground">证据：</span>
                       {entry.evidence.map((ev, idx) => (
                         <Badge key={`${ev.assetRef}-${idx}`} variant="outline" className="gap-1 font-mono text-[10px]">
                           <FileText className="size-2.5" aria-hidden />
@@ -772,7 +772,7 @@ export function UnifiedStorybookBoard({
 
                   {entry.links.length > 0 && (
                     <div className="flex flex-wrap items-center gap-1">
-                      <span className="text-muted-foreground">Linked:</span>
+                      <span className="text-muted-foreground">已关联：</span>
                       {entry.links.slice(0, 6).map((lnk) => (
                         <Button
                           key={`${lnk.direction}-${lnk.relation}-${lnk.targetId}`}

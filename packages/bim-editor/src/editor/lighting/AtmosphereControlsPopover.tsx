@@ -142,12 +142,12 @@ interface PresetChip {
 }
 
 const PRESET_CHIPS: readonly PresetChip[] = [
-  { id: 'morning', label: 'Morning' },
-  { id: 'noon', label: 'Noon' },
-  { id: 'afternoon', label: 'Afternoon' },
-  { id: 'evening', label: 'Evening' },
-  { id: 'night', label: 'Night' },
-  { id: 'night_blackout', label: 'Blackout' },
+  { id: 'morning', label: '清晨' },
+  { id: 'noon', label: '正午' },
+  { id: 'afternoon', label: '下午' },
+  { id: 'evening', label: '傍晚' },
+  { id: 'night', label: '夜晚' },
+  { id: 'night_blackout', label: '断电' },
 ]
 
 interface HdriOption {
@@ -156,11 +156,11 @@ interface HdriOption {
 }
 
 const HDRI_OPTIONS: readonly HdriOption[] = [
-  { id: 'physical_sky', label: 'Physical Sky' },
-  { id: 'studio-neutral', label: 'Studio Neutral' },
-  { id: 'overcast-daylight', label: 'Overcast Daylight' },
-  { id: 'golden-hour', label: 'Golden Hour' },
-  { id: 'custom', label: 'Custom (.hdr / .exr)' },
+  { id: 'physical_sky', label: '物理天空' },
+  { id: 'studio-neutral', label: '中性影棚' },
+  { id: 'overcast-daylight', label: '阴天日光' },
+  { id: 'golden-hour', label: '黄金时刻' },
+  { id: 'custom', label: '自定义（.hdr / .exr）' },
 ]
 
 interface MonthSpec {
@@ -170,18 +170,18 @@ interface MonthSpec {
 }
 
 const MONTHS: readonly MonthSpec[] = [
-  { month: 1, label: 'Jan', days: 31 },
-  { month: 2, label: 'Feb', days: 28 },
-  { month: 3, label: 'Mar', days: 31 },
-  { month: 4, label: 'Apr', days: 30 },
-  { month: 5, label: 'May', days: 31 },
-  { month: 6, label: 'Jun', days: 30 },
-  { month: 7, label: 'Jul', days: 31 },
-  { month: 8, label: 'Aug', days: 31 },
-  { month: 9, label: 'Sep', days: 30 },
-  { month: 10, label: 'Oct', days: 31 },
-  { month: 11, label: 'Nov', days: 30 },
-  { month: 12, label: 'Dec', days: 31 },
+  { month: 1, label: '1月', days: 31 },
+  { month: 2, label: '2月', days: 28 },
+  { month: 3, label: '3月', days: 31 },
+  { month: 4, label: '4月', days: 30 },
+  { month: 5, label: '5月', days: 31 },
+  { month: 6, label: '6月', days: 30 },
+  { month: 7, label: '7月', days: 31 },
+  { month: 8, label: '8月', days: 31 },
+  { month: 9, label: '9月', days: 30 },
+  { month: 10, label: '10月', days: 31 },
+  { month: 11, label: '11月', days: 30 },
+  { month: 12, label: '12月', days: 31 },
 ]
 
 interface SiteLayerSpec {
@@ -191,10 +191,10 @@ interface SiteLayerSpec {
 }
 
 const SITE_LAYER_SPECS: readonly SiteLayerSpec[] = [
-  { key: 'terrain', label: 'Terrain', testId: 'atmosphere-site-terrain-switch' },
-  { key: 'imagery', label: 'Imagery Drape', testId: 'atmosphere-site-imagery-switch' },
-  { key: 'massing', label: 'Surrounding Massing', testId: 'atmosphere-site-massing-switch' },
-  { key: 'scatter', label: 'Site Trees / Scatter', testId: 'atmosphere-site-scatter-switch' },
+  { key: 'terrain', label: '地形', testId: 'atmosphere-site-terrain-switch' },
+  { key: 'imagery', label: '影像贴图', testId: 'atmosphere-site-imagery-switch' },
+  { key: 'massing', label: '周边体量', testId: 'atmosphere-site-massing-switch' },
+  { key: 'scatter', label: '场地树木 / 散布', testId: 'atmosphere-site-scatter-switch' },
 ]
 
 const MIN_CCT_K = 2700
@@ -253,8 +253,8 @@ function daysInMonth(month: number): number {
 function presetLabel(preset: SceneLightingPreset): string {
   const found = PRESET_CHIPS.find((c) => c.id === preset)
   if (found) return found.label
-  if (preset === 'night_blackout_90min') return 'Blackout 90m'
-  if (preset === 'no_shadows') return 'No Shadows'
+  if (preset === 'night_blackout_90min') return '断电 90 分钟'
+  if (preset === 'no_shadows') return '无阴影'
   return preset
 }
 
@@ -323,8 +323,8 @@ export function AtmosphereControlsPopover({
     : presetLabel(value.preset)
   const hasRenderSection = Boolean(onToggleRealistic || onRenderQualityChange || onExportGlb || onOpenRenderExport)
   const triggerLabel = hasRenderSection
-    ? `${value.useSolarTime ? solarTimeLabel : presetLabel(value.preset)} · ${realistic ? 'Realistic' : 'Shaded'}`
-    : 'Atmosphere'
+    ? `${value.useSolarTime ? solarTimeLabel : presetLabel(value.preset)} · ${realistic ? '写实' : '着色'}`
+    : '氛围'
 
   const update = (patch: Partial<AtmosphereControlsValue>) => {
     onChange({ ...value, ...patch })
@@ -333,7 +333,7 @@ export function AtmosphereControlsPopover({
   const handleApplyCustomHdri = () => {
     const trimmed = draftHdriUrl.trim()
     if (!SAFE_CUSTOM_HDRI_URI_RE.test(trimmed)) {
-      setHdriUrlError('Enter a valid https:// or /path URL to a .hdr or .exr file.')
+      setHdriUrlError('请输入指向 .hdr 或 .exr 文件的有效 https:// 或 /path URL。')
       return
     }
     setHdriUrlError(null)
@@ -350,7 +350,7 @@ export function AtmosphereControlsPopover({
           disabled={disabled}
           className={cn('h-7 gap-1.5 px-2.5 text-xs', className)}
           data-testid="atmosphere-controls-trigger"
-          title="3D Render Style, Quality, Sun & Solar Time, HDRI Environment, Interior Lighting, and Site Context"
+          title="3D 渲染样式、质量、太阳与太阳时、HDRI 环境、室内照明与场地环境"
         >
           <Sun data-icon="inline-start" className="size-3.5" />
           <span className="tabular-nums">{triggerLabel}</span>
@@ -366,7 +366,7 @@ export function AtmosphereControlsPopover({
         <PopoverHeader className="flex-row items-center justify-between border-b border-border px-3 py-2.5">
           <PopoverTitle className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
             <Sun className="size-3.5 text-muted-foreground" />
-            {hasRenderSection ? 'Render & Atmosphere' : 'Atmosphere'}
+            {hasRenderSection ? '渲染与氛围' : '氛围'}
           </PopoverTitle>
           <Badge variant="secondary" className="px-1.5 py-0 text-[11px] font-medium tabular-nums">
             {statusBadgeText}
@@ -377,11 +377,11 @@ export function AtmosphereControlsPopover({
           <div className="flex flex-col gap-3 p-3">
             {hasRenderSection && (
               <>
-                <section className="flex flex-col gap-2" aria-label="Render Style and Quality">
+                <section className="flex flex-col gap-2" aria-label="渲染样式与质量">
                   <div className="flex items-center justify-between gap-2">
                     <h3 className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
                       <Eye className="size-3.5" />
-                      Render &amp; Export
+                      渲染与导出
                     </h3>
                     <div className="flex items-center gap-1">
                       {onSaveToView && savedViewName && (
@@ -393,10 +393,10 @@ export function AtmosphereControlsPopover({
                           onClick={onSaveToView}
                           className="h-6 gap-1 px-2 text-[11px]"
                           data-testid="atmosphere-save-to-view"
-                          title={`Save lighting & atmosphere settings onto "${savedViewName}"`}
+                          title={`将照明与氛围设置保存到「${savedViewName}」`}
                         >
                           <BookmarkCheck className="size-3" />
-                          Save to View
+                          保存到视图
                         </Button>
                       )}
                       {onExportGlb && (
@@ -410,7 +410,7 @@ export function AtmosphereControlsPopover({
                           data-testid="export-glb-button"
                         >
                           <Download className="size-3" />
-                          {exportingGlb ? 'Exporting…' : 'Export GLB'}
+                          {exportingGlb ? '导出中…' : '导出 GLB'}
                         </Button>
                       )}
                     </div>
@@ -426,15 +426,15 @@ export function AtmosphereControlsPopover({
                           onToggleRealistic()
                         }
                       }}
-                      aria-label="3D visual style"
+                      aria-label="3D 视觉样式"
                       className="grid w-full grid-cols-2"
                       data-testid="realistic-style-toggle"
                     >
                       <ToggleGroupItem value="shaded" className="h-7 text-xs" data-testid="style-shaded-option">
-                        Shaded
+                        着色
                       </ToggleGroupItem>
                       <ToggleGroupItem value="realistic" className="h-7 text-xs" data-testid="style-realistic-option">
-                        Realistic PBR
+                        写实 PBR
                       </ToggleGroupItem>
                     </ToggleGroup>
                   )}
@@ -442,7 +442,7 @@ export function AtmosphereControlsPopover({
                     <div className="flex flex-col gap-1">
                       <Label className="flex items-center gap-1 text-[11px] font-normal text-muted-foreground">
                         <Sparkles className="size-3" />
-                        Quality
+                        质量
                       </Label>
                       <ToggleGroup
                         type="single"
@@ -454,13 +454,13 @@ export function AtmosphereControlsPopover({
                             onRenderQualityChange(next)
                           }
                         }}
-                        aria-label="Render quality"
+                        aria-label="渲染质量"
                         className="grid w-full grid-cols-3"
                         data-testid="render-quality-toggle"
                       >
-                        <ToggleGroupItem value="draft" className="h-6 px-1 text-[11px]">Draft</ToggleGroupItem>
-                        <ToggleGroupItem value="standard" className="h-6 px-1 text-[11px]">Standard</ToggleGroupItem>
-                        <ToggleGroupItem value="high" className="h-6 px-1 text-[11px]">High</ToggleGroupItem>
+                        <ToggleGroupItem value="draft" className="h-6 px-1 text-[11px]">草稿</ToggleGroupItem>
+                        <ToggleGroupItem value="standard" className="h-6 px-1 text-[11px]">标准</ToggleGroupItem>
+                        <ToggleGroupItem value="high" className="h-6 px-1 text-[11px]">高</ToggleGroupItem>
                       </ToggleGroup>
                     </div>
                   )}
@@ -477,7 +477,7 @@ export function AtmosphereControlsPopover({
                       }}
                     >
                       <Camera className="size-3.5 text-muted-foreground" />
-                      <span>Render Stills &amp; Flythrough…</span>
+                      <span>渲染静帧与镜头飞行…</span>
                     </Button>
                   )}
                 </section>
@@ -486,11 +486,11 @@ export function AtmosphereControlsPopover({
             )}
 
             {/* Section 1: Sun & Time of Day */}
-            <section className="flex flex-col gap-2" aria-label="Sun and Time of Day">
+            <section className="flex flex-col gap-2" aria-label="太阳与时刻">
               <div className="flex items-center justify-between gap-2">
                 <h3 className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
                   <Sun className="size-3.5" />
-                  Sun &amp; Time of Day
+                  太阳与时刻
                 </h3>
               </div>
 
@@ -503,7 +503,7 @@ export function AtmosphereControlsPopover({
                   if (next === 'presets') update({ useSolarTime: false })
                   else if (next === 'solar') update({ useSolarTime: true })
                 }}
-                aria-label="Sun and time mode"
+                aria-label="太阳与时间模式"
                 className="grid w-full grid-cols-2"
                 data-testid="atmosphere-sun-mode-toggle"
               >
@@ -512,14 +512,14 @@ export function AtmosphereControlsPopover({
                   className="h-7 text-xs"
                   data-testid="atmosphere-mode-presets"
                 >
-                  Presets
+                  预设
                 </ToggleGroupItem>
                 <ToggleGroupItem
                   value="solar"
                   className="h-7 text-xs"
                   data-testid="atmosphere-mode-solar"
                 >
-                  Solar Time
+                  太阳时
                 </ToggleGroupItem>
               </ToggleGroup>
 
@@ -527,7 +527,7 @@ export function AtmosphereControlsPopover({
                 <div
                   className="grid grid-cols-3 gap-1.5"
                   role="group"
-                  aria-label="Lighting presets"
+                  aria-label="照明预设"
                   data-testid="atmosphere-preset-chips"
                 >
                   {PRESET_CHIPS.map((chip) => {
@@ -553,7 +553,7 @@ export function AtmosphereControlsPopover({
                   <Field className="gap-1.5">
                     <div className="flex items-center justify-between">
                       <FieldLabel className="text-xs font-normal text-foreground">
-                        Time of Day
+                        时刻
                       </FieldLabel>
                       <span
                         className="text-xs font-medium tabular-nums text-foreground"
@@ -570,7 +570,7 @@ export function AtmosphereControlsPopover({
                       onValueChange={([hours]) => {
                         if (hours !== undefined) update({ localTimeHours: hours })
                       }}
-                      aria-label="Time of Day"
+                      aria-label="时刻"
                       data-testid="atmosphere-solar-time-slider"
                     />
                   </Field>
@@ -581,7 +581,7 @@ export function AtmosphereControlsPopover({
                         htmlFor="atmosphere-solar-month"
                         className="text-xs font-normal text-muted-foreground"
                       >
-                        Month
+                        月份
                       </FieldLabel>
                       <Select
                         value={String(month)}
@@ -595,7 +595,7 @@ export function AtmosphereControlsPopover({
                         <SelectTrigger
                           id="atmosphere-solar-month"
                           size="sm"
-                          aria-label="Solar month"
+                          aria-label="太阳历月份"
                           data-testid="atmosphere-solar-month-select"
                         >
                           <SelectValue />
@@ -615,7 +615,7 @@ export function AtmosphereControlsPopover({
                         htmlFor="atmosphere-solar-day"
                         className="text-xs font-normal text-muted-foreground"
                       >
-                        Day
+                        日
                       </FieldLabel>
                       <Select
                         value={String(day)}
@@ -628,7 +628,7 @@ export function AtmosphereControlsPopover({
                         <SelectTrigger
                           id="atmosphere-solar-day"
                           size="sm"
-                          aria-label="Solar day"
+                          aria-label="太阳历日期"
                           data-testid="atmosphere-solar-day-select"
                         >
                           <SelectValue />
@@ -649,25 +649,25 @@ export function AtmosphereControlsPopover({
                     data-testid="atmosphere-solar-readout"
                   >
                     <div className="flex items-center justify-between gap-1">
-                      <span className="text-muted-foreground">Altitude</span>
+                      <span className="text-muted-foreground">高度</span>
                       <span className="font-medium tabular-nums text-foreground">
                         {solar.altitudeDeg.toFixed(1)}°
                       </span>
                     </div>
                     <div className="flex items-center justify-between gap-1">
-                      <span className="text-muted-foreground">Azimuth</span>
+                      <span className="text-muted-foreground">方位角</span>
                       <span className="font-medium tabular-nums text-foreground">
                         {solar.azimuthTrueDeg.toFixed(1)}°
                       </span>
                     </div>
                     <div className="flex items-center justify-between gap-1">
-                      <span className="text-muted-foreground">Sunrise</span>
+                      <span className="text-muted-foreground">日出</span>
                       <span className="font-medium tabular-nums text-foreground">
                         {formatClockHour(solar.sunriseHour)}
                       </span>
                     </div>
                     <div className="flex items-center justify-between gap-1">
-                      <span className="text-muted-foreground">Sunset</span>
+                      <span className="text-muted-foreground">日落</span>
                       <span className="font-medium tabular-nums text-foreground">
                         {formatClockHour(solar.sunsetHour)}
                       </span>
@@ -680,10 +680,10 @@ export function AtmosphereControlsPopover({
             <Separator />
 
             {/* Section 2: Environment & HDRI */}
-            <section className="flex flex-col gap-2.5" aria-label="Environment and HDRI">
+            <section className="flex flex-col gap-2.5" aria-label="环境与 HDRI">
               <h3 className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
                 <Sunset className="size-3.5" />
-                Environment &amp; HDRI
+                环境与 HDRI
               </h3>
 
               <Field className="gap-1">
@@ -691,7 +691,7 @@ export function AtmosphereControlsPopover({
                   htmlFor="atmosphere-hdri-select"
                   className="text-xs font-normal text-foreground"
                 >
-                  Environment Preset
+                  环境预设
                 </FieldLabel>
                 <Select
                   value={value.hdriPreset}
@@ -713,7 +713,7 @@ export function AtmosphereControlsPopover({
                   <SelectTrigger
                     id="atmosphere-hdri-select"
                     size="sm"
-                    aria-label="Environment HDRI preset"
+                    aria-label="环境 HDRI 预设"
                     data-testid="atmosphere-hdri-select"
                   >
                     <SelectValue />
@@ -728,7 +728,7 @@ export function AtmosphereControlsPopover({
                 </Select>
                 {realistic === false && onToggleRealistic ? (
                   <p className="text-[11px] text-muted-foreground">
-                    Changing HDRI or sky switches to Realistic PBR.
+                    更改 HDRI 或天空会切换到写实 PBR。
                   </p>
                 ) : null}
               </Field>
@@ -749,8 +749,8 @@ export function AtmosphereControlsPopover({
                           handleApplyCustomHdri()
                         }
                       }}
-                      placeholder="https://…/sky.hdr or /assets/sky.exr"
-                      aria-label="Custom HDRI URL"
+                      placeholder="https://…/sky.hdr 或 /assets/sky.exr"
+                      aria-label="自定义 HDRI URL"
                       className="h-7 text-xs"
                       data-testid="atmosphere-hdri-url-input"
                     />
@@ -762,7 +762,7 @@ export function AtmosphereControlsPopover({
                       onClick={handleApplyCustomHdri}
                       data-testid="atmosphere-hdri-url-apply"
                     >
-                      Apply
+                      应用
                     </Button>
                   </div>
                   {hdriUrlError ? (
@@ -782,7 +782,7 @@ export function AtmosphereControlsPopover({
                   htmlFor="atmosphere-hdri-sky-switch"
                   className="text-xs font-normal text-foreground"
                 >
-                  Show HDRI as Sky
+                  将 HDRI 显示为天空
                 </Label>
                 <Switch
                   id="atmosphere-hdri-sky-switch"
@@ -801,16 +801,16 @@ export function AtmosphereControlsPopover({
             <Separator />
 
             {/* Section 3: Interior Lighting */}
-            <section className="flex flex-col gap-2.5" aria-label="Interior Lighting">
+            <section className="flex flex-col gap-2.5" aria-label="室内照明">
               <h3 className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
                 <Lightbulb className="size-3.5" />
-                Interior Lighting
+                室内照明
               </h3>
 
               <Field className="gap-1.5">
                 <div className="flex items-center justify-between">
                   <FieldLabel className="text-xs font-normal text-foreground">
-                    Luminaire Dimmer
+                    灯具调光
                   </FieldLabel>
                   <span
                     className="text-xs font-medium tabular-nums text-foreground"
@@ -829,7 +829,7 @@ export function AtmosphereControlsPopover({
                       update({ emitterDimmer: Math.round(pct) / 100 })
                     }
                   }}
-                  aria-label="Luminaire Dimmer"
+                  aria-label="灯具调光"
                   data-testid="atmosphere-dimmer-slider"
                 />
               </Field>
@@ -837,14 +837,14 @@ export function AtmosphereControlsPopover({
               <Field className="gap-1.5">
                 <div className="flex items-center justify-between gap-2">
                   <FieldLabel className="text-xs font-normal text-foreground">
-                    Color Temperature
+                    色温
                   </FieldLabel>
                   <div className="flex items-center gap-1.5">
                     <span
                       className="text-xs font-medium tabular-nums text-foreground"
                       data-testid="atmosphere-cct-value"
                     >
-                      {value.emitterColorTempK !== null ? `${cctSliderValue}K` : 'Auto / Luminaire'}
+                      {value.emitterColorTempK !== null ? `${cctSliderValue}K` : '自动 / 灯具'}
                     </span>
                     <Button
                       type="button"
@@ -853,10 +853,10 @@ export function AtmosphereControlsPopover({
                       disabled={value.emitterColorTempK === null}
                       onClick={() => update({ emitterColorTempK: null })}
                       data-testid="atmosphere-cct-reset"
-                      title="Reset to native luminaire color temperature"
+                      title="重置为灯具原生色温"
                     >
                       <RotateCcw data-icon="inline-start" className="size-3" />
-                      Auto / Luminaire
+                      自动 / 灯具
                     </Button>
                   </div>
                 </div>
@@ -870,7 +870,7 @@ export function AtmosphereControlsPopover({
                       update({ emitterColorTempK: Math.round(kelvin) })
                     }
                   }}
-                  aria-label="Color Temperature Kelvin"
+                  aria-label="色温开尔文"
                   data-testid="atmosphere-cct-slider"
                 />
               </Field>
@@ -880,7 +880,7 @@ export function AtmosphereControlsPopover({
                   htmlFor="atmosphere-spot-shadows-switch"
                   className="text-xs font-normal text-foreground"
                 >
-                  Hero Interior Shadows
+                  重点室内阴影
                 </Label>
                 <Switch
                   id="atmosphere-spot-shadows-switch"
@@ -894,10 +894,10 @@ export function AtmosphereControlsPopover({
             <Separator />
 
             {/* Section 4: Site Context Layers */}
-            <section className="flex flex-col gap-2" aria-label="Site Context Layers">
+            <section className="flex flex-col gap-2" aria-label="场地环境图层">
               <h3 className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
                 <Layers className="size-3.5" />
-                Site Context Layers
+                场地环境图层
               </h3>
 
               <div className="flex flex-col gap-2">
@@ -944,7 +944,7 @@ export function AtmosphereControlsPopover({
                       }}
                     >
                       <Globe className="size-3.5 text-muted-foreground" />
-                      <span>Import Site…</span>
+                      <span>导入场地…</span>
                     </Button>
                   )}
                   {onOpenDecals && (
@@ -961,7 +961,7 @@ export function AtmosphereControlsPopover({
                     >
                       <span className="flex items-center gap-1.5">
                         <Stamp className="size-3.5 text-muted-foreground" />
-                        <span>Decals</span>
+                        <span>贴花</span>
                       </span>
                       {decalCount > 0 && (
                         <Badge variant="secondary" className="h-4 px-1 text-[10px] tabular-nums">

@@ -151,34 +151,34 @@ const RESOLUTION_PRESET_KEYS: readonly StillResolutionPreset[] = [
 ]
 
 const STILL_FORMAT_OPTIONS: readonly StillFormatOption[] = [
-  { id: 'png', label: 'PNG (Lossless)', shortLabel: 'PNG' },
-  { id: 'jpeg', label: 'JPEG (Compressed)', shortLabel: 'JPEG' },
-  { id: 'webp', label: 'WebP (Compact)', shortLabel: 'WebP' },
-  { id: 'exr', label: 'EXR (16-bit Linear HDR)', shortLabel: 'EXR' },
+  { id: 'png', label: 'PNG (无损)', shortLabel: 'PNG' },
+  { id: 'jpeg', label: 'JPEG (压缩)', shortLabel: 'JPEG' },
+  { id: 'webp', label: 'WebP (紧凑)', shortLabel: 'WebP' },
+  { id: 'exr', label: 'EXR (16位线性 HDR)', shortLabel: 'EXR' },
 ]
 
 const STILL_QUALITY_OPTIONS: Readonly<Record<StillQualityPreset, StillQualityOption>> = {
   realtime: {
     id: 'realtime',
-    label: 'Realtime (1 spp · Fast)',
+    label: '实时 (1 spp · 快速)',
     samples: 1,
     backendId: 'viewer.realistic',
   },
   studio: {
     id: 'studio',
-    label: 'Studio (16 spp · Soft Lighting)',
+    label: '工作室 (16 spp · 柔和光照)',
     samples: 16,
     backendId: 'viewer.studio',
   },
   pathtracer_32: {
     id: 'pathtracer_32',
-    label: 'Path-Traced (32 spp · Balanced)',
+    label: '路径追踪 (32 spp · 均衡)',
     samples: 32,
     backendId: 'viewer.pathtracer',
   },
   pathtracer_64: {
     id: 'pathtracer_64',
-    label: 'Path-Traced (64 spp · High)',
+    label: '路径追踪 (64 spp · 高质量)',
     samples: 64,
     backendId: 'viewer.pathtracer',
   },
@@ -192,8 +192,8 @@ const STILL_QUALITY_KEYS: readonly StillQualityPreset[] = [
 ]
 
 const FLYTHROUGH_MODE_OPTIONS: readonly FlythroughModeOption[] = [
-  { id: 'auto', label: 'WebM Video (Auto)' },
-  { id: 'frames', label: 'PNG Frames' },
+  { id: 'auto', label: 'WebM 视频（自动）' },
+  { id: 'frames', label: 'PNG 帧序列' },
 ]
 
 const DEFAULT_STILL_QUALITY = 0.92
@@ -340,7 +340,7 @@ export function RenderExportDialog({
       filename: buildStillFilename(defaultFilename, format),
     }
     void Promise.resolve(onRenderStill(request)).catch((err: unknown) => {
-      setLocalStillError(errorMessageOf(err, 'Still render failed.'))
+      setLocalStillError(errorMessageOf(err, '静帧渲染失败。'))
     })
   }
 
@@ -355,7 +355,7 @@ export function RenderExportDialog({
         }
       })
       .catch((err: unknown) => {
-        setLocalFlythroughError(errorMessageOf(err, 'Could not build camera path from 3D views.'))
+        setLocalFlythroughError(errorMessageOf(err, '无法从 3D 视图生成相机路径。'))
       })
       .finally(() => {
         setBuildingPath(false)
@@ -370,7 +370,7 @@ export function RenderExportDialog({
     }
     if (!selectedPath || !onPreviewFlythrough || exportingFlythrough) return
     void Promise.resolve(onPreviewFlythrough(selectedPath)).catch((err: unknown) => {
-      setLocalFlythroughError(errorMessageOf(err, 'Could not preview camera path.'))
+      setLocalFlythroughError(errorMessageOf(err, '无法预览相机路径。'))
     })
   }
 
@@ -382,7 +382,7 @@ export function RenderExportDialog({
       mode: flythroughMode,
     }
     void Promise.resolve(onExportFlythrough(request)).catch((err: unknown) => {
-      setLocalFlythroughError(errorMessageOf(err, 'Flythrough export failed.'))
+      setLocalFlythroughError(errorMessageOf(err, '漫游导出失败。'))
     })
   }
 
@@ -397,10 +397,10 @@ export function RenderExportDialog({
             disabled={disabled}
             className={cn('h-7 gap-1.5 px-2.5 text-xs', className)}
             data-testid="render-export-trigger"
-            title="Render high-resolution still images or export camera flythroughs"
+            title="渲染高分辨率静帧图片或导出相机漫游动画"
           >
             <Camera data-icon="inline-start" />
-            Render
+            渲染导出
           </Button>
         </DialogTrigger>
       )}
@@ -412,11 +412,10 @@ export function RenderExportDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-base font-semibold text-foreground">
             <Camera className="size-4 text-muted-foreground" />
-            Render &amp; Export
+            渲染与导出
           </DialogTitle>
           <DialogDescription className="text-xs text-muted-foreground">
-            Capture progressive high-resolution stills or record smooth camera flythroughs from the
-            active 3D scene.
+            从当前 3D 场景截取渐进式高分辨率静帧，或录制平滑的相机漫游动画。
           </DialogDescription>
         </DialogHeader>
 
@@ -428,12 +427,12 @@ export function RenderExportDialog({
             }
           }}
         >
-          <TabsList className="grid w-full grid-cols-2" aria-label="Render export mode">
+          <TabsList className="grid w-full grid-cols-2" aria-label="渲染导出模式">
             <TabsTrigger value="still" data-testid="render-tab-still">
-              Still Image
+              静帧图片
             </TabsTrigger>
             <TabsTrigger value="flythrough" data-testid="render-tab-flythrough">
-              Flythrough
+              漫游动画
             </TabsTrigger>
           </TabsList>
 
@@ -444,7 +443,7 @@ export function RenderExportDialog({
                 htmlFor="render-resolution-select"
                 className="text-xs font-medium text-foreground"
               >
-                Resolution
+                分辨率
               </FieldLabel>
               <Select
                 value={resolutionPreset}
@@ -456,7 +455,7 @@ export function RenderExportDialog({
                 <SelectTrigger
                   id="render-resolution-select"
                   size="sm"
-                  aria-label="Resolution preset"
+                  aria-label="分辨率预设"
                   data-testid="render-resolution-select"
                 >
                   <SelectValue />
@@ -479,7 +478,7 @@ export function RenderExportDialog({
                   htmlFor="render-format-select"
                   className="text-xs font-medium text-foreground"
                 >
-                  Format
+                  格式
                 </FieldLabel>
                 <Select
                   value={format}
@@ -491,7 +490,7 @@ export function RenderExportDialog({
                   <SelectTrigger
                     id="render-format-select"
                     size="sm"
-                    aria-label="Still image format"
+                    aria-label="静帧图片格式"
                     data-testid="render-format-select"
                   >
                     <SelectValue />
@@ -513,7 +512,7 @@ export function RenderExportDialog({
                   htmlFor="render-quality-select"
                   className="text-xs font-medium text-foreground"
                 >
-                  Quality / Renderer
+                  质量 / 渲染器
                 </FieldLabel>
                 <Select
                   value={qualityPreset}
@@ -525,7 +524,7 @@ export function RenderExportDialog({
                   <SelectTrigger
                     id="render-quality-select"
                     size="sm"
-                    aria-label="Render quality and backend"
+                    aria-label="渲染质量与后端"
                     data-testid="render-quality-select"
                   >
                     <SelectValue />
@@ -544,7 +543,7 @@ export function RenderExportDialog({
             </div>
 
             <div className="flex items-center justify-between gap-2 rounded-md border border-border bg-muted px-3 py-2 text-xs">
-              <span className="text-muted-foreground">Output</span>
+              <span className="text-muted-foreground">输出</span>
               <span className="font-medium tabular-nums text-foreground">
                 {activeResolution.width} × {activeResolution.height} · {activeQuality.samples} spp ·{' '}
                 {activeFormatMeta.shortLabel}
@@ -558,17 +557,17 @@ export function RenderExportDialog({
               >
                 <div className="flex items-center justify-between gap-2 text-xs">
                   <span className="font-medium text-foreground">
-                    {stillProgress?.phase || 'Rendering still…'}
+                    {stillProgress?.phase || '正在渲染静帧…'}
                   </span>
                   <span className="tabular-nums text-muted-foreground">
                     {stillProgress
-                      ? `${stillProgress.sample} / ${stillProgress.totalSamples} spp (${stillPercent}%)`
-                      : 'Preparing…'}
+                      ? `${stillProgress.sample} / ${stillProgress.totalSamples} spp（${stillPercent}%）`
+                      : '准备中…'}
                   </span>
                 </div>
                 <Progress
                   value={stillPercent}
-                  aria-label="Still render convergence progress"
+                  aria-label="静帧渲染收敛进度"
                   data-testid="render-still-progress-bar"
                 />
                 <div className="flex justify-end">
@@ -581,7 +580,7 @@ export function RenderExportDialog({
                     data-testid="render-still-cancel"
                   >
                     <X data-icon="inline-start" />
-                    Cancel
+                    取消
                   </Button>
                 </div>
               </div>
@@ -590,7 +589,7 @@ export function RenderExportDialog({
             {effectiveStillError ? (
               <Alert variant="destructive" data-testid="render-still-error">
                 <CircleAlert />
-                <AlertTitle>Render failed</AlertTitle>
+                <AlertTitle>渲染失败</AlertTitle>
                 <AlertDescription>{effectiveStillError}</AlertDescription>
               </Alert>
             ) : stillStatus ? (
@@ -619,7 +618,7 @@ export function RenderExportDialog({
                 ) : (
                   <Download data-icon="inline-start" />
                 )}
-                {renderingStill ? 'Rendering…' : 'Render & Download Still'}
+                {renderingStill ? '渲染中…' : '渲染并下载静帧'}
               </Button>
             </div>
           </TabsContent>
@@ -632,7 +631,7 @@ export function RenderExportDialog({
                   htmlFor="render-path-select"
                   className="text-xs font-medium text-foreground"
                 >
-                  Camera Path
+                  相机路径
                 </FieldLabel>
                 {onBuildPathFromViews && cameraViewCount >= 2 ? (
                   <Button
@@ -648,7 +647,7 @@ export function RenderExportDialog({
                     ) : (
                       <Plus data-icon="inline-start" />
                     )}
-                    {buildingPath ? 'Creating…' : 'Create Path from 3D Views'}
+                    {buildingPath ? '创建中…' : '从 3D 视图创建路径'}
                   </Button>
                 ) : null}
               </div>
@@ -662,10 +661,10 @@ export function RenderExportDialog({
                   <SelectTrigger
                     id="render-path-select"
                     size="sm"
-                    aria-label="Camera path"
+                    aria-label="相机路径"
                     data-testid="render-path-select"
                   >
-                    <SelectValue placeholder="Select a camera path" />
+                    <SelectValue placeholder="选择相机路径" />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectGroup>
@@ -682,10 +681,10 @@ export function RenderExportDialog({
                   className="rounded-md border border-dashed border-border bg-muted px-3 py-3 text-xs text-muted-foreground"
                   data-testid="render-path-empty"
                 >
-                  No saved camera paths yet.
+                  尚未保存相机路径。
                   {cameraViewCount >= 2
-                    ? ' Use "Create Path from 3D Views" above to generate one.'
-                    : ' Save at least two 3D camera views to build a flythrough path.'}
+                    ? ' 使用上方的"从 3D 视图创建路径"生成一条。'
+                    : ' 请先保存至少两个 3D 相机视图以生成漫游路径。'}
                 </div>
               )}
 
@@ -696,14 +695,14 @@ export function RenderExportDialog({
                 >
                   <span className="font-medium text-foreground">{selectedPath.name}</span>
                   <div className="flex items-center gap-1.5 tabular-nums text-muted-foreground">
-                    <span>{selectedPath.keyframes.length} keyframes</span>
+                    <span>{selectedPath.keyframes.length} 个关键帧</span>
                     <span>·</span>
                     <span>{formatDurationSec(cameraPathDurationSec(selectedPath))}</span>
                     <span>·</span>
                     <span>{selectedPath.fps} fps</span>
                     {selectedPath.loop ? (
                       <Badge variant="secondary" className="px-1.5 py-0 text-[10px]">
-                        Loop
+                        循环
                       </Badge>
                     ) : null}
                   </div>
@@ -716,7 +715,7 @@ export function RenderExportDialog({
                 htmlFor="render-flythrough-mode-select"
                 className="text-xs font-medium text-foreground"
               >
-                Export Mode
+                导出模式
               </FieldLabel>
               <Select
                 value={flythroughMode}
@@ -728,7 +727,7 @@ export function RenderExportDialog({
                 <SelectTrigger
                   id="render-flythrough-mode-select"
                   size="sm"
-                  aria-label="Flythrough export mode"
+                  aria-label="漫游导出模式"
                   data-testid="render-flythrough-mode-select"
                 >
                   <SelectValue />
@@ -744,8 +743,7 @@ export function RenderExportDialog({
                 </SelectContent>
               </Select>
               <FieldDescription className="text-[11px] text-muted-foreground">
-                WebM records directly in the browser when supported; PNG Frames exports individual
-                lossless frames.
+                支持时 WebM 直接在浏览器中录制；PNG 帧序列导出单张无损帧。
               </FieldDescription>
             </Field>
 
@@ -757,18 +755,18 @@ export function RenderExportDialog({
                 <div className="flex items-center justify-between gap-2 text-xs">
                   <span className="font-medium text-foreground">
                     {flythroughProgress
-                      ? `Frame ${flythroughProgress.frame} / ${flythroughProgress.totalFrames}`
-                      : 'Recording flythrough…'}
+                      ? `帧 ${flythroughProgress.frame} / ${flythroughProgress.totalFrames}`
+                      : '正在录制漫游…'}
                   </span>
                   <span className="tabular-nums text-muted-foreground">
                     {flythroughProgress
-                      ? `${flythroughProgress.timeSec.toFixed(1)}s (${flythroughPercent}%)`
-                      : 'Starting…'}
+                      ? `${flythroughProgress.timeSec.toFixed(1)}s（${flythroughPercent}%）`
+                      : '启动中…'}
                   </span>
                 </div>
                 <Progress
                   value={flythroughPercent}
-                  aria-label="Flythrough recording progress"
+                  aria-label="漫游录制进度"
                   data-testid="render-flythrough-progress-bar"
                 />
                 <div className="flex justify-end">
@@ -781,7 +779,7 @@ export function RenderExportDialog({
                     data-testid="render-flythrough-cancel"
                   >
                     <X data-icon="inline-start" />
-                    Cancel
+                    取消
                   </Button>
                 </div>
               </div>
@@ -790,7 +788,7 @@ export function RenderExportDialog({
             {effectiveFlythroughError ? (
               <Alert variant="destructive" data-testid="render-flythrough-error">
                 <CircleAlert />
-                <AlertTitle>Flythrough export failed</AlertTitle>
+                <AlertTitle>漫游导出失败</AlertTitle>
                 <AlertDescription>{effectiveFlythroughError}</AlertDescription>
               </Alert>
             ) : flythroughStatus ? (
@@ -823,7 +821,7 @@ export function RenderExportDialog({
                 ) : (
                   <Play data-icon="inline-start" />
                 )}
-                {previewingFlythrough ? 'Stop Preview' : 'Preview'}
+                {previewingFlythrough ? '停止预览' : '预览'}
               </Button>
 
               <Button
@@ -839,7 +837,7 @@ export function RenderExportDialog({
                 ) : (
                   <Download data-icon="inline-start" />
                 )}
-                {exportingFlythrough ? 'Exporting…' : 'Export Flythrough'}
+                {exportingFlythrough ? '导出中…' : '导出漫游'}
               </Button>
             </div>
           </TabsContent>

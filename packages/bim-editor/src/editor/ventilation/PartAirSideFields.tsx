@@ -25,9 +25,9 @@ const INTAKE_CHOICES = ['hood', 'louver', 'screen', 'none'] as const
 
 /** What an air device's mount means, in the words a designer uses for the common case. */
 const MOUNT_HINTS: Readonly<Record<(typeof MOUNTS)[number], string>> = {
-  as_drawn: 'As the part is drawn (a ceiling diffuser faces down into the room).',
-  turned_over: 'Upside down: a floor register, neck down to the duct below.',
-  on_side: 'Stood up, facing the way the part is rotated: a sidewall register.',
+  as_drawn: '按部件绘制的方式（天花扩散器朝下对向房间）。',
+  turned_over: '倒置：地面散流器，颈部向下接下方风管。',
+  on_side: '竖直放置，朝向部件旋转的方向：侧墙散流器。',
 }
 
 /**
@@ -49,11 +49,11 @@ export function PartAirSideFields({ part, type, canEdit, onMount, onIntake, flex
   const run = (r: string | null) => setError(r)
   return (
     <FieldSet data-testid="part-air-side">
-      <FieldLegend variant="label">Air side</FieldLegend>
+      <FieldLegend variant="label">空气侧</FieldLegend>
       <FieldGroup className="gap-2">
         {mountable && (
           <Field>
-            <FieldLabel>Mount</FieldLabel>
+            <FieldLabel>安装方式</FieldLabel>
             <ToggleGroup
               type="single"
               variant="outline"
@@ -65,7 +65,7 @@ export function PartAirSideFields({ part, type, canEdit, onMount, onIntake, flex
                 if (mount) run(onMount(mount))
               }}
               disabled={!canEdit || connected}
-              aria-label="Mount"
+              aria-label="安装方式"
             >
               {MOUNTS.map((m) => (
                 <ToggleGroupItem key={m} value={m} data-testid={`part-mount-${m}`}>
@@ -73,14 +73,14 @@ export function PartAirSideFields({ part, type, canEdit, onMount, onIntake, flex
                 </ToggleGroupItem>
               ))}
             </ToggleGroup>
-            <FieldDescription>{connected ? 'Disconnect its duct to turn it; the neck would move.' : MOUNT_HINTS[part.mount ?? 'as_drawn']}</FieldDescription>
+            <FieldDescription>{connected ? '要翻转它请先断开其风管；颈部会随之移动。' : MOUNT_HINTS[part.mount ?? 'as_drawn']}</FieldDescription>
           </Field>
         )}
         {intakes.map((c) => {
           const current: IntakeChoice = part.intakes?.[c.id] ?? c.intake ?? 'none'
           return (
             <Field key={c.id}>
-              <FieldLabel htmlFor={`bm-intake-${c.id}`}>{c.label} opening</FieldLabel>
+              <FieldLabel htmlFor={`bm-intake-${c.id}`}>{c.label} 洞口</FieldLabel>
               <Select
                 value={current}
                 onValueChange={(v) => {
@@ -98,7 +98,7 @@ export function PartAirSideFields({ part, type, canEdit, onMount, onIntake, flex
                   <SelectGroup>
                     {INTAKE_CHOICES.map((k) => (
                       <SelectItem key={k} value={k}>
-                        {k === 'none' ? 'Open (nothing on it)' : INTAKE_LABELS[k]}
+                        {k === 'none' ? '敞开（未设任何装置）' : INTAKE_LABELS[k]}
                       </SelectItem>
                     ))}
                   </SelectGroup>
@@ -109,7 +109,7 @@ export function PartAirSideFields({ part, type, canEdit, onMount, onIntake, flex
         })}
         {neck && neckOpen && (
           <Field>
-            <FieldLabel htmlFor="bm-flex-from">Flex into the neck from</FieldLabel>
+            <FieldLabel htmlFor="bm-flex-from">从何处将柔性管接入颈部</FieldLabel>
             {candidates.length > 0 ? (
               <div className="flex gap-2">
                 <Select value={flexFrom} onValueChange={setFlexFrom} disabled={!canEdit}>
@@ -138,11 +138,11 @@ export function PartAirSideFields({ part, type, canEdit, onMount, onIntake, flex
                   }}
                 >
                   <Waves data-icon="inline-start" />
-                  Run flex
+                  敷设柔性管
                 </Button>
               </div>
             ) : (
-              <FieldDescription>No open round duct end the size of the neck within 12 ft. Route a branch toward it first, then run flex from its end.</FieldDescription>
+              <FieldDescription>12 英尺内没有与颈部尺寸相同的敞开圆风管端。先向它敷设一个分支，再从其端部敷设柔性管。</FieldDescription>
             )}
           </Field>
         )}

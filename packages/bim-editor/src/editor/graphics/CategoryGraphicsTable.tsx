@@ -38,11 +38,11 @@ import { graphicsPatch, hiddenLineViewCategory, type GraphicsEdit } from './cate
 import { useEditorHost } from '@permitzip/bim-editor/host'
 import { useFirmClassCategoriesFrom } from './use-firm-class-categories'
 
-const WEIGHT_LABEL: Record<LineWeight, string> = { thin: 'Thin', medium: 'Medium', wide: 'Wide', heavy: 'Heavy' }
-const DETAIL_LABEL: Record<DetailLevel, string> = { coarse: 'Coarse', medium: 'Medium', fine: 'Fine' }
+const WEIGHT_LABEL: Record<LineWeight, string> = { thin: '细', medium: '中等', wide: '宽', heavy: '粗' }
+const DETAIL_LABEL: Record<DetailLevel, string> = { coarse: '粗略', medium: '中等', fine: '精细' }
 
-const NEWER_GROUP = 'Other categories this view sets'
-const GROUP_ORDER = ['Mechanical', 'Plumbing', 'Electrical', 'Fire protection', 'Architecture', 'Structure', 'Civil', 'General contracting', 'Systems', 'Firm library', 'General', 'Documentation', 'Drafting', NEWER_GROUP] as const
+const NEWER_GROUP = '本视图设置的其他类别'
+const GROUP_ORDER = ['机械', '给排水', '电气', '消防', '建筑', '结构', '土木', '总承包', '系统', '事务所库', '通用', '文档', '制图', NEWER_GROUP] as const
 
 /** A category this view overrides that this release doesn't know (a newer peer's or a pack's): kept as stored, shown in its raw words. */
 function unknownCategory(id: string): RegisteredCategory {
@@ -51,11 +51,11 @@ function unknownCategory(id: string): RegisteredCategory {
 
 function groupOf(c: RegisteredCategory, known: boolean): string {
   if (!known) return NEWER_GROUP
-  if (c.source === 'drafting') return 'Drafting'
+  if (c.source === 'drafting') return '制图'
   if (c.discipline) return disciplineLabel(c.discipline)
-  if (c.source === 'service') return 'Systems'
-  if (c.source === 'firm') return 'Firm library'
-  return 'General'
+  if (c.source === 'service') return '系统'
+  if (c.source === 'firm') return '事务所库'
+  return '通用'
 }
 
 /** Order rows inside one group so children appear immediately beneath their parent while preserving sibling order. */
@@ -155,43 +155,43 @@ export function CategoryGraphicsTable({ view, canEdit, disabledHint, onPatch, se
 
   return (
     <FieldSet id="view-visibility-graphics" data-testid="view-visibility-graphics" className="scroll-mt-4">
-      <FieldLegend variant="label">Visibility/Graphics</FieldLegend>
-      <FieldDescription className="text-xs">Show, halftone and pens for each category in this view, the electrical trades and your firm&apos;s own classes included. A row that says Default follows the category above it.</FieldDescription>
+      <FieldLegend variant="label">可见性/图形</FieldLegend>
+      <FieldDescription className="text-xs">本视图中每个类别的显示、半调与线宽，包括电气各分部与贵事务所自己的类别。标注为「默认」的行沿用其上方类别的设置。</FieldDescription>
       <InputGroup className="h-8">
         <InputGroupAddon>
           <Search />
         </InputGroupAddon>
-        <InputGroupInput value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Find a category" aria-label="Find a category" data-testid="graphics-search" />
+        <InputGroupInput value={query} onChange={(e) => setQuery(e.target.value)} placeholder="查找类别" aria-label="查找类别" data-testid="graphics-search" />
       </InputGroup>
       {firm.state === 'loading' && (
         <p className="flex items-center gap-1.5 text-xs text-muted-foreground" role="status" aria-live="polite" data-testid="graphics-firm-loading">
           <Spinner className="size-3" />
-          Loading your firm&apos;s library classes…
+          正在加载贵事务所库中的类别…
         </p>
       )}
       {firm.state === 'error' && (
         <Alert data-testid="graphics-firm-error">
-          <AlertTitle>Your firm&apos;s own classes couldn&apos;t be loaded</AlertTitle>
+          <AlertTitle>无法加载贵事务所自己的类别</AlertTitle>
           <AlertDescription>
-            <p>{firm.message}. The built-in categories below still work.</p>
+            <p>{firm.message}。下方内置类别仍可正常使用。</p>
             <Button size="sm" variant="outline" className="mt-2" onClick={firm.retry}>
               <RotateCw data-icon="inline-start" />
-              Try again
+              重试
             </Button>
           </AlertDescription>
         </Alert>
       )}
       {refusal && (
         <Alert data-testid="graphics-refused">
-          <AlertTitle>That change wasn&apos;t made</AlertTitle>
+          <AlertTitle>该更改未生效</AlertTitle>
           <AlertDescription>{refusal}</AlertDescription>
         </Alert>
       )}
       {groups.length === 0 ? (
         <Empty className="p-4" data-testid="graphics-empty">
           <EmptyHeader>
-            <EmptyTitle>No category matches “{query.trim()}”</EmptyTitle>
-            <EmptyDescription>Try part of the name, such as “light” or “pipe”.</EmptyDescription>
+            <EmptyTitle>没有类别匹配”{query.trim()}”</EmptyTitle>
+            <EmptyDescription>尝试名称的一部分，如”light”或”pipe”。</EmptyDescription>
           </EmptyHeader>
         </Empty>
       ) : (
@@ -205,17 +205,17 @@ export function CategoryGraphicsTable({ view, canEdit, disabledHint, onPatch, se
             </CollapsibleTrigger>
             <CollapsibleContent>
               <Table className="text-xs">
-                <TableCaption className="sr-only">{g.name} categories: shown, halftone, cut pen, beyond pen and line pattern in this view</TableCaption>
+                <TableCaption className="sr-only">本视图中 {g.name} 类别：显示、半调、裁剪线宽、投影线宽与线型</TableCaption>
                 <TableHeader>
                   <TableRow>
-                    <TableHead className="h-7 px-1">Category</TableHead>
-                    <TableHead className="h-7 px-1 text-center">Show</TableHead>
-                    <TableHead className="h-7 px-1 text-center">Halftone</TableHead>
-                    <TableHead className="h-7 px-1 text-center" title="Dash hidden edges behind nearer elements">Hidden</TableHead>
-                    <TableHead className="h-7 px-1">Cut</TableHead>
-                    <TableHead className="h-7 px-1">Beyond</TableHead>
-                    <TableHead className="h-7 px-1">Pattern</TableHead>
-                    <TableHead className="h-7 px-1">Detail</TableHead>
+                    <TableHead className="h-7 px-1">类别</TableHead>
+                    <TableHead className="h-7 px-1 text-center">显示</TableHead>
+                    <TableHead className="h-7 px-1 text-center">半调</TableHead>
+                    <TableHead className="h-7 px-1 text-center" title="虚化被 nearer elements 遮挡的边线">隐藏</TableHead>
+                    <TableHead className="h-7 px-1">裁剪</TableHead>
+                    <TableHead className="h-7 px-1">投影</TableHead>
+                    <TableHead className="h-7 px-1">线型</TableHead>
+                    <TableHead className="h-7 px-1">细节</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -245,22 +245,22 @@ function CategoryRow({ view, category: c, categories, services, canEdit, disable
   const hiddenTitle =
     disabledHint ??
     (view.props?.showHiddenLines === true
-      ? 'Show hidden lines is on for all categories; uncheck to switch to per-category hidden lines'
+      ? '所有类别的隐藏线均已开启；取消勾选可切换为按类别设置隐藏线'
       : hiddenTarget && hiddenTarget !== c.id
-        ? `Controls hidden edges via ${VIEW_CATEGORY_LABELS[hiddenTarget]}`
-        : `Dash hidden edges for ${name}`)
+        ? `通过 ${VIEW_CATEGORY_LABELS[hiddenTarget]} 控制隐藏边线`
+        : `虚化 ${name} 的隐藏边线`)
   const weightSelect = (kind: 'cut' | 'projection') => {
     const value = own.lineWeights?.[kind] ?? legacyWeights?.[kind] ?? 'default'
     const inherited = look.lineWeights[kind] ?? c.defaults?.lineWeights?.[kind]
     return (
-      <Select value={value} disabled={!canEdit} onValueChange={(v) => onEdit(c, { field: kind, value: LINE_WEIGHTS.find((w) => w === v) ?? null }, `change the ${name} ${kind === 'cut' ? 'cut' : 'beyond'} pen`)}>
-        <SelectTrigger size="sm" className="h-7 w-full text-xs" aria-label={`${c.label} ${kind === 'cut' ? 'cut' : 'beyond'} line weight`} title={disabledHint}>
+      <Select value={value} disabled={!canEdit} onValueChange={(v) => onEdit(c, { field: kind, value: LINE_WEIGHTS.find((w) => w === v) ?? null }, `更改 ${name} 的${kind === 'cut' ? '裁剪' : '投影'}线宽`)}>
+        <SelectTrigger size="sm" className="h-7 w-full text-xs" aria-label={`${c.label} ${kind === 'cut' ? '裁剪' : '投影'}线宽`} title={disabledHint}>
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
           <SelectGroup>
             <SelectItem value="default" className="text-xs">
-              {inherited && value === 'default' ? `Default (${WEIGHT_LABEL[inherited]})` : 'Default'}
+              {inherited && value === 'default' ? `默认（${WEIGHT_LABEL[inherited]}）` : '默认'}
             </SelectItem>
             {LINE_WEIGHTS.map((w) => (
               <SelectItem key={w} value={w} className="text-xs">
@@ -277,23 +277,23 @@ function CategoryRow({ view, category: c, categories, services, canEdit, disable
     <TableRow data-testid={`graphics-row-${c.id}`}>
       <TableCell className="px-1 py-1">
         <span className={depth > 0 ? `${indent} font-normal` : 'font-medium'}>{c.label}</span>
-        {parent && <span className={`block ${indent} text-[11px] text-muted-foreground`}>follows {parent}</span>}
+        {parent && <span className={`block ${indent} text-[11px] text-muted-foreground`}>沿用 {parent}</span>}
       </TableCell>
       <TableCell className="px-1 py-1 text-center">
-        <Checkbox aria-label={`Show ${name}`} checked={look.visible} disabled={!canEdit} title={disabledHint} onCheckedChange={(v) => onEdit(c, { field: 'visible', value: v === true }, `${v === true ? 'show' : 'hide'} ${name}`)} />
+        <Checkbox aria-label={`显示 ${name}`} checked={look.visible} disabled={!canEdit} title={disabledHint} onCheckedChange={(v) => onEdit(c, { field: 'visible', value: v === true }, `${v === true ? '显示' : '隐藏'} ${name}`)} />
       </TableCell>
       <TableCell className="px-1 py-1 text-center">
-        <Checkbox aria-label={`Halftone ${name}`} checked={look.halftone === true} disabled={!canEdit} title={disabledHint} onCheckedChange={(v) => onEdit(c, { field: 'halftone', value: v === true }, `${v === true ? 'halftone' : 'print in ink'} ${name}`)} />
+        <Checkbox aria-label={`半调 ${name}`} checked={look.halftone === true} disabled={!canEdit} title={disabledHint} onCheckedChange={(v) => onEdit(c, { field: 'halftone', value: v === true }, `${v === true ? '半调' : '以实线打印'} ${name}`)} />
       </TableCell>
       <TableCell className="px-1 py-1 text-center">
         {hiddenTarget !== null ? (
           <Checkbox
-            aria-label={`Dash hidden ${name}`}
+            aria-label={`虚化隐藏边线 ${name}`}
             data-testid={`graphics-hidden-${c.id}`}
             checked={hiddenChecked}
             disabled={!canEdit}
             title={hiddenTitle}
-            onCheckedChange={(v) => onEdit(c, { field: 'hiddenLines', value: v === true }, `${v === true ? 'dash' : 'hide'} hidden ${name}`)}
+            onCheckedChange={(v) => onEdit(c, { field: 'hiddenLines', value: v === true }, `${v === true ? '虚化' : '隐藏'} ${name}`)}
           />
         ) : (
           <span className="text-muted-foreground/50">—</span>
@@ -302,14 +302,14 @@ function CategoryRow({ view, category: c, categories, services, canEdit, disable
       <TableCell className="px-1 py-1">{weightSelect('cut')}</TableCell>
       <TableCell className="px-1 py-1">{weightSelect('projection')}</TableCell>
       <TableCell className="px-1 py-1">
-        <Select value={own.pattern ?? 'default'} disabled={!canEdit} onValueChange={(v) => onEdit(c, { field: 'pattern', value: v === 'default' ? null : v }, `change the ${name} line pattern`)}>
-          <SelectTrigger size="sm" className="h-7 w-full text-xs" aria-label={`${c.label} line pattern`} title={disabledHint}>
+        <Select value={own.pattern ?? 'default'} disabled={!canEdit} onValueChange={(v) => onEdit(c, { field: 'pattern', value: v === 'default' ? null : v }, `更改 ${name} 的线型`)}>
+          <SelectTrigger size="sm" className="h-7 w-full text-xs" aria-label={`${c.label} 线型`} title={disabledHint}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
             <SelectGroup>
               <SelectItem value="default" className="text-xs">
-                {defaultPattern ? `Default (${SYSTEM_PATTERN_LABEL[defaultPattern]})` : 'Default'}
+                {defaultPattern ? `默认（${SYSTEM_PATTERN_LABEL[defaultPattern]}）` : '默认'}
               </SelectItem>
               {SYSTEM_LINE_PATTERNS.map((p) => (
                 <SelectItem key={p} value={p} className="text-xs">
@@ -321,14 +321,14 @@ function CategoryRow({ view, category: c, categories, services, canEdit, disable
         </Select>
       </TableCell>
       <TableCell className="px-1 py-1">
-        <Select value={own.detailLevel ?? 'default'} disabled={!canEdit} onValueChange={(v) => onEdit(c, { field: 'detailLevel', value: DETAIL_LEVELS.find((d) => d === v) ?? null }, `change the ${name} detail level`)}>
-          <SelectTrigger size="sm" className="h-7 w-full text-xs" aria-label={`${c.label} detail level`} title={disabledHint}>
+        <Select value={own.detailLevel ?? 'default'} disabled={!canEdit} onValueChange={(v) => onEdit(c, { field: 'detailLevel', value: DETAIL_LEVELS.find((d) => d === v) ?? null }, `更改 ${name} 的细节级别`)}>
+          <SelectTrigger size="sm" className="h-7 w-full text-xs" aria-label={`${c.label} 细节级别`} title={disabledHint}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
             <SelectGroup>
               <SelectItem value="default" className="text-xs">
-                {look.detailLevel && !own.detailLevel ? `By view (${DETAIL_LABEL[look.detailLevel]})` : 'By view'}
+                {look.detailLevel && !own.detailLevel ? `按视图（${DETAIL_LABEL[look.detailLevel]}）` : '按视图'}
               </SelectItem>
               {DETAIL_LEVELS.map((d) => (
                 <SelectItem key={d} value={d} className="text-xs">

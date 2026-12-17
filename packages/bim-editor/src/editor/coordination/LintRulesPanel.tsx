@@ -104,7 +104,7 @@ export function LintRulesPanel({
     if (submit) {
       const refusal = submit(
         { type: 'set_strict_provenance', enabled: next },
-        next ? 'Enable strict provenance enforcement' : 'Disable strict provenance enforcement',
+        next ? '启用严格溯源执行' : '关闭严格溯源执行',
       )
       if (refusal) {
         setStrictError(refusal)
@@ -117,7 +117,7 @@ export function LintRulesPanel({
   }
 
   return (
-    <section className="flex min-w-0 flex-col gap-3" aria-label="Configured lint rules" data-testid="lint-rules-panel">
+    <section className="flex min-w-0 flex-col gap-3" aria-label="已配置的 Lint 规则" data-testid="lint-rules-panel">
       <div
         className={`flex items-start justify-between gap-3 rounded-md border p-2.5 ${
           strictProvenance ? 'border-primary/50 bg-primary/5' : 'bg-muted/30'
@@ -128,15 +128,15 @@ export function LintRulesPanel({
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
             <ShieldCheck className={`size-3.5 ${strictProvenance ? 'text-primary' : 'text-muted-foreground'}`} aria-hidden />
-            <span className="text-xs font-medium">Strict provenance enforcement</span>
+            <span className="text-xs font-medium">严格溯源执行</span>
             <Badge variant={strictProvenance ? 'default' : 'outline'} data-testid="strict-provenance-status">
-              {strictProvenance ? 'On' : 'Off'}
+              {strictProvenance ? '已启用' : '已关闭'}
             </Badge>
           </div>
           <p className="mt-1 text-xs text-muted-foreground">
             {strictProvenance
-              ? 'Active: edits to elements or systems governed by an active decision require superseding or explicitly overriding that determination.'
-              : 'Refuse edits to elements or systems governed by an active decision unless the edit supersedes or explicitly overrides it.'}
+              ? '已启用：编辑受现行决定约束的构件或系统，需要取代该决定或明确覆盖该决定。'
+              : '拒绝编辑受现行决定约束的构件或系统，除非该编辑取代了它或明确覆盖了它。'}
           </p>
           {strictError ? (
             <p className="mt-1 text-xs text-destructive" role="alert">
@@ -147,8 +147,8 @@ export function LintRulesPanel({
         <Switch
           checked={strictProvenance}
           disabled={!canEdit}
-          aria-label="Strict provenance enforcement"
-          title={!canEdit && blockedReason ? blockedReason : 'Toggle strict provenance enforcement'}
+          aria-label="严格溯源执行"
+          title={!canEdit && blockedReason ? blockedReason : '切换严格溯源执行'}
           onCheckedChange={handleToggleStrict}
           data-testid="strict-provenance-toggle"
         />
@@ -156,11 +156,11 @@ export function LintRulesPanel({
 
       <div className="flex flex-wrap items-center gap-1.5 text-xs" data-testid="lint-rules-summary">
         <Badge variant="secondary">
-          {activeCount} / {entries.length} active
+          {activeCount} / {entries.length} 项启用
         </Badge>
-        <Badge variant="outline">{kernelCount} kernel</Badge>
-        <Badge variant="outline">{addonCount} add-on</Badge>
-        {overrideCount > 0 ? <Badge variant="default">{overrideCount} overridden</Badge> : null}
+        <Badge variant="outline">{kernelCount} 内置</Badge>
+        <Badge variant="outline">{addonCount} 附加</Badge>
+        {overrideCount > 0 ? <Badge variant="default">{overrideCount} 已覆盖</Badge> : null}
       </div>
 
       <div className="relative">
@@ -168,8 +168,8 @@ export function LintRulesPanel({
         <Input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Filter rules by id, pack, or source…"
-          aria-label="Filter lint rules"
+          placeholder="按 id、工具包或来源筛选规则…"
+          aria-label="筛选 Lint 规则"
           className="h-8 pl-8 text-xs"
           data-testid="lint-rules-filter"
         />
@@ -193,21 +193,21 @@ export function LintRulesPanel({
                 <span className="flex min-w-0 flex-wrap items-center gap-1.5">
                   <ItemTitle className="font-mono text-xs">{entry.id}</ItemTitle>
                   <Badge variant={entry.source === 'kernel' ? 'outline' : 'secondary'} className="text-[10px]">
-                    {entry.source === 'kernel' ? 'Kernel' : `Add-on · ${entry.pack}`}
+                    {entry.source === 'kernel' ? '内置' : `附加 · ${entry.pack}`}
                   </Badge>
                   <Badge variant={SEVERITY_VARIANT[entry.severity]} className="text-[10px]">
                     {entry.severity}
                   </Badge>
                   {showOverrideBadge ? (
                     <Badge variant="default" className="text-[10px]" data-testid={`lint-rule-override-${entry.id}`}>
-                      {isDisabledOverride ? 'Disabled' : entry.severity !== entry.defaultSeverity ? `Severity: ${entry.severity}` : 'Overridden'}
+                      {isDisabledOverride ? '已禁用' : entry.severity !== entry.defaultSeverity ? `严重程度：${entry.severity}` : '已覆盖'}
                     </Badge>
                   ) : null}
                 </span>
                 <ItemActions className="ml-auto">
                   <Switch
                     checked={entry.enabled}
-                    aria-label={`Enable rule ${entry.id}`}
+                    aria-label={`启用规则 ${entry.id}`}
                     onCheckedChange={(checked) => toggleRule(entry.id, checked)}
                     data-testid={`lint-rule-switch-${entry.id}`}
                   />
@@ -217,7 +217,7 @@ export function LintRulesPanel({
                 <ItemDescription className="line-clamp-none text-xs">{entry.title}</ItemDescription>
                 {paramsText ? (
                   <p className="mt-0.5 font-mono text-[11px] text-muted-foreground" data-testid={`lint-rule-params-${entry.id}`}>
-                    Overrides: {paramsText}
+                    覆盖项：{paramsText}
                   </p>
                 ) : null}
               </ItemContent>
@@ -225,7 +225,7 @@ export function LintRulesPanel({
           )
         })}
         {filtered.length === 0 ? (
-          <p className="px-2 py-3 text-xs text-muted-foreground">No configured rules match &ldquo;{query}&rdquo;.</p>
+          <p className="px-2 py-3 text-xs text-muted-foreground">没有已配置规则与“{query}”匹配。</p>
         ) : null}
       </ItemGroup>
     </section>

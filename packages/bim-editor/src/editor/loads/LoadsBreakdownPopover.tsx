@@ -40,30 +40,30 @@ export function LoadsBreakdownPopover({ chip, breakdown, onSelect, onOpenList, o
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button variant="ghost" size="sm" className="gap-1.5 px-1.5 text-xs text-(--mutiny-muted)" title={chip} aria-label={`Loads: ${chip}`} data-testid="building-model-loads-progress">
+        <Button variant="ghost" size="sm" className="gap-1.5 px-1.5 text-xs text-(--mutiny-muted)" title={chip} aria-label={`负荷：${chip}`} data-testid="building-model-loads-progress">
           <ChartNoAxesColumn className="size-4" />
-          <span className="hidden xl:inline">Loads</span>
+          <span className="hidden xl:inline">负荷</span>
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" sideOffset={6} collisionPadding={12} className="max-h-[var(--radix-popover-content-available-height)] w-[min(26rem,92vw)] overflow-hidden p-0" data-testid="loads-breakdown">
         <PopoverHeader className="px-3 pt-3">
-          <PopoverTitle>Loads</PopoverTitle>
+          <PopoverTitle>负荷</PopoverTitle>
           <PopoverDescription>{chip}</PopoverDescription>
-          <PopoverDescription>{data ? `${data.total} load${data.total === 1 ? '' : 's'} in this model${data.counted ? `. ${data.counted}` : ''}` : 'Reading the loads…'}</PopoverDescription>
+          <PopoverDescription>{data ? `本模型中共 ${data.total} 条负荷${data.counted ? `。${data.counted}` : ''}` : '正在读取负荷…'}</PopoverDescription>
         </PopoverHeader>
         <div className="min-h-0 max-h-[min(60vh,480px)] overflow-y-auto overscroll-contain">
           <div className="flex flex-col gap-3 p-3">
             {data && data.total === 0 ? (
               <Empty>
                 <EmptyHeader>
-                  <EmptyTitle>No loads yet</EmptyTitle>
-                  <EmptyDescription>Add loads from the Loads list, a space’s loads, or by placing fixtures and devices.</EmptyDescription>
+                  <EmptyTitle>暂无负荷</EmptyTitle>
+                  <EmptyDescription>从负荷列表、某个空间的负荷或放置洁具与设备来添加负荷。</EmptyDescription>
                 </EmptyHeader>
               </Empty>
             ) : null}
             {data && data.trades.length > 0 ? (
-              <section className="flex flex-col gap-1.5" aria-label="By trade" data-testid="loads-breakdown-trades">
-                <h3 className="text-xs font-medium text-muted-foreground">By trade</h3>
+              <section className="flex flex-col gap-1.5" aria-label="按工种" data-testid="loads-breakdown-trades">
+                <h3 className="text-xs font-medium text-muted-foreground">按工种</h3>
                 <ItemGroup>
                   {data.trades.map((t) => (
                     <Item key={t.trade} size="sm" variant="outline" data-testid="loads-breakdown-trade" data-trade={t.trade}>
@@ -86,9 +86,9 @@ export function LoadsBreakdownPopover({ chip, breakdown, onSelect, onOpenList, o
               </section>
             ) : null}
             {data && data.attention.length > 0 ? (
-              <section className="flex flex-col gap-1.5" aria-label="Needs attention" data-testid="loads-breakdown-attention">
+              <section className="flex flex-col gap-1.5" aria-label="需要关注" data-testid="loads-breakdown-attention">
                 <h3 className="text-xs font-medium text-muted-foreground">
-                  Needs attention ({data.attention.length})
+                  需要关注（{data.attention.length}）
                 </h3>
                 <ItemGroup>
                   {data.attention.slice(0, ROWS_SHOWN).map((r) => (
@@ -97,52 +97,52 @@ export function LoadsBreakdownPopover({ chip, breakdown, onSelect, onOpenList, o
                         <ItemTitle className="text-xs">
                           {r.label}
                           <Badge variant={r.reason === 'mismatch' ? 'destructive' : 'outline'} className="text-[10px]">
-                            {r.reason === 'mismatch' ? 'Disagrees with its source' : 'No source yet'}
+                            {r.reason === 'mismatch' ? '与来源不一致' : '尚无来源'}
                           </Badge>
                         </ItemTitle>
                         <ItemDescription className="text-xs">{r.why}</ItemDescription>
                       </ItemContent>
                       <ItemActions>
-                        <Button size="xs" variant="ghost" onClick={() => onSelect(r.selectIds, r.label)} aria-label={`Select ${r.label}`}>
+                        <Button size="xs" variant="ghost" onClick={() => onSelect(r.selectIds, r.label)} aria-label={`选择 ${r.label}`}>
                           <MousePointerClick data-icon="inline-start" />
-                          Select
+                          选择
                         </Button>
                       </ItemActions>
                     </Item>
                   ))}
                 </ItemGroup>
-                {data.attention.length > ROWS_SHOWN ? <p className="text-xs text-muted-foreground">{data.attention.length - ROWS_SHOWN} more in the Loads list.</p> : null}
+                {data.attention.length > ROWS_SHOWN ? <p className="text-xs text-muted-foreground">还有 {data.attention.length - ROWS_SHOWN} 条在负荷列表中。</p> : null}
               </section>
             ) : null}
             {data && data.estimates.length > 0 ? (
-              <section className="flex flex-col gap-1.5" aria-label="Estimate vs devices so far" data-testid="loads-breakdown-estimates">
-                <h3 className="text-xs font-medium text-muted-foreground">Estimate vs devices so far</h3>
+              <section className="flex flex-col gap-1.5" aria-label="估算与已放置设备对比" data-testid="loads-breakdown-estimates">
+                <h3 className="text-xs font-medium text-muted-foreground">估算与已放置设备对比</h3>
                 <ItemGroup>
                   {data.estimates.slice(0, ROWS_SHOWN).map((r) => (
                     <Item key={r.id} size="sm" variant="outline" data-testid="loads-breakdown-estimate-row" data-scope={r.id}>
                       <ItemContent>
                         <ItemTitle className="text-xs">
-                          {r.kind === 'zone' ? 'Zone' : 'Space'} {r.name}
+                          {r.kind === 'zone' ? '区域' : '空间'} {r.name}
                         </ItemTitle>
                         <ItemDescription className="text-xs">{r.text}</ItemDescription>
                       </ItemContent>
                       <ItemActions>
-                        <Button size="xs" variant="ghost" onClick={() => onSelect([r.id], `${r.kind === 'zone' ? 'zone' : 'space'} ${r.name}`)} aria-label={`Select ${r.kind} ${r.name}`}>
+                        <Button size="xs" variant="ghost" onClick={() => onSelect([r.id], `${r.kind === 'zone' ? '区域' : '空间'} ${r.name}`)} aria-label={`选择${r.kind === 'zone' ? '区域' : '空间'} ${r.name}`}>
                           <MousePointerClick data-icon="inline-start" />
-                          Select
+                          选择
                         </Button>
                       </ItemActions>
                     </Item>
                   ))}
                 </ItemGroup>
-                {data.estimates.length > ROWS_SHOWN ? <p className="text-xs text-muted-foreground">{data.estimates.length - ROWS_SHOWN} more: see Spaces, or a Space loads schedule.</p> : null}
+                {data.estimates.length > ROWS_SHOWN ? <p className="text-xs text-muted-foreground">还有 {data.estimates.length - ROWS_SHOWN} 条：查看空间，或空间负荷明细表。</p> : null}
               </section>
             ) : null}
           </div>
         </div>
         <Separator />
         <div className="flex items-center justify-between gap-2 p-2">
-          <span className="text-xs text-muted-foreground">{openListBlocked ? `Loads list: ${openListBlocked}` : 'Every load row, with its values and status'}</span>
+          <span className="text-xs text-muted-foreground">{openListBlocked ? `负荷列表：${openListBlocked}` : '每条负荷及其数值和状态'}</span>
           <Button
             size="sm"
             variant="outline"
@@ -155,7 +155,7 @@ export function LoadsBreakdownPopover({ chip, breakdown, onSelect, onOpenList, o
             }}
           >
             <ListTree data-icon="inline-start" />
-            Open the Loads list
+            打开负荷列表
           </Button>
         </div>
       </PopoverContent>

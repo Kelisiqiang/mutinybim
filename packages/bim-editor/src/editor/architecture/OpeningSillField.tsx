@@ -42,9 +42,9 @@ export function OpeningSillField({ model, el, submit, editBlocked, notify }: Pro
   const commit = () => {
     if (text.trim() === shown) return setWhy(null)
     const typed = units === 'metric' ? parseLengthMm(text, units) : parseFeet(text.replace(/'\s*-\s*/, "' "))
-    if (typed === null || typed < 0) return setWhy(`"${text.trim()}" doesn't read as a height. ${units === 'metric' ? 'Type millimetres or metres: 900, 0.9 m.' : `Type feet and inches: 3'-0", 2 ft 6 in, 36".`}`)
+    if (typed === null || typed < 0) return setWhy(`「${text.trim()}」无法识别为高度。${units === 'metric' ? '请输入毫米或米：900、0.9 m。' : `请输入英尺英寸：3'-0"、2 ft 6 in、36"。`}`)
     const sillMm = units === 'metric' ? typed : typed * FT_MM
-    const err = submit({ type: 'set_element_values', elementIds: [el.id], values: { [OPENING_SILL_KEY]: Math.round(sillMm * 10) / 10 } }, `Set the ${what}'s sill height`)
+    const err = submit({ type: 'set_element_values', elementIds: [el.id], values: { [OPENING_SILL_KEY]: Math.round(sillMm * 10) / 10 } }, `设置${what}的窗台高度`)
     if (err) {
       console.error('[OpeningSillField] sill height refused', { elementId: el.id, err })
       setWhy(err)
@@ -64,10 +64,10 @@ export function OpeningSillField({ model, el, submit, editBlocked, notify }: Pro
   }
   return (
     <Field data-testid="architecture-opening-sill">
-      <FieldLabel htmlFor="architecture-opening-sill-input">Sill height</FieldLabel>
+      <FieldLabel htmlFor="architecture-opening-sill-input">窗台高度</FieldLabel>
       <Input id="architecture-opening-sill-input" className="h-8 w-28" value={text} disabled={editBlocked !== null} aria-invalid={why !== null} onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={onKey} data-testid="architecture-opening-sill-input" />
       <FieldDescription className={why ? 'text-danger-600' : undefined} data-testid="architecture-opening-sill-words">
-        {why ?? editBlocked ?? `How high the bottom of the ${what} sits above the floor of its wall. Its head is at ${feetInches((sill ?? 0) + el.height, units)}.`}
+        {why ?? editBlocked ?? `${what}底边高出所在墙体地面的高度。其顶边位于 ${feetInches((sill ?? 0) + el.height, units)}。`}
       </FieldDescription>
     </Field>
   )

@@ -18,8 +18,8 @@ export function CodeZonesList({ model, levelId, editReason, send }: { readonly m
   const candidates = useMemo(() => derivedZoneCandidates(model, { levelId }), [model, levelId])
   if (candidates.length === 0) return null
   return (
-    <section className="flex flex-col gap-2 border-t pt-2" aria-label="Code zones from equipment" data-testid="spaces-code-zones">
-      <h3 className="text-xs font-medium text-muted-foreground">Code zones from equipment</h3>
+    <section className="flex flex-col gap-2 border-t pt-2" aria-label="由设备推导的规范分区" data-testid="spaces-code-zones">
+      <h3 className="text-xs font-medium text-muted-foreground">由设备推导的规范分区</h3>
       <ItemGroup>
         {candidates.map((c) => {
           const first = c.regions[0]
@@ -29,10 +29,10 @@ export function CodeZonesList({ model, levelId, editReason, send }: { readonly m
               <ItemContent>
                 <ItemTitle>
                   {first?.name ?? c.label} {c.hostLabel}
-                  {c.zoneId ? <Badge variant="secondary">Zone</Badge> : null}
+                  {c.zoneId ? <Badge variant="secondary">分区</Badge> : null}
                 </ItemTitle>
                 <ItemDescription>
-                  {highFt !== null ? `Up to ${highFt} ft above it, ends at a suspended ceiling or the structure` : c.label}
+                  {highFt !== null ? `上方最高 ${highFt} 英尺，终止于吊顶或结构` : c.label}
                   {first?.cite ? ` · ${first.cite}` : ''}
                 </ItemDescription>
               </ItemContent>
@@ -42,12 +42,12 @@ export function CodeZonesList({ model, levelId, editReason, send }: { readonly m
                     size="sm"
                     variant="outline"
                     disabled={editReason !== null}
-                    title={editReason ?? 'Keep it as a zone in the list; it follows the equipment when it moves'}
-                    onClick={() => send({ type: 'accept_derived_zone', zoneId: newElementId('zone'), hostId: c.hostId, rule: c.rule }, 'Keep code zone')}
+                    title={editReason ?? '将其保留为列表中的分区；设备移动时分区随之移动'}
+                    onClick={() => send({ type: 'accept_derived_zone', zoneId: newElementId('zone'), hostId: c.hostId, rule: c.rule }, '保留规范分区')}
                     data-testid="spaces-code-zone-keep"
                   >
                     <ShieldCheck data-icon="inline-start" />
-                    Keep as a zone
+                    保留为分区
                   </Button>
                 )}
               </ItemActions>

@@ -17,9 +17,9 @@ const TEXT_SIZES_MM = [1.5, 2, 2.5, 3] as const
 
 /** Why Save as firm default can't run, or null. */
 export function saveDefaultBlocked(templates: Pick<ScheduleTemplates, 'status' | 'canWrite' | 'problem'>, editBlocked: string | null): string | null {
-  if (templates.status === 'loading' || templates.status === 'idle') return 'Checking whether you can save to the firm library…'
-  if (templates.status === 'error') return templates.problem ?? "Your firm's templates couldn't load."
-  if (!templates.canWrite) return 'Only people who can add to the firm library can save firm templates. Ask a project lead.'
+  if (templates.status === 'loading' || templates.status === 'idle') return '正在检查您能否保存到公司库…'
+  if (templates.status === 'error') return templates.problem ?? '公司模板无法加载。'
+  if (!templates.canWrite) return '只有能向公司库添加内容的人才能保存公司模板。请询问项目负责人。'
   return editBlocked
 }
 
@@ -60,27 +60,27 @@ export function ScheduleProperties({
     setMessage(refused ? { kind: 'error', text: refused } : null)
   }
   const saveBlocked = saveDefaultBlocked(templates, editBlocked)
-  const useDefaultBlocked = editBlocked ?? (templates.status === 'error' ? templates.problem : firmDefault ? null : `Your firm has no default ${kindLabel.toLowerCase()} template yet. Save one with Save as firm default.`)
+  const useDefaultBlocked = editBlocked ?? (templates.status === 'error' ? templates.problem : firmDefault ? null : `本公司尚无默认的${kindLabel.toLowerCase()}模板。请用「保存为公司默认」保存一个。`)
 
   const saveAsDefault = async () => {
     if (saveBlocked) return
     setSaving(true)
     const refused = await templates.save({ kind: def.kind, name: def.template.name, template: def.template, makeDefault: true })
     setSaving(false)
-    setMessage(refused ? { kind: 'error', text: refused } : { kind: 'ok', text: `Saved “${def.template.name}” as your firm’s default ${kindLabel.toLowerCase()}. New schedules start from it; sheets already drawn keep theirs.` })
+    setMessage(refused ? { kind: 'error', text: refused } : { kind: 'ok', text: `已将“${def.template.name}”保存为本公司默认的${kindLabel.toLowerCase()}。新建明细表从它开始；已绘制的图纸保持原样。` })
   }
 
   return (
-    <section className="flex flex-col gap-3" aria-label="Schedule" data-testid="schedule-properties">
+    <section className="flex flex-col gap-3" aria-label="明细表" data-testid="schedule-properties">
       <Separator />
       <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{kindLabel}</span>
       <FieldGroup className="gap-3">
         {isBoundKind(def.kind) && (
           <Field>
-            <FieldLabel htmlFor="sp-panel">{def.kind === 'panel' ? 'Panel' : 'Switchboard or transformer'}</FieldLabel>
+            <FieldLabel htmlFor="sp-panel">{def.kind === 'panel' ? '配电箱' : '开关柜或变压器'}</FieldLabel>
             <Select value={bound?.id ?? ''} disabled={!canEdit || equipment.length === 0} onValueChange={(id) => send({ ...def, elementId: id }, `show ${equipment.find((e) => e.id === id)?.name ?? 'another panel'} in ${view.name}`)}>
               <SelectTrigger id="sp-panel" size="sm" data-testid="schedule-props-panel">
-                <SelectValue placeholder="No longer in the model: choose one" />
+                <SelectValue placeholder="模型中已不存在：请选择一个" />
               </SelectTrigger>
               <SelectContent>
                 <SelectGroup>
@@ -96,7 +96,7 @@ export function ScheduleProperties({
           </Field>
         )}
         <Field>
-          <FieldLabel htmlFor="sp-rules">Demand figures</FieldLabel>
+          <FieldLabel htmlFor="sp-rules">需求数据</FieldLabel>
           <Select value={ruleChoiceOf(def.rules)} disabled={!canEdit} onValueChange={(v) => send(withRules(def, RULE_CHOICES.find((r) => r.value === v)?.value ?? 'none'), `${view.name}: ${RULE_CHOICES.find((r) => r.value === v)?.label ?? 'connected loads only'}`)}>
             <SelectTrigger id="sp-rules" size="sm" data-testid="schedule-props-rules">
               <SelectValue />
@@ -111,10 +111,10 @@ export function ScheduleProperties({
               </SelectGroup>
             </SelectContent>
           </Select>
-          <FieldDescription className="text-xs">The printed schedule names the code it used.</FieldDescription>
+          <FieldDescription className="text-xs">打印出的明细表会注明所使用的规范。</FieldDescription>
         </Field>
         <Field>
-          <FieldLabel htmlFor="sp-text">Text size on paper</FieldLabel>
+          <FieldLabel htmlFor="sp-text">纸面文字大小</FieldLabel>
           <Select value={String(def.textSizeMm ?? 2)} disabled={!canEdit} onValueChange={(v) => send({ ...def, textSizeMm: Number(v) }, `resize ${view.name} text`)}>
             <SelectTrigger id="sp-text" size="sm">
               <SelectValue />
@@ -131,7 +131,7 @@ export function ScheduleProperties({
           </Select>
         </Field>
         <Field>
-          <FieldLabel>Template</FieldLabel>
+          <FieldLabel>模板</FieldLabel>
           <span className="text-sm" data-testid="schedule-props-template">
             {def.template.name}
           </span>

@@ -15,9 +15,9 @@ import type { Assurance } from '../../contracts/bim/signing/client'
 export type Answer = 'accepted' | 'refused' | 'no_cost'
 
 const WORDS: Readonly<Record<Answer, { readonly title: string; readonly action: string; readonly reasonLabel: string }>> = {
-  accepted: { title: 'Accept this change order?', action: 'Accept', reasonLabel: 'Why you accept it' },
-  refused: { title: 'Refuse this change order?', action: 'Refuse', reasonLabel: 'Why you refuse it' },
-  no_cost: { title: 'Mark this change order no cost?', action: 'Mark no cost', reasonLabel: 'Why it costs nothing' },
+  accepted: { title: '接受这份变更单？', action: '接受', reasonLabel: '接受的原因' },
+  refused: { title: '拒绝这份变更单？', action: '拒绝', reasonLabel: '拒绝的原因' },
+  no_cost: { title: '将这份变更单标记为无费用？', action: '标记无费用', reasonLabel: '为何无费用' },
 }
 
 /**
@@ -59,7 +59,7 @@ export function AnswerChangeOrderDialog({
       onClose()
     } catch (err) {
       console.error('[AnswerChangeOrderDialog] answering failed', err)
-      setError(err instanceof Error ? err.message : "Couldn't record your answer. Try again.")
+      setError(err instanceof Error ? err.message : '无法记录你的答复，请重试。')
     } finally {
       setSaving(false)
     }
@@ -71,7 +71,7 @@ export function AnswerChangeOrderDialog({
         <DialogHeader>
           <DialogTitle>{words?.title}</DialogTitle>
           <DialogDescription>
-            “{title}”. Your answer is final and is recorded in this model’s sign-off log with your name.
+            “{title}”。你的答复具有最终性，并将连同你的姓名记录在本模型的签署日志中。
           </DialogDescription>
         </DialogHeader>
         <FieldGroup>
@@ -80,14 +80,14 @@ export function AnswerChangeOrderDialog({
             <Textarea id="co-answer-reason" value={reason} maxLength={2000} onChange={(e) => setReason(e.target.value)} />
           </Field>
           <Field>
-            <FieldLabel htmlFor="co-answer-citation">Coordination requirement or specification section (optional)</FieldLabel>
-            <Input id="co-answer-citation" value={citation} maxLength={500} onChange={(e) => setCitation(e.target.value)} placeholder="e.g. Spec 01 31 00, 1.4.B" />
+            <FieldLabel htmlFor="co-answer-citation">协调要求或规范章节（可选）</FieldLabel>
+            <Input id="co-answer-citation" value={citation} maxLength={500} onChange={(e) => setCitation(e.target.value)} placeholder="例如 Spec 01 31 00, 1.4.B" />
           </Field>
           {error ? <FieldError>{error}</FieldError> : null}
         </FieldGroup>
         <DialogFooter>
           <DialogClose asChild>
-            <Button variant="outline">Cancel</Button>
+            <Button variant="outline">取消</Button>
           </DialogClose>
           {signing && words ? <AssuranceButton offer={signing} busy={saving} blockedReason={blocked} onSecure={(a) => void confirm(a)} action={words.action} testId="change-order-answer-signed" /> : null}
           <Button variant={answer === 'refused' ? 'destructive' : 'default'} disabled={blocked !== null || saving} title={blocked ?? undefined} onClick={() => void confirm(null)}>

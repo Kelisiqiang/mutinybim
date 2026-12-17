@@ -21,32 +21,32 @@ export function ElectricalConnectorFields({ connector, params, disabled, onChang
   const loadClass = connector.loadClass ? parseLoadClass(connector.loadClass) : null
   return (
     <div className="grid grid-cols-2 gap-1" data-testid={`pe-c-${id}-electrical`}>
-      <DimField id={`pe-c-${id}-voltage`} label="Voltage (V)" unit="deg" value={connector.voltage ?? 0} params={params} disabled={disabled} onChange={(dim) => onChange({ voltage: dim })} />
+      <DimField id={`pe-c-${id}-voltage`} label="电压（V）" unit="deg" value={connector.voltage ?? 0} params={params} disabled={disabled} onChange={(dim) => onChange({ voltage: dim })} />
       <Field>
-        <FieldLabel htmlFor={`pe-c-${id}-poles`}>Poles</FieldLabel>
+        <FieldLabel htmlFor={`pe-c-${id}-poles`}>极数</FieldLabel>
         <Select value={String(connector.poles ?? 1)} onValueChange={(v) => onChange({ poles: Number(v) })} disabled={disabled}>
           <SelectTrigger id={`pe-c-${id}-poles`} size="sm">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
             <SelectGroup>
-              <SelectItem value="1">1 pole (line to neutral)</SelectItem>
-              <SelectItem value="2">2 poles (line to line)</SelectItem>
-              <SelectItem value="3">3 poles (3-phase)</SelectItem>
+              <SelectItem value="1">1 极（火线对中性）</SelectItem>
+              <SelectItem value="2">2 极（火线对火线）</SelectItem>
+              <SelectItem value="3">3 极（三相）</SelectItem>
             </SelectGroup>
           </SelectContent>
         </Select>
       </Field>
-      <DimField id={`pe-c-${id}-load`} label="Load (VA)" unit="deg" value={connector.flow ?? 0} params={params} disabled={disabled} onChange={(dim) => onChange({ flow: dim })} />
+      <DimField id={`pe-c-${id}-load`} label="负荷（VA）" unit="deg" value={connector.flow ?? 0} params={params} disabled={disabled} onChange={(dim) => onChange({ flow: dim })} />
       <Field>
-        <FieldLabel htmlFor={`pe-c-${id}-class`}>Load class</FieldLabel>
+        <FieldLabel htmlFor={`pe-c-${id}-class`}>负荷类别</FieldLabel>
         <Select value={loadClass ?? FROM_CATEGORY} onValueChange={(v) => onChange({ loadClass: v === FROM_CATEGORY ? undefined : v })} disabled={disabled}>
           <SelectTrigger id={`pe-c-${id}-class`} size="sm" data-testid={`pe-c-${id}-class`}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
             <SelectGroup>
-              <SelectItem value={FROM_CATEGORY}>From the part&apos;s category</SelectItem>
+              <SelectItem value={FROM_CATEGORY}>取构件类别的值</SelectItem>
               {ELECTRICAL_LOAD_CLASSES.map((c) => (
                 <SelectItem key={c} value={c}>
                   {loadClassLabel(c)}
@@ -56,11 +56,11 @@ export function ElectricalConnectorFields({ connector, params, disabled, onChang
           </SelectContent>
         </Select>
       </Field>
-      <DimField id={`pe-c-${id}-hp`} label="Motor (hp)" unit="deg" value={connector.motorHp ?? 0} params={params} disabled={disabled} onChange={(dim) => onChange({ motorHp: dim === 0 ? undefined : dim })} />
+      <DimField id={`pe-c-${id}-hp`} label="电机（hp）" unit="deg" value={connector.motorHp ?? 0} params={params} disabled={disabled} onChange={(dim) => onChange({ motorHp: dim === 0 ? undefined : dim })} />
       <Field orientation="horizontal" className="items-center self-end pb-1">
-        <Checkbox id={`pe-c-${id}-continuous`} checked={connector.continuous ?? loadClass === 'lighting'} disabled={disabled} onCheckedChange={(v) => onChange({ continuous: v === true })} aria-label="Runs 3 hours or more (continuous, sized at 125%)" />
+        <Checkbox id={`pe-c-${id}-continuous`} checked={connector.continuous ?? loadClass === 'lighting'} disabled={disabled} onCheckedChange={(v) => onChange({ continuous: v === true })} aria-label="连续运行 3 小时及以上（按 125% 计入容量）" />
         <FieldLabel htmlFor={`pe-c-${id}-continuous`} className="text-xs font-normal">
-          Continuous (3 h or more)
+          连续（3 小时及以上）
         </FieldLabel>
       </Field>
     </div>

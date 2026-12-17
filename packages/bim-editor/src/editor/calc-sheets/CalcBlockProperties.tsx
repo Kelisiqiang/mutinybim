@@ -23,13 +23,13 @@ import { SheetTableGraphicsSection } from '../views-sheets/SheetTableGraphicsSec
 import { CalcSheetTable } from './CalcSheetTable'
 
 const WATER_CURVE_CHOICES = [
-  { id: 'model', label: 'Model default (IPC E103.3 / Hunter)' },
-  { id: 'ipc_e_valve', label: 'IPC Table E103.3 (Flushometer valve)' },
-  { id: 'ipc_e_tank', label: 'IPC Table E103.3 (Flush tank)' },
-  { id: 'ashrae_a', label: 'ASHRAE Curve A (Restaurants)' },
-  { id: 'ashrae_b', label: 'ASHRAE Curve B (Hospitals / Hotels)' },
-  { id: 'ashrae_c', label: 'ASHRAE Curve C (Apartments)' },
-  { id: 'ashrae_d', label: 'ASHRAE Curve D (Offices / Schools)' },
+  { id: 'model', label: '模型默认（IPC E103.3 / Hunter）' },
+  { id: 'ipc_e_valve', label: 'IPC 表 E103.3（冲洗阀）' },
+  { id: 'ipc_e_tank', label: 'IPC 表 E103.3（冲洗水箱）' },
+  { id: 'ashrae_a', label: 'ASHRAE 曲线 A（餐厅）' },
+  { id: 'ashrae_b', label: 'ASHRAE 曲线 B（医院 / 酒店）' },
+  { id: 'ashrae_c', label: 'ASHRAE 曲线 C（公寓）' },
+  { id: 'ashrae_d', label: 'ASHRAE 曲线 D（办公 / 学校）' },
 ] as const
 
 /**
@@ -62,7 +62,7 @@ export function CalcBlockProperties({
   const [confirm, setConfirm] = useState(false)
   const rendered = useMemo(() => renderFieldBlock(model, block), [model, block])
   const template = block.calc ? calcSheetTemplate(block.calc.template) : null
-  const name = block.title ?? template?.label ?? 'Calculation'
+  const name = block.title ?? template?.label ?? '计算'
   const opts = (block.calc?.options ?? {}) as Readonly<Record<string, string | number | boolean>>
   const isWaterPressureLoss = block.calc?.template === 'water_pressure_loss'
   const updateOpt = (key: string, value: string | number | boolean | undefined, label: string) => {
@@ -81,7 +81,7 @@ export function CalcBlockProperties({
   const remove = (
     <Button variant="outline" size="sm" disabled={!canEdit} onClick={() => setConfirm(true)} data-testid="calc-block-delete">
       <Trash2 data-icon="inline-start" />
-      Remove
+      移除
     </Button>
   )
   return (
@@ -89,18 +89,18 @@ export function CalcBlockProperties({
       <div className="flex items-center justify-between gap-2">
         <div className="flex flex-col">
           <span className="font-medium">{name}</span>
-          <span className="text-xs text-muted-foreground">{template ? `Calculation: ${template.label}` : `This model has no add-on with the ${block.calc?.template ?? ''} calculation; it shows what it last could.`}</span>
+          <span className="text-xs text-muted-foreground">{template ? `计算：${template.label}` : `本模型没有提供 ${block.calc?.template ?? ''} 计算的插件；它显示的是它上次能显示的内容。`}</span>
         </div>
         {freshness}
       </div>
       {isWaterPressureLoss && onEditOptions && (
         <div className="flex flex-col gap-2 rounded-md border p-2.5" data-testid="water-calc-inputs">
-          <span className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">Calculation Inputs</span>
+          <span className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">计算输入</span>
           <Field>
-            <FieldLabel htmlFor="calc-hunter-curve">Demand Curve</FieldLabel>
+            <FieldLabel htmlFor="calc-hunter-curve">需求曲线</FieldLabel>
             <Select
               value={typeof opts.hunterCurve === 'string' && opts.hunterCurve ? opts.hunterCurve : 'model'}
-              onValueChange={(v) => updateOpt('hunterCurve', v, `set Hunter demand curve on ${name}`)}
+              onValueChange={(v) => updateOpt('hunterCurve', v, `设置 ${name} 的 Hunter 需求曲线`)}
               disabled={!canEdit}
             >
               <SelectTrigger id="calc-hunter-curve" size="sm" data-testid="calc-hunter-curve">
@@ -119,20 +119,20 @@ export function CalcBlockProperties({
           </Field>
           <div className="grid grid-cols-3 gap-1.5">
             <Field>
-              <FieldLabel htmlFor="calc-supply-psi">Static (psi)</FieldLabel>
+              <FieldLabel htmlFor="calc-supply-psi">静压（psi）</FieldLabel>
               <Input
                 id="calc-supply-psi"
                 type="number"
                 step="1"
-                placeholder="Model"
+                placeholder="模型"
                 disabled={!canEdit}
                 defaultValue={typeof opts.supplyPsi === 'number' ? String(opts.supplyPsi) : ''}
-                onBlur={(e) => updateOpt('supplyPsi', parseOptionalPositive(e.target.value), `set street static pressure on ${name}`)}
+                onBlur={(e) => updateOpt('supplyPsi', parseOptionalPositive(e.target.value), `设置 ${name} 的静压`)}
                 className="h-7 text-xs"
               />
             </Field>
             <Field>
-              <FieldLabel htmlFor="calc-max-vel">Vel. limit (fps)</FieldLabel>
+              <FieldLabel htmlFor="calc-max-vel">流速限值（fps）</FieldLabel>
               <Input
                 id="calc-max-vel"
                 type="number"
@@ -140,12 +140,12 @@ export function CalcBlockProperties({
                 placeholder="8"
                 disabled={!canEdit}
                 defaultValue={typeof opts.maxVelocityFps === 'number' ? String(opts.maxVelocityFps) : ''}
-                onBlur={(e) => updateOpt('maxVelocityFps', parseOptionalPositive(e.target.value), `set velocity limit on ${name}`)}
+                onBlur={(e) => updateOpt('maxVelocityFps', parseOptionalPositive(e.target.value), `设置 ${name} 的流速限值`)}
                 className="h-7 text-xs"
               />
             </Field>
             <Field>
-              <FieldLabel htmlFor="calc-max-fric">Loss limit (psi)</FieldLabel>
+              <FieldLabel htmlFor="calc-max-fric">损失上限（psi）</FieldLabel>
               <Input
                 id="calc-max-fric"
                 type="number"
@@ -153,7 +153,7 @@ export function CalcBlockProperties({
                 placeholder="15"
                 disabled={!canEdit}
                 defaultValue={typeof opts.maxFrictionPsi === 'number' ? String(opts.maxFrictionPsi) : ''}
-                onBlur={(e) => updateOpt('maxFrictionPsi', parseOptionalPositive(e.target.value), `set friction loss limit on ${name}`)}
+                onBlur={(e) => updateOpt('maxFrictionPsi', parseOptionalPositive(e.target.value), `设置 ${name} 的摩擦损失上限`)}
                 className="h-7 text-xs"
               />
             </Field>
@@ -177,7 +177,7 @@ export function CalcBlockProperties({
           onChange={onEditGraphics}
         />
       )}
-      <CalcSheetTable text={rendered.text} caption={`${name}: inputs, table lookups and steps`} />
+      <CalcSheetTable text={rendered.text} caption={`${name}：输入、查表与步骤`} />
       <div className="flex justify-end">
         {canEdit ? (
           remove
@@ -193,11 +193,11 @@ export function CalcBlockProperties({
       <AlertDialog open={confirm} onOpenChange={setConfirm}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Remove {name} from this sheet?</AlertDialogTitle>
-            <AlertDialogDescription>Copies already issued keep what they said. Undo puts it back.</AlertDialogDescription>
+            <AlertDialogTitle>从本图纸移除{name}？</AlertDialogTitle>
+            <AlertDialogDescription>已发布的副本保留其原有内容。撤销可将其恢复。</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Keep it</AlertDialogCancel>
+            <AlertDialogCancel>保留</AlertDialogCancel>
             <AlertDialogAction
               onClick={() => {
                 setConfirm(false)
@@ -205,7 +205,7 @@ export function CalcBlockProperties({
               }}
               data-testid="calc-block-delete-confirm"
             >
-              Remove
+              移除
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

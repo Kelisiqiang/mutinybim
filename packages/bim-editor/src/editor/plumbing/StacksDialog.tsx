@@ -55,7 +55,7 @@ export function StacksDialog({ open, onOpenChange, model, editBlocked, submit }:
 
   const nameAll = () => {
     const command = nameAllStacksCommand(model, list.stacks, newId)
-    if (command) send(command, `number ${unnamed} stack${unnamed === 1 ? '' : 's'}`, `Numbered ${unnamed} stack${unnamed === 1 ? '' : 's'}. Undo takes it back.`)
+    if (command) send(command, `为 ${unnamed} 个立管编号`, `已为 ${unnamed} 个立管编号。撤销可还原。`)
   }
 
   const save = (s: StackView) => {
@@ -65,12 +65,12 @@ export function StacksDialog({ open, onOpenChange, model, editBlocked, submit }:
       setNotice({ kind: 'error', text: r.refused })
       return
     }
-    if (send(r.command, s.record ? `change stack ${s.number}` : 'name a stack', 'Saved.')) setDraft(null)
+    if (send(r.command, s.record ? `更改立管 ${s.number}` : '为此立管命名', '已保存。')) setDraft(null)
   }
 
   const removeName = (s: StackView) => {
     if (!s.record) return
-    send({ type: 'delete_stacks', stackIds: [s.record.id] }, `remove the name of stack ${s.number}`, `Stack ${s.number} has no number now; its pipe is unchanged.`)
+    send({ type: 'delete_stacks', stackIds: [s.record.id] }, `移除立管 ${s.number} 的名称`, `立管 ${s.number} 现在没有编号；管道不变。`)
   }
 
   const setField = (key: keyof StackDraft, value: string) => {
@@ -82,27 +82,27 @@ export function StacksDialog({ open, onOpenChange, model, editBlocked, submit }:
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-5xl" data-testid="stacks-dialog">
         <DialogHeader>
-          <DialogTitle>Stacks</DialogTitle>
-          <DialogDescription>Sanitary, vent and storm stacks drawn in the model. Floors, sizes, fixture units, offsets and rooms are read from the pipe; you give each stack its number. The tag prints size // system / rooms // number.</DialogDescription>
+          <DialogTitle>立管</DialogTitle>
+          <DialogDescription>模型中绘制的生活污水、通风和雨水立管。楼层、管径、洁具当量、偏移和房间从管道读取；您为每个立管指定编号。标记打印为管径 // 系统 / 房间 // 编号。</DialogDescription>
         </DialogHeader>
         {editBlocked && (
           <Alert data-testid="stacks-denied">
             <CircleAlert />
-            <AlertTitle>You can read the stacks but not change them</AlertTitle>
+            <AlertTitle>您可以查看立管但不能更改</AlertTitle>
             <AlertDescription>{editBlocked}</AlertDescription>
           </Alert>
         )}
         <div className="flex items-start gap-3 rounded-md border p-3">
-          <Switch id="bm-stack-base-check" checked={checkOn} disabled={editBlocked !== null} title={editBlocked ?? undefined} onCheckedChange={(on) => send(checksCommand(on), on ? 'turn the base-of-stack check on' : 'turn the base-of-stack check off', on ? 'Branches within 3 pipe diameters of a stack’s base or offset bend now show in Coordination.' : 'The base-of-stack check is off.')} data-testid="stacks-base-check" />
+          <Switch id="bm-stack-base-check" checked={checkOn} disabled={editBlocked !== null} title={editBlocked ?? undefined} onCheckedChange={(on) => send(checksCommand(on), on ? '开启立管底部检查' : '关闭立管底部检查', on ? '立管底部或偏移弯头 3 个管径内的分支现显示在协调中。' : '立管底部检查已关闭。')} data-testid="stacks-base-check" />
           <div className="flex flex-col gap-1">
-            <Label htmlFor="bm-stack-base-check">Check branches near a stack’s base bend</Label>
-            <p className="text-xs text-muted-foreground">No branch within 3 pipe diameters of the bend where a stack turns into the main or an offset. A firm rule, not a code section, so it is off until you turn it on.</p>
+            <Label htmlFor="bm-stack-base-check">检查立管底部弯头附近的分支</Label>
+            <p className="text-xs text-muted-foreground">立管转入总管或偏移的弯头处 3 个管径内不得有分支。这是一条确定规则而非规范条文，因此默认关闭，直到您开启。</p>
           </div>
         </div>
         {list.lost.map((l) => (
           <Alert key={l.record.id} variant="destructive" data-testid="stacks-lost">
             <CircleAlert />
-            <AlertTitle>Stack {l.record.number} has lost its pipe</AlertTitle>
+            <AlertTitle>立管 {l.record.number} 失去其管道</AlertTitle>
             <AlertDescription>{l.reason}</AlertDescription>
           </Alert>
         ))}
@@ -112,29 +112,29 @@ export function StacksDialog({ open, onOpenChange, model, editBlocked, submit }:
               <EmptyMedia variant="icon">
                 <Layers />
               </EmptyMedia>
-              <EmptyTitle>No stacks drawn yet</EmptyTitle>
-              <EmptyDescription>Draw sanitary, vent or storm pipe that runs up through a floor (Plumbing › Route pipe), and it shows here as a stack to number.</EmptyDescription>
+              <EmptyTitle>尚无立管</EmptyTitle>
+              <EmptyDescription>绘制穿过楼层向上延伸的生活污水、通风或雨水管道（管道 › 路由管道），它会在这里显示为待编号的立管。</EmptyDescription>
             </EmptyHeader>
           </Empty>
         ) : (
           <div className="grid gap-4 md:grid-cols-[3fr_2fr]">
             <Table data-testid="stacks-table">
-              <TableCaption className="sr-only">Stacks in the model</TableCaption>
+              <TableCaption className="sr-only">模型中的立管</TableCaption>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Number</TableHead>
-                  <TableHead>Tag</TableHead>
-                  <TableHead>System</TableHead>
-                  <TableHead>Runs</TableHead>
-                  <TableHead>Rooms</TableHead>
+                  <TableHead>编号</TableHead>
+                  <TableHead>标记</TableHead>
+                  <TableHead>系统</TableHead>
+                  <TableHead>管路</TableHead>
+                  <TableHead>房间</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {list.stacks.map((s) => (
                   <TableRow key={s.key} data-testid="stacks-row" data-state={s.key === selected?.key ? 'selected' : undefined} className="cursor-pointer" onClick={() => setSelectedKey(s.key)}>
                     <TableCell>
-                      <Button variant="link" size="sm" className="h-auto p-0" onClick={() => setSelectedKey(s.key)} aria-label={`Show stack ${s.number ?? 'without a number'}`}>
-                        {s.number ?? <Badge variant="outline">No number</Badge>}
+                      <Button variant="link" size="sm" className="h-auto p-0" onClick={() => setSelectedKey(s.key)} aria-label={`显示立管 ${s.number ?? '（未编号）'}`}>
+                        {s.number ?? <Badge variant="outline">未编号</Badge>}
                       </Button>
                     </TableCell>
                     <TableCell className="font-mono text-xs" data-testid="stacks-tag">
@@ -148,47 +148,47 @@ export function StacksDialog({ open, onOpenChange, model, editBlocked, submit }:
               </TableBody>
             </Table>
             {selected && fields && (
-              <section className="flex flex-col gap-3" data-testid="stacks-detail" aria-label={`Stack ${selected.number ?? ''}`}>
+              <section className="flex flex-col gap-3" data-testid="stacks-detail" aria-label={`立管 ${selected.number ?? ''}`}>
                 <div className="grid grid-cols-2 gap-2">
                   <Field>
-                    <FieldLabel htmlFor="bm-stack-number">Number</FieldLabel>
+                    <FieldLabel htmlFor="bm-stack-number">编号</FieldLabel>
                     <Input id="bm-stack-number" value={fields.number} placeholder="19" onChange={(e) => setField('number', e.target.value)} disabled={editBlocked !== null} data-testid="stacks-number" />
                   </Field>
                   <Field>
-                    <FieldLabel htmlFor="bm-stack-name">Name</FieldLabel>
-                    <Input id="bm-stack-name" value={fields.name} placeholder="Kitchen stack" onChange={(e) => setField('name', e.target.value)} disabled={editBlocked !== null} />
+                    <FieldLabel htmlFor="bm-stack-name">名称</FieldLabel>
+                    <Input id="bm-stack-name" value={fields.name} placeholder="厨房立管" onChange={(e) => setField('name', e.target.value)} disabled={editBlocked !== null} />
                   </Field>
                   <Field>
-                    <FieldLabel htmlFor="bm-stack-system">System letter</FieldLabel>
+                    <FieldLabel htmlFor="bm-stack-system">系统字母</FieldLabel>
                     <Input id="bm-stack-system" value={fields.systemCode} placeholder={selected.systemCodeTyped ? '' : selected.systemCode} onChange={(e) => setField('systemCode', e.target.value)} disabled={editBlocked !== null} />
-                    <FieldDescription>Blank: {selected.systemCodeTyped ? 'back to the pipe system’s' : `${selected.systemCode || 'none'}, from the pipe system`}.</FieldDescription>
+                    <FieldDescription>留空：{selected.systemCodeTyped ? '恢复为管道系统的' : `${selected.systemCode || '无'}，来自管道系统`}。</FieldDescription>
                   </Field>
                   <Field>
-                    <FieldLabel htmlFor="bm-stack-serves">Rooms code</FieldLabel>
+                    <FieldLabel htmlFor="bm-stack-serves">房间代码</FieldLabel>
                     <Input id="bm-stack-serves" value={fields.serves} placeholder={selected.servesTyped ? '' : selected.servesCode} onChange={(e) => setField('serves', e.target.value)} disabled={editBlocked !== null} data-testid="stacks-serves" />
-                    <FieldDescription>Blank: {selected.servesTyped ? 'back to the rooms its branches reach' : selected.servesCode ? `${selected.servesCode}, from the rooms its branches reach` : 'no rooms found on its branches'}.</FieldDescription>
+                    <FieldDescription>留空：{selected.servesTyped ? '恢复为其分支所达房间' : selected.servesCode ? `${selected.servesCode}，来自其分支所达房间` : '其分支上未发现房间'}。</FieldDescription>
                   </Field>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <Button size="sm" onClick={() => save(selected)} disabled={editBlocked !== null} title={editBlocked ?? undefined} data-testid="stacks-save">
                     <Save data-icon="inline-start" />
-                    {selected.record ? 'Save' : 'Name this stack'}
+                    {selected.record ? '保存' : '为此立管命名'}
                   </Button>
                   {selected.record && (
                     <Button size="sm" variant="outline" onClick={() => removeName(selected)} disabled={editBlocked !== null} title={editBlocked ?? undefined} data-testid="stacks-remove-name">
                       <Trash2 data-icon="inline-start" />
-                      Remove name
+                      移除名称
                     </Button>
                   )}
                 </div>
                 <Table data-testid="stacks-floors">
-                  <TableCaption>Floor by floor, bottom up</TableCaption>
+                  <TableCaption>自下而上按楼层</TableCaption>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Floor</TableHead>
-                      <TableHead className="text-right">Size</TableHead>
+                      <TableHead>楼层</TableHead>
+                      <TableHead className="text-right">管径</TableHead>
                       <TableHead className="text-right">DFU</TableHead>
-                      <TableHead>Offsets</TableHead>
+                      <TableHead>偏移</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -197,7 +197,7 @@ export function StacksDialog({ open, onOpenChange, model, editBlocked, submit }:
                         <TableCell>{f.levelName || '—'}</TableCell>
                         <TableCell className="text-right">{f.sizeIn !== null ? inchText(f.sizeIn) : '—'}</TableCell>
                         <TableCell className="text-right">{f.dfu ?? '—'}</TableCell>
-                        <TableCell className="text-xs">{f.offsets.length > 0 ? f.offsets.map((o) => o.text).join('; ') : 'None'}</TableCell>
+                        <TableCell className="text-xs">{f.offsets.length > 0 ? f.offsets.map((o) => o.text).join('；') : '无'}</TableCell>
                       </TableRow>
                     ))}
                   </TableBody>
@@ -209,17 +209,17 @@ export function StacksDialog({ open, onOpenChange, model, editBlocked, submit }:
         {notice && (
           <Alert variant={notice.kind === 'error' ? 'destructive' : 'default'} data-testid="stacks-notice">
             <CircleAlert />
-            <AlertTitle>{notice.kind === 'error' ? 'Nothing was changed' : 'Done'}</AlertTitle>
+            <AlertTitle>{notice.kind === 'error' ? '未做任何更改' : '完成'}</AlertTitle>
             <AlertDescription>{notice.text}</AlertDescription>
           </Alert>
         )}
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} data-testid="stacks-close">
-            Close
+            关闭
           </Button>
-          <Button onClick={nameAll} disabled={editBlocked !== null || unnamed === 0} title={editBlocked ?? (unnamed === 0 ? 'Every stack has a number.' : undefined)} data-testid="stacks-name-all">
+          <Button onClick={nameAll} disabled={editBlocked !== null || unnamed === 0} title={editBlocked ?? (unnamed === 0 ? '每个立管都有编号。' : undefined)} data-testid="stacks-name-all">
             <ListOrdered data-icon="inline-start" />
-            {unnamed > 0 ? `Number ${unnamed} stack${unnamed === 1 ? '' : 's'}` : 'Every stack has a number'}
+            {unnamed > 0 ? `为 ${unnamed} 个立管编号` : '每个立管都有编号'}
           </Button>
         </DialogFooter>
       </DialogContent>

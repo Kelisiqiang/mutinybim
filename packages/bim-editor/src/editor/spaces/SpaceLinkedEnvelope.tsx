@@ -34,11 +34,10 @@ function envelopeOf(index: LinkedReferenceIndex, zMm: number): LinkedEnvelope {
 
 const SQ_FT_PER_M2 = 10.7639
 
-const COMPASS = ['east', 'north-east', 'north', 'north-west', 'west', 'south-west', 'south', 'south-east'] as const
-
 /** The model's +y is plan north until the project's true north is set, so this says "plan" directions. */
 function facingWords(deg: number): string {
-  return COMPASS[Math.round(deg / 45) % 8] ?? 'east'
+  const WORDS = ['东', '东北', '北', '西北', '西', '西南', '南', '东南'] as const
+  return WORDS[Math.round(deg / 45) % 8] ?? '东'
 }
 
 interface Props {
@@ -73,33 +72,33 @@ export function SpaceLinkedEnvelope({ model, spaceId, submit, editReason }: Prop
       setNotice({ tone: 'info', text: outcome.message })
       return
     }
-    const refused = submit(outcome.command, 'Copy outside walls and windows for loads')
-    setNotice(refused ? { tone: 'error', text: refused } : { tone: 'info', text: `Copied ${outcome.walls} ${outcome.walls === 1 ? 'wall' : 'walls'} and ${outcome.openings} ${outcome.openings === 1 ? 'window or door' : 'windows and doors'} from the linked model. They stay in step with it: when it changes, Spaces lists them to update or keep.` })
+    const refused = submit(outcome.command, '为负荷计算复制外围墙和窗')
+    setNotice(refused ? { tone: 'error', text: refused } : { tone: 'info', text: `已从关联模型复制 ${outcome.walls} 面${outcome.walls === 1 ? '墙' : '墙'}和 ${outcome.openings} 个${outcome.openings === 1 ? '窗或门' : '窗和门'}。它们与关联模型保持同步：关联模型变更时，"空间"面板会列出需更新或保留的项。` })
   }
 
   return (
     <div className="flex flex-col gap-1 text-xs" data-testid="space-linked-envelope">
-      <span className="font-medium text-muted-foreground">Outside walls and windows from the linked model</span>
+      <span className="font-medium text-muted-foreground">来自关联模型的外围墙与窗</span>
       {words ? (
         <span className="text-muted-foreground">{words}</span>
       ) : !result || result.walls.length === 0 ? (
-        <span className="text-muted-foreground">No outside wall of the linked model runs along this space.</span>
+        <span className="text-muted-foreground">关联模型中没有外墙沿此空间布置。</span>
       ) : (
         <>
           <span data-testid="space-linked-envelope-summary">
-            {result.walls.length} outside {result.walls.length === 1 ? 'wall' : 'walls'}, {feetInches(result.exteriorLengthMm)} long; {windows} {windows === 1 ? 'window' : 'windows'}, {(result.windowAreaM2 * SQ_FT_PER_M2).toFixed(1)} sq ft
+            {result.walls.length} 面{result.walls.length === 1 ? '外墙' : '外墙'}，长 {feetInches(result.exteriorLengthMm)}；{windows} 个{windows === 1 ? '窗' : '窗'}，{(result.windowAreaM2 * SQ_FT_PER_M2).toFixed(1)} 平方英尺
           </span>
           <ul className="flex flex-col gap-0.5 text-muted-foreground">
             {result.walls.map((w) => (
               <li key={`${w.wall.sourceId}:${w.wall.globalId}`}>
-                Faces plan {facingWords(w.facingDeg)}: {feetInches(w.lengthMm)} of {w.name}
+                朝向平面{facingWords(w.facingDeg)}：{feetInches(w.lengthMm)} 长 · {w.name}
               </li>
             ))}
           </ul>
           <div>
-            <Button size="sm" variant="outline" onClick={copy} disabled={editReason !== null} title={editReason ?? 'Copies these walls, windows and doors into this model as walls and openings that load calculations read; each is kept in step with the linked model'} data-testid="space-linked-envelope-copy">
+            <Button size="sm" variant="outline" onClick={copy} disabled={editReason !== null} title={editReason ?? '将这些墙、窗和门复制到本模型中作为墙体和洞口供负荷计算读取；每项均与关联模型保持同步'} data-testid="space-linked-envelope-copy">
               <Copy data-icon="inline-start" />
-              Copy into the model for loads
+              复制到模型中用于负荷计算
             </Button>
           </div>
         </>

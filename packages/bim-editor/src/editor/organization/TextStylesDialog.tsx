@@ -23,19 +23,19 @@ import { ToggleGroup, ToggleGroupItem } from '../../ui/toggle-group'
 import { newId, type SubmitCommand } from '../views-sheets/types'
 
 const ROLE_LABEL: Record<TextStyleRole, string> = {
-  part_mark: 'Device & equipment marks (F2-1, GFCI-1)',
-  link_label: 'Home runs & switch-leg letters',
-  tag: 'Tags (when style inherits default)',
-  dimension: 'Dimensions',
-  note: 'General notes & callouts',
-  space_label: 'Room & space titles',
+  part_mark: '设备标记（F2-1、GFCI-1）',
+  link_label: '供电回路与开关线字母',
+  tag: '标签（当样式继承默认值时）',
+  dimension: '尺寸标注',
+  note: '一般说明与注释',
+  space_label: '房间与空间名称',
 }
 
 const FONT_CHOICES = [
-  { value: '__default__', label: 'Standard sheet font (Helvetica)' },
+  { value: '__default__', label: '标准图纸字体（Helvetica）' },
   { value: 'Arial', label: 'Arial' },
   { value: 'Helvetica', label: 'Helvetica' },
-  { value: 'Courier New', label: 'Courier New (monospace)' },
+  { value: 'Courier New', label: 'Courier New（等宽）' },
   { value: 'Times New Roman', label: 'Times New Roman' },
 ] as const
 
@@ -84,7 +84,7 @@ export function TextStylesDialog({ model, canEdit, blockedReason, submit, onClos
   const createNew = () => {
     if (!canEdit) return
     const styleId = newId('txt')
-    const name = `Text type ${styles.length + 1}`
+    const name = `文字类型 ${styles.length + 1}`
     const refusal = submit(
       {
         type: 'create_text_style',
@@ -120,9 +120,9 @@ export function TextStylesDialog({ model, canEdit, blockedReason, submit, onClos
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="sm:max-w-2xl" data-testid="text-styles-dialog">
         <DialogHeader>
-          <DialogTitle>Text types</DialogTitle>
+          <DialogTitle>文字类型</DialogTitle>
           <DialogDescription>
-            One central place for drawing fonts, paper sizes, and opaque white backgrounds so text stays crisp over wires, walls and grid lines.
+            集中管理图纸字体、纸面文字大小和不透明白色背景，使文字在线条、墙体和网格线之上依然清晰。
           </DialogDescription>
         </DialogHeader>
 
@@ -135,10 +135,10 @@ export function TextStylesDialog({ model, canEdit, blockedReason, submit, onClos
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-[200px_1fr]">
           <div className="flex flex-col gap-2">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-muted-foreground uppercase">Types</span>
-              <Button variant="outline" size="sm" onClick={createNew} disabled={!canEdit} title={canEdit ? 'Add a new text type' : blockedReason}>
+              <span className="text-xs font-medium text-muted-foreground uppercase">类型</span>
+              <Button variant="outline" size="sm" onClick={createNew} disabled={!canEdit} title={canEdit ? '添加新的文字类型' : blockedReason}>
                 <Plus className="size-3.5" />
-                New
+                新建
               </Button>
             </div>
             <div className="flex flex-col gap-1">
@@ -154,7 +154,7 @@ export function TextStylesDialog({ model, canEdit, blockedReason, submit, onClos
                 >
                   <span className="font-medium text-foreground">{s.entry.name}</span>
                   <span>
-                    {s.entry.textSizeMm} mm · {s.entry.background === 'opaque' ? 'Opaque' : 'Transparent'}
+                    {s.entry.textSizeMm} mm · {s.entry.background === 'opaque' ? '不透明' : '透明'}
                   </span>
                 </Button>
               ))}
@@ -183,7 +183,7 @@ export function TextStylesDialog({ model, canEdit, blockedReason, submit, onClos
 
               <div className="grid grid-cols-2 gap-3">
                 <Field>
-                  <FieldLabel htmlFor="ts-name">Name</FieldLabel>
+                  <FieldLabel htmlFor="ts-name">名称</FieldLabel>
                   <Input
                     id="ts-name"
                     value={draftName}
@@ -196,7 +196,7 @@ export function TextStylesDialog({ model, canEdit, blockedReason, submit, onClos
                   />
                 </Field>
                 <Field>
-                  <FieldLabel htmlFor="ts-size">Paper height (mm)</FieldLabel>
+                  <FieldLabel htmlFor="ts-size">纸面字高（毫米）</FieldLabel>
                   <Input
                     id="ts-size"
                     type="number"
@@ -215,13 +215,13 @@ export function TextStylesDialog({ model, canEdit, blockedReason, submit, onClos
                       }
                     }}
                   />
-                  <FieldDescription className="text-xs">2.4 mm ≈ 3/32&quot; · 3.2 mm ≈ 1/8&quot;</FieldDescription>
+                  <FieldDescription className="text-xs">2.4 mm ≈ 3/32″ · 3.2 mm ≈ 1/8″</FieldDescription>
                 </Field>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <Field>
-                  <FieldLabel htmlFor="ts-font">Font</FieldLabel>
+                  <FieldLabel htmlFor="ts-font">字体</FieldLabel>
                   <Select
                     value={e.fontFamily ?? '__default__'}
                     disabled={!canEdit}
@@ -243,7 +243,7 @@ export function TextStylesDialog({ model, canEdit, blockedReason, submit, onClos
                 </Field>
 
                 <Field>
-                  <FieldLabel>Background</FieldLabel>
+                  <FieldLabel>背景</FieldLabel>
                   <ToggleGroup
                     type="single"
                     size="sm"
@@ -256,8 +256,8 @@ export function TextStylesDialog({ model, canEdit, blockedReason, submit, onClos
                       }
                     }}
                   >
-                    <ToggleGroupItem value="opaque">Opaque (masked)</ToggleGroupItem>
-                    <ToggleGroupItem value="transparent">Transparent</ToggleGroupItem>
+                    <ToggleGroupItem value="opaque">不透明（遮罩）</ToggleGroupItem>
+                    <ToggleGroupItem value="transparent">透明</ToggleGroupItem>
                   </ToggleGroup>
                 </Field>
               </div>
@@ -265,20 +265,20 @@ export function TextStylesDialog({ model, canEdit, blockedReason, submit, onClos
               <div className="flex flex-wrap items-center gap-5 pt-1">
                 <label className="flex items-center gap-2 text-xs">
                   <Switch checked={Boolean(e.bold)} disabled={!canEdit} onCheckedChange={(v) => updateCurrent({ bold: v }, `toggle bold on ${e.name}`)} />
-                  Bold
+                  加粗
                 </label>
                 <label className="flex items-center gap-2 text-xs">
                   <Switch checked={Boolean(e.italic)} disabled={!canEdit} onCheckedChange={(v) => updateCurrent({ italic: v }, `toggle italic on ${e.name}`)} />
-                  Italic
+                  斜体
                 </label>
                 <label className="flex items-center gap-2 text-xs">
                   <Switch checked={Boolean(e.uppercase)} disabled={!canEdit} onCheckedChange={(v) => updateCurrent({ uppercase: v }, `toggle uppercase on ${e.name}`)} />
-                  ALL CAPS
+                  全部大写
                 </label>
               </div>
 
               <FieldSet>
-                <FieldLegend variant="label">Default type for</FieldLegend>
+                <FieldLegend variant="label">默认类型用于</FieldLegend>
                 <FieldGroup className="gap-1.5">
                   {TEXT_STYLE_ROLES.map((role) => {
                     const checked = e.defaultFor.includes(role)
@@ -308,10 +308,10 @@ export function TextStylesDialog({ model, canEdit, blockedReason, submit, onClos
         <DialogFooter className="flex items-center justify-between sm:justify-between">
           <Button variant="ghost" size="sm" onClick={removeCurrent} disabled={!canEdit || styles.length <= 1 || !current}>
             <Trash2 className="size-3.5" />
-            Delete type
+            删除类型
           </Button>
           <Button variant="default" size="sm" onClick={onClose}>
-            Done
+            完成
           </Button>
         </DialogFooter>
       </DialogContent>

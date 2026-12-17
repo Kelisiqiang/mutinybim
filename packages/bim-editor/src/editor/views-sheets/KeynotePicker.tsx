@@ -30,11 +30,11 @@ export function KeynotePicker({ value, onChange }: Props): ReactNode {
   return (
     <div className="pointer-events-auto absolute bottom-16 left-1/2 z-20 w-96 -translate-x-1/2 rounded-md border border-border bg-background p-3 shadow-md" data-testid="keynote-picker">
       <Field>
-        <FieldLabel htmlFor="keynote-picker-key">Keynote</FieldLabel>
+        <FieldLabel htmlFor="keynote-picker-key">索引</FieldLabel>
         <div className="flex items-center gap-2">
           <Select value={picked ? picked.key : ''} onValueChange={onChange}>
-            <SelectTrigger className="h-8 flex-1" aria-label="Pick a keynote" data-testid="keynote-picker-select">
-              <SelectValue placeholder={choices.length > 0 ? 'Pick a keynote' : 'No keynote tables yet'} />
+            <SelectTrigger className="h-8 flex-1" aria-label="选择索引" data-testid="keynote-picker-select">
+              <SelectValue placeholder={choices.length > 0 ? '选择索引' : '暂无索引表'} />
             </SelectTrigger>
             <SelectContent>
               {tables.map(([id, t]) => (
@@ -49,10 +49,10 @@ export function KeynotePicker({ value, onChange }: Props): ReactNode {
               ))}
             </SelectContent>
           </Select>
-          <Input id="keynote-picker-key" className="h-8 w-24" placeholder="or type" value={value} onChange={(e) => onChange(e.target.value)} data-testid="keynote-picker-input" />
+          <Input id="keynote-picker-key" className="h-8 w-24" placeholder="或手动输入" value={value} onChange={(e) => onChange(e.target.value)} data-testid="keynote-picker-input" />
         </div>
         <FieldDescription data-testid="keynote-picker-words">
-          {picked ? `${picked.key}: ${picked.text}` : value.trim() ? `${value.trim()}: not in a keynote table yet; the sheet's list will say so.` : 'Pick or type a key, then click the elements it applies to.'}
+          {picked ? `${picked.key}：${picked.text}` : value.trim() ? `${value.trim()}：不在索引表中；图纸的列表会注明。` : '选择或输入索引键，然后点击适用的构件。'}
         </FieldDescription>
       </Field>
     </div>

@@ -1,15 +1,10 @@
-# Confirm dates in an exact styled Gantt workbook
+# 在精确的样式化甘特工作簿中确认日期
 
-Run the existing intake first with a layout choosing one sheet, timeline range,
-label column, header row, weekly or monthly periods, and the fill legend.
+先运行现有的导入流程，其中布局需选择一个工作表、时间线范围、标签列、表头行、按周或按月的时间段，以及填充图例。
 
     mutiny schedule gantt program.xlsx --layout layout.json --evidence cells.json --out initial-review.json
 
-A formula header (even if it has a cached result) and a merged header do not
-provide independently readable dates. Their timeline bars remain unknown.
-After a reviewer checks the missing dates, add this optional **confirmedDates**
-object to the layout JSON. Replace the illustrative digest with the exact
-**workbookSha256** in the initial report. Use the same sheet and period.
+公式表头（即使带有缓存结果）和合并表头都不能提供可独立读取的日期。对应的时间线条形图日期保持未知状态。审阅者检查缺失的日期后，在布局 JSON 中添加这个可选的 **confirmedDates** 对象。用初始报告中的精确 **workbookSha256** 替换示例摘要。使用同一工作表和同一时间段。
 
     "confirmedDates": {
       "workbookSha256": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
@@ -20,14 +15,6 @@ object to the layout JSON. Replace the illustrative digest with the exact
       ]
     }
 
-Re-run intake with a new report filename. Only named, previously unreadable
-header cells can be given dates. This does not fill adjacent cells, reinterpret
-the shade of a bar, make a merged body cell readable, or override a date the
-workbook already provides. The normal spacing checks can still report
-conflicting dates. Revise the workbook and the old confirmations are rejected.
+使用新的报告文件名重新运行导入。只有命名过且此前无法读取的表头单元格才能被赋予日期。这不会填充相邻单元格、重新解释条形图的深浅、让合并的主体单元格变得可读，也不会覆盖工作簿本已提供的日期。常规的间距检查仍可能报告日期冲突。修订工作簿后，旧有的确认将被拒绝。
 
-Bars now show whether their date was read directly or explicitly confirmed.
-The result preserves the original evidence and the supplied review reference.
-A reference is not an authenticated signature. The command does not change the
-workbook, add tasks, or infer construction progress. Its retained JSON can also
-be reopened by the existing script API.
+条形图现在会显示其日期是读取的，还是明确确认的。结果保留了原始证据和所提供的审阅引用。引用并非经过身份验证的签名。该命令不会更改工作簿、添加任务或推断施工进度。其保留的 JSON 也可以通过现有的脚本 API 重新打开。

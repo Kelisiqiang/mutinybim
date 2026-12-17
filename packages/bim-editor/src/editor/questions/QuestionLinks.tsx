@@ -46,7 +46,7 @@ export function QuestionLinks({ projectId, modelId, recordKind, recordId, number
       setLinks(await fetchQuestionLinksFrom(questions, projectId, modelId, recordId))
     } catch (err) {
       console.error('[QuestionLinks] loading links failed', err)
-      setError(err instanceof Error ? err.message : "The links didn't load.")
+      setError(err instanceof Error ? err.message : '链接加载失败。')
       setLinks([])
     }
   }, [questions, projectId, modelId, recordId])
@@ -58,7 +58,7 @@ export function QuestionLinks({ projectId, modelId, recordKind, recordId, number
       .catch((err: unknown) => {
         console.error('[QuestionLinks] loading links failed', err)
         if (live) {
-          setError(err instanceof Error ? err.message : "The links didn't load.")
+          setError(err instanceof Error ? err.message : '链接加载失败。')
           setLinks([])
         }
       })
@@ -76,7 +76,7 @@ export function QuestionLinks({ projectId, modelId, recordKind, recordId, number
       setProcoreNote(r.procoreNote)
     } catch (err) {
       console.error('[QuestionLinks] loading link candidates failed', err)
-      setError(err instanceof Error ? err.message : "What can be linked didn't load.")
+      setError(err instanceof Error ? err.message : '可关联的内容加载失败。')
       setCandidates([])
     }
   }
@@ -92,7 +92,7 @@ export function QuestionLinks({ projectId, modelId, recordKind, recordId, number
       setFilter('')
     } catch (err) {
       console.error('[QuestionLinks] linking failed', err)
-      setError(err instanceof Error ? err.message : "That couldn't be linked.")
+      setError(err instanceof Error ? err.message : '无法建立关联。')
     }
   }
 
@@ -102,7 +102,7 @@ export function QuestionLinks({ projectId, modelId, recordKind, recordId, number
       setLinks((prior) => (prior ?? []).filter((x) => x.id !== l.id))
     } catch (err) {
       console.error('[QuestionLinks] removing a link failed', err)
-      setError(err instanceof Error ? err.message : "That link couldn't be removed.")
+      setError(err instanceof Error ? err.message : '无法移除该关联。')
     }
   }
 
@@ -115,14 +115,14 @@ export function QuestionLinks({ projectId, modelId, recordKind, recordId, number
           {links.map((l) => (
             <Badge key={l.id} variant="outline" className="gap-1" data-testid="question-link">
               {l.label}
-              <Button variant="ghost" size="icon-xs" aria-label={`Remove the ${l.label.toLowerCase()} link`} onClick={() => setRemoving(l)} disabled={editReason !== null} title={editReason ?? undefined}>
+              <Button variant="ghost" size="icon-xs" aria-label={`移除 ${l.label.toLowerCase()} 关联`} onClick={() => setRemoving(l)} disabled={editReason !== null} title={editReason ?? undefined}>
                 <X />
               </Button>
             </Badge>
           ))}
-          <Button size="sm" variant="ghost" onClick={() => void openPicker()} disabled={editReason !== null} title={editReason ?? 'Link a client RFI, a client submission or a Procore item'} data-testid="question-link-open">
+          <Button size="sm" variant="ghost" onClick={() => void openPicker()} disabled={editReason !== null} title={editReason ?? '关联客户询价（RFI）、客户提交单或 Procore 项目条目'} data-testid="question-link-open">
             <Link2 data-icon="inline-start" />
-            Link…
+            关联…
           </Button>
         </div>
       )}
@@ -132,7 +132,7 @@ export function QuestionLinks({ projectId, modelId, recordKind, recordId, number
             <span>{error}</span>
             <Button size="sm" variant="outline" onClick={() => void load()}>
               <RefreshCw data-icon="inline-start" />
-              Try again
+              重试
             </Button>
           </AlertDescription>
         </Alert>
@@ -141,11 +141,11 @@ export function QuestionLinks({ projectId, modelId, recordKind, recordId, number
       <Dialog open={picking} onOpenChange={(next) => !next && (setPicking(false), setFilter(''))}>
         <DialogContent data-testid="question-link-picker">
           <DialogHeader>
-            <DialogTitle>Link {number}</DialogTitle>
-            <DialogDescription>Pick a client RFI, a client submission or a Procore item on this project. People who can&apos;t open it won&apos;t see the link.</DialogDescription>
+            <DialogTitle>关联 {number}</DialogTitle>
+            <DialogDescription>选择本项目的客户询价（RFI）、客户提交单或 Procore 项目条目。无权查看的人员不会看到该关联。</DialogDescription>
           </DialogHeader>
           <Field>
-            <FieldLabel htmlFor={`link-filter-${recordId}`}>Find</FieldLabel>
+            <FieldLabel htmlFor={`link-filter-${recordId}`}>查找</FieldLabel>
             <Input id={`link-filter-${recordId}`} value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="RFI 14, beam" />
           </Field>
           {candidates === null ? (
@@ -153,8 +153,8 @@ export function QuestionLinks({ projectId, modelId, recordKind, recordId, number
           ) : shown.length === 0 ? (
             <Empty className="border">
               <EmptyHeader>
-                <EmptyTitle>Nothing to link</EmptyTitle>
-                <EmptyDescription>{filter ? 'Nothing matches. Clear the search.' : 'This project has no client RFIs, submissions or Procore items you can open.'}</EmptyDescription>
+                <EmptyTitle>暂无可关联内容</EmptyTitle>
+                <EmptyDescription>{filter ? '没有匹配项，请清除搜索条件。' : '本项目没有你可打开的客户询价（RFI）、提交单或 Procore 项目条目。'}</EmptyDescription>
               </EmptyHeader>
             </Empty>
           ) : (
@@ -176,7 +176,7 @@ export function QuestionLinks({ projectId, modelId, recordKind, recordId, number
           {procoreNote ? <p className="text-xs text-muted-foreground">{procoreNote}</p> : null}
           <DialogFooter>
             <Button variant="outline" onClick={() => (setPicking(false), setFilter(''))}>
-              Cancel
+              取消
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -185,11 +185,11 @@ export function QuestionLinks({ projectId, modelId, recordKind, recordId, number
       <AlertDialog open={removing !== null} onOpenChange={(next) => !next && setRemoving(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Remove this link?</AlertDialogTitle>
-            <AlertDialogDescription>{removing?.label} stays as it is; only the link from {number} goes.</AlertDialogDescription>
+            <AlertDialogTitle>移除该关联？</AlertDialogTitle>
+            <AlertDialogDescription>{removing?.label}内容保持不变，仅移除与 {number} 的关联。</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>取消</AlertDialogCancel>
             <AlertDialogAction
               onClick={() => {
                 if (removing) void remove(removing)

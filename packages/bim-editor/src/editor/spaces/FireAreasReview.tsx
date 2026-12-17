@@ -28,10 +28,10 @@ export function FireAreasReview({ fire, editReason, levelName }: { readonly fire
   const picker =
     kind && fire.pick ? (
       <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-        <span>Walls rated</span>
+        <span>防火等级</span>
         {fire.kinds.length > 1 ? (
           <Select value={kind.id} onValueChange={(kindId) => fire.setPick({ kindId, atLeast: fire.kinds.find((k) => k.id === kindId)?.levels?.[0] ?? 1 })}>
-            <SelectTrigger size="sm" className="h-7 w-40" aria-label="Rating" data-testid="fire-areas-kind">
+            <SelectTrigger size="sm" className="h-7 w-40" aria-label="防火等级" data-testid="fire-areas-kind">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -49,7 +49,7 @@ export function FireAreasReview({ fire, editReason, levelName }: { readonly fire
         )}
         {levels.length > 0 ? (
           <Select value={String(fire.pick.atLeast)} onValueChange={(v) => fire.pick && fire.setPick({ kindId: fire.pick.kindId, atLeast: Number(v) })}>
-            <SelectTrigger size="sm" className="h-7 w-36" aria-label="At least" data-testid="fire-areas-at-least">
+            <SelectTrigger size="sm" className="h-7 w-36" aria-label="最低" data-testid="fire-areas-at-least">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -72,22 +72,22 @@ export function FireAreasReview({ fire, editReason, levelName }: { readonly fire
     return (
       <div className="flex items-center gap-2 text-sm" role="status" data-testid="fire-areas-loading">
         <Spinner />
-        Finding the closed rated areas on {levelName ?? 'this level'}…
+        正在查找 {levelName ?? '本层'} 上的封闭防火分区…
       </div>
     )
   if (s.kind === 'error' || s.kind === 'empty')
     return (
       <Alert variant={s.kind === 'error' ? 'destructive' : 'default'} data-testid={s.kind === 'error' ? 'fire-areas-error' : 'fire-areas-empty'}>
-        <AlertTitle>{s.kind === 'error' ? 'Fire areas couldn’t be found' : 'No fire areas to add'}</AlertTitle>
+        <AlertTitle>{s.kind === 'error' ? '无法找到防火分区' : '没有可添加的防火分区'}</AlertTitle>
         <AlertDescription className="flex flex-col items-start gap-2">
           <span>{s.message}</span>
           {picker}
           <div className="flex gap-2">
             <Button size="sm" variant="outline" onClick={fire.start} disabled={fire.reason !== null} title={fire.reason ?? undefined}>
-              Try again
+              重试
             </Button>
             <Button size="sm" variant="ghost" onClick={fire.close} data-testid="fire-areas-close">
-              Close
+              关闭
             </Button>
           </div>
         </AlertDescription>
@@ -95,16 +95,16 @@ export function FireAreasReview({ fire, editReason, levelName }: { readonly fire
     )
 
   const pending = s.rows.filter((r) => r.decision === 'pending').length
-  const allReason = editReason ?? (pending === 0 ? 'Every fire area here is already added or dismissed.' : null)
+  const allReason = editReason ?? (pending === 0 ? '此处的防火分区均已添加或忽略。' : null)
   const act = (why: string | null) => setRefused(why)
   return (
-    <section className="flex flex-col gap-2 rounded border p-2" aria-label="Fire areas from rated walls" data-testid="fire-areas-review">
+    <section className="flex flex-col gap-2 rounded border p-2" aria-label="由防火等级墙构成的防火分区" data-testid="fire-areas-review">
       <div className="flex flex-col gap-0.5">
         <h3 className="text-sm font-medium">
-          {s.rows.length} {s.rows.length === 1 ? 'fire area' : 'fire areas'} closed by rated walls on {levelName ?? 'this level'}
+          {s.rows.length} {s.rows.length === 1 ? '个防火分区' : '个防火分区'} 由 {levelName ?? '本层'} 的防火等级墙封闭
         </h3>
         <p className="text-xs text-muted-foreground">
-          Outlined on the plan. Each Accept adds a fire-area zone you can Undo; Esc or Close leaves the rest.{s.alreadyZones > 0 ? ` ${s.alreadyZones} more already have a fire-area zone.` : ''}
+          在图纸上以轮廓线标出。每次"接受"会添加一个可撤销的防火分区；按 Esc 或"关闭"则跳过其余分区。{s.alreadyZones > 0 ? ` 另有 ${s.alreadyZones} 个已拥有防火分区。` : ''}
         </p>
         {picker}
       </div>
@@ -115,26 +115,26 @@ export function FireAreasReview({ fire, editReason, levelName }: { readonly fire
       ) : null}
       <ItemGroup className="max-h-64 overflow-auto">
         {s.rows.map((r, i) => {
-          const acceptReason = r.decision === 'added' ? 'Added: it is in the zones list below.' : r.decision === 'dismissed' ? 'Dismissed: press Dismissed to bring it back.' : editReason
+          const acceptReason = r.decision === 'added' ? '已添加：它位于下方的分区列表中。' : r.decision === 'dismissed' ? '已忽略：点击"已忽略"可将其恢复。' : editReason
           return (
             <Item key={r.proposal.key} size="sm" variant="outline" data-testid="fire-area-proposal" data-area={r.proposal.key} data-decision={r.decision}>
               <ItemContent>
                 <ItemTitle>
-                  Fire area {i + 1}
-                  {r.decision === 'added' ? <Badge variant="secondary">Added</Badge> : r.decision === 'dismissed' ? <Badge variant="outline">Dismissed</Badge> : null}
+                  防火分区 {i + 1}
+                  {r.decision === 'added' ? <Badge variant="secondary">已添加</Badge> : r.decision === 'dismissed' ? <Badge variant="outline">已忽略</Badge> : null}
                 </ItemTitle>
                 <ItemDescription>
-                  {areaFt2(r.proposal).toLocaleString('en-US')} sq ft · closed by {r.proposal.elementIds.length} rated {r.proposal.elementIds.length === 1 ? 'wall' : 'walls'}
+                  {areaFt2(r.proposal).toLocaleString('en-US')} 平方英尺 · 由 {r.proposal.elementIds.length} 面 {r.proposal.elementIds.length === 1 ? '防火等级墙' : '防火等级墙'}封闭
                 </ItemDescription>
               </ItemContent>
               <ItemActions>
-                <Button size="sm" onClick={() => act(fire.accept(r.proposal.key))} disabled={acceptReason !== null} title={acceptReason ?? 'Adds it as a fire-area zone; Undo takes it back'} aria-label={`Accept fire area ${i + 1}`} data-testid="fire-area-accept">
+                <Button size="sm" onClick={() => act(fire.accept(r.proposal.key))} disabled={acceptReason !== null} title={acceptReason ?? '将其添加为防火分区；撤销可移除'} aria-label={`接受防火分区 ${i + 1}`} data-testid="fire-area-accept">
                   <Check data-icon="inline-start" />
-                  Accept
+                  接受
                 </Button>
-                <Button size="sm" variant={r.decision === 'dismissed' ? 'secondary' : 'ghost'} aria-pressed={r.decision === 'dismissed'} onClick={() => fire.dismiss(r.proposal.key)} disabled={r.decision === 'added'} title={r.decision === 'added' ? 'Added: Undo takes it back.' : undefined} aria-label={`Dismiss fire area ${i + 1}`} data-testid="fire-area-dismiss">
+                <Button size="sm" variant={r.decision === 'dismissed' ? 'secondary' : 'ghost'} aria-pressed={r.decision === 'dismissed'} onClick={() => fire.dismiss(r.proposal.key)} disabled={r.decision === 'added'} title={r.decision === 'added' ? '已添加：撤销可移除。' : undefined} aria-label={`忽略防火分区 ${i + 1}`} data-testid="fire-area-dismiss">
                   <X data-icon="inline-start" />
-                  {r.decision === 'dismissed' ? 'Dismissed' : 'Dismiss'}
+                  {r.decision === 'dismissed' ? '已忽略' : '忽略'}
                 </Button>
               </ItemActions>
             </Item>
@@ -142,11 +142,11 @@ export function FireAreasReview({ fire, editReason, levelName }: { readonly fire
         })}
       </ItemGroup>
       <div className="flex flex-wrap items-center gap-2">
-        <Button size="sm" variant="outline" onClick={() => act(fire.acceptAll())} disabled={allReason !== null} title={allReason ?? 'Adds every fire area not added or dismissed, in one step; Undo takes them all back'} data-testid="fire-areas-accept-all">
-          Accept all
+        <Button size="sm" variant="outline" onClick={() => act(fire.acceptAll())} disabled={allReason !== null} title={allReason ?? '一步添加所有未添加或未忽略的防火分区；撤销可全部移除'} data-testid="fire-areas-accept-all">
+          全部接受
         </Button>
         <Button size="sm" variant="ghost" onClick={fire.close} data-testid="fire-areas-close">
-          Close (Esc)
+          关闭 (Esc)
         </Button>
       </div>
     </section>

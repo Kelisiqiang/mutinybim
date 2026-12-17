@@ -25,21 +25,21 @@ export function ProposedRoomsReview({ propose, editReason }: { readonly propose:
     return (
       <div className="flex items-center gap-2 text-sm" role="status" data-testid="spaces-propose-loading">
         <Spinner />
-        Reading the lines on {s.drawing}…
+        正在读取 {s.drawing} 上的线条…
       </div>
     )
   if (s.kind === 'error' || s.kind === 'empty')
     return (
       <Alert variant={s.kind === 'error' ? 'destructive' : 'default'} data-testid={s.kind === 'error' ? 'spaces-propose-error' : 'spaces-propose-empty'}>
-        <AlertTitle>{s.kind === 'error' ? 'Rooms couldn’t be proposed' : 'No rooms to propose'}</AlertTitle>
+        <AlertTitle>{s.kind === 'error' ? '无法生成房间建议' : '没有可建议的房间'}</AlertTitle>
         <AlertDescription className="flex flex-col items-start gap-2">
           <span>{s.message}</span>
           <div className="flex gap-2">
             <Button size="sm" variant="outline" onClick={propose.start} disabled={propose.reason !== null}>
-              Try again
+              重试
             </Button>
             <Button size="sm" variant="ghost" onClick={propose.cancel}>
-              Close
+              关闭
             </Button>
           </div>
         </AlertDescription>
@@ -48,19 +48,19 @@ export function ProposedRoomsReview({ propose, editReason }: { readonly propose:
 
   const accepted = s.proposals.filter((p) => p.decision === 'accepted').length
   const pending = s.proposals.filter((p) => p.decision === 'pending').length
-  const addReason = editReason ?? (accepted === 0 ? 'Accept at least one room first.' : null)
+  const addReason = editReason ?? (accepted === 0 ? '请先至少接受一个房间。' : null)
   const add = () => {
     const why = propose.commit()
     setRefused(why)
   }
   return (
-    <section className="flex flex-col gap-2 rounded border p-2" aria-label="Proposed rooms" data-testid="spaces-propose-review">
+    <section className="flex flex-col gap-2 rounded border p-2" aria-label="建议的房间" data-testid="spaces-propose-review">
       <div className="flex flex-col gap-0.5">
         <h3 className="text-sm font-medium">
-          {s.proposals.length} {s.proposals.length === 1 ? 'room' : 'rooms'} proposed from {s.drawing}
+          {s.proposals.length} {s.proposals.length === 1 ? '个房间' : '个房间'} 建议自 {s.drawing}
         </h3>
         <p className="text-xs text-muted-foreground">
-          Dashed on the plan. Nothing is saved until you add them; Esc or Cancel leaves nothing behind.{s.alreadySpaces > 0 ? ` ${s.alreadySpaces} more already have a space.` : ''}
+          在图纸上以虚线标出。在添加之前不会保存任何内容；按 Esc 或"取消"则不留任何痕迹。{s.alreadySpaces > 0 ? ` 另有 ${s.alreadySpaces} 个已拥有空间。` : ''}
         </p>
       </div>
       {refused ? (
@@ -73,35 +73,35 @@ export function ProposedRoomsReview({ propose, editReason }: { readonly propose:
           <Item key={p.room.key} size="sm" variant="outline" data-testid="spaces-proposal" data-room={p.room.key} data-decision={p.decision}>
             <ItemContent>
               <ItemTitle>
-                Room {i + 1}
-                {p.decision === 'accepted' ? <Badge variant="secondary">Accepted</Badge> : p.decision === 'rejected' ? <Badge variant="outline">Rejected</Badge> : null}
+                房间 {i + 1}
+                {p.decision === 'accepted' ? <Badge variant="secondary">已接受</Badge> : p.decision === 'rejected' ? <Badge variant="outline">已拒绝</Badge> : null}
               </ItemTitle>
               <ItemDescription>
-                {areaFt2(p.room).toLocaleString('en-US')} sq ft · {p.room.openings.length === 0 ? 'no openings' : `${p.room.openings.length} ${p.room.openings.length === 1 ? 'opening' : 'openings'} kept`} · {Math.round(p.room.confidence * 100)}% along drawn lines
+                {areaFt2(p.room).toLocaleString('en-US')} 平方英尺 · {p.room.openings.length === 0 ? '无洞口' : `保留 ${p.room.openings.length} 个${p.room.openings.length === 1 ? '洞口' : '洞口'}`} · 沿绘制线条 {Math.round(p.room.confidence * 100)}%
               </ItemDescription>
             </ItemContent>
             <ItemActions>
-              <Button size="sm" variant={p.decision === 'accepted' ? 'default' : 'outline'} aria-pressed={p.decision === 'accepted'} aria-label={`Accept room ${i + 1}`} onClick={() => propose.decide(p.room.key, p.decision === 'accepted' ? 'pending' : 'accepted')} data-testid="spaces-proposal-accept">
+              <Button size="sm" variant={p.decision === 'accepted' ? 'default' : 'outline'} aria-pressed={p.decision === 'accepted'} aria-label={`接受房间 ${i + 1}`} onClick={() => propose.decide(p.room.key, p.decision === 'accepted' ? 'pending' : 'accepted')} data-testid="spaces-proposal-accept">
                 <Check data-icon="inline-start" />
-                Accept
+                接受
               </Button>
-              <Button size="sm" variant={p.decision === 'rejected' ? 'secondary' : 'ghost'} aria-pressed={p.decision === 'rejected'} aria-label={`Reject room ${i + 1}`} onClick={() => propose.decide(p.room.key, p.decision === 'rejected' ? 'pending' : 'rejected')} data-testid="spaces-proposal-reject">
+              <Button size="sm" variant={p.decision === 'rejected' ? 'secondary' : 'ghost'} aria-pressed={p.decision === 'rejected'} aria-label={`拒绝房间 ${i + 1}`} onClick={() => propose.decide(p.room.key, p.decision === 'rejected' ? 'pending' : 'rejected')} data-testid="spaces-proposal-reject">
                 <X data-icon="inline-start" />
-                Reject
+                拒绝
               </Button>
             </ItemActions>
           </Item>
         ))}
       </ItemGroup>
       <div className="flex flex-wrap items-center gap-2">
-        <Button size="sm" variant="outline" onClick={propose.acceptAll} disabled={pending === 0} title={pending === 0 ? 'Every room is already accepted or rejected.' : 'Accept every room you haven’t rejected'} data-testid="spaces-propose-accept-all">
-          Accept all
+        <Button size="sm" variant="outline" onClick={propose.acceptAll} disabled={pending === 0} title={pending === 0 ? '所有房间均已接受或拒绝。' : '接受你未拒绝的所有房间'} data-testid="spaces-propose-accept-all">
+          全部接受
         </Button>
-        <Button size="sm" onClick={add} disabled={addReason !== null} title={addReason ?? 'Adds the accepted rooms as spaces in one step; Undo takes them all back'} data-testid="spaces-propose-add">
-          Add {accepted} accepted {accepted === 1 ? 'room' : 'rooms'}
+        <Button size="sm" onClick={add} disabled={addReason !== null} title={addReason ?? '一步将已接受房间添加为空间；撤销可全部移除'} data-testid="spaces-propose-add">
+          添加 {accepted} 个已接受{accepted === 1 ? '房间' : '房间'}
         </Button>
         <Button size="sm" variant="ghost" onClick={propose.cancel} data-testid="spaces-propose-cancel">
-          Cancel (Esc)
+          取消 (Esc)
         </Button>
       </div>
     </section>

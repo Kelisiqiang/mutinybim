@@ -411,7 +411,7 @@ export function SiteContextImportDialog({
       return {
         status: 'error',
         massing: [],
-        error: 'Enter valid site latitude, longitude, and true north coordinates first.',
+        error: '请先输入有效的场地纬度、经度和真北坐标。',
       }
     }
     let parsed: unknown
@@ -421,14 +421,14 @@ export function SiteContextImportDialog({
       return {
         status: 'error',
         massing: [],
-        error: `Invalid JSON: ${errorMessageOf(err, 'could not parse input.')}`,
+        error: `JSON 无效：${errorMessageOf(err, '无法解析输入。')}`,
       }
     }
     if (!isPlausibleGeoJson(parsed)) {
       return {
         status: 'error',
         massing: [],
-        error: 'Expected a GeoJSON FeatureCollection, Feature, Polygon, or MultiPolygon.',
+        error: '需要 GeoJSON FeatureCollection、Feature、Polygon 或 MultiPolygon。',
       }
     }
     const { massing, sources } = prepareSiteMassingImport(parsed, parsedOrigin, {
@@ -440,7 +440,7 @@ export function SiteContextImportDialog({
         status: 'error',
         massing: [],
         error:
-          'No Polygon or MultiPolygon building footprints remained after applying the exclusion radius.',
+          '应用排除半径后，没有剩余的 Polygon 或 MultiPolygon 建筑轮廓。',
       }
     }
     return { status: 'valid', massing, sources, error: null }
@@ -450,15 +450,15 @@ export function SiteContextImportDialog({
     if (fetching) return
     setApplyError(null)
     if (!parsedOrigin) {
-      setFetchError('Enter valid coordinates (latitude in [-85, 85], longitude in [-180, 180]).')
+      setFetchError('请输入有效坐标（纬度 [-85, 85]，经度 [-180, 180]）。')
       return
     }
     if (parsedRadiusM === null) {
-      setFetchError('Enter a fetch radius between 10 and 25,000 metres.')
+      setFetchError('请输入 10 至 25,000 米之间的获取半径。')
       return
     }
     if (selectedLayers.length === 0) {
-      setFetchError('Select at least one site context layer to fetch.')
+      setFetchError('请至少选择一个要获取的场地上下文图层。')
       return
     }
 
@@ -487,10 +487,10 @@ export function SiteContextImportDialog({
             signal,
           })
       if (signal.aborted) return
-      if (!response.ok) throw new Error(`Site context provider responded with HTTP ${response.status}.`)
+      if (!response.ok) throw new Error(`场地上下文服务返回 HTTP ${response.status}。`)
       const bundle = normalizeProviderBundle(await response.json())
       if (signal.aborted) return
-      if (!bundle) throw new Error('Site context provider returned an empty payload.')
+      if (!bundle) throw new Error('场地上下文服务返回了空数据。')
       setFetchedRecord(bundle)
     } catch (err: unknown) {
       if (signal.aborted) return
@@ -498,7 +498,7 @@ export function SiteContextImportDialog({
         includeBuildings, includeTerrain, includeImagery,
       }))
       setFetchError(
-        `${errorMessageOf(err, 'Live context fetch failed.')} Loaded deterministic offline site context fallback.`,
+        `${errorMessageOf(err, '实时上下文获取失败。')} 已加载确定性离线场地上下文备用数据。`,
       )
     } finally {
       if (!signal.aborted) {
@@ -562,7 +562,7 @@ export function SiteContextImportDialog({
         visualContextPatch: {
           surroundingMassing: geojsonParse.massing,
         },
-        attribution: 'Imported GeoJSON building footprints',
+        attribution: '导入的 GeoJSON 建筑轮廓',
       }
     }
 
@@ -575,7 +575,7 @@ export function SiteContextImportDialog({
             handleOpenChange(false)
           })
           .catch((err: unknown) => {
-            setApplyError(errorMessageOf(err, 'Could not apply site context.'))
+            setApplyError(errorMessageOf(err, '无法应用场地上下文。'))
           })
           .finally(() => {
             setApplying(false)
@@ -584,7 +584,7 @@ export function SiteContextImportDialog({
         handleOpenChange(false)
       }
     } catch (err: unknown) {
-      setApplyError(errorMessageOf(err, 'Could not apply site context.'))
+      setApplyError(errorMessageOf(err, '无法应用场地上下文。'))
     }
   }
 
@@ -599,10 +599,10 @@ export function SiteContextImportDialog({
             disabled={disabled}
             className={cn('h-7 gap-1.5 px-2.5 text-xs', className)}
             data-testid="site-context-trigger"
-            title="Fetch or import georeferenced site context (buildings, terrain DEM, aerial imagery)"
+            title="获取或导入地理参考场地上下文（建筑、地形 DEM、航拍影像）"
           >
             <Globe data-icon="inline-start" />
-            Site Context
+            场地上下文
           </Button>
         </DialogTrigger>
       )}
@@ -614,11 +614,10 @@ export function SiteContextImportDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-base font-semibold text-foreground">
             <Globe className="size-4 text-muted-foreground" />
-            Site Context
+            场地上下文
           </DialogTitle>
           <DialogDescription className="text-xs text-muted-foreground">
-            Fetch georeferenced surrounding buildings, terrain elevation grids, and aerial imagery,
-            or paste GeoJSON building footprints anchored to your site origin.
+            获取地理参考的周边建筑、地形高程网格和航拍影像，或粘贴锚定到场地原点的 GeoJSON 建筑轮廓。
           </DialogDescription>
         </DialogHeader>
 
@@ -631,12 +630,12 @@ export function SiteContextImportDialog({
             }
           }}
         >
-          <TabsList className="grid w-full grid-cols-2" aria-label="Site context source">
+          <TabsList className="grid w-full grid-cols-2" aria-label="场地上下文来源">
             <TabsTrigger value="fetch" data-testid="site-context-tab-fetch">
-              Fetch Context
+              获取上下文
             </TabsTrigger>
             <TabsTrigger value="geojson" data-testid="site-context-tab-geojson">
-              Import GeoJSON
+              导入 GeoJSON
             </TabsTrigger>
           </TabsList>
 
@@ -648,7 +647,7 @@ export function SiteContextImportDialog({
                   htmlFor="site-context-lat"
                   className="text-xs font-medium text-foreground"
                 >
-                  Latitude (°)
+                  纬度（°）
                 </FieldLabel>
                 <Input
                   id="site-context-lat"
@@ -668,7 +667,7 @@ export function SiteContextImportDialog({
                   htmlFor="site-context-lon"
                   className="text-xs font-medium text-foreground"
                 >
-                  Longitude (°)
+                  经度（°）
                 </FieldLabel>
                 <Input
                   id="site-context-lon"
@@ -688,7 +687,7 @@ export function SiteContextImportDialog({
                   htmlFor="site-context-radius"
                   className="text-xs font-medium text-foreground"
                 >
-                  Radius (m)
+                  半径（米）
                 </FieldLabel>
                 <Input
                   id="site-context-radius"
@@ -708,7 +707,7 @@ export function SiteContextImportDialog({
                   htmlFor="site-context-north"
                   className="text-xs font-medium text-foreground"
                 >
-                  True North (°)
+                  真北（°）
                 </FieldLabel>
                 <Input
                   id="site-context-north"
@@ -726,10 +725,10 @@ export function SiteContextImportDialog({
 
             <Separator />
 
-            <div className="flex flex-col gap-2" aria-label="Site context layers">
+            <div className="flex flex-col gap-2" aria-label="场地上下文图层">
               <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
                 <Layers className="size-3.5" />
-                Layers to Fetch
+                获取图层
               </div>
 
               <div className="flex flex-col gap-2 rounded-md border border-border bg-muted px-3 py-2.5">
@@ -738,7 +737,7 @@ export function SiteContextImportDialog({
                     htmlFor="site-context-layer-buildings"
                     className="text-xs font-normal text-foreground"
                   >
-                    Surrounding Buildings
+                    周边建筑
                   </FieldLabel>
                   <Switch
                     id="site-context-layer-buildings"
@@ -754,7 +753,7 @@ export function SiteContextImportDialog({
                     htmlFor="site-context-layer-terrain"
                     className="text-xs font-normal text-foreground"
                   >
-                    Terrain DEM
+                    地形 DEM
                   </FieldLabel>
                   <Switch
                     id="site-context-layer-terrain"
@@ -770,7 +769,7 @@ export function SiteContextImportDialog({
                     htmlFor="site-context-layer-imagery"
                     className="text-xs font-normal text-foreground"
                   >
-                    Aerial Imagery
+                    航拍影像
                   </FieldLabel>
                   <Switch
                     id="site-context-layer-imagery"
@@ -799,14 +798,14 @@ export function SiteContextImportDialog({
                 ) : (
                   <Download data-icon="inline-start" />
                 )}
-                {fetching ? 'Fetching…' : 'Fetch Context'}
+                {fetching ? '获取中…' : '获取上下文'}
               </Button>
             </div>
 
             {fetchError ? (
               <Alert variant="destructive" data-testid="site-context-fetch-error">
                 <CircleAlert />
-                <AlertTitle>Context notice</AlertTitle>
+                <AlertTitle>上下文提示</AlertTitle>
                 <AlertDescription>{fetchError}</AlertDescription>
               </Alert>
             ) : null}
@@ -817,28 +816,28 @@ export function SiteContextImportDialog({
                 data-testid="site-context-preview"
               >
                 {fetchedPreview.invalidBuildings && (
-                  <p role="alert">The provider returned invalid building footprints. Fetch again or turn off buildings.</p>
+                  <p role="alert">服务返回了无效的建筑轮廓。请重新获取或关闭建筑图层。</p>
                 )}
                 {fetchedPreview.previewOnly && (
                   <p className="font-medium">
-                    Preview only. This response includes simulated site data. Fetch live layers or import GeoJSON to apply changes.
+                    仅供预览。该响应包含模拟的场地数据。请获取实时图层或导入 GeoJSON 以应用更改。
                   </p>
                 )}
                 <div className="flex flex-wrap items-center gap-1.5">
                   <Badge variant="secondary" data-testid="site-context-preview-buildings">
                     {fetchedPreview.surroundingMassing
                       ? `${fetchedPreview.surroundingMassing.length} ${
-                          fetchedPreview.surroundingMassing.length === 1 ? 'building' : 'buildings'
+                          fetchedPreview.surroundingMassing.length === 1 ? '栋建筑' : '栋建筑'
                         }`
-                      : 'Buildings off'}
+                      : '建筑已关闭'}
                   </Badge>
                   <Badge variant="secondary" data-testid="site-context-preview-dem">
                     {fetchedPreview.demGrid
                       ? `DEM ${fetchedPreview.demGrid.cols}×${fetchedPreview.demGrid.rows}`
-                      : 'No DEM'}
+                      : '无 DEM'}
                   </Badge>
                   <Badge variant="secondary" data-testid="site-context-preview-imagery">
-                    {fetchedPreview.imageryDrape ? 'Imagery ready' : 'No imagery'}
+                    {fetchedPreview.imageryDrape ? '影像就绪' : '无影像'}
                   </Badge>
                   {fetchedPreview.provider ? (
                     <Badge variant="outline" data-testid="site-context-preview-provider">
@@ -847,7 +846,7 @@ export function SiteContextImportDialog({
                   ) : null}
                 </div>
                 {!fetchedPreview.previewOnly && !fetchedPreview.invalidBuildings && fetchedPreview.surroundingMassing && (
-                  <p>Applying replaces previously fetched buildings and keeps manually imported footprints.</p>
+                  <p>应用操作会替换先前获取的建筑，并保留手动导入的轮廓。</p>
                 )}
                 {fetchedPreview.attribution ? (
                   <p
@@ -867,8 +866,8 @@ export function SiteContextImportDialog({
               <div className="flex items-center gap-1.5 rounded-md border border-border bg-muted px-3 py-1.5 text-xs text-muted-foreground">
                 <MapPin className="size-3.5 shrink-0" />
                 <span className="tabular-nums">
-                  Origin: {parsedOrigin.latitudeDeg.toFixed(4)}°,{' '}
-                  {parsedOrigin.longitudeDeg.toFixed(4)}° · True North{' '}
+                  原点：{parsedOrigin.latitudeDeg.toFixed(4)}°，{' '}
+                  {parsedOrigin.longitudeDeg.toFixed(4)}° · 真北{' '}
                   {parsedOrigin.trueNorthDeg ?? 0}°
                 </span>
               </div>
@@ -879,7 +878,7 @@ export function SiteContextImportDialog({
                 htmlFor="site-context-geojson-input"
                 className="text-xs font-medium text-foreground"
               >
-                Building Footprints GeoJSON
+                建筑轮廓 GeoJSON
               </FieldLabel>
               <Textarea
                 id="site-context-geojson-input"
@@ -891,8 +890,8 @@ export function SiteContextImportDialog({
                 data-testid="site-context-geojson-input"
               />
               <FieldDescription className="text-[11px] text-muted-foreground">
-                Paste a WGS84 GeoJSON FeatureCollection of Polygon or MultiPolygon footprints.
-                Supports OSM height and building:levels properties.
+                粘贴 WGS84 GeoJSON FeatureCollection 的 Polygon 或 MultiPolygon 轮廓。
+                支持 OSM 的 height 和 building:levels 属性。
               </FieldDescription>
             </Field>
 
@@ -901,7 +900,7 @@ export function SiteContextImportDialog({
                 htmlFor="site-context-exclude-radius"
                 className="text-xs font-medium text-foreground"
               >
-                Exclusion Radius (m)
+                排除半径（米）
               </FieldLabel>
               <Input
                 id="site-context-exclude-radius"
@@ -914,15 +913,14 @@ export function SiteContextImportDialog({
                 data-testid="site-context-exclude-radius"
               />
               <FieldDescription className="text-[11px] text-muted-foreground">
-                Exclude footprints whose centroid falls within this distance of the project origin
-                to avoid overlapping your modeled building.
+                排除质心落在项目原点该距离以内的轮廓，以避免与你正在建模的建筑重叠。
               </FieldDescription>
             </Field>
 
             {geojsonParse.status === 'error' ? (
               <Alert variant="destructive" data-testid="site-context-geojson-error">
                 <CircleAlert />
-                <AlertTitle>GeoJSON validation error</AlertTitle>
+                <AlertTitle>GeoJSON 校验错误</AlertTitle>
                 <AlertDescription>{geojsonParse.error}</AlertDescription>
               </Alert>
             ) : geojsonParse.status === 'valid' ? (
@@ -930,10 +928,10 @@ export function SiteContextImportDialog({
                 className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-muted px-3 py-2 text-xs"
                 data-testid="site-context-geojson-summary"
               >
-                <span className="font-medium text-foreground">GeoJSON ready to import</span>
+                <span className="font-medium text-foreground">GeoJSON 已可导入</span>
                 <Badge variant="secondary">
                   {geojsonParse.massing.length}{' '}
-                  {geojsonParse.massing.length === 1 ? 'footprint' : 'footprints'} parsed
+                  {geojsonParse.massing.length === 1 ? '条轮廓' : '条轮廓'}已解析
                 </Badge>
               </div>
             ) : null}
@@ -943,7 +941,7 @@ export function SiteContextImportDialog({
         {applyError ? (
           <Alert variant="destructive" data-testid="site-context-apply-error">
             <CircleAlert />
-            <AlertTitle>Could not apply site context</AlertTitle>
+            <AlertTitle>无法应用场地上下文</AlertTitle>
             <AlertDescription>{applyError}</AlertDescription>
           </Alert>
         ) : null}
@@ -959,7 +957,7 @@ export function SiteContextImportDialog({
             onClick={() => handleOpenChange(false)}
             data-testid="site-context-cancel"
           >
-            Cancel
+            取消
           </Button>
           <Button
             type="button"
@@ -974,7 +972,7 @@ export function SiteContextImportDialog({
             ) : (
               <Check data-icon="inline-start" />
             )}
-            {applying ? 'Applying…' : 'Apply to Site'}
+            {applying ? '应用中…' : '应用到场地'}
           </Button>
         </DialogFooter>
       </DialogContent>

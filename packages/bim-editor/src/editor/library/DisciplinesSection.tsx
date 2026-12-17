@@ -69,12 +69,12 @@ function isFirmSummary(value: unknown): value is FirmDisciplineSummary {
 type LibraryPort = EditorDataHost['firmLibrary']
 
 async function loadFirmDisciplines(port: LibraryPort): Promise<readonly FirmDisciplineSummary[]> {
-  if (!port) throw new EditorServiceUnavailableError("The firm's disciplines")
+  if (!port) throw new EditorServiceUnavailableError('事务所学科')
   const res = await port.listOfType({ scope: 'firm', type: 'discipline' })
-  if (!res.ok) throw new Error(`the firm library answered ${res.status}`)
+  if (!res.ok) throw new Error(`事务所库返回 ${res.status}`)
   const body: unknown = await res.json()
   const items = typeof body === 'object' && body !== null && 'items' in body && Array.isArray(body.items) ? body.items : null
-  if (!items) throw new Error('the firm library sent no item list')
+  if (!items) throw new Error('事务所库未发送条目列表')
   return items.filter(isFirmSummary)
 }
 
@@ -86,21 +86,21 @@ export async function loadDisciplineRowsFrom(port: LibraryPort): Promise<Discipl
 
 function sourceBadge(listed: ListedDiscipline) {
   const s = listed.source
-  if (s.kind === 'builtin') return <Badge variant="secondary">Built in</Badge>
-  if (s.kind === 'firm') return <Badge variant="outline">Firm library</Badge>
+  if (s.kind === 'builtin') return <Badge variant="secondary">内置</Badge>
+  if (s.kind === 'firm') return <Badge variant="outline">事务所库</Badge>
   return <Badge variant={s.firstParty ? 'secondary' : 'outline'}>{s.packName}</Badge>
 }
 
 /** Pin or unpin one firm discipline on the model `pinTo` names; disabled says why. */
 function PinCell({ firm, pinTo, pinned, onPin, onUnpin }: { readonly firm: FirmDisciplineSummary; readonly pinTo: DisciplinePinTarget; readonly pinned: boolean; readonly onPin: (row: DisciplineDef) => void; readonly onUnpin: () => void }) {
-  const reason = !pinTo.canEdit ? pinTo.blockedReason : !firm.row ? "This library item has no discipline row to pin yet; open it in the library above and publish it again." : null
+  const reason = !pinTo.canEdit ? pinTo.blockedReason : !firm.row ? '此库条目尚无可固定的学科行；请在上方库中打开并重新发布。' : null
   const button = pinned ? (
     <Button size="sm" variant="outline" disabled={!pinTo.canEdit} onClick={onUnpin} data-testid={`discipline-unpin-${firm.key}`}>
-      Unpin
+      取消固定
     </Button>
   ) : (
     <Button size="sm" variant="outline" disabled={reason !== null} onClick={() => firm.row && onPin(firm.row)} data-testid={`discipline-pin-${firm.key}`}>
-      Pin to this model
+      固定到此模型
     </Button>
   )
   if (reason === null || (pinned && pinTo.canEdit)) return button
@@ -139,7 +139,7 @@ export function DisciplinesSectionFrom({ port, loadRows: given, pinTo }: { reado
       .then((rows) => setState({ kind: 'ready', rows }))
       .catch((err: unknown) => {
         console.error('[DisciplinesSection] the discipline list failed to load', err)
-        setState({ kind: 'error', message: `The discipline list couldn't be read (${err instanceof Error ? err.message : 'unknown error'}). Models still open and keep every discipline they store.` })
+        setState({ kind: 'error', message: `无法读取学科列表（${err instanceof Error ? err.message : '未知错误'}）。模型仍可打开，并保留其存储的所有学科。` })
       })
   }, [loadRows])
 
@@ -152,8 +152,8 @@ export function DisciplinesSectionFrom({ port, loadRows: given, pinTo }: { reado
     fetchRows()
   }
 
-  if (state.kind === 'loading') return <SettingsLoading rows={4} label="Loading disciplines" />
-  if (state.kind === 'error') return <SettingsLoadError title="Disciplines didn't load" message={state.message} onRetry={retry} />
+  if (state.kind === 'loading') return <SettingsLoading rows={4} label="正在加载学科" />
+  if (state.kind === 'error') return <SettingsLoadError title="学科加载失败" message={state.message} onRetry={retry} />
 
   const { registered, firm } = state.rows
   const labelOf = new Map(registered.map((l) => [l.row.id, l.row.label] as const))
@@ -168,16 +168,16 @@ export function DisciplinesSectionFrom({ port, loadRows: given, pinTo }: { reado
     if (refusal) console.error('[DisciplinesSection] the discipline pin was refused', { command: command.type, refusal })
     setPinError(refusal)
   }
-  const pin = (row: DisciplineDef) => send({ type: 'pin_firm_discipline', discipline: row }, `pin ${row.label} to this model`)
+  const pin = (row: DisciplineDef) => send({ type: 'pin_firm_discipline', discipline: row }, `固定 ${row.label} 到此模型`)
 
   return (
     <SettingsCard
       id="disciplines"
-      title={pinTo ? 'Firm disciplines' : 'Disciplines'}
+      title={pinTo ? '事务所学科' : '学科'}
       description={
         pinTo
-          ? "Your firm's own disciplines (interiors, security…). Pin one to this model and work here can be filed under it; unpinning keeps what is already filed."
-          : 'What work is filed under in every model: filters, view graphics, linked-model colours and, per model, who is responsible. A suggested role is only a starting point; the project lead names the responsible people in each model. A firm discipline reaches a model once it is pinned there: Building Model › Manage › Model settings › Add-ons.'
+          ? '贵事务所自己的学科（室内、安全……）。固定一个到此模型后，此处的作业可归档到其下；取消固定不影响已归档的内容。'
+          : '每个模型中作业归档所依据的内容：过滤器、视图图形、关联模型颜色，以及每个模型中的责任人。建议角色仅为起点；项目负责人在各模型中指定责任人。事务所学科固定到某模型后才会到达该模型：建筑模型 › 管理 › 模型设置 › 附加组件。'
       }
     >
       {pinError && (
@@ -186,13 +186,13 @@ export function DisciplinesSectionFrom({ port, loadRows: given, pinTo }: { reado
         </Alert>
       )}
       <Table>
-        <TableCaption className="sr-only">{pinTo ? 'Firm disciplines and whether each is pinned to this model' : 'Disciplines, what each is part of, where it comes from and its suggested responsible role'}</TableCaption>
+        <TableCaption className="sr-only">{pinTo ? '事务所学科及各学科是否固定到此模型' : '学科、各学科的所属、来源及其建议责任角色'}</TableCaption>
         <TableHeader>
           <TableRow>
-            <TableHead>Discipline</TableHead>
-            <TableHead>Part of</TableHead>
-            <TableHead>Comes from</TableHead>
-            {pinTo ? <TableHead>On this model</TableHead> : <TableHead>Suggested responsible role</TableHead>}
+            <TableHead>学科</TableHead>
+            <TableHead>所属</TableHead>
+            <TableHead>来源</TableHead>
+            {pinTo ? <TableHead>在此模型上</TableHead> : <TableHead>建议责任角色</TableHead>}
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -217,12 +217,12 @@ export function DisciplinesSectionFrom({ port, loadRows: given, pinTo }: { reado
                 <TableCell className="font-medium">{f.name}</TableCell>
                 <TableCell className="text-muted-foreground text-sm">{parent ? (labelOf.get(parent) ?? parent) : '—'}</TableCell>
                 <TableCell>
-                  <Badge variant="outline">Firm library</Badge>
+                  <Badge variant="outline">事务所库</Badge>
                 </TableCell>
                 <TableCell className="text-muted-foreground text-sm">
                   {pinTo ? (
                     <div className="flex items-center gap-2">
-                      {pinned && <Badge variant="secondary">Pinned</Badge>}
+                      {pinned && <Badge variant="secondary">已固定</Badge>}
                       <PinCell firm={f} pinTo={pinTo} pinned={pinned} onPin={pin} onUnpin={() => setConfirmUnpin(f)} />
                     </div>
                   ) : (
@@ -240,27 +240,27 @@ export function DisciplinesSectionFrom({ port, loadRows: given, pinTo }: { reado
             <EmptyMedia variant="icon">
               <Layers />
             </EmptyMedia>
-            <EmptyTitle>No firm disciplines yet</EmptyTitle>
-            <EmptyDescription>To add your own (interiors, security…), publish a discipline item in Settings › MutinyBIM library, for example firm:security under a built-in discipline.</EmptyDescription>
+            <EmptyTitle>暂无事务所学科</EmptyTitle>
+            <EmptyDescription>要添加自己的学科（室内、安全……），请在「设置 › MutinyBIM 库」中发布学科条目，例如内置学科下的 firm:security。</EmptyDescription>
           </EmptyHeader>
         </Empty>
       ) : null}
       <AlertDialog open={confirmUnpin !== null} onOpenChange={(open) => !open && setConfirmUnpin(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Unpin {confirmUnpin?.name} from this model?</AlertDialogTitle>
-            <AlertDialogDescription>Work already filed under it keeps it; new work here can&apos;t be filed under it. Pin it again, or undo, to bring it back.</AlertDialogDescription>
+            <AlertDialogTitle>从此模型中取消固定 {confirmUnpin?.name}？</AlertDialogTitle>
+            <AlertDialogDescription>已归档到其下的作业保留它；此模型中的新作业无法归档到其下。重新固定或撤销即可恢复。</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Keep it pinned</AlertDialogCancel>
+            <AlertDialogCancel>保留固定</AlertDialogCancel>
             <AlertDialogAction
               data-testid="discipline-unpin-confirm"
               onClick={() => {
-                if (confirmUnpin) send({ type: 'unpin_firm_discipline', disciplineId: confirmUnpin.key }, `unpin ${confirmUnpin.name} from this model`)
+                if (confirmUnpin) send({ type: 'unpin_firm_discipline', disciplineId: confirmUnpin.key }, `取消固定 ${confirmUnpin.name} 从此模型`)
                 setConfirmUnpin(null)
               }}
             >
-              Unpin
+              取消固定
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

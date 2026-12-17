@@ -96,8 +96,8 @@ export function AddToCircuitDialog({
   const plan = panelId ? planAddToCircuit(model, loads, panelId, target) : null
   const moving = loads.filter((id) => electricalConnections(els, id).some((c) => c.circuit !== null)).length
   const only = loads.length === 1 ? els[loads[0] ?? ''] : undefined
-  const noun = only?.kind === 'part' ? memberName(els, only) : `${loads.length} devices`
-  const why = !panelId ? 'Choose the panel it goes on.' : breakerBad ? 'The breaker is amps, a number above 0 (or leave it empty for the default).' : plan && !plan.ok ? plan.reason : null
+  const noun = only?.kind === 'part' ? memberName(els, only) : `${loads.length} 个设备`
+  const why = !panelId ? '请选择设备接入的配电箱。' : breakerBad ? '断路器单位为安培，需为大于 0 的数字（留空则使用默认值）。' : plan && !plan.ok ? plan.reason : null
 
   const send = (e: React.FormEvent) => {
     e.preventDefault()
@@ -105,7 +105,7 @@ export function AddToCircuitDialog({
     for (let i = 0; i < plan.commands.length; i++) {
       const command = plan.commands[i]
       if (!command) continue
-      const refusal = submit(command, i === plan.commands.length - 1 ? plan.label : 'take devices off their old circuit')
+      const refusal = submit(command, i === plan.commands.length - 1 ? plan.label : '将设备从原回路上移除')
       if (refusal) {
         setSubmitError(refusal)
         return
@@ -119,9 +119,9 @@ export function AddToCircuitDialog({
       <DialogContent className="sm:max-w-lg" data-testid="circuit-dialog">
         <form onSubmit={send} className="flex flex-col gap-4">
           <DialogHeader>
-            <DialogTitle>{moving > 0 ? `Change the circuit of ${noun}` : `Add ${noun} to a circuit`}</DialogTitle>
+            <DialogTitle>{moving > 0 ? `更改 ${noun} 的回路` : `将 ${noun} 添加到回路`}</DialogTitle>
             <DialogDescription>
-              {moving > 0 ? `${moving === loads.length ? 'Everything selected is' : `${moving} of these are`} on a circuit now; they come off it first.` : 'Pick the panel. The free slots that best even out its phases are chosen for you; you can pick others.'} You can undo this.
+              {moving > 0 ? `${moving === loads.length ? '所选内容' : `其中 ${moving} 项`}当前在一条回路上，需先将其从原回路移除。` : '选择配电箱。为您自动挑选相位最均衡的空位，也可以自行选择。'} 此操作可撤销。
             </DialogDescription>
           </DialogHeader>
           {panels.length === 0 ? (
@@ -130,20 +130,20 @@ export function AddToCircuitDialog({
                 <EmptyMedia variant="icon">
                   <Server />
                 </EmptyMedia>
-                <EmptyTitle>No panel to circuit to yet</EmptyTitle>
-                <EmptyDescription>Place a panelboard (Electrical › Panel), name it in its properties, then select these again and press Add to circuit.</EmptyDescription>
+                <EmptyTitle>暂无配电箱可接入回路</EmptyTitle>
+                <EmptyDescription>先放置一个配电箱（电气 › 配电箱）并在属性中命名，然后重新选中这些设备并点击“添加到回路”。</EmptyDescription>
               </EmptyHeader>
               <EmptyContent>
                 <Button type="button" variant="outline" onClick={onPlacePanel}>
                   <Server data-icon="inline-start" />
-                  Place a 120/208 V panel
+                  放置一个 120/208 V 配电箱
                 </Button>
               </EmptyContent>
             </Empty>
           ) : (
             <FieldGroup>
               <Field>
-                <FieldLabel htmlFor="bm-circuit-panel">Panel</FieldLabel>
+                <FieldLabel htmlFor="bm-circuit-panel">配电箱</FieldLabel>
                 <Select
                   value={panelId}
                   onValueChange={(v) => {
@@ -153,7 +153,7 @@ export function AddToCircuitDialog({
                   }}
                 >
                   <SelectTrigger id="bm-circuit-panel" data-testid="circuit-panel-select">
-                    <SelectValue placeholder="Choose the panel it goes on" />
+                    <SelectValue placeholder="选择设备接入的配电箱" />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectGroup>
@@ -168,17 +168,17 @@ export function AddToCircuitDialog({
               </Field>
               {(existing.length > 0 || onPickOnPlan) && (
                 <Field>
-                  <FieldLabel>Circuit</FieldLabel>
+                  <FieldLabel>回路</FieldLabel>
                   <div className="flex flex-wrap items-center gap-2">
                     {existing.length > 0 && (
-                      <ToggleGroup type="single" variant="outline" value={circuit === NEW ? NEW : 'existing'} onValueChange={(v) => v && setCircuit(v === NEW ? NEW : (existing[0]?.linkId ?? NEW))} aria-label="New or existing circuit">
-                        <ToggleGroupItem value={NEW}>New circuit</ToggleGroupItem>
-                        <ToggleGroupItem value="existing">Add to one on {schedule?.name}</ToggleGroupItem>
+                      <ToggleGroup type="single" variant="outline" value={circuit === NEW ? NEW : 'existing'} onValueChange={(v) => v && setCircuit(v === NEW ? NEW : (existing[0]?.linkId ?? NEW))} aria-label="新回路或已有回路">
+                        <ToggleGroupItem value={NEW}>新建回路</ToggleGroupItem>
+                        <ToggleGroupItem value="existing">添加到 {schedule?.name} 上的一个</ToggleGroupItem>
                       </ToggleGroup>
                     )}
                     {onPickOnPlan && (
                       <Button type="button" variant="outline" size="sm" onClick={onPickOnPlan} data-testid="circuit-pick-on-plan">
-                        Pick circuit on plan
+                        在图纸上选择回路
                       </Button>
                     )}
                   </div>
@@ -186,7 +186,7 @@ export function AddToCircuitDialog({
               )}
               {circuit !== NEW ? (
                 <Field>
-                  <FieldLabel htmlFor="bm-circuit-existing">Existing circuit</FieldLabel>
+                  <FieldLabel htmlFor="bm-circuit-existing">已有回路</FieldLabel>
                   <Select value={circuit} onValueChange={setCircuit}>
                     <SelectTrigger id="bm-circuit-existing">
                       <SelectValue />
@@ -200,7 +200,7 @@ export function AddToCircuitDialog({
                           const loadText = `${va} VA${c.ratingA ? ` / ${c.ratingA}A` : ''}${pct !== null ? ` (${pct}%)` : ''}`
                           return (
                             <SelectItem key={c.linkId} value={c.linkId}>
-                              {c.name} · {c.description || 'no description'} · {loadText} · {c.members.length} on it
+                              {c.name} · {c.description || '无描述'} · {loadText} · 上有 {c.members.length} 项
                             </SelectItem>
                           )
                         })}
@@ -209,7 +209,7 @@ export function AddToCircuitDialog({
                   </Select>
                   {skippedCircuits > 0 && (
                     <FieldDescription>
-                      Showing {poles ? `${poles}-pole` : 'matching'} branch circuits on {schedule?.name}. {skippedCircuits} other {skippedCircuits === 1 ? 'circuit is' : 'circuits are'} hidden (different pole count or feeder).
+                      显示 {schedule?.name} 上的{poles ? `${poles} 极` : '匹配的'}分支回路。另有 {skippedCircuits} 条回路被隐藏（极数不同或为馈线）。
                     </FieldDescription>
                   )}
                 </Field>
@@ -217,14 +217,14 @@ export function AddToCircuitDialog({
                 panelId && (
                   <FieldGroup className="grid grid-cols-2 gap-3">
                     <Field>
-                      <FieldLabel htmlFor="bm-circuit-slots">Slots</FieldLabel>
+                      <FieldLabel htmlFor="bm-circuit-slots">空位</FieldLabel>
                       <Select value={slotsKey} onValueChange={(key) => setSlotsPick({ panel: panelId, key })} disabled={choices.length === 0}>
-                        <SelectTrigger id="bm-circuit-slots" data-testid="circuit-slots-select" aria-label="Slots">
-                          <SelectValue placeholder={choices.length === 0 ? 'No free slots' : 'Slots'} />
+                        <SelectTrigger id="bm-circuit-slots" data-testid="circuit-slots-select" aria-label="空位">
+                          <SelectValue placeholder={choices.length === 0 ? '无空位' : '空位'} />
                         </SelectTrigger>
                         <SelectContent>
                           <SelectGroup>
-                            <SelectItem value={AUTO}>Balance the phases (recommended)</SelectItem>
+                            <SelectItem value={AUTO}>平衡相位（推荐）</SelectItem>
                             {choices.map((c) => (
                               <SelectItem key={c.join(',')} value={c.join(',')}>
                                 {slotChoiceLabel(els, panelId, c)}
@@ -233,15 +233,15 @@ export function AddToCircuitDialog({
                           </SelectGroup>
                         </SelectContent>
                       </Select>
-                      <FieldDescription>{poles ? `${poles}-pole breaker` : 'These need different breakers'}</FieldDescription>
+                      <FieldDescription>{poles ? `${poles} 极断路器` : '这些需要不同的断路器'}</FieldDescription>
                     </Field>
                     <Field>
-                      <FieldLabel htmlFor="bm-circuit-breaker">Breaker (A)</FieldLabel>
-                      <Input id="bm-circuit-breaker" inputMode="numeric" placeholder="Default" value={breaker} onChange={(e) => setBreaker(e.target.value)} />
-                      <FieldDescription>Empty: the unit’s MOCP, else 20 A</FieldDescription>
+                      <FieldLabel htmlFor="bm-circuit-breaker">断路器 (A)</FieldLabel>
+                      <Input id="bm-circuit-breaker" inputMode="numeric" placeholder="默认" value={breaker} onChange={(e) => setBreaker(e.target.value)} />
+                      <FieldDescription>留空：使用机组 MOCP，否则为 20 A</FieldDescription>
                     </Field>
                     <Field className="col-span-2">
-                      <FieldLabel htmlFor="bm-circuit-description">Description</FieldLabel>
+                      <FieldLabel htmlFor="bm-circuit-description">描述</FieldLabel>
                       <Input id="bm-circuit-description" value={description} maxLength={120} onChange={(e) => setDescription(e.target.value)} />
                     </Field>
                   </FieldGroup>
@@ -249,7 +249,7 @@ export function AddToCircuitDialog({
               )}
             </FieldGroup>
           )}
-          <ItemGroup className="max-h-40 gap-1 overflow-y-auto" aria-label="What goes on the circuit">
+          <ItemGroup className="max-h-40 gap-1 overflow-y-auto" aria-label="接入回路的设备">
             {loads.map((id) => {
               const el = els[id]
               const conn = electricalConnections(els, id)[0]
@@ -259,13 +259,13 @@ export function AddToCircuitDialog({
                     <ItemTitle className="text-xs">
                       {el?.kind === 'part' ? memberName(els, el) : id}
                       {conn?.circuit ? (
-                        <span className="ml-1.5 font-normal text-muted-foreground">(circuit {conn.circuit.name})</span>
+                        <span className="ml-1.5 font-normal text-muted-foreground">（回路 {conn.circuit.name}）</span>
                       ) : null}
                     </ItemTitle>
                     <ItemDescription className="text-xs">
-                      {conn?.voltage ? `${conn.voltage} V, ${conn.poles ?? 1} pole${(conn.poles ?? 1) === 1 ? '' : 's'}` : 'no voltage set'}
-                      {conn?.loadVa ? `, ${Math.round(conn.loadVa)} VA` : ''}
-                      {conn?.circuit ? ` · currently on circuit ${conn.circuit.name}` : ' · not circuited yet'}
+                      {conn?.voltage ? `${conn.voltage} V，${conn.poles ?? 1} 极` : '未设置电压'}
+                      {conn?.loadVa ? `，${Math.round(conn.loadVa)} VA` : ''}
+                      {conn?.circuit ? ` · 当前在回路 ${conn.circuit.name} 上` : ' · 尚未接入回路'}
                     </ItemDescription>
                   </ItemContent>
                 </Item>
@@ -276,14 +276,14 @@ export function AddToCircuitDialog({
             panels.length > 0 && (
               <Alert variant="destructive" data-testid="circuit-refusal">
                 <CircleAlert />
-                <AlertTitle>Can’t add this circuit</AlertTitle>
+                <AlertTitle>无法添加此回路</AlertTitle>
                 <AlertDescription>{why}</AlertDescription>
               </Alert>
             )
           ) : (
             plan?.ok && (
               <p className="text-sm" data-testid="circuit-summary">
-                Makes <span className="font-medium">{plan.summary}</span>
+                结果：<span className="font-medium">{plan.summary}</span>
               </p>
             )
           )}
@@ -294,11 +294,11 @@ export function AddToCircuitDialog({
           )}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>
-              Cancel
+              取消
             </Button>
             <Button type="submit" disabled={why !== null || panels.length === 0} data-testid="circuit-submit">
               <Cable data-icon="inline-start" />
-              {circuit === NEW ? 'Add to circuit' : 'Add to this circuit'}
+              {circuit === NEW ? '添加到回路' : '添加到该回路'}
             </Button>
           </DialogFooter>
         </form>

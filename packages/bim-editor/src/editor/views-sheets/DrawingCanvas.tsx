@@ -938,7 +938,7 @@ export function DrawingCanvas({ target, model, privatePartPositionPreview, histo
       const item = items.find((i) => i.id === itemId && (i.shape === 'region' || i.shape === 'callout'))
       if (!item) return
       if (item.pinned) {
-        toast("It's pinned. Unpin it first (Modify > Unpin).")
+        toast("已固定。请先取消固定（修改 > 取消固定）。")
         return
       }
       setTool('select')
@@ -2422,7 +2422,7 @@ export function DrawingCanvas({ target, model, privatePartPositionPreview, histo
       <div className="relative flex min-w-0 flex-1 flex-col">
         <div className="flex flex-wrap items-center gap-2 border-b bg-background/95 px-2 py-1.5">
           {!onToolChange && (
-          <ToggleGroup type="single" size="sm" variant="outline" value={tool} onValueChange={(v) => v && setTool(tools.find((t) => t.tool === v)?.tool ?? 'select')} aria-label="Drawing tools">
+          <ToggleGroup type="single" size="sm" variant="outline" value={tool} onValueChange={(v) => v && setTool(tools.find((t) => t.tool === v)?.tool ?? 'select')} aria-label="图纸工具">
             {tools.map((t) => (
               <Tooltip key={t.tool}>
                 <TooltipTrigger asChild>
@@ -2530,11 +2530,11 @@ export function DrawingCanvas({ target, model, privatePartPositionPreview, histo
             )}
             <Tooltip>
               <TooltipTrigger asChild>
-                <Button variant="ghost" size="icon-sm" aria-label="Zoom out" onClick={zoomControl.zoomOut}>
+                <Button variant="ghost" size="icon-sm" aria-label="缩小" onClick={zoomControl.zoomOut}>
                   <ZoomOut />
                 </Button>
               </TooltipTrigger>
-              <TooltipContent>Zoom out (−). Scroll or pinch zooms at the pointer, as in 3D.</TooltipContent>
+              <TooltipContent>缩小（−）。滚动或捏合缩放，以指针为中心，与 3D 相同。</TooltipContent>
             </Tooltip>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -2546,16 +2546,16 @@ export function DrawingCanvas({ target, model, privatePartPositionPreview, histo
               <DropdownMenuContent align="end" className={CLOSES_AT_ONCE}>
                 <DropdownMenuGroup>
                   <DropdownMenuItem onSelect={zoomControl.fit}>
-                    Zoom to fit
+                    适合窗口
                     <span className="ml-auto pl-4 text-xs text-muted-foreground">F</span>
                   </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={zoomControl.actualSize}>Actual size (100%)</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={zoomControl.actualSize}>实际大小（100%）</DropdownMenuItem>
                 </DropdownMenuGroup>
                 <DropdownMenuSeparator />
                 <DropdownMenuGroup>
                   {[2, 4].map((f) => (
                     <DropdownMenuItem key={f} onSelect={() => zoomControl.setZoom(f)}>
-                      {f}× fit
+                      {f}× 适合
                     </DropdownMenuItem>
                   ))}
                 </DropdownMenuGroup>
@@ -2563,11 +2563,11 @@ export function DrawingCanvas({ target, model, privatePartPositionPreview, histo
             </DropdownMenu>
             <Tooltip>
               <TooltipTrigger asChild>
-                <Button variant="ghost" size="icon-sm" aria-label="Zoom in" onClick={zoomControl.zoomIn}>
+                <Button variant="ghost" size="icon-sm" aria-label="放大" onClick={zoomControl.zoomIn}>
                   <ZoomIn />
                 </Button>
               </TooltipTrigger>
-              <TooltipContent>Zoom in (+). Pan: middle-drag, Space + drag, or drag empty paper. Fit: F or double-click the middle button.</TooltipContent>
+              <TooltipContent>放大（+）。平移：中键拖动、空格 + 拖动，或拖动空白纸面。适合：F 或双击中键。</TooltipContent>
             </Tooltip>
           </div>
         </div>
@@ -2729,7 +2729,7 @@ export function DrawingCanvas({ target, model, privatePartPositionPreview, histo
                 if (id && id !== active?.viewport.id) openPlaced(id, paperAt(e.clientX, e.clientY))
               }}
               role="application"
-              aria-label={active ? `Editing ${active.view.name} on the sheet` : target.kind === 'sheet' ? 'Sheet. Drop views here.' : 'Detail view drawing area'}
+              aria-label={active ? `在图纸上编辑 ${active.view.name}` : target.kind === 'sheet' ? '图纸。拖入视图。' : '详图绘制区域'}
             >
               <RedlineGeometry lines={reviewedLines} paper={paper} />
               {scalarHeatmap && (
@@ -2756,7 +2756,7 @@ export function DrawingCanvas({ target, model, privatePartPositionPreview, histo
                   onPointerDown={(e) => e.stopPropagation()}
                   onDoubleClick={finishEditing}
                 >
-                  <title>Double-click outside the view to finish editing it</title>
+                  <title>双击视图外区域完成编辑</title>
                 </path>
               )}
               {active && renderFrame(active)}
@@ -2797,7 +2797,7 @@ export function DrawingCanvas({ target, model, privatePartPositionPreview, histo
                       onPointerDown={(e) => e.stopPropagation()}
                     >
                       <rect x={spot.x} y={spot.y} width={spot.w} height={spot.h} fill="transparent">
-                        <title>{`Open ${spot.href}`}</title>
+                        <title>{`打开 ${spot.href}`}</title>
                       </rect>
                     </a>
                   ))}
@@ -2998,7 +2998,7 @@ export function DrawingCanvas({ target, model, privatePartPositionPreview, histo
                             startBoundary(item.id)
                           }}
                         >
-                          <title>{`${headInfo.viewName || 'Callout'} (${isPoly ? 'P-Line' : 'Rectangle'}) — Click to drag extents on sheet; double-click border to edit P-line corners`}</title>
+                          <title>{`${headInfo.viewName || '详图'} (${isPoly ? 'P 线' : '矩形'}) — 点击在图纸上拖动范围；双击边框编辑 P 线角点`}</title>
                         </polygon>
                         <circle
                           cx={headPaper.x}
@@ -3021,7 +3021,7 @@ export function DrawingCanvas({ target, model, privatePartPositionPreview, histo
                             onOpenView(item.callout!.viewId)
                           }}
                         >
-                          <title>{`${headInfo.top}/${headInfo.bottom} ${headInfo.viewName} — Click to select; double-click bubble to open view`}</title>
+                          <title>{`${headInfo.top}/${headInfo.bottom} ${headInfo.viewName} — 点击选择；双击气泡打开视图`}</title>
                         </circle>
                       </g>
                     )
@@ -3223,7 +3223,7 @@ export function DrawingCanvas({ target, model, privatePartPositionPreview, histo
                             setSelection({ kind: 'item', id: it.id })
                           }}
                         >
-                          <title>{`${headInfo.top}/${headInfo.bottom} ${headInfo.viewName} — Double-click to edit callout extents right on the sheet`}</title>
+                          <title>{`${headInfo.top}/${headInfo.bottom} ${headInfo.viewName} — 双击直接在图纸上编辑详图范围`}</title>
                         </polygon>,
                       ]
                     })
@@ -3292,7 +3292,7 @@ export function DrawingCanvas({ target, model, privatePartPositionPreview, histo
                                 startDrag(e, { kind: 'boundary-edge', index: i, from: at, to: at })
                               }}
                             >
-                              <title>Drag this edge in or out (snaps to walls &amp; grids)</title>
+                              <title>拖动此边向内或向外（吸附到墙体与网格）</title>
                             </line>
                           )
                         })}
@@ -3308,7 +3308,7 @@ export function DrawingCanvas({ target, model, privatePartPositionPreview, histo
                             }}>
                               <circle cx={mid.x} cy={mid.y} r={r} fill="var(--mutiny-panel)" stroke={PRIMARY} strokeWidth={0.3 / z} />
                               <path d={`M ${mid.x - r * 0.6} ${mid.y} H ${mid.x + r * 0.6} M ${mid.x} ${mid.y - r * 0.6} V ${mid.y + r * 0.6}`} stroke={PRIMARY} strokeWidth={0.3 / z} />
-                              <title>Drag to add a corner here (sculpt an L-shape or notch)</title>
+                              <title>拖动此处添加角点（塑形 L 形或凹口）</title>
                             </g>
                           )
                         })}
@@ -3330,7 +3330,7 @@ export function DrawingCanvas({ target, model, privatePartPositionPreview, histo
                               startDrag(e, { kind: 'boundary-vertex', index: i, to: p })
                             }}
                           >
-                            <title>Drag this corner (snaps to walls &amp; grids); click it and press Delete to remove it</title>
+                            <title>拖动此角点（吸附到墙体与网格）；点击并按 Delete 键可删除</title>
                           </rect>
                         ))}
                       </>
@@ -3764,7 +3764,7 @@ export function DrawingCanvas({ target, model, privatePartPositionPreview, histo
         surface={PROPERTIES_SURFACE}
         testId="drawing-properties-rail"
         keepMounted
-        title="Properties"
+        title="属性"
         defaultWidthPx={PROPERTIES_DEFAULT_WIDTH_PX}
         shortcut={propertiesShortcut}
         className="border-l bg-background"
@@ -3912,28 +3912,28 @@ export function DrawingCanvas({ target, model, privatePartPositionPreview, histo
           />
         ) : active ? (
           <div className="flex flex-col gap-2">
-            <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Editing on the sheet</span>
+            <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">在图纸上编辑</span>
             <span className="text-sm font-medium">{active.view.name}</span>
             <span className="text-xs text-muted-foreground">
-              {activeDrafting ? 'Lines, text and dimensions you draw here belong to the view and move with it.' : 'Select, move, box select, Split, Route and, in a plan, an add-on’s drawing tools here. The other model tools open the view by itself, with a button back to this sheet.'}
+              {activeDrafting ? '在此绘制的线、文本和尺寸标注属于该视图并随其移动。' : '在此选择、移动、框选、剖切、路由，以及计划中的附加制图工具。其他模型工具单独打开视图，并有返回此图纸的按钮。'}
             </span>
             <Button variant="outline" size="sm" onClick={() => onOpenView(active.view.id)}>
-              Open the view by itself
+              单独打开视图
             </Button>
           </div>
         ) : target.kind === 'sheet' && sheet?.kind === 'sheet' ? (
           <div className="flex flex-col gap-2">
-            <span className="text-xs font-medium text-muted-foreground">Sheet {sheet.number}</span>
+            <span className="text-xs font-medium text-muted-foreground">图纸 {sheet.number}</span>
             <h3 className="text-[15px] leading-snug font-semibold">{sheet.title}</h3>
             <span className="text-xs text-muted-foreground">
-              {placed.length === 0 ? 'No views placed yet. Drag a view from the Browser onto this sheet.' : `${placed.length} view${placed.length === 1 ? '' : 's'} placed. Select a view to change scale or double-click to edit.`}
+              {placed.length === 0 ? '尚未放置视图。从浏览器拖一个视图到本图纸。' : `${placed.length} 个视图已放置。选择视图可更改比例，或双击编辑。`}
             </span>
             {onEditSheet && (
               <Tooltip>
                 <TooltipTrigger asChild>
                   <span>
                     <Button variant="outline" size="sm" className="w-full" disabled={!canEdit} onClick={onEditSheet}>
-                      Edit title block
+                      编辑图框
                     </Button>
                   </span>
                 </TooltipTrigger>
@@ -4021,7 +4021,7 @@ function ViewportFrame({
           data-viewport-id={viewport.id}
           data-testid={`viewport-hit-${view.name}`}
         >
-          <title>{doubleClickOpensView(view) ? `${view.name}. Double-click a cell to edit inline on the sheet; click to drag column edges.` : `${view.name}. Double-click to edit it on the sheet.`}</title>
+          <title>{doubleClickOpensView(view) ? `${view.name}。双击单元格可在图纸上内联编辑；点击拖动列边缘。` : `${view.name}。双击可在图纸上编辑。`}</title>
         </rect>
       )}
       {isActive && <rect x={rect.min.x} y={rect.min.y} width={w} height={h} fill="none" stroke={PRIMARY} strokeWidth={0.6} pointerEvents="none" />}
@@ -4223,7 +4223,7 @@ function FieldBlockPanel({ item, block, model, canEdit, blockedReason, send, fre
     return (
       <div className="flex flex-col gap-3" data-testid="keynotes-block-properties">
         <div className="flex flex-col gap-0.5">
-          <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Keynote List</span>
+          <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">索引表</span>
           <span className="truncate text-sm font-medium">{block.title ?? kn.table.name}</span>
         </div>
         {freshness}
@@ -4255,7 +4255,7 @@ function FieldBlockPanel({ item, block, model, canEdit, blockedReason, send, fre
         </pre>
         <Button variant="outline" size="sm" disabled={!canEdit} title={canEdit ? undefined : blockedReason} onClick={onDelete}>
           <Trash2 data-icon="inline-start" />
-          Remove from sheet
+          从图纸移除
         </Button>
       </div>
     )
@@ -4302,13 +4302,13 @@ function FieldBlockPanel({ item, block, model, canEdit, blockedReason, send, fre
     return (
       <div className="flex flex-col gap-3" data-testid="legend-block-properties">
         <div className="flex flex-col gap-0.5">
-          <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Live Legend</span>
-          <span className="truncate text-sm font-medium">{block.title ?? 'Legend'}</span>
+          <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">实时图例</span>
+          <span className="truncate text-sm font-medium">{block.title ?? '图例'}</span>
         </div>
         {freshness}
         <div className="flex flex-col gap-2 rounded-md border p-2.5 text-xs">
           <div className="flex items-center justify-between gap-2">
-            <Label htmlFor="legend-discipline" className="text-xs font-normal text-muted-foreground">Discipline</Label>
+            <Label htmlFor="legend-discipline" className="text-xs font-normal text-muted-foreground">专业</Label>
             <Select
               disabled={!canEdit}
               value={leg.discipline ?? 'all'}
@@ -4319,19 +4319,19 @@ function FieldBlockPanel({ item, block, model, canEdit, blockedReason, send, fre
               </SelectTrigger>
               <SelectContent className={CLOSES_AT_ONCE}>
                 <SelectGroup>
-                  <SelectItem value="all">All disciplines</SelectItem>
-                  <SelectItem value="architecture">Architecture</SelectItem>
-                  <SelectItem value="structural">Structural</SelectItem>
-                  <SelectItem value="mechanical">Mechanical</SelectItem>
-                  <SelectItem value="electrical">Electrical</SelectItem>
-                  <SelectItem value="plumbing">Plumbing</SelectItem>
-                  <SelectItem value="civil">Civil</SelectItem>
+                  <SelectItem value="all">全部专业</SelectItem>
+                  <SelectItem value="architecture">建筑</SelectItem>
+                  <SelectItem value="structural">结构</SelectItem>
+                  <SelectItem value="mechanical">机械</SelectItem>
+                  <SelectItem value="electrical">电气</SelectItem>
+                  <SelectItem value="plumbing">给排水</SelectItem>
+                  <SelectItem value="civil">市政</SelectItem>
                 </SelectGroup>
               </SelectContent>
             </Select>
           </div>
           <div className="flex items-center justify-between gap-2">
-            <Label htmlFor="legend-group-by" className="text-xs font-normal text-muted-foreground">Group by</Label>
+            <Label htmlFor="legend-group-by" className="text-xs font-normal text-muted-foreground">分组依据</Label>
             <Select
               disabled={!canEdit}
               value={leg.groupBy ?? 'section'}
@@ -4342,16 +4342,16 @@ function FieldBlockPanel({ item, block, model, canEdit, blockedReason, send, fre
               </SelectTrigger>
               <SelectContent className={CLOSES_AT_ONCE}>
                 <SelectGroup>
-                  <SelectItem value="section">Section</SelectItem>
-                  <SelectItem value="category">Category</SelectItem>
-                  <SelectItem value="system">System</SelectItem>
-                  <SelectItem value="none">None</SelectItem>
+                  <SelectItem value="section">分段</SelectItem>
+                  <SelectItem value="category">类别</SelectItem>
+                  <SelectItem value="system">系统</SelectItem>
+                  <SelectItem value="none">无</SelectItem>
                 </SelectGroup>
               </SelectContent>
             </Select>
           </div>
           <div className="flex items-center justify-between gap-2">
-            <Label htmlFor="legend-sort-by" className="text-xs font-normal text-muted-foreground">Sort by</Label>
+            <Label htmlFor="legend-sort-by" className="text-xs font-normal text-muted-foreground">排序依据</Label>
             <Select
               disabled={!canEdit}
               value={leg.sortBy ?? 'name'}
@@ -4362,10 +4362,10 @@ function FieldBlockPanel({ item, block, model, canEdit, blockedReason, send, fre
               </SelectTrigger>
               <SelectContent className={CLOSES_AT_ONCE}>
                 <SelectGroup>
-                  <SelectItem value="name">Name</SelectItem>
-                  <SelectItem value="mark">Mark</SelectItem>
-                  <SelectItem value="category">Category</SelectItem>
-                  <SelectItem value="quantity">Quantity</SelectItem>
+                  <SelectItem value="name">名称</SelectItem>
+                  <SelectItem value="mark">标记</SelectItem>
+                  <SelectItem value="category">类别</SelectItem>
+                  <SelectItem value="quantity">数量</SelectItem>
                 </SelectGroup>
               </SelectContent>
             </Select>
@@ -4373,30 +4373,30 @@ function FieldBlockPanel({ item, block, model, canEdit, blockedReason, send, fre
           <div className="flex items-center gap-2">
             <Checkbox
               id="legend-include-systems"
-              aria-label="Include system line styles"
+              aria-label="包含系统线样式"
               disabled={!canEdit}
               checked={leg.includeSystems !== false}
               onCheckedChange={(checked) => updateLegend({ includeSystems: checked === true }, 'toggle legend systems')}
             />
             <Label htmlFor="legend-include-systems" className="cursor-pointer text-xs font-normal">
-              Include system line styles
+              包含系统线样式
             </Label>
           </div>
           <div className="flex items-center gap-2">
             <Checkbox
               id="legend-include-rise-drop"
-              aria-label="Include rise / drop symbols"
+              aria-label="包含上升/下降符号"
               disabled={!canEdit}
               checked={leg.includeRiseDrop !== false}
               onCheckedChange={(checked) => updateLegend({ includeRiseDrop: checked === true }, 'toggle legend rise/drop symbols')}
             />
             <Label htmlFor="legend-include-rise-drop" className="cursor-pointer text-xs font-normal">
-              Include rise / drop symbols
+              包含上升/下降符号
             </Label>
           </div>
           {leg.includeRiseDrop !== false ? (
             <div className="flex items-center justify-between gap-2 pl-5">
-              <Label htmlFor="legend-rise-drop-detail" className="text-xs font-normal text-muted-foreground">Rise / drop style</Label>
+              <Label htmlFor="legend-rise-drop-detail" className="text-xs font-normal text-muted-foreground">上升/下降样式</Label>
               <Select
                 disabled={!canEdit}
                 value={leg.riseDropDetail ?? 'auto'}
@@ -4409,9 +4409,9 @@ function FieldBlockPanel({ item, block, model, canEdit, blockedReason, send, fre
                 </SelectTrigger>
                 <SelectContent className={CLOSES_AT_ONCE}>
                   <SelectGroup>
-                    <SelectItem value="auto">Auto (from runs)</SelectItem>
-                    <SelectItem value="single_line">Single-line</SelectItem>
-                    <SelectItem value="double_line">Double-line</SelectItem>
+                    <SelectItem value="auto">自动（按回路）</SelectItem>
+                    <SelectItem value="single_line">单线</SelectItem>
+                    <SelectItem value="double_line">双线</SelectItem>
                   </SelectGroup>
                 </SelectContent>
               </Select>
@@ -4420,58 +4420,58 @@ function FieldBlockPanel({ item, block, model, canEdit, blockedReason, send, fre
           <div className="flex items-center gap-2">
             <Checkbox
               id="legend-include-parts"
-              aria-label="Include part symbols"
+              aria-label="包含构件符号"
               disabled={!canEdit}
               checked={leg.includeParts !== false}
               onCheckedChange={(checked) => updateLegend({ includeParts: checked === true }, 'toggle legend symbols')}
             />
             <Label htmlFor="legend-include-parts" className="cursor-pointer text-xs font-normal">
-              Include part symbols
+              包含构件符号
             </Label>
           </div>
           <div className="flex items-center gap-2">
             <Checkbox
               id="legend-show-quantities"
-              aria-label="Show quantities"
+              aria-label="显示数量"
               disabled={!canEdit}
               checked={leg.showQuantities === true}
               onCheckedChange={(checked) => updateLegend({ showQuantities: checked === true }, 'toggle legend quantities')}
             />
             <Label htmlFor="legend-show-quantities" className="cursor-pointer text-xs font-normal">
-              Show quantities
+              显示数量
             </Label>
           </div>
           <div className="flex items-center gap-2">
             <Checkbox
               id="legend-show-descriptions"
-              aria-label="Show descriptions"
+              aria-label="显示描述"
               disabled={!canEdit}
               checked={leg.showDescriptions !== false}
               onCheckedChange={(checked) => updateLegend({ showDescriptions: checked === true }, 'toggle legend descriptions')}
             />
             <Label htmlFor="legend-show-descriptions" className="cursor-pointer text-xs font-normal">
-              Show descriptions
+              显示描述
             </Label>
           </div>
           <div className="flex flex-col gap-1">
-            <Label htmlFor="legend-include-cats" className="text-xs font-normal text-muted-foreground">Include categories (CSV)</Label>
+            <Label htmlFor="legend-include-cats" className="text-xs font-normal text-muted-foreground">包含类别（CSV）</Label>
             <Input
               id="legend-include-cats"
               type="text"
               disabled={!canEdit}
-              placeholder="e.g. fixture, equipment, valve"
+              placeholder="如：fixture, equipment, valve"
               defaultValue={(leg.includeCategories ?? []).join(', ')}
               onBlur={(e) => updateLegend({ includeCategories: parseCsv(e.target.value) }, 'set legend included categories')}
               className="h-7 text-xs"
             />
           </div>
           <div className="flex flex-col gap-1">
-            <Label htmlFor="legend-exclude-cats" className="text-xs font-normal text-muted-foreground">Exclude categories (CSV)</Label>
+            <Label htmlFor="legend-exclude-cats" className="text-xs font-normal text-muted-foreground">排除类别（CSV）</Label>
             <Input
               id="legend-exclude-cats"
               type="text"
               disabled={!canEdit}
-              placeholder="e.g. furniture, casework"
+              placeholder="如：furniture, casework"
               defaultValue={(leg.excludeCategories ?? []).join(', ')}
               onBlur={(e) => updateLegend({ excludeCategories: parseCsv(e.target.value) }, 'set legend excluded categories')}
               className="h-7 text-xs"
@@ -4500,7 +4500,7 @@ function FieldBlockPanel({ item, block, model, canEdit, blockedReason, send, fre
         </pre>
         <Button variant="outline" size="sm" disabled={!canEdit} title={canEdit ? undefined : blockedReason} onClick={onDelete}>
           <Trash2 data-icon="inline-start" />
-          Remove from sheet
+          从图纸移除
         </Button>
       </div>
     )
@@ -4510,7 +4510,7 @@ function FieldBlockPanel({ item, block, model, canEdit, blockedReason, send, fre
     return (
       <div className="flex flex-col gap-3" data-testid="table-block-properties">
         <div className="flex flex-col gap-0.5">
-          <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Live Schedule Table</span>
+          <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">实时明细表</span>
           <span className="truncate text-sm font-medium">{block.title ?? block.template}</span>
         </div>
         {freshness}
@@ -4523,20 +4523,20 @@ function FieldBlockPanel({ item, block, model, canEdit, blockedReason, send, fre
               data-testid="open-table-editable-schedule"
             >
               <TableProperties data-icon="inline-start" />
-              Edit in spreadsheet
+              在表格中编辑
             </Button>
             <p className="text-xs text-muted-foreground">
-              Opens <strong>{linked.name}</strong> for inline editing. Tip: double-click this table on the sheet anytime.
+              打开 <strong>{linked.name}</strong> 进行内联编辑。提示：随时在图纸上双击此表格。
             </p>
           </div>
         ) : (
           <p className="text-xs text-muted-foreground">
-            Computed directly from the live model and updates automatically as elements or space parameters change.
+            直接根据实时模型计算，构件或空间参数变化时自动更新。
           </p>
         )}
         <Button variant="outline" size="sm" disabled={!canEdit} title={canEdit ? undefined : blockedReason} onClick={onDelete}>
           <Trash2 data-icon="inline-start" />
-          Remove from sheet
+          从图纸移除
         </Button>
       </div>
     )
@@ -4578,11 +4578,11 @@ function FieldBlockPanel({ item, block, model, canEdit, blockedReason, send, fre
 }
 
 const VIEWPORT_TITLE_OPTIONS: readonly { readonly value: ViewportTitle; readonly label: string }[] = [
-  { value: 'with_line', label: 'Title with line' },
-  { value: 'no_scale', label: 'Title with line, no scale' },
-  { value: 'no_line', label: 'Title, no line' },
-  { value: 'number_only', label: 'Number only' },
-  { value: 'none', label: 'No title' },
+  { value: 'with_line', label: '带线的标题' },
+  { value: 'no_scale', label: '带线但不显示比例' },
+  { value: 'no_line', label: '带标题无引导线' },
+  { value: 'number_only', label: '仅编号' },
+  { value: 'none', label: '无标题' },
 ]
 
 function ViewportProperties({
@@ -4622,21 +4622,21 @@ function ViewportProperties({
 }) {
   return (
     <div className="flex flex-col gap-3">
-      <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Viewport</span>
+      <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">视口</span>
       <span className="text-sm font-medium">{name}</span>
       <span className="text-xs text-muted-foreground">
-        {(size.x / 25.4).toFixed(2)}&quot; × {(size.y / 25.4).toFixed(2)}&quot; on paper: the view&apos;s crop box at this scale.
+        {(size.x / 25.4).toFixed(2)}&quot; × {(size.y / 25.4).toFixed(2)}&quot; 图纸上：此视图在此比例下的裁剪框。
       </span>
       <div className="flex gap-2">
         <Button variant="outline" size="sm" className="flex-1" onClick={onEditHere} disabled={editing} data-testid="open-view-on-sheet">
-          Open view on sheet
+          在图纸上打开视图
         </Button>
         <Button variant="outline" size="sm" className="flex-1" onClick={onOpen}>
-          Open by itself
+          单独打开
         </Button>
       </div>
       <Field>
-        <FieldLabel htmlFor="vp-scale">Scale on this sheet</FieldLabel>
+        <FieldLabel htmlFor="vp-scale">此图纸上的比例</FieldLabel>
         <Select value={String(scale)} onValueChange={(v) => onScale(Number(v))} disabled={!canEdit}>
           <SelectTrigger id="vp-scale" size="sm">
             <SelectValue placeholder={scaleLabel(scale)} />
@@ -4651,12 +4651,12 @@ function ViewportProperties({
             </SelectGroup>
           </SelectContent>
         </Select>
-        <FieldDescription>{isometric ? '3D views print from their own camera, cropped to their 3D box; scale sets their size.' : canEdit ? 'The crop box stays; the frame grows or shrinks on paper.' : blockedReason}</FieldDescription>
+        <FieldDescription>{isometric ? '3D 视图从其自身相机打印，裁剪到其 3D 框内；比例决定其大小。' : canEdit ? '裁剪框保持不变；边框在纸上相应缩放。' : blockedReason}</FieldDescription>
       </Field>
       {!isSchedule && (
         <>
           <Field>
-            <FieldLabel htmlFor="vp-title">Title</FieldLabel>
+            <FieldLabel htmlFor="vp-title">标题</FieldLabel>
             <Select value={title} onValueChange={(value) => onTitle(value as ViewportTitle)} disabled={!canEdit}>
               <SelectTrigger id="vp-title" size="sm" data-testid="viewport-title">
                 <SelectValue />
@@ -4671,10 +4671,10 @@ function ViewportProperties({
                 </SelectGroup>
               </SelectContent>
             </Select>
-            <FieldDescription>{canEdit ? 'The title under this view. No title prints nothing.' : blockedReason}</FieldDescription>
+            <FieldDescription>{canEdit ? '此视图下的标题。选择"无标题"则不打印标题。' : blockedReason}</FieldDescription>
           </Field>
           <Field orientation="horizontal">
-            <FieldLabel htmlFor="vp-north-arrow">North arrow</FieldLabel>
+            <FieldLabel htmlFor="vp-north-arrow">北向箭头</FieldLabel>
             <Switch id="vp-north-arrow" checked={northArrow} disabled={!canEdit} onCheckedChange={onNorthArrow} data-testid="viewport-north-arrow" />
           </Field>
         </>
@@ -4683,11 +4683,11 @@ function ViewportProperties({
         <TooltipTrigger asChild>
           <span>
             <Button variant="outline" size="sm" className="w-full text-danger-600" disabled={!canEdit} onClick={onRemove}>
-              Take off this sheet
+              从此图纸移除
             </Button>
           </span>
         </TooltipTrigger>
-        <TooltipContent>{canEdit ? 'The view itself stays in the panel. Ctrl+Z puts it back.' : blockedReason}</TooltipContent>
+        <TooltipContent>{canEdit ? '视图本身保留在面板中。Ctrl+Z 可恢复。' : blockedReason}</TooltipContent>
       </Tooltip>
     </div>
   )
@@ -4839,18 +4839,18 @@ function ItemProperties({
                 </Button>
               </span>
             </TooltipTrigger>
-            <TooltipContent>{!canEdit ? blockedReason : lockedBy ? `${lockedBy}.` : 'Edit the text in place (or double-click the note, or press Enter).'}</TooltipContent>
+            <TooltipContent>{!canEdit ? blockedReason : lockedBy ? `${lockedBy}.` : '就地编辑文本（或双击注释，或按 Enter 键）。'}</TooltipContent>
           </Tooltip>
           <span className="text-xs text-muted-foreground">
-            {(resolved.note.box.width / 25.4).toFixed(2)}&quot; wide, {resolved.note.box.height === null ? 'height grows with the text' : `${(resolved.note.box.height / 25.4).toFixed(2)}" tall (fixed)`}. Drag the side grips to re-wrap.
+            {(resolved.note.box.width / 25.4).toFixed(2)}&quot; 宽，{resolved.note.box.height === null ? '高度随文本增长' : `${(resolved.note.box.height / 25.4).toFixed(2)}" 高（固定）`}。拖动边缘控制点可重新换行。
           </span>
           {resolved.note.box.height !== null && (
             <Button variant="outline" size="sm" disabled={!canEdit} onClick={onAutoHeight}>
-              Fit height to text
+              高度适应文本
             </Button>
           )}
           <Field>
-            <FieldLabel htmlFor="note-rotation">Rotation</FieldLabel>
+            <FieldLabel htmlFor="note-rotation">旋转</FieldLabel>
             <Select value={String(resolved.note.box.rotation)} onValueChange={(v) => onRotate(Number(v))} disabled={!canEdit}>
               <SelectTrigger id="note-rotation" size="sm">
                 <SelectValue placeholder={`${resolved.note.box.rotation}°`} />
@@ -4865,31 +4865,31 @@ function ItemProperties({
                 </SelectGroup>
               </SelectContent>
             </Select>
-            <FieldDescription>Turns the note about its top-left corner, clockwise.</FieldDescription>
+            <FieldDescription>绕注释左上角顺时针旋转。</FieldDescription>
           </Field>
           <Field orientation="horizontal">
-            <FieldLabel htmlFor="note-mask">Opaque background mask</FieldLabel>
+            <FieldLabel htmlFor="note-mask">不透明背景遮罩</FieldLabel>
             <Switch id="note-mask" checked={resolved.note.mask === true} disabled={!canEdit} onCheckedChange={onMask} data-testid="note-mask" />
           </Field>
           <NoteLeaders item={item} canEdit={canEdit} onAdd={onAddLeader} onChange={onLeaders} />
-          {fonts === 'fallback' && <span className="text-xs text-warning-800">The note font didn&apos;t load, so the screen uses a look-alike with the same widths. The PDF embeds the real font.</span>}
+          {fonts === 'fallback' && <span className="text-xs text-warning-800">注释字体未能加载，屏幕改用宽幅相同的近似字体。PDF 中嵌入的是真实字体。</span>}
         </>
       )}
       <Button variant="outline" size="sm" className="text-danger-600" disabled={!canEdit} onClick={onDelete}>
-        Delete
+        删除
       </Button>
-      <span className="text-xs text-muted-foreground">Delete key also removes it. Ctrl+Z brings it back.</span>
+      <span className="text-xs text-muted-foreground">按 Delete 键也可删除。Ctrl+Z 可恢复。</span>
     </div>
   )
 }
 
 const ARROW_LABEL: Record<(typeof LEADER_ARROWS)[number], string> = {
-  arrow: 'Open arrow',
-  filled_arrow: 'Filled arrow (NCS)',
-  dot: 'Open dot',
-  filled_dot: 'Filled dot (NCS)',
-  tick: 'Architectural tick',
-  none: 'No arrowhead',
+  arrow: '空心箭头',
+  filled_arrow: '实心箭头（NCS）',
+  dot: '空心圆点',
+  filled_dot: '实心圆点（NCS）',
+  tick: '建筑刻度',
+  none: '无箭头',
 }
 
 /** A note's leaders: add one (straight or with a bend) by clicking on the drawing, change each arrowhead, remove. Drag their grips to move them. */
@@ -4897,13 +4897,13 @@ function NoteLeaders({ item, canEdit, onAdd, onChange }: { item: DrawingItem; ca
   const leaders = [...(item.note?.leader ? [item.note.leader] : []), ...(item.note?.leaders ?? [])]
   return (
     <Field>
-      <FieldLabel>Leaders</FieldLabel>
-      {leaders.length === 0 && <span className="text-xs text-muted-foreground">None yet.</span>}
+      <FieldLabel>引线</FieldLabel>
+      {leaders.length === 0 && <span className="text-xs text-muted-foreground">暂无引线。</span>}
       {leaders.map((l, i) => (
         <div key={i} className="flex items-center gap-2" data-testid={`note-leader-${i}`}>
-          <span className="w-16 text-xs text-muted-foreground">{l.elbow ? `${i + 1}, bent` : `${i + 1}`}</span>
+          <span className="w-16 text-xs text-muted-foreground">{l.elbow ? `${i + 1}，弯折` : `${i + 1}`}</span>
           <Select value={l.arrow ?? 'arrow'} disabled={!canEdit} onValueChange={(v) => onChange(leaders.map((x, j) => (j === i ? { ...x, arrow: LEADER_ARROWS.find((a) => a === v) ?? 'arrow' } : x)))}>
-            <SelectTrigger size="sm" className="h-7 flex-1" aria-label={`Leader ${i + 1} arrowhead`}>
+            <SelectTrigger size="sm" className="h-7 flex-1" aria-label={`引线 ${i + 1} 的箭头`}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent className={CLOSES_AT_ONCE}>
@@ -4917,19 +4917,19 @@ function NoteLeaders({ item, canEdit, onAdd, onChange }: { item: DrawingItem; ca
             </SelectContent>
           </Select>
           <Button variant="ghost" size="sm" disabled={!canEdit} onClick={() => onChange(leaders.filter((_, j) => j !== i))} aria-label={`Remove leader ${i + 1}`}>
-            Remove
+            删除
           </Button>
         </div>
       ))}
       <div className="flex gap-2">
         <Button variant="outline" size="sm" className="flex-1" disabled={!canEdit || leaders.length >= 9} onClick={() => onAdd(false)} data-testid="note-add-leader">
-          Add leader
+          添加引线
         </Button>
         <Button variant="outline" size="sm" className="flex-1" disabled={!canEdit || leaders.length >= 9} onClick={() => onAdd(true)} data-testid="note-add-elbow-leader">
-          With a bend
+          带弯折
         </Button>
       </div>
-      <FieldDescription>{leaders.length >= 9 ? 'A note takes up to 9 leaders.' : 'Then click on the drawing. Drag a leader’s grips to move it.'}</FieldDescription>
+      <FieldDescription>{leaders.length >= 9 ? '一条注释最多 9 条引线。' : '然后在图纸上点击添加。拖动引线的控制点可移动。'}</FieldDescription>
     </Field>
   )
 }
@@ -5337,7 +5337,7 @@ function SectionMarkerLinks({
                 }}
                 onLostPointerCapture={() => setDrag(null)}
               >
-                <title>{`Drag ${s.refView.name} cut line to relocate section plane`}</title>
+                <title>{`拖动 ${s.refView.name} 切割线以移动剖面平面`}</title>
               </line>
             )}
 
@@ -5426,7 +5426,7 @@ function SectionMarkerLinks({
                 }}
                 onLostPointerCapture={() => setDrag(null)}
               >
-                <title>Drag to extend section tail independently of cut range</title>
+                <title>拖动以独立于切割范围延伸剖面尾线</title>
               </circle>
             )}
 
@@ -5453,7 +5453,7 @@ function SectionMarkerLinks({
                     className="pointer-events-none"
                   />
                 )}
-                <title>{cut.splitGap ? 'Click to rejoin section cut line' : 'Click to split section line in the middle (Revit break)'}</title>
+                <title>{cut.splitGap ? '点击重新接合剖面切割线' : '点击在剖面线中间断开（Revit 中断）'}</title>
               </g>
             )}
           </g>
@@ -5644,7 +5644,7 @@ function SectionMarkerLinks({
                 }}
                 onLostPointerCapture={() => setDrag(null)}
               >
-                <title>{`Drag to move ${vt.view.name} title on sheet`}</title>
+                <title>{`拖动以移动图纸上 ${vt.view.name} 的标题`}</title>
               </rect>
             )}
 
@@ -5696,7 +5696,7 @@ function SectionMarkerLinks({
                 }}
                 onLostPointerCapture={() => setDrag(null)}
               >
-                <title>{vt.backLabel ?? 'Click to return to referencing sheet'}</title>
+                <title>{vt.backLabel ?? '点击返回引用图纸'}</title>
               </circle>
             )}
 
@@ -5737,7 +5737,7 @@ function SectionMarkerLinks({
                 }}
                 onLostPointerCapture={() => setDrag(null)}
               >
-                <title>Drag to lengthen or shorten viewport title line</title>
+                <title>拖动以加长或缩短视口标题线</title>
               </circle>
             )}
 
@@ -5800,7 +5800,7 @@ function SectionMarkerLinks({
                   }}
                   onLostPointerCapture={() => setDrag(null)}
                 >
-                  <title>{`Drag to move ${vt.view.name} north arrow on sheet`}</title>
+                  <title>{`拖动以移动图纸上 ${vt.view.name} 的北向箭头`}</title>
                 </circle>
               </g>
             )}
@@ -5900,7 +5900,7 @@ function SectionMarkerLinks({
                 }}
                 onLostPointerCapture={() => setDrag(null)}
               >
-                <title>{`Drag Grid ${g.label} sideways to relocate`}</title>
+                <title>{`横向拖动网格 ${g.label} 以移动位置`}</title>
               </line>
 
               {/* Grid end bubbles: drag along grid axis to stretch/shrink bubble extent (aligned parallel grids move together; hold Alt for single grid) */}
@@ -5987,7 +5987,7 @@ function SectionMarkerLinks({
                     }}
                     onLostPointerCapture={() => setDrag(null)}
                   >
-                    <title>{`Drag Grid ${g.label} bubble along grid to extend/shorten (moves aligned grids; hold Alt for single grid)`}</title>
+                    <title>{`沿网格拖动网格 ${g.label} 气泡以延长/缩短（移动对齐网格；按住 Alt 仅单网格）`}</title>
                   </circle>
                 )
               })}
@@ -6058,7 +6058,7 @@ function SectionMarkerLinks({
                     }}
                     onLostPointerCapture={() => setDrag(null)}
                   >
-                    <title>{side === 'level-left' ? 'Drag horizontally to extend level lines past left crop' : 'Drag horizontally to extend level datum heads past right crop'}</title>
+                    <title>{side === 'level-left' ? '水平拖动以延伸楼层线至左裁剪之外' : '水平拖动以延伸楼层标头至右裁剪之外'}</title>
                   </rect>
                   {isActive && <circle cx={x} cy={lv.midY} r={2.2} fill="#ffffff" stroke={PRIMARY} strokeWidth={0.75} className="pointer-events-none" />}
                 </g>

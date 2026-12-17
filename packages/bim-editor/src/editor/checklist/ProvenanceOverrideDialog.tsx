@@ -94,7 +94,7 @@ export function ProvenanceOverrideDialog({
 
   const handleConfirmKeepBasis = () => {
     setError(null)
-    const reason = cleanNote || 'EOR confirmed edit preserves the active engineering basis.'
+    const reason = cleanNote || '记录人确认此编辑保留了现行工程依据。'
     const inner = unwrapCommands(blocked.command)
     const noteCmd: BatchInnerCommand = {
       type: 'record_determination',
@@ -102,16 +102,16 @@ export function ProvenanceOverrideDialog({
       subject: { kind: 'model' },
       key: STORYBOOK_CHANGE_NOTE_KEY,
       value: reason.slice(0, 400),
-      title: 'EOR edit note (basis preserved)',
+      title: '记录人编辑备注（保留依据）',
       reasoning: reason,
       publicNote: reason,
-      decidedBy: actorName || 'Engineer of Record',
+      decidedBy: actorName || '记录工程师',
       decidedAt: nowIso(),
       confidence: 'high',
       status: 'recorded',
     }
     if (inner.length === 0) {
-      setError('This action cannot be wrapped in a batch override. Turn off strict provenance below to run it directly.')
+      setError('此操作无法包装为批量覆盖。请在下方关闭严格溯源后直接执行。')
       return
     }
     const batch: Command = {
@@ -119,7 +119,7 @@ export function ProvenanceOverrideDialog({
       commands: [...inner, noteCmd],
       overrideDeterminationIds: [...blocked.determinationIds],
     }
-    const refusal = submit(batch, 'apply EOR-approved edit (basis preserved)')
+    const refusal = submit(batch, '应用记录人批准的编辑（保留依据）')
     if (refusal) {
       setError(refusal)
       return
@@ -131,7 +131,7 @@ export function ProvenanceOverrideDialog({
   const handleSupersedeAndApply = () => {
     setError(null)
     if (!cleanNote) {
-      setError('Enter a short reason explaining the updated engineering basis before superseding.')
+      setError('取代前请先输入一段简短说明，解释更新的工程依据。')
       return
     }
     const ts = Date.now().toString(36)
@@ -147,14 +147,14 @@ export function ProvenanceOverrideDialog({
         title: d.title,
         reasoning: cleanNote,
         publicNote: cleanNote,
-        decidedBy: actorName || 'Engineer of Record',
+        decidedBy: actorName || '记录工程师',
         decidedAt: nowIso(),
         confidence,
       }
     })
     const inner = unwrapCommands(blocked.command)
     if (inner.length === 0) {
-      setError('This action cannot be wrapped in a batch override. Turn off strict provenance below to run it directly.')
+      setError('此操作无法包装为批量覆盖。请在下方关闭严格溯源后直接执行。')
       return
     }
     const batch: Command = {
@@ -162,7 +162,7 @@ export function ProvenanceOverrideDialog({
       commands: [...supersedeCmds, ...inner],
       overrideDeterminationIds: [...blocked.determinationIds],
     }
-    const refusal = submit(batch, 'supersede decision and apply edit')
+    const refusal = submit(batch, '取代决定并应用编辑')
     if (refusal) {
       setError(refusal)
       return
@@ -173,7 +173,7 @@ export function ProvenanceOverrideDialog({
 
   const handleTurnOffStrict = () => {
     setError(null)
-    const refusal = submit({ type: 'set_strict_provenance', enabled: false }, 'disable strict provenance enforcement')
+    const refusal = submit({ type: 'set_strict_provenance', enabled: false }, '关闭严格溯源执行')
     if (refusal) {
       setError(refusal)
       return
@@ -194,10 +194,10 @@ export function ProvenanceOverrideDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-base">
             <ShieldAlert className="size-4 text-warning-600" aria-hidden />
-            Governed by active engineering decision
+            受现行工程决定约束
           </DialogTitle>
           <DialogDescription>
-            Strict provenance is on so edits don&apos;t silently contradict a locked basis. As an authorized engineer, you can confirm this tweak preserves the basis, supersede the decision with your new rationale, or turn strict provenance off.
+            已开启严格溯源，以防止编辑悄悄违背已锁定的依据。作为经授权的工程师，你可以确认此微调保留了依据、以你的新理由取代该决定，或关闭严格溯源。
           </DialogDescription>
         </DialogHeader>
 
@@ -209,7 +209,7 @@ export function ProvenanceOverrideDialog({
                 <Badge variant="outline" className="text-[10px]">
                   {d.id}
                 </Badge>
-                {d.decidedBy ? <span className="text-muted-foreground">by {d.decidedBy}</span> : null}
+                {d.decidedBy ? <span className="text-muted-foreground">由 {d.decidedBy} 作出</span> : null}
               </div>
               {d.publicNote ? <p className="mt-1 text-muted-foreground">{d.publicNote}</p> : null}
             </div>
@@ -217,17 +217,17 @@ export function ProvenanceOverrideDialog({
         </div>
 
         <Field>
-          <FieldLabel htmlFor="eor-override-note">Storybook note / context</FieldLabel>
+          <FieldLabel htmlFor="eor-override-note">溯源簿记 / 背景说明</FieldLabel>
           <Textarea
             id="eor-override-note"
             rows={3}
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            placeholder='e.g. "Routing / drafting cleanup — preserves 2 PSI main to 7&quot; W.C. interior regulator basis"'
+            placeholder='例如："路由/绘图清理——保留 2 PSI 主管至 7&quot; W.C. 内部调节器依据"'
             data-testid="provenance-override-note"
           />
           <FieldDescription>
-            Saved to the model&apos;s Provenance Storybook so teammates and agents know why this change was approved.
+            保存到模型的溯源簿记中，让队友和智能体知道此变更获批的原因。
           </FieldDescription>
         </Field>
 
@@ -240,7 +240,7 @@ export function ProvenanceOverrideDialog({
         <DialogFooter className="flex flex-col gap-2 sm:flex-col">
           <div className="flex flex-wrap justify-end gap-2">
             <Button variant="ghost" size="sm" onClick={onClose}>
-              Cancel
+              取消
             </Button>
             <Button
               variant="outline"
@@ -249,7 +249,7 @@ export function ProvenanceOverrideDialog({
               onClick={handleSupersedeAndApply}
               data-testid="provenance-supersede-apply"
             >
-              Supersede decision &amp; apply
+              取代决定并应用
             </Button>
             <Button
               size="sm"
@@ -258,11 +258,11 @@ export function ProvenanceOverrideDialog({
               data-testid="provenance-confirm-apply"
             >
               <ShieldCheck className="mr-1.5 size-3.5" aria-hidden />
-              Confirm &amp; keep basis
+              确认并保留依据
             </Button>
           </div>
           <div className="flex items-center justify-between border-t pt-2 text-[11px] text-muted-foreground">
-            <span>Doing bulk layout or drafting cleanup?</span>
+            <span>正在做批量布局或绘图清理？</span>
             <Button
               variant="ghost"
               size="sm"
@@ -272,7 +272,7 @@ export function ProvenanceOverrideDialog({
               data-testid="provenance-turn-off-strict"
             >
               <ShieldOff className="mr-1 size-3" aria-hidden />
-              Turn off strict provenance &amp; apply
+              关闭严格溯源并应用
             </Button>
           </div>
         </DialogFooter>

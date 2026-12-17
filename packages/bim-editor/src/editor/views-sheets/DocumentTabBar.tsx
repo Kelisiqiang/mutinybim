@@ -36,7 +36,7 @@ export function DocumentTabBar({
   }, [activeKey])
 
   return (
-    <ScrollStrip label="open documents" role="tablist" aria-label="Open sheets and views" data-testid="document-tabs" rowClassName="gap-1 px-2 py-1">
+    <ScrollStrip label="已打开文档" role="tablist" aria-label="打开的图纸和视图" data-testid="document-tabs" rowClassName="gap-1 px-2 py-1">
       {tabs.map((tab) => {
         const key = openItemKey(tab.item)
         const Icon = tab.item.kind === 'hub' ? LayoutDashboard : tab.item.kind === 'sheet' ? FileText : tab.item.kind === 'view' ? PanelsTopLeft : tab.item.mode === '3d' ? Box : Scan
@@ -65,7 +65,7 @@ export function DocumentTabBar({
               </Button>
             </TooltipHint>
             {tabs.length > 1 ? (
-              <Button type="button" variant="ghost" size="icon-sm" className="mr-0.5 size-5 shrink-0" aria-label={`Close ${tab.title}`} onClick={() => onClose(tab.item)}>
+              <Button type="button" variant="ghost" size="icon-sm" className="mr-0.5 size-5 shrink-0" aria-label={`关闭 ${tab.title}`} onClick={() => onClose(tab.item)}>
                 <X />
               </Button>
             ) : null}

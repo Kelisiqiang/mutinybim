@@ -27,7 +27,7 @@ import { appliesToWords, loadDesignLimitRowsFrom, publishDesignLimitFrom, type D
 
 type LoadState = { readonly kind: 'loading' } | { readonly kind: 'ready'; readonly rows: DesignLimitRows } | { readonly kind: 'error'; readonly message: string }
 
-const LAYER_WORDS = { project: 'This project', firm: 'Firm', addon: 'Default' } as const
+const LAYER_WORDS = { project: '本项目', firm: '公司', addon: '默认' } as const
 
 function whoSetIt(row: DesignLimitRow): string {
   if (row.layer === 'addon' || !row.limit.setBy) return '—'
@@ -57,7 +57,7 @@ export function DesignLimitsSection({ scope = 'firm', canEdit, editBlockedReason
       .then((rows) => setState({ kind: 'ready', rows }))
       .catch((err: unknown) => {
         console.error('[DesignLimitsSection] the design limits failed to load', err)
-        setState({ kind: 'error', message: `Design limits couldn't be read (${err instanceof Error ? err.message : 'unknown error'}). Checks keep using the last limits they read.` })
+        setState({ kind: 'error', message: `设计限制无法读取（${err instanceof Error ? err.message : '未知错误'}）。检查将沿用上次读取的限制。` })
       })
   }, [loadRows, scope])
 
@@ -70,12 +70,12 @@ export function DesignLimitsSection({ scope = 'firm', canEdit, editBlockedReason
     fetchRows()
   }
 
-  if (state.kind === 'loading') return <SettingsLoading rows={5} label="Loading design limits" />
-  if (state.kind === 'error') return <SettingsLoadError title="Design limits didn't load" message={state.message} onRetry={reload} />
+  if (state.kind === 'loading') return <SettingsLoading rows={5} label="正在加载设计限制" />
+  if (state.kind === 'error') return <SettingsLoadError title="设计限制未加载" message={state.message} onRetry={reload} />
 
   const { rows, own } = state.rows
   const ownById = new Map<string, LibraryLimit>(own.map((o) => [o.limit.id, o] as const))
-  const blocked = canEdit ? null : (editBlockedReason ?? "You can see the firm's limits; changing them needs MutinyBIM library publishing.")
+  const blocked = canEdit ? null : (editBlockedReason ?? '您可以查看公司的限制；修改需要 MutinyBIM 库发布。')
 
   const save = async (limit: DesignLimit) => {
     const held = ownById.get(limit.id)
@@ -85,7 +85,7 @@ export function DesignLimitsSection({ scope = 'firm', canEdit, editBlockedReason
       return false
     }
     setSaveError(null)
-    toast.success(`Saved ${limit.label}.`)
+    toast.success(`已保存 ${limit.label}。`)
     reload()
     return true
   }
@@ -97,7 +97,7 @@ export function DesignLimitsSection({ scope = 'firm', canEdit, editBlockedReason
     if (!result.ok) setSaveError(result.message)
     else {
       setSaveError(null)
-      toast.success(row.fallback ? `${row.limit.label} is back to the default.` : `${row.limit.label} is removed.`)
+      toast.success(row.fallback ? `${row.limit.label} 已恢复为默认值。` : `${row.limit.label} 已删除。`)
       reload()
     }
   }
@@ -105,15 +105,15 @@ export function DesignLimitsSection({ scope = 'firm', canEdit, editBlockedReason
   const addButton = (
     <Button size="sm" onClick={() => setEditing({ row: null })} disabled={blocked !== null} data-testid="design-limit-add">
       <Plus />
-      Add a limit
+      添加限制
     </Button>
   )
 
   return (
     <SettingsCard
       id="design-limits"
-      title="Design limits"
-      description="The firm's rules of thumb (velocity, pressure loss, spare capacity, margins…), one per discipline and system, each with its source. Checks and calculation sheets design to these; a project can change any of them for itself."
+      title="设计限制"
+      description="公司的经验法则（流速、压力损失、备用容量、裕度……），按专业和系统各一条，均附来源。检查与计算表格按这些值设计；项目可以自行修改其中任何一项。"
       actions={
         blocked ? (
           <Tooltip>
@@ -138,21 +138,21 @@ export function DesignLimitsSection({ scope = 'firm', canEdit, editBlockedReason
             <EmptyMedia variant="icon">
               <Gauge />
             </EmptyMedia>
-            <EmptyTitle>No design limits yet</EmptyTitle>
-            <EmptyDescription>None of the add-ons in use ship a default, and the firm hasn&apos;t set one. Add a limit, for example water velocity at most 8 ft/s.</EmptyDescription>
+            <EmptyTitle>暂无设计限制</EmptyTitle>
+            <EmptyDescription>当前使用的插件都没有自带默认值，公司也尚未设置。可添加一条限制，例如水管流速不超过 8 ft/s。</EmptyDescription>
           </EmptyHeader>
         </Empty>
       ) : (
         <Table>
-          <TableCaption className="sr-only">Design limits, what each applies to, its band, its source and who set it</TableCaption>
+          <TableCaption className="sr-only">设计限制、适用范围、区间、来源和设置人</TableCaption>
           <TableHeader>
             <TableRow>
-              <TableHead>Limit</TableHead>
-              <TableHead>Applies to</TableHead>
-              <TableHead>Band</TableHead>
-              <TableHead>Source</TableHead>
-              <TableHead>Set by</TableHead>
-              <TableHead className="sr-only">Actions</TableHead>
+              <TableHead>限制</TableHead>
+              <TableHead>适用范围</TableHead>
+              <TableHead>区间</TableHead>
+              <TableHead>来源</TableHead>
+              <TableHead>设置人</TableHead>
+              <TableHead className="sr-only">操作</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -171,11 +171,11 @@ export function DesignLimitsSection({ scope = 'firm', canEdit, editBlockedReason
                 <TableCell className="text-right">
                   <div className="flex justify-end gap-2">
                     <Button size="sm" variant="outline" disabled={blocked !== null} onClick={() => setEditing({ row })} data-testid={`design-limit-edit-${row.limit.id}`}>
-                      Change
+                      修改
                     </Button>
                     {ownById.has(row.limit.id) && (
                       <Button size="sm" variant="ghost" disabled={blocked !== null} onClick={() => setResetting(row)} data-testid={`design-limit-reset-${row.limit.id}`}>
-                        {row.fallback ? 'Put back the default' : 'Remove'}
+                        {row.fallback ? '恢复默认' : '删除'}
                       </Button>
                     )}
                   </div>
@@ -193,13 +193,13 @@ export function DesignLimitsSection({ scope = 'firm', canEdit, editBlockedReason
       <AlertDialog open={resetting !== null} onOpenChange={(open) => !open && setResetting(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{resetting?.fallback ? `Put ${resetting.limit.label} back to the default?` : `Remove ${resetting?.limit.label ?? 'this limit'}?`}</AlertDialogTitle>
+            <AlertDialogTitle>{resetting?.fallback ? `将 ${resetting.limit.label} 恢复为默认值？` : `删除 ${resetting?.limit.label ?? '此限制'}？`}</AlertDialogTitle>
             <AlertDialogDescription>
-              {resetting?.fallback ? `Checks go back to ${state.rows.band(resetting.fallback)} (${resetting.fallback.citation.source}). You can change it again any time.` : 'Checks stop using it. You can add it again any time.'}
+              {resetting?.fallback ? `检查将恢复为 ${state.rows.band(resetting.fallback)}（${resetting.fallback.citation.source}），您可以随时再次修改。` : '检查将不再使用它，您可以随时重新添加。'}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Keep it</AlertDialogCancel>
+            <AlertDialogCancel>保留</AlertDialogCancel>
             <AlertDialogAction
               data-testid="design-limit-reset-confirm"
               onClick={() => {
@@ -207,7 +207,7 @@ export function DesignLimitsSection({ scope = 'firm', canEdit, editBlockedReason
                 setResetting(null)
               }}
             >
-              {resetting?.fallback ? 'Put back the default' : 'Remove'}
+              {resetting?.fallback ? '恢复默认' : '删除'}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

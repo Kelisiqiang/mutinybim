@@ -52,12 +52,12 @@ function IdentityForm({ projectId, reference, set, onClose, onSaved }: { readonl
     setError(null)
     try {
       await updateLinkedReferenceFrom(linked, projectId, reference.id, { disciplines, contributor: { organization: contributor.organization.trim(), contact: contributor.contact.trim() } })
-      toast.success(`Saved what ${reference.label} shows.`)
+      toast.success(`已保存 ${reference.label} 的显示设置。`)
       onSaved()
       onClose()
     } catch (err) {
       console.error('[LinkedIdentityDialog] saving the disciplines failed', { referenceId: reference.id, err })
-      setError(err instanceof Error ? err.message : "That wasn't saved.")
+      setError(err instanceof Error ? err.message : '未能保存。')
     } finally {
       setSaving(false)
     }
@@ -66,8 +66,8 @@ function IdentityForm({ projectId, reference, set, onClose, onSaved }: { readonl
   return (
     <>
       <DialogHeader>
-        <DialogTitle>What {reference.label} shows</DialogTitle>
-        <DialogDescription>The disciplines in this linked model and who contributed it. Everyone on the project sees the change.</DialogDescription>
+        <DialogTitle>{reference.label} 显示的内容</DialogTitle>
+        <DialogDescription>该关联模型包含的专业及贡献者。项目上的所有人都会看到此更改。</DialogDescription>
       </DialogHeader>
       <FieldGroup>
         <LinkedDisciplinesField id="linked-identity-discipline" value={disciplines} onChange={setDisciplines} set={set} disabled={saving} />
@@ -75,17 +75,17 @@ function IdentityForm({ projectId, reference, set, onClose, onSaved }: { readonl
       </FieldGroup>
       {error && (
         <Alert variant="destructive">
-          <AlertTitle>Not saved</AlertTitle>
-          <AlertDescription>{error} Try again, or press Cancel to keep it as it was.</AlertDescription>
+          <AlertTitle>未保存</AlertTitle>
+          <AlertDescription>{error} 请重试，或按取消以保留原样。</AlertDescription>
         </Alert>
       )}
       <DialogFooter>
         <Button variant="outline" onClick={onClose} disabled={saving}>
-          Cancel
+          取消
         </Button>
         <Button onClick={() => void save()} disabled={saving} data-testid="linked-identity-save">
           {saving && <Spinner data-icon="inline-start" />}
-          {error ? 'Try again' : 'Save'}
+          {error ? '重试' : '保存'}
         </Button>
       </DialogFooter>
     </>

@@ -73,13 +73,13 @@ export function AssuranceButton({
       onSecure({ method: 'code', grantId: out.grantId })
     } catch (err) {
       console.error('[AssuranceButton] checking the code failed', err)
-      setError(err instanceof Error ? err.message : 'Couldn’t check the code. Try again.')
+      setError(err instanceof Error ? err.message : '无法校验验证码。请重试。')
     } finally {
       setChecking(false)
     }
   }
 
-  const codeBlocked = /^[0-9]{6}$/.test(code.trim()) ? null : 'Enter the 6 digits your authenticator app shows.'
+  const codeBlocked = /^[0-9]{6}$/.test(code.trim()) ? null : '请输入身份验证器应用显示的 6 位数字。'
   return (
     <span className="inline-flex flex-col gap-1">
       <Button size={size} variant={variant} disabled={why !== null || busy} title={why ?? undefined} aria-describedby={testId ? `${testId}-why` : undefined} onClick={start} data-testid={testId} data-method={offer.state === 'ready' ? offer.method : undefined}>
@@ -87,7 +87,7 @@ export function AssuranceButton({
         {label}
       </Button>
       <span id={testId ? `${testId}-why` : undefined} className="max-w-xs text-xs text-muted-foreground">
-        {offer.state === 'unavailable' && !blockedReason ? offer.reason : offer.state === 'ready' ? (offer.method === 'code' ? `Verified is ${SIGNING_WORDS.notASignature}. ${windowWords(offer.windowMinutes, 'verify')}` : windowWords(offer.windowMinutes, 'sign')) : null}
+        {offer.state === 'unavailable' && !blockedReason ? offer.reason : offer.state === 'ready' ? (offer.method === 'code' ? `验证：${SIGNING_WORDS.notASignature}。${windowWords(offer.windowMinutes, 'verify')}` : windowWords(offer.windowMinutes, 'sign')) : null}
       </span>
       <Dialog open={asking} onOpenChange={(o) => (o ? undefined : setAsking(false))}>
         <DialogContent>
@@ -103,9 +103,9 @@ export function AssuranceButton({
           >
             <FieldGroup>
               <Field>
-                <FieldLabel htmlFor={`${testId ?? 'assurance'}-code`}>One-time code</FieldLabel>
+                <FieldLabel htmlFor={`${testId ?? 'assurance'}-code`}>一次性验证码</FieldLabel>
                 <Input id={`${testId ?? 'assurance'}-code`} value={code} inputMode="numeric" autoComplete="one-time-code" maxLength={6} autoFocus onChange={(e) => setCode(e.target.value.replace(/[^0-9]/g, ''))} data-testid="assurance-code" />
-                <FieldDescription>Your decision is recorded only after the code checks.</FieldDescription>
+                <FieldDescription>验证码通过校验后，才会记录您的决定。</FieldDescription>
               </Field>
               {error ? <FieldError data-testid="assurance-code-error">{error}</FieldError> : null}
             </FieldGroup>
@@ -117,7 +117,7 @@ export function AssuranceButton({
               </DialogClose>
               <Button type="submit" disabled={codeBlocked !== null || checking} title={codeBlocked ?? undefined} data-testid="assurance-code-submit">
                 {checking ? <Spinner aria-hidden /> : null}
-                Check code and record
+                校验并记录
               </Button>
             </DialogFooter>
           </form>

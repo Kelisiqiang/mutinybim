@@ -20,10 +20,10 @@ type LoadState = { readonly kind: 'loading' } | ({ readonly kind: 'ready' } & Pa
 
 /** "Services (3), Network adapters (1)": what a pack adds, in words. */
 function addsInWords(row: PackSummary): string {
-  if (row.missing) return 'Not on this server'
+  if (row.missing) return '此服务器上没有'
   const engine = row.contributes.map((c) => `${c.label} (${c.count})`)
   const screens = addonContents(row.id)
-  const parts = screens.length > 0 ? [...engine, `Screens: ${screens.join(', ')}`] : engine
+  const parts = screens.length > 0 ? [...engine, `界面: ${screens.join(', ')}`] : engine
   return parts.length === 0 ? '—' : parts.join(', ')
 }
 
@@ -47,7 +47,7 @@ export function PacksSection({ loadCatalogue = loadPackCatalogue }: { readonly l
       .then((catalogue) => setState({ kind: 'ready', ...catalogue }))
       .catch((err: unknown) => {
         console.error('[PacksSection] the add-on list failed to load', err)
-        setState({ kind: 'error', message: `The add-on list couldn't be read (${err instanceof Error ? err.message : 'unknown error'}). Models still open with the built-in trades.` })
+        setState({ kind: 'error', message: `无法读取附加组件列表（${err instanceof Error ? err.message : '未知错误'}）。模型仍以内置工种打开。` })
       })
   }, [loadCatalogue])
 
@@ -60,19 +60,19 @@ export function PacksSection({ loadCatalogue = loadPackCatalogue }: { readonly l
     fetchRows()
   }
 
-  if (state.kind === 'loading') return <SettingsLoading rows={3} label="Loading add-ons" />
-  if (state.kind === 'error') return <SettingsLoadError title="Add-ons didn't load" message={state.message} onRetry={retry} />
+  if (state.kind === 'loading') return <SettingsLoading rows={3} label="正在加载附加组件" />
+  if (state.kind === 'error') return <SettingsLoadError title="附加组件加载失败" message={state.message} onRetry={retry} />
 
   const others = state.rows.filter((r) => !r.firstParty)
   return (
-    <SettingsCard id="add-ons" title="Add-ons" description="The trades and add-ons models on this server can use. Built-in trades come with MutinyBIM; other add-ons are installed per server and switched on per model in Building Model › Manage › Model settings › Add-ons.">
+    <SettingsCard id="add-ons" title="附加组件" description="此服务器上模型可用的工种与附加组件。内置工种随 MutinyBIM 提供；其他附加组件按服务器安装，并在「建筑模型 › 管理 › 模型设置 › 附加组件」中按模型启用。">
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>Add-on</TableHead>
-            <TableHead>Version</TableHead>
-            <TableHead>What it adds</TableHead>
-            <TableHead>Status</TableHead>
+            <TableHead>附加组件</TableHead>
+            <TableHead>版本</TableHead>
+            <TableHead>新增内容</TableHead>
+            <TableHead>状态</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -86,8 +86,8 @@ export function PacksSection({ loadCatalogue = loadPackCatalogue }: { readonly l
               <TableCell className="text-muted-foreground text-sm">{addsInWords(row)}</TableCell>
               <TableCell>
                 <div className="flex flex-wrap items-center gap-1">
-                  {row.firstParty ? <Badge variant="secondary">Built in</Badge> : row.missing ? <Badge variant="destructive">Not installed</Badge> : <Badge variant="outline">Installed</Badge>}
-                  {!row.firstParty && !row.missing && state.previewIds.has(row.id) ? <Badge variant="outline">Preview</Badge> : null}
+                  {row.firstParty ? <Badge variant="secondary">内置</Badge> : row.missing ? <Badge variant="destructive">未安装</Badge> : <Badge variant="outline">已安装</Badge>}
+                  {!row.firstParty && !row.missing && state.previewIds.has(row.id) ? <Badge variant="outline">预览</Badge> : null}
                 </div>
                 {!row.firstParty && !row.missing && state.previewIds.has(row.id) ? <div className="text-warning-700 text-xs">{PREVIEW_NOTE}</div> : null}
               </TableCell>
@@ -101,8 +101,8 @@ export function PacksSection({ loadCatalogue = loadPackCatalogue }: { readonly l
             <EmptyMedia variant="icon">
               <PackageOpen />
             </EmptyMedia>
-            <EmptyTitle>No other add-ons yet</EmptyTitle>
-            <EmptyDescription>Only the built-in trades are installed on this server. Structural and Civil add-ons will appear here once they are installed.</EmptyDescription>
+            <EmptyTitle>暂无其他附加组件</EmptyTitle>
+            <EmptyDescription>此服务器上仅安装了内置工种。结构与市政附加组件安装后将显示在此处。</EmptyDescription>
           </EmptyHeader>
         </Empty>
       ) : null}

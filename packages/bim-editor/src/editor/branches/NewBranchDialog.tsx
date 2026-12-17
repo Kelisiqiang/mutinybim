@@ -55,10 +55,9 @@ export function NewBranchDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>New branch</DialogTitle>
+          <DialogTitle>新建分支</DialogTitle>
           <DialogDescription>
-            A copy of the model you and others can change. Main is not changed
-            until a merge lands.
+            你和其他人可以更改的模型副本。主干在合并落地之前不会改变。
           </DialogDescription>
         </DialogHeader>
         {/* Mounted per opening, so every opening starts blank at the chosen version. */}
@@ -93,9 +92,9 @@ function NewBranchForm({
   const trimmed = name.trim();
   const blocked =
     trimmed.length === 0
-      ? "Give the branch a name."
+      ? '请为分支命名。'
       : versions === null
-        ? "Versions are still loading."
+        ? '版本仍在加载中。'
         : null;
 
   async function submit() {
@@ -113,7 +112,7 @@ function NewBranchForm({
       setError(
         err instanceof Error
           ? err.message
-          : "Couldn't start the branch. Try again.",
+          : '无法启动分支，请重试。',
       );
     } finally {
       setSaving(false);
@@ -129,36 +128,36 @@ function NewBranchForm({
     >
       <FieldGroup>
         <Field>
-          <FieldLabel htmlFor="new-branch-name">Name</FieldLabel>
+          <FieldLabel htmlFor="new-branch-name">名称</FieldLabel>
           <Input
             id="new-branch-name"
             value={name}
             maxLength={80}
             autoFocus
-            placeholder="Lobby option B"
+            placeholder="如：大堂方案 B"
             onChange={(e) => setName(e.target.value)}
           />
         </Field>
         <Field>
-          <FieldLabel htmlFor="new-branch-from">Start from</FieldLabel>
+          <FieldLabel htmlFor="new-branch-from">起始版本</FieldLabel>
           {versions === null ? (
             <div
               role="status"
               className="flex items-center gap-2 text-sm text-muted-foreground"
             >
-              <Spinner aria-hidden /> Loading versions…
+              <Spinner aria-hidden /> 正在加载版本…
             </div>
           ) : (
             <Select value={from} onValueChange={setFrom}>
-              <SelectTrigger id="new-branch-from" aria-label="Start from">
+              <SelectTrigger id="new-branch-from" aria-label="起始版本">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
                 {versions.map((v) => (
                   <SelectItem key={v.key} value={v.key}>
                     {v.kind === "now"
-                      ? "Now"
-                      : `${v.label} (version ${v.revision})`}
+                      ? "当前"
+                      : `${v.label}（版本 ${v.revision}）`}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -171,7 +170,7 @@ function NewBranchForm({
       <DialogFooter className="mt-4">
         <DialogClose asChild>
           <Button type="button" variant="outline">
-            Cancel
+            取消
           </Button>
         </DialogClose>
         <Button
@@ -180,7 +179,7 @@ function NewBranchForm({
           title={blocked ?? undefined}
         >
           {saving ? <Spinner aria-hidden /> : null}
-          Start branch
+          启动分支
         </Button>
       </DialogFooter>
     </form>

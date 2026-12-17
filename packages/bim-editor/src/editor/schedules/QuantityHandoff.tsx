@@ -22,7 +22,7 @@ type Props = {
 export function QuantityHandoffButton(props: Props) {
   const [open, setOpen] = useState(false)
   return <>
-    <Button size="sm" variant="outline" onClick={() => setOpen(true)}>Quantity handoff</Button>
+    <Button size="sm" variant="outline" onClick={() => setOpen(true)}>工程量交接</Button>
     {open && <QuantityHandoffDialog {...props} onClose={() => setOpen(false)} />}
   </>
 }
@@ -78,14 +78,14 @@ function QuantityHandoffDialog({ model, projectId, submit, editBlocked, onClose 
     try {
       const observedDigests = await observeReferencePdfs(port, projectId, underlays, controller.signal)
       if (latest.current !== model) {
-        setNotice('The model changed during this check. Review the current snapshot before downloading.')
+        setNotice('检查期间模型已发生变化。请在下载前查看当前快照。')
         return
       }
       if (controller.signal.aborted) return
       const fresh = freezeQuantityHandoff(quantityHandoff(model, { scope, observedDigests }))
       if (fresh !== freezeQuantityHandoff(report)) {
         setChecked({ digests: observedDigests, underlays })
-        setNotice('A source changed or could not be verified. Review the new status, then download again.')
+        setNotice('有数据源发生变化或无法核验。请查看新的状态后重新下载。')
         return
       }
       const url = URL.createObjectURL(new Blob([fresh], { type: 'application/json' }))
@@ -99,54 +99,54 @@ function QuantityHandoffDialog({ model, projectId, submit, editBlocked, onClose 
       }
     } catch (err) {
       console.error('[quantity handoff] export failed', err)
-      setNotice('The handoff could not be downloaded.')
+      setNotice('工程量交接文件未能下载。')
     } finally { setDownloading(false) }
   }
 
   return <Dialog open onOpenChange={(open) => { if (!open) onClose() }}>
     <DialogContent className="sm:max-w-3xl">
       <DialogHeader>
-        <DialogTitle>Quantity handoff</DialogTitle>
-        <DialogDescription>Check the working model and traced PDF evidence separately. The download freezes what you see, including any unsaved edits. It is not an issued record and contains no rates or prices.</DialogDescription>
+        <DialogTitle>工程量交接</DialogTitle>
+        <DialogDescription>请分别核对工作模型与追溯 PDF 证据。下载内容冻结您所见的内容（包括未保存的编辑）。它不是正式发布记录，不含任何费率或价格。</DialogDescription>
       </DialogHeader>
       <div className="flex flex-wrap gap-2">
-        <Button size="sm" variant={tab === 'handoff' ? 'default' : 'outline'} aria-pressed={tab === 'handoff'} onClick={() => setTab('handoff')}>Preflight and export</Button>
-        <Button size="sm" variant={tab === 'reference' ? 'default' : 'outline'} aria-pressed={tab === 'reference'} onClick={() => setTab('reference')}>PDF measurements</Button>
+        <Button size="sm" variant={tab === 'handoff' ? 'default' : 'outline'} aria-pressed={tab === 'handoff'} onClick={() => setTab('handoff')}>预检与导出</Button>
+        <Button size="sm" variant={tab === 'reference' ? 'default' : 'outline'} aria-pressed={tab === 'reference'} onClick={() => setTab('reference')}>PDF 测量值</Button>
       </div>
       <div className="max-h-[65vh] space-y-3 overflow-y-auto p-1">
         {tab === 'reference' ? selected ? <>
-          <NativeSelect aria-label="Reference PDF page" value={selected.id} onChange={(e) => setUnderlayId(e.target.value)}>
-            {underlays.map((u) => <option key={u.id} value={u.id}>{u.source.name} · page {u.source.page}</option>)}
+          <NativeSelect aria-label="参考 PDF 页面" value={selected.id} onChange={(e) => setUnderlayId(e.target.value)}>
+            {underlays.map((u) => <option key={u.id} value={u.id}>{u.source.name} · 第 {u.source.page} 页</option>)}
           </NativeSelect>
           <ReferenceMeasurements key={selected.id} projectId={projectId} underlay={selected} submit={submit} editBlocked={editBlocked} />
-        </> : <p className="text-sm">No PDF underlays. Add a PDF page from the Spaces panel on a floor plan.</p> : <>
-          <p className="text-sm">{report.modelQuantities.length} model quantity rows · revision {report.capture.revision} plus any working edits.</p>
+        </> : <p className="text-sm">暂无 PDF 底图。请在平面图的空间面板中添加 PDF 页面。</p> : <>
+          <p className="text-sm">{report.modelQuantities.length} 行模型工程量 · 版本 {report.capture.revision} 及任何工作编辑。</p>
           <div className="flex flex-wrap gap-1">
-            {Object.entries(report.referenceCounts).map(([status, count]) => <Badge key={status} variant="secondary">{count} PDF {status}</Badge>)}
+            {Object.entries(report.referenceCounts).map(([status, count]) => <Badge key={status} variant="secondary">{count} 个 PDF {status}</Badge>)}
           </div>
-          <p className="text-sm text-muted-foreground">PDF measurements never add to model totals. Pending, stale, omitted, and unverified rows are included as evidence only.</p>
-          <h3 className="font-medium">Scope to check</h3>
+          <p className="text-sm text-muted-foreground">PDF 测量值从不计入模型总计。待处理、过期、省略和未核验的行仅作为证据包含在内。</p>
+          <h3 className="font-medium">待核对的范围</h3>
           <p className="text-sm text-muted-foreground">
-            {report.scopeDeclared ? 'Results apply only to the scope below.' : 'No scope declared. This snapshot cannot certify that everything is measured.'} Name an expected item and pick its evidence. Leave both blank to flag missing scope. To compare a PDF measurement with a model row, pick both.
+            {report.scopeDeclared ? '结果仅适用于下方所列范围。' : '未声明范围。该快照无法证明所有内容均已测量。'} 请输入预期项目并选择其证据。两项均留空则标记为缺失范围。要将 PDF 测量值与模型行对比，请同时选择两者。
           </p>
           <div className="flex flex-wrap items-center gap-2">
-            <Input aria-label="Expected quantity" placeholder="Expected quantity" className="w-48" maxLength={120} value={label} onChange={(e) => setLabel(e.target.value)} />
-            <NativeSelect aria-label="Model quantity" className="max-w-60" value={modelKey} onChange={(e) => setModelKey(e.target.value)}>
-              <option value="">No model row</option>
+            <Input aria-label="预期工程量" placeholder="预期工程量" className="w-48" maxLength={120} value={label} onChange={(e) => setLabel(e.target.value)} />
+            <NativeSelect aria-label="模型工程量" className="max-w-60" value={modelKey} onChange={(e) => setModelKey(e.target.value)}>
+              <option value="">无模型行</option>
               {report.modelQuantities.map((r) => <option key={r.key} value={encodeURIComponent(r.key)}>{[r.label, r.measure, r.size, r.stageId, r.typeId].filter(Boolean).join(' · ')} · {r.value} {r.unit}</option>)}
             </NativeSelect>
-            <NativeSelect aria-label="PDF quantity" className="max-w-60" value={referenceKey} onChange={(e) => setReferenceKey(e.target.value)}>
-              <option value="">No PDF measurement</option>
+            <NativeSelect aria-label="PDF 测量值" className="max-w-60" value={referenceKey} onChange={(e) => setReferenceKey(e.target.value)}>
+              <option value="">无 PDF 测量值</option>
               {report.pdfMeasurements.map((r) => <option key={referenceValue(r)} value={referenceValue(r)}>{r.label} · {r.value} {r.unit} · {r.status}</option>)}
             </NativeSelect>
-            {modelKey && referenceKey && <Input type="number" min={0} step="any" aria-label="Tolerance in model row units" placeholder="Tolerance (0)" className="w-36" value={tolerance} onChange={(e) => setTolerance(e.target.value)} />}
-            <Button size="sm" variant="outline" disabled={!label.trim() || scope.length === 100 || downloading} onClick={addScope}>Add scope item</Button>
+            {modelKey && referenceKey && <Input type="number" min={0} step="any" aria-label="容差（模型行单位）" placeholder="容差（0）" className="w-36" value={tolerance} onChange={(e) => setTolerance(e.target.value)} />}
+            <Button size="sm" variant="outline" disabled={!label.trim() || scope.length === 100 || downloading} onClick={addScope}>添加范围项</Button>
           </div>
           <ul className="space-y-1">
-            {report.scope.map((row, i) => <li key={i} className="flex flex-wrap items-center gap-2 rounded-md border p-2 text-sm"><span>{row.label}</span><Badge variant="secondary">{row.status}</Badge>{row.variance !== undefined ? <span>Difference {row.variance} {row.unit}</span> : null}<Button size="sm" variant="ghost" aria-label={`Remove ${row.label}`} onClick={() => setScope(scope.filter((_, n) => i !== n))} disabled={downloading}>Remove</Button></li>)}
+            {report.scope.map((row, i) => <li key={i} className="flex flex-wrap items-center gap-2 rounded-md border p-2 text-sm"><span>{row.label}</span><Badge variant="secondary">{row.status}</Badge>{row.variance !== undefined ? <span>差异 {row.variance} {row.unit}</span> : null}<Button size="sm" variant="ghost" aria-label={`移除 ${row.label}`} onClick={() => setScope(scope.filter((_, n) => i !== n))} disabled={downloading}>移除</Button></li>)}
           </ul>
           {notice && <p role="status" className="text-sm">{notice}</p>}
-          <Button size="sm" onClick={() => void download()} disabled={checking || downloading}>{checking || downloading ? 'Checking PDF sources…' : 'Download quantity snapshot (JSON)'}</Button>
+          <Button size="sm" onClick={() => void download()} disabled={checking || downloading}>{checking || downloading ? '正在核验 PDF 数据源…' : '下载工程量快照（JSON）'}</Button>
         </>}
       </div>
     </DialogContent>

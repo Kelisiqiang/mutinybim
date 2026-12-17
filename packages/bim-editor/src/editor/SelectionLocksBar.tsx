@@ -43,16 +43,16 @@ const LIGHTING_PRESETS: readonly {
   readonly shadows: boolean
   readonly activeTone: boolean
 }[] = [
-  { id: 'morning', label: 'Morning', azimuth: 55, elevation: 28, shadows: true, activeTone: false },
-  { id: 'noon', label: 'Noon', azimuth: 135, elevation: 62, shadows: true, activeTone: false },
-  { id: 'afternoon', label: 'Afternoon', azimuth: 235, elevation: 24, shadows: true, activeTone: false },
-  { id: 'evening', label: 'Evening', azimuth: 268, elevation: 10, shadows: true, activeTone: true },
-  { id: 'night', label: 'Night', azimuth: 210, elevation: 48, shadows: true, activeTone: true },
-  { id: 'no_shadows', label: 'No shadows', azimuth: 135, elevation: 62, shadows: false, activeTone: false },
+  { id: 'morning', label: '清晨', azimuth: 55, elevation: 28, shadows: true, activeTone: false },
+  { id: 'noon', label: '正午', azimuth: 135, elevation: 62, shadows: true, activeTone: false },
+  { id: 'afternoon', label: '下午', azimuth: 235, elevation: 24, shadows: true, activeTone: false },
+  { id: 'evening', label: '傍晚', azimuth: 268, elevation: 10, shadows: true, activeTone: true },
+  { id: 'night', label: '夜晚', azimuth: 210, elevation: 48, shadows: true, activeTone: true },
+  { id: 'no_shadows', label: '无阴影', azimuth: 135, elevation: 62, shadows: false, activeTone: false },
 ]
 
 const QUALITY_ORDER = ['draft', 'standard', 'high', 'studio'] as const
-const QUALITY_LABEL: Record<(typeof QUALITY_ORDER)[number], string> = { draft: 'Draft', standard: 'Std', high: 'High', studio: 'Studio' }
+const QUALITY_LABEL: Record<(typeof QUALITY_ORDER)[number], string> = { draft: '草稿', standard: '标准', high: '高', studio: '工作室' }
 
 interface Props {
   readonly hasSelection: boolean
@@ -177,24 +177,24 @@ export function SelectionLocksBar({
       className="ml-auto flex shrink-0 items-center gap-1"
       data-testid="selection-locks-bar"
       role="toolbar"
-      aria-label="Selection locks and snap grid"
+      aria-label="选择锁定与吸附网格"
     >
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button
             size="sm"
             variant={snapGridMm <= 0 ? 'default' : 'outline'}
-            title={`Snap grid increment: ${snapLabel}. Click to change (Free, 1/2", 1", 3", 6", 12"). Hold Alt while dragging for temporary free-drag.`}
-            aria-label={`Snap grid: ${snapLabel}`}
+            title={`吸附网格增量：${snapLabel}。点击更改（自由、½"、1"、3"、6"、12"）。拖动时按住 Alt 可临时自由拖动。`}
+            aria-label={`吸附网格：${snapLabel}`}
             data-testid="snap-grid-trigger"
           >
             <Grid2x2 className="size-3" />
-            Snap: {snapLabel}
+            吸附：{snapLabel}
             <ChevronDown className="size-3" />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-44" data-testid="snap-grid-menu">
-          <DropdownMenuLabel className="text-xs">Snap increment</DropdownMenuLabel>
+          <DropdownMenuLabel className="text-xs">吸附增量</DropdownMenuLabel>
           <DropdownMenuSeparator />
           {SNAP_GRID_OPTIONS.map((opt) => {
             const active = Math.abs(opt.mm - snapGridMm) < 0.05
@@ -211,21 +211,21 @@ export function SelectionLocksBar({
             )
           })}
           <DropdownMenuSeparator />
-          <div className="px-2 py-1 text-[11px] text-muted-foreground">Hold Alt while dragging for free move.</div>
+          <div className="px-2 py-1 text-[11px] text-muted-foreground">拖动时按住 Alt 可自由移动。</div>
         </DropdownMenuContent>
       </DropdownMenu>
       <span className="mx-0.5 h-4 w-px bg-border" aria-hidden="true" />
-      <span className="px-1 text-[11px] font-medium text-muted-foreground select-none">Select:</span>
+      <span className="px-1 text-[11px] font-medium text-muted-foreground select-none">选择：</span>
       <Button
         size="sm"
         variant={locks.rooms ? 'outline' : 'ghost'}
         onClick={() => toggleSelectionLock('rooms')}
         aria-pressed={locks.rooms}
-        title={locks.rooms ? 'Rooms & spaces are selectable (click to lock)' : 'Rooms & spaces locked so they stay out of the way (click to allow selecting)'}
+        title={locks.rooms ? '房间与空间可选中（点击锁定）' : '房间与空间已锁定以免碍事（点击允许选中）'}
         data-testid="lock-toggle-rooms"
       >
         {locks.rooms ? <Unlock className="size-3" /> : <Lock className="size-3" />}
-        Rooms
+        房间
       </Button>
       <Button
         size="sm"
@@ -234,35 +234,35 @@ export function SelectionLocksBar({
         aria-pressed={locks.locked}
         title={
           locks.locked
-            ? 'Locked elements & locked categories can be clicked (still protected from moving). Click to make them unselectable.'
-            : 'Locked elements & locked categories (e.g. Walls, Grids) are unselectable so you cannot accidentally grab or move them. Click to allow selecting.'
+            ? '锁定元素与锁定分类可点击（仍受移动保护）。点击使其不可选中。'
+            : '锁定元素与锁定分类（如墙、网格）不可选中，以免误抓或移动。点击允许选中。'
         }
         data-testid="lock-toggle-pinned"
       >
         {locks.locked ? <Unlock className="size-3" /> : <Lock className="size-3" />}
-        Locked
+        锁定
       </Button>
       <Button
         size="sm"
         variant={locks.links ? 'outline' : 'ghost'}
         onClick={() => toggleSelectionLock('links')}
         aria-pressed={locks.links}
-        title={locks.links ? 'Linked models are selectable (click to ignore linked models)' : 'Linked models are unselectable (click to allow selecting)'}
+        title={locks.links ? '关联模型可选中（点击忽略关联模型）' : '关联模型不可选中（点击允许选中）'}
         data-testid="lock-toggle-links"
       >
         {locks.links ? <Unlock className="size-3" /> : <Lock className="size-3" />}
-        Links
+        关联
       </Button>
       <Button
         size="sm"
         variant={locks.showLocked ? 'default' : 'ghost'}
         onClick={() => toggleSelectionLock('showLocked')}
         aria-pressed={locks.showLocked}
-        title={locks.showLocked ? 'Hide locked element highlight overlay' : 'Highlight every locked element and locked category on the drawing'}
+        title={locks.showLocked ? '隐藏锁定元素高亮叠加' : '在图纸上高亮每个锁定元素与锁定分类'}
         data-testid="lock-toggle-show-locked"
       >
         <Eye className="size-3" />
-        Show locked
+        显示锁定
       </Button>
       {canEdit && onLockCategory && (
         <DropdownMenu>
@@ -270,16 +270,16 @@ export function SelectionLocksBar({
             <Button
               size="sm"
               variant={(lockedCategories?.size ?? 0) > 0 ? 'outline' : 'ghost'}
-              title="Lock entire categories (e.g. Walls, Grids, Floors) so they cannot be selected or moved while drafting"
+              title="锁定整个分类（如墙、网格、楼板），使其绘图时不可选中或移动"
               data-testid="lock-category-menu"
             >
               <Lock className="size-3" />
-              Categories{(lockedCategories?.size ?? 0) > 0 ? ` (${lockedCategories!.size})` : ''}
+              分类{(lockedCategories?.size ?? 0) > 0 ? `（${lockedCategories!.size}）` : ''}
               <ChevronDown className="size-3" />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-60">
-            <DropdownMenuLabel className="text-xs">Lock categories (unselectable when Select: Locked is off)</DropdownMenuLabel>
+            <DropdownMenuLabel className="text-xs">锁定分类（当选择：锁定关闭时不可选中）</DropdownMenuLabel>
             <DropdownMenuSeparator />
             {LOCKABLE_CATEGORIES.map((cat) => {
               const isLocked = lockedCategories?.has(cat.id) ?? false
@@ -298,7 +298,7 @@ export function SelectionLocksBar({
                     <span className={isLocked ? 'font-medium' : ''}>{cat.label}</span>
                   </span>
                   <span className={isLocked ? 'text-[11px] font-medium text-warning-600' : 'text-[11px] text-muted-foreground'}>
-                    {isLocked ? 'Locked' : 'Unlocked'}
+                    {isLocked ? '已锁定' : '未锁定'}
                   </span>
                 </DropdownMenuItem>
               )
@@ -312,7 +312,7 @@ export function SelectionLocksBar({
                     for (const cat of [...lockedCategories!]) onLockCategory(cat, false)
                   }}
                 >
-                  Unlock all categories
+                  全部解锁
                 </DropdownMenuItem>
               </>
             )}
@@ -324,11 +324,11 @@ export function SelectionLocksBar({
           size="sm"
           variant={selectionLocked ? 'default' : 'outline'}
           onClick={onTogglePin}
-          title={selectionLocked ? 'Unlock selected element(s)' : 'Lock selected element(s) so they cannot be accidentally selected or moved'}
+          title={selectionLocked ? '解锁所选元素' : '锁定所选元素，以免被误选中或误移动'}
           data-testid="selection-pin-button"
         >
           {selectionLocked ? <Unlock className="size-3" /> : <Lock className="size-3" />}
-          {selectionLocked ? 'Unlock' : 'Lock'}
+          {selectionLocked ? '解锁' : '锁定'}
         </Button>
       )}
       {is3d && viewer && !hide3dRenderControls && (
@@ -338,7 +338,7 @@ export function SelectionLocksBar({
             size="sm"
             variant={presetEntry.activeTone ? 'default' : presetEntry.shadows ? 'outline' : 'ghost'}
             onClick={cycleSun}
-            title="Cycle 3D time of day (Morning / Noon / Afternoon / Evening lights / Night lights / No shadows)"
+            title="循环 3D 时段（清晨 / 正午 / 下午 / 傍晚灯光 / 夜晚灯光 / 无阴影）"
             data-testid="sun-preset-toggle"
           >
             <PresetIcon preset={presetEntry.id} />
@@ -351,19 +351,19 @@ export function SelectionLocksBar({
               onClick={cycleEmergencyMode}
               title={
                 currentPreset === 'night_blackout'
-                  ? 'Emergency Initial (0 min) — emergency lights at rated emergency_lumens, exit-combo heads ON. Click for 90-Min battery derate.'
+                  ? '应急初始（0 分钟）— 应急灯按额定 emergency_lumens 亮，出口组合头开启。点击切换 90 分钟电池降额。'
                   : currentPreset === 'night_blackout_90min'
-                    ? 'Emergency 90-Min (NFPA 101 end-of-discharge) — battery-backed lights derated to 60%. Click to restore Normal power.'
-                    : 'Normal power — click to simulate Emergency Blackout (egress lights only at emergency_lumens)'
+                    ? '应急 90 分钟（NFPA 101 放电末段）— 电池应急灯降额至 60%。点击恢复正常供电。'
+                    : '正常供电 — 点击模拟应急停电（疏散灯仅按 emergency_lumens 点亮）'
               }
               data-testid="emergency-lighting-toggle"
             >
               <BatteryCharging className="size-3" />
               {currentPreset === 'night_blackout'
-                ? 'EM Initial'
+                ? '应急初始'
                 : currentPreset === 'night_blackout_90min'
-                  ? 'EM 90-Min'
-                  : 'Normal'}
+                  ? '应急 90 分钟'
+                  : '正常'}
             </Button>
           )}
           {onToggleRealistic && (
@@ -374,20 +374,20 @@ export function SelectionLocksBar({
               aria-pressed={realistic}
               title={
                 realistic
-                  ? 'Realistic PBR rendering active (physical materials, procedural textures, physical sky, AO & bloom). Click for Shaded with edges.'
-                  : 'Switch 3D view to Realistic PBR rendering (physical materials, procedural textures, physical sky, AO & bloom)'
+                  ? '真实感 PBR 渲染已启用（物理材质、程序化纹理、物理天空、AO 与泛光）。点击切换为带边的着色视图。'
+                  : '将 3D 视图切换为真实感 PBR 渲染（物理材质、程序化纹理、物理天空、AO 与泛光）'
               }
               data-testid="realistic-style-toggle"
             >
               <Eye className="size-3" />
-              {realistic ? 'Realistic' : 'Shaded'}
+              {realistic ? '真实感' : '着色'}
             </Button>
           )}
           <Button
             size="sm"
             variant={quality === 'high' || quality === 'studio' ? 'default' : 'ghost'}
             onClick={cycleQuality}
-            title="Cycle 3D rendering quality (Draft / Standard / High 4K shadows / Studio progressive accumulation)"
+            title="循环 3D 渲染质量（草稿 / 标准 / 高 4K 阴影 / 工作室渐进累积）"
             data-testid="render-quality-toggle"
           >
             <Sparkles className="size-3" />
@@ -399,11 +399,11 @@ export function SelectionLocksBar({
               variant="ghost"
               onClick={downloadGlb}
               disabled={exportingGlb}
-              title="Export current 3D scene as binary glTF 2.0 (.glb) for Blender, Unreal Engine, or Twinmotion"
+              title="将当前 3D 场景导出为二进制 glTF 2.0（.glb），供 Blender、Unreal Engine 或 Twinmotion 使用"
               data-testid="export-glb-button"
             >
               <Download className="size-3" />
-              {exportingGlb ? 'Exporting…' : 'GLB'}
+              {exportingGlb ? '导出中…' : 'GLB'}
             </Button>
           )}
         </>

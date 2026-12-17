@@ -89,11 +89,11 @@ function OverrideForm({ r, onCancel, onSave }: { r: Requirement; onCancel: () =>
   const [error, setError] = useState<string | null>(null)
   const save = () => {
     if (reason.trim().length < 3) {
-      setError('Say why you are overriding it; the reason travels with the model and is offered to its code study.')
+      setError('请说明覆盖原因；该原因会随模型保存，并提供给其规范研究。')
       return
     }
     if (!value.trim()) {
-      setError('Enter the value that should apply here.')
+      setError('输入在此应适用的数值。')
       return
     }
     const n = Number(value)
@@ -102,11 +102,11 @@ function OverrideForm({ r, onCancel, onSave }: { r: Requirement; onCancel: () =>
   return (
     <FieldGroup className="gap-2" data-testid="checklist-override-form">
       <Field>
-        <FieldLabel htmlFor={`ov-v-${r.id}`}>Value{r.unit && r.unit !== '1' ? ` (${r.unit})` : ''}</FieldLabel>
+        <FieldLabel htmlFor={`ov-v-${r.id}`}>数值{r.unit && r.unit !== '1' ? `（${r.unit}）` : ''}</FieldLabel>
         <Input id={`ov-v-${r.id}`} value={value} onChange={(e) => setValue(e.target.value)} />
       </Field>
       <Field>
-        <FieldLabel htmlFor={`ov-r-${r.id}`}>Reason (required)</FieldLabel>
+        <FieldLabel htmlFor={`ov-r-${r.id}`}>原因（必填）</FieldLabel>
         <Textarea id={`ov-r-${r.id}`} rows={2} value={reason} onChange={(e) => setReason(e.target.value)} />
       </Field>
       {error && (
@@ -116,10 +116,10 @@ function OverrideForm({ r, onCancel, onSave }: { r: Requirement; onCancel: () =>
       )}
       <div className="flex gap-2">
         <Button size="sm" onClick={save} data-testid="checklist-override-save">
-          Override
+          覆盖
         </Button>
         <Button size="sm" variant="ghost" onClick={onCancel}>
-          Cancel
+          取消
         </Button>
       </div>
     </FieldGroup>
@@ -134,43 +134,43 @@ export function DecisionForm({ anchorLabel, onCancel, onSave }: { anchorLabel: s
   const [error, setError] = useState<string | null>(null)
   const save = () => {
     if (!key.trim() || !value.trim()) {
-      setError('Say what you decided (for example occupancy) and the answer (for example A-3).')
+      setError('说明你作出的决定（例如 occupancy）和答案（例如 A-3）。')
       return
     }
     if (reasoning.trim().length < 3) {
-      setError('Write the reasoning in your own words; it is what "why is this here?" shows.')
+      setError('用你自己的话写下推理过程；这是“为什么此项在此？”所显示的内容。')
       return
     }
     onSave({ key: key.trim(), value: value.trim(), reasoning: reasoning.trim(), confidence })
   }
   return (
     <FieldGroup className="gap-2" data-testid="checklist-decision-form">
-      <p className="text-xs text-muted-foreground">A decision for {anchorLabel}</p>
+      <p className="text-xs text-muted-foreground">针对 {anchorLabel} 的决定</p>
       <div className="grid grid-cols-2 gap-2">
         <Field>
-          <FieldLabel htmlFor="dec-key">What you decided</FieldLabel>
+          <FieldLabel htmlFor="dec-key">你作出的决定</FieldLabel>
           <Input id="dec-key" value={key} onChange={(e) => setKey(e.target.value)} />
         </Field>
         <Field>
-          <FieldLabel htmlFor="dec-value">Answer</FieldLabel>
+          <FieldLabel htmlFor="dec-value">答案</FieldLabel>
           <Input id="dec-value" value={value} onChange={(e) => setValue(e.target.value)} />
         </Field>
       </div>
       <Field>
-        <FieldLabel htmlFor="dec-reason">Reasoning</FieldLabel>
+        <FieldLabel htmlFor="dec-reason">推理</FieldLabel>
         <Textarea id="dec-reason" rows={2} value={reasoning} onChange={(e) => setReasoning(e.target.value)} />
       </Field>
       <Field>
-        <FieldLabel htmlFor="dec-confidence">Confidence</FieldLabel>
+        <FieldLabel htmlFor="dec-confidence">置信度</FieldLabel>
         <Select value={confidence} onValueChange={(v) => setConfidence(v === 'high' || v === 'low' ? v : 'medium')}>
           <SelectTrigger id="dec-confidence" className="w-full">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
             <SelectGroup>
-              <SelectItem value="high">High</SelectItem>
-              <SelectItem value="medium">Medium</SelectItem>
-              <SelectItem value="low">Low</SelectItem>
+              <SelectItem value="high">高</SelectItem>
+              <SelectItem value="medium">中</SelectItem>
+              <SelectItem value="low">低</SelectItem>
             </SelectGroup>
           </SelectContent>
         </Select>
@@ -182,10 +182,10 @@ export function DecisionForm({ anchorLabel, onCancel, onSave }: { anchorLabel: s
       )}
       <div className="flex gap-2">
         <Button size="sm" onClick={save} data-testid="checklist-decision-save">
-          Record decision
+          记录决定
         </Button>
         <Button size="sm" variant="ghost" onClick={onCancel}>
-          Cancel
+          取消
         </Button>
       </div>
     </FieldGroup>
@@ -193,7 +193,7 @@ export function DecisionForm({ anchorLabel, onCancel, onSave }: { anchorLabel: s
 }
 
 function anchorLabelOf(model: ModelState, r: Requirement): string {
-  if (!r.anchor.id) return 'the whole model'
+  if (!r.anchor.id) return '整个模型'
   const el = model.elements[r.anchor.id]
   if (el && 'name' in el && typeof el.name === 'string' && el.name) return el.name
   return r.anchor.id
@@ -207,7 +207,7 @@ function Row({ row, props }: { row: ChecklistRow; props: ChecklistNeedsProps }) 
   const ours = isPermitZip(r)
   const writeBack = ours ? createBrowserCodeStudyWriteBackFrom(codeStudy, projectId) : null
   const showIds = [...(r.anchor.id ? [r.anchor.id] : []), ...r.fulfilment.elementIds]
-  const verifyReason = !canEdit ? blockedReason : canVerify === false ? VERIFY_NEEDS_RIGHTS : canVerify === null ? 'Checking your code-study rights…' : null
+  const verifyReason = !canEdit ? blockedReason : canVerify === false ? VERIFY_NEEDS_RIGHTS : canVerify === null ? '正在检查你的规范研究权限…' : null
   const value = valueLabel(r)
 
   const verify = async () => {
@@ -286,7 +286,7 @@ function Row({ row, props }: { row: ChecklistRow; props: ChecklistNeedsProps }) 
           {fulfilmentLabel(r)}
           {r.problem ? ` (${r.problem})` : ''}
         </ItemDescription>
-        {r.accepted && <ItemDescription className="text-xs">Accepted in its code study: {r.accepted.reason}</ItemDescription>}
+        {r.accepted && <ItemDescription className="text-xs">在其规范研究中已接受：{r.accepted.reason}</ItemDescription>}
         {(r.chips ?? []).length > 0 && (
           <div className="flex flex-wrap gap-1">
             {(r.chips ?? []).map((chip) => (
@@ -298,7 +298,7 @@ function Row({ row, props }: { row: ChecklistRow; props: ChecklistNeedsProps }) 
         )}
         {conflicts.map((c) => (
           <ItemDescription key={c.id} className="text-xs text-warning-700" data-testid="checklist-conflict">
-            Also from {c.provider}: {valueLabel(c) ?? 'no model check'} ({c.citation.instrument} {c.citation.section})
+            同样来自 {c.provider}：{valueLabel(c) ?? '无模型检查'}（{c.citation.instrument} {c.citation.section}）
           </ItemDescription>
         ))}
         {open === 'override' && <OverrideForm r={r} onCancel={() => setOpen(null)} onSave={(v, reason) => void override(v, reason)} />}
@@ -306,34 +306,34 @@ function Row({ row, props }: { row: ChecklistRow; props: ChecklistNeedsProps }) 
         {verifyReason && canVerify === false && <p className="text-xs text-muted-foreground">{VERIFY_NEEDS_RIGHTS}</p>}
       </ItemContent>
       <ItemActions className="flex-wrap">
-        <Button size="sm" variant="ghost" disabled={showIds.length === 0} onClick={() => onSelect(showIds)} title="Select it and what meets it">
+        <Button size="sm" variant="ghost" disabled={showIds.length === 0} onClick={() => onSelect(showIds)} title="选择该要求及其满足项">
           <Crosshair data-icon="inline-start" />
-          Show
+          显示
         </Button>
         {(r.anchor.kind === 'space' || r.anchor.kind === 'zone') && (
           <Button size="sm" variant="ghost" disabled={!canEdit} title={canEdit ? 'Record a decision for this place' : blockedReason} onClick={() => setOpen('decision')} data-testid="checklist-record-decision">
             <PenLine data-icon="inline-start" />
-            Record decision
+            记录决定
           </Button>
         )}
         <Button size="sm" variant="ghost" disabled={!canEdit} title={canEdit ? 'Replace the value here, with a reason' : blockedReason} onClick={() => setOpen('override')} data-testid="checklist-override">
-          Override…
+          覆盖…
         </Button>
         <Button size="sm" variant="ghost" disabled={verifyReason !== null || r.status === 'verified'} title={verifyReason ?? 'Verify it as a person with code-study edit rights'} onClick={() => void verify()} data-testid="checklist-verify">
           <ShieldCheck data-icon="inline-start" />
-          Verify
+          验证
         </Button>
         {ours && (
           <>
             <Button size="sm" variant="ghost" asChild>
               <a href={CODE_MAP_HREF(projectId)} target="_blank" rel="noreferrer" data-testid="checklist-open-code-map">
                 <BookOpen data-icon="inline-start" />
-                Open in Code Map
+                在 Code Map 中打开
               </a>
             </Button>
             <Button size="sm" variant="ghost" disabled={!canEdit} title={canEdit ? 'Link it so the Code Map can show it in the model' : blockedReason} onClick={() => void linkNow()} data-testid="checklist-link">
               <Link2 data-icon="inline-start" />
-              Link to Code Map
+              链接到 Code Map
             </Button>
           </>
         )}
@@ -350,7 +350,7 @@ function Group({ group, props }: { group: ChecklistGroup; props: ChecklistNeedsP
       <h3 className="flex items-start gap-2 text-sm font-medium">
         <span className="min-w-0 flex-1">{group.cause}</span>
         <Badge variant="outline" className="shrink-0">
-          {group.open} open
+          {group.open} 项待处理
         </Badge>
       </h3>
       <ItemGroup className="gap-2">
@@ -360,7 +360,7 @@ function Group({ group, props }: { group: ChecklistGroup; props: ChecklistNeedsP
       </ItemGroup>
       {more > 0 && (
         <Button size="sm" variant="link" className="self-start" onClick={() => setExpanded(true)} data-testid="checklist-more">
-          and {more} more
+          还有 {more} 项
         </Button>
       )}
     </section>
@@ -376,12 +376,12 @@ export function ChecklistNeeds(props: ChecklistNeedsProps) {
     return (
       <Alert variant="destructive" data-testid="checklist-error">
         <TriangleAlert />
-        <AlertTitle>The checklist couldn&apos;t read the code studies</AlertTitle>
+        <AlertTitle>清单无法读取这些规范研究</AlertTitle>
         <AlertDescription>
           {props.problem}
           {props.onRetry && (
             <Button variant="outline" size="sm" className="mt-2" onClick={props.onRetry}>
-              Retry
+              重试
             </Button>
           )}
         </AlertDescription>
@@ -396,9 +396,9 @@ export function ChecklistNeeds(props: ChecklistNeedsProps) {
           <EmptyMedia variant="icon">
             <ShieldCheck />
           </EmptyMedia>
-          <EmptyTitle>Nothing left to check</EmptyTitle>
+          <EmptyTitle>没有待检查项</EmptyTitle>
           <EmptyDescription>
-            {groups.length === 0 ? 'No code study on this model produces a requirement yet. Pin one, or add a local rule.' : 'Every requirement the code studies produce here is met or decided.'}
+            {groups.length === 0 ? '此模型上尚无规范研究产出任何要求。请固定一个规范研究，或添加本地规则。' : '规范研究在此产出的每项要求均已满足或已作出决定。'}
           </EmptyDescription>
         </EmptyHeader>
       </Empty>
@@ -411,7 +411,7 @@ export function ChecklistNeeds(props: ChecklistNeedsProps) {
       ))}
       {groups.length > pages * CAUSES_PER_PAGE && (
         <Button size="sm" variant="outline" className="self-start" onClick={() => setPages((n) => n + 1)} data-testid="checklist-more-causes">
-          Show {Math.min(CAUSES_PER_PAGE, groups.length - pages * CAUSES_PER_PAGE)} more causes ({groups.length - pages * CAUSES_PER_PAGE} left)
+          再显示 {Math.min(CAUSES_PER_PAGE, groups.length - pages * CAUSES_PER_PAGE)} 个原因（还剩 {groups.length - pages * CAUSES_PER_PAGE} 个）
         </Button>
       )}
     </div>

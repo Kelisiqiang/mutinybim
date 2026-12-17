@@ -1,81 +1,47 @@
-# Connect an AI assistant
+# 连接 AI 助手
 
-MutinyBIM is built for AI agents to work beside people. This page says how an
-outside assistant (Claude, ChatGPT, Grok, Cursor, Codex or any other) works
-with this repository **today**, and what is coming.
+MutinyBIM 为 AI 代理与人类并肩工作而构建。本页面说明外部助手（Claude、ChatGPT、Grok、Cursor、Codex 或其他）**今天**如何与此仓库协作，以及即将发生什么。
 
-The short version:
+简短版本：
 
-| Today | Coming |
+| 今天 | 即将到来 |
 | --- | --- |
-| Connect any MCP client to the core tool server (`packages/bim-mcp`, at most 10 tools) and change a model by running `@permitzip/bim-script` scripts, approving each change. (Legacy single-purpose `--packs` servers in `packages/bim-mcp-packs` are **deprecated** in favor of scripting.) | Hosted services for the remaining host-step integrations (Autodesk Docs linking, persistent firm libraries). |
-| Write and check scripts with the scripting kit and its command line. | The full editor in the open packages, so tools and screens share one host. |
-| Drive a live model over the sync protocol, as the demo's scripted agents do. | A hosted free app you can point your own assistant at. |
+| 将任何 MCP 客户端连接到核心工具服务器（`packages/bim-mcp`，最多 10 个工具），通过运行 `@permitzip/bim-script` 脚本来修改模型，并批准每次变更。（`packages/bim-mcp-packs` 中旧式的 `--packs` 服务器已**弃用**，转而使用脚本化方式。） | 其余宿主步骤集成的托管服务（Autodesk Docs 链接、持久的公司库）。 |
+| 用脚本工具包及其命令行编写和检查脚本。 | 开源包中的完整编辑器，使工具和屏幕共享一个宿主。 |
+| 通过同步协议驱动实时模型，就像演示中的脚本化代理那样。 | 一个托管的免费应用，你可以将自己的助手指向它。 |
 
-## Rules that hold for every agent
+## 对每个代理都成立的规则
 
-- **An agent never has more access than its person.** An agent acts for one
-  signed-in person, under its own actor id tied to that person, with exactly
-  that person's capabilities.
-- **Same commands, same checks.** An agent sends the same intent commands as
-  the editor. The server re-runs every command on the current model and
-  refuses conflicts in words. Nothing an agent sends is trusted as written.
-- **People approve.** Script output is a set of ordinary edit batches with a
-  label and a preview, meant to be approved by a person before it lands. How
-  approval looks is up to the host application.
-- **Your assistant, your bill.** MutinyBIM does not call an AI model itself.
+- **代理绝不比其人员拥有更多访问权限。** 一个代理为一个已登录的人行动，使用与该人员绑定的它自己的参与者 id，只拥有该人员的精确能力。
+- **相同的命令，相同的检查。** 代理发送与编辑器相同的意图命令。服务器在当前模型上重新运行每个命令，并以文字拒绝冲突。代理发送的任何内容都不会被按原文信任。
+- **由人批准。** 脚本输出是一组普通的编辑批处理，带标签和预览，旨在由人员在落地之前批准。批准的样子取决于宿主应用。
+- **你的助手，你的账单。** MutinyBIM 不会自己调用 AI 模型。
 
-## 1. The tool server
+## 1. 工具服务器
 
-`packages/bim-mcp` serves MutinyBIM's agent tools over the Model Context
-Protocol, on stdio (your assistant starts it) or streamable HTTP (your
-assistant connects to a URL).
+`packages/bim-mcp` 通过模型上下文协议（Model Context Protocol）提供 MutinyBIM 的代理工具，支持 stdio（你的助手启动它）或可流式 HTTP（你的助手连接到一个 URL）。
 
-### The tools
+### 工具
 
-The core pack is small on purpose. Its main job is running the scripts your
-assistant writes; everything else a model can do (walls, routes, equipment,
-circuits, sheets, schedules) is a function in the scripting kit, so the
-assistant learns the kit instead of a hundred tools.
+核心包刻意保持很小。它的主要工作是运行你的助手编写的脚本；模型能做的其他一切（墙、路线、设备、回路、图纸、明细表）都是脚本工具包中的函数，因此助手学习工具包，而不是一百个工具。
 
-| Tool | What it does |
+| 工具 | 作用 |
 | --- | --- |
-| `bim_script_reference` | Start here, once per conversation. A short index: the workflow, the kit's functions by name, whether scripts can run here. Then `search` a topic, `topic` for one function or recipe whole, `command` for one command's fields, `example` for a whole script. |
-| `bim_check_output` | Lint and syntax of a script with line numbers, kit functions and commands that don't exist, what its reads would send, or the kernel's checks on an output. Runs nothing. |
-| `bim_run_script` | Runs a script and checks its output: a preview. Saves nothing; returns what would change, `apply_with` and the script's `script_id`. |
-| `bim_apply_output` | Lands the preview as one undo step after you approve. Re-runs the script, with what the preview ran with, and lands only exactly what was previewed. |
-| `bim_save_part_type` | Saves a part script's part types and the script to the library after you approve. |
-| `bim_model_summary` | Counts by kind, levels, zones, systems, open issues, questions, and the revision read. |
-| `bim_query_elements` | Elements by kind, class, area and discipline, with the facts an edit needs. |
-| `bim_inspect_network` | One element's connected system, up to its equipment. |
-| `bim_validation_issues` | Open validation issues with the elements involved. |
+| `bim_script_reference` | 每个会话开始时使用一次。简短索引：工作流、按名称排列的工具包函数、脚本是否可以在这里运行。然后 `search` 一个主题、`topic` 查看一个完整函数或配方、`command` 查看一个命令的字段、`example` 查看一个完整脚本。 |
+| `bim_check_output` | 检查脚本的 lint 和语法，带行号、不存在的工具包函数和命令、它的读取会发送的内容，或内核对输出的检查。不运行任何内容。 |
+| `bim_run_script` | 运行一个脚本并检查其输出：预览。不保存；返回将变更的内容、`apply_with` 和脚本的 `script_id`。 |
+| `bim_apply_output` | 在你批准后，将预览作为一个撤销步骤落地。重新运行脚本，使用预览运行时的内容，并且只精确落地预览过的内容。 |
+| `bim_save_part_type` | 在你批准后，将零件脚本的零件类型和脚本保存到库中。 |
+| `bim_model_summary` | 按类型计数、楼层、区域、系统、打开的问题、问题，以及读取的修订。 |
+| `bim_query_elements` | 按类型、类、区域和专业的构件，带有编辑所需的事实。 |
+| `bim_inspect_network` | 一个构件的互联系统，直到其设备。 |
+| `bim_validation_issues` | 打开的验证问题，带涉及的构件。 |
 
-Add-on packs register more tools on the same server through the extension
-point (`BimToolPack` in `packages/bim-mcp/src/server.ts`), without touching
-the core. Pack membership lives in one place, the `packages/bim-plugin`
-catalogue.
+插件包通过扩展点（`packages/bim-mcp/src/server.ts` 中的 `BimToolPack`）在同一服务器上注册更多工具，不触及核心。包成员资格集中在一处，即 `packages/bim-plugin` 目录。
 
-**Legacy single-purpose tool families** (parts and equipment, routing and
-fittings, electrical and plumbing, views, sheets, drafting and detailing,
-drawing sets, schedules, coordination lint, groups and phases, linked models)
-live in `packages/bim-mcp-packs`. **These legacy MCP packs are being retired in
-favor of `@permitzip/bim-script`**: no new single-purpose MCP tools will be
-added, and the daily-driver MCP surface stays at **10 tools at most**. Of the
-159 pack tools, **138** are already covered by scripts (see
-[Scripting coverage](./SCRIPTING-COVERAGE.md)) and return a hint pointing to
-their script equivalent when called; only **21** remain genuine host steps
-(rendering, printing, issuing, firm/schedule libraries, Autodesk Docs, lint
-settings, and AI cut-sheet/picture reads). Start the server with `--packs
-<family>` or `--packs all` only when you need one of those host-step tools (or
-a legacy workflow during migration). On your computer, printed sheets, issued
-sets and saved pictures are written under `--files <dir>` (default
-`./mutinybim-files`); schedules, firm parts, lint settings and route defaults
-are kept in memory; and the few tools that need a hosted MutinyBIM (Autodesk
-Docs linking, branches, reading a picture with AI, a project's adopted code
-editions) answer in plain words that they aren't available here. Every edit any
-pack makes asks you first, like the core's.
+**旧式单一用途工具族**（零件和设备、路线和管件、电气、给排水、视图、图纸、起草和详图、图纸集、明细表、协调 lint、组和阶段、关联模型）位于 `packages/bim-mcp-packs` 中。**这些旧式 MCP 包正在被弃用，转而使用 `@permitzip/bim-script`**：不会添加新的单一用途 MCP 工具，日常使用的 MCP 界面保持在**最多 10 个工具**。在 159 个包工具中，**138 个**已被脚本覆盖（见[脚本覆盖情况](./SCRIPTING-COVERAGE.md)），调用时返回指向其脚本等价物的提示；只有 **21 个**仍是真正的宿主步骤（渲染、打印、签发、公司/明细表库、Autodesk Docs、lint 设置，以及 AI 图纸/图片读取）。仅当你需要其中一个宿主步骤工具（或迁移期间的旧式工作流）时，才使用 `--packs <family>` 或 `--packs all` 启动服务器。在你的计算机上，打印的图纸、已签发的图纸集和保存的图片写入 `--files <dir>`（默认 `./mutinybim-files`）之下；明细表、公司零件、lint 设置和路线默认值保存在内存中；少数需要托管 MutinyBIM 的工具（Autodesk Docs 链接、分支、用 AI 读取图片、项目采用的规范版本）以平实语言回答它们在这里不可用。任何包进行的编辑都会先询问你，与核心包一样。
 
-### Start it
+### 启动它
 
 ```bash
 npm install
@@ -84,91 +50,53 @@ npm run mcp:http                     # http://127.0.0.1:3333/mcp
 npm run mcp                          # stdio (normally your assistant starts it; see below)
 ```
 
-| Option | Default | What it does |
+| 选项 | 默认 | 作用 |
 | --- | --- | --- |
-| `--http`, `--port <n>`, `--host <h>` | stdio | Streamable HTTP at `http://127.0.0.1:<port>/mcp`. It listens on this computer only unless you pass `--host`. |
-| `--model-server <ws url>` | in memory | Use a running model server, for example the demo's `ws://127.0.0.1:3095/sync` (`npm run demo`), with `--model <id>` for each model. |
-| `--model <id>` | `demo` | Models to serve (in memory: each starts with one level). |
-| `--approve ask\|auto` | `ask` | `ask`: every change asks you in your assistant first. `auto`: changes land without asking. A local demo only. |
-| `--read-only` | off | Reads and previews only; every edit and save is refused. |
-| `--no-scripts` | off | Scripts are refused. |
-| `--runner local\|container` | `local` | Where scripts run. `container`: each script in a fresh sealed Docker container (see below). `--runner-image <tag>` picks the image. |
-| `--packs none\|all` | `none` | **Deprecated.** Adds legacy single-purpose tool families from `bim-mcp-packs`; use `@permitzip/bim-script` through the core server instead. |
-| `--files <dir>` | `./mutinybim-files` | Where printed sheets, issued sets and saved pictures go. |
+| `--http`, `--port <n>`, `--host <h>` | stdio | 在 `http://127.0.0.1:<port>/mcp` 提供可流式 HTTP。除非你传入 `--host`，它只监听这台计算机。 |
+| `--model-server <ws url>` | 内存中 | 使用一个正在运行的模型服务器，例如演示的 `ws://127.0.0.1:3095/sync`（`npm run demo`），每个模型用 `--model <id>`。 |
+| `--model <id>` | `demo` | 要服务的模型（内存中：每个以一层开始）。 |
+| `--approve ask\|auto` | `ask` | `ask`：每个变更先在你的助手中询问你。`auto`：变更不问直接落地。仅限本地演示。 |
+| `--read-only` | 关闭 | 仅读取和预览；每个编辑和保存都被拒绝。 |
+| `--no-scripts` | 关闭 | 拒绝脚本。 |
+| `--runner local\|container` | `local` | 脚本在哪里运行。`container`：每个脚本在一个全新的密封 Docker 容器中（见下文）。`--runner-image <tag>` 选择镜像。 |
+| `--packs none\|all` | `none` | **已弃用。** 添加来自 `bim-mcp-packs` 的旧式单一用途工具族；请改为通过核心服务器使用 `@permitzip/bim-script`。 |
+| `--files <dir>` | `./mutinybim-files` | 打印的图纸、已签发的图纸集和保存的图片存放位置。 |
 
-For cut sheets, the server reads from the `--files` directory. Sheet images
-come from its `images/` folder. Either root can point to another volume.
-If you use symbolic links or Windows junctions inside these folders, copy
-the files into place or link the root folder itself before upgrading.
+对于图纸图，服务器从 `--files` 目录读取。图纸图片来自其 `images/` 文件夹。两个根目录都可以指向另一个卷。如果你在这些文件夹内使用符号链接或 Windows junction，升级前请复制文件到位或链接根文件夹本身。
 
-The in-memory model server keeps nothing after the server stops.
+内存模型服务器在服务器停止后不保留任何内容。
 
-When the OS-local tool server edits Main through a hosted MutinyBIM agent key,
-a supported file-backed authority returns `save_receipt` with the exact model
-and `committed_revision` only after saving that snapshot. Approval and an
-in-memory update alone do not produce it. If the save is unconfirmed, check
-the model before trying again. The in-memory demo and older authorities do
-not provide this snapshot receipt.
+当操作系统本地的工具服务器通过托管 MutinyBIM 代理密钥编辑 Main 时，支持的文件后端权限在保存该快照之后返回带精确模型和 `committed_revision` 的 `save_receipt`。仅凭批准和内存更新不会产生它。如果保存未被确认，在重试之前检查模型。内存演示和较旧的权限不提供此快照回执。
 
-### Try a linked wall on local Showcase
+### 在本地 Showcase 上尝试关联墙
 
-Start `npm run demo` and wait for Showcase to connect. In another terminal
-at the repository root run `node --import tsx scripts/bim/showcase-ifc.mjs`.
-Connect to `http://127.0.0.1:3397/mcp`. This opt-in launcher cuts the synthetic
-studio IFC at 1219.2 mm and supplies it to the local Showcase script host.
-It uses loopback and asks for approval. Set `BIM_DEV_PORT` and `BIM_MCP_PORT`
-to change the default ports of 3095 and 3397.
+启动 `npm run demo` 并等待 Showcase 连接。在仓库根目录的另一个终端中运行 `node --import tsx scripts/bim/showcase-ifc.mjs`。连接到 `http://127.0.0.1:3397/mcp`。此可选启动器在 1219.2 mm 处切割合成工作室 IFC 并将其提供给本地 Showcase 脚本宿主。它使用回环地址并请求批准。设置 `BIM_DEV_PORT` 和 `BIM_MCP_PORT` 以更改默认端口 3095 和 3397。
 
-Find `linked-wall-receptacle` with `bim_script_reference`. Check and preview
-its source on a fresh demo. Expect one duplex at station 533.25 mm on the
-partition west of the building on E-101. The existing R-IFC sits at 1066 mm.
-A script calling `ctx.model.snapToLinkedWall` at R-IFC with `cutZMm: 1219.2`
-should return the same wall and station. Requesting 1300 mm should return
-`null`. This fixture supplies script geometry only. The editor's live link
-refresh requires a loaded reference.
+用 `bim_script_reference` 查找 `linked-wall-receptacle`。在一个全新的演示上检查并预览其源码。预期在 E-101 建筑西侧的分区上，站位 533.25 mm 处有一个双联插座。现有的 R-IFC 位于 1066 mm 处。一个在 R-IFC 处调用 `ctx.model.snapToLinkedWall` 且 `cutZMm: 1219.2` 的脚本应返回相同的墙和站位。请求 1300 mm 应返回 `null`。此夹具仅提供脚本几何。编辑器的实时链接刷新需要加载的参考。
 
-### Approvals
+### 批准
 
-Every change asks you before it lands. The server asks through your
-assistant (MCP elicitation): you see what will land and approve or decline;
-the assistant cannot answer for you. If your assistant cannot ask (it does
-not support elicitation), changes are refused in words and nothing lands.
-`--approve auto` lands changes without asking; use it only for a local demo
-on your own computer.
+每个变更在落地之前都会询问你。服务器通过你的助手询问（MCP elicitation）：你看到将落地什么并批准或拒绝；助手不能替你回答。如果你的助手无法询问（它不支持 elicitation），变更会以文字拒绝，什么都不落地。`--approve auto` 不问直接落地变更；仅在你自己的计算机上的本地演示中使用它。
 
-### Where scripts run
+### 脚本在哪里运行
 
-On your computer, each script runs in a fresh Node process with Node's
-permission model (it reads only its own bundle and writes nothing), an empty
-environment, and the kit's caps (1 GB memory, 30 s, 2 MB of output). Node
-cannot deny a process the network, so this runner is for **your own
-scripts on your own computer only**. Never use it to run other people's
-scripts on a shared server.
+在你的计算机上，每个脚本运行在一个全新的 Node 进程中，使用 Node 的权限模型（它只读取自己的 bundle，不写入任何内容）、空环境，以及工具包的容量（1 GB 内存、30 秒、2 MB 输出）。Node 无法拒绝进程的网络，因此此运行器仅用于**你自己计算机上的你自己的脚本**。绝不在共享服务器上运行其他人的脚本。
 
-A host that runs other people's scripts runs the same two runner files on a
-sealed machine with a deny-all network. `ContainerScriptRunner`
-(`@permitzip/bim-script-runner/container`) does that on any machine with
-Docker: each run gets a fresh container with no network, a read-only file
-system, user nobody, no capabilities and an empty environment. Before the
-first run it checks the container and refuses scripts, saying why, if any of
-that doesn't hold. Build the image from the checkout:
+运行他人脚本的宿主在带有拒绝所有网络的无隔离机器上运行相同的两个运行器文件。`ContainerScriptRunner`（`@permitzip/bim-script-runner/container`）在任何有 Docker 的机器上执行此操作：每次运行获得一个没有网络、只读文件系统、用户为 nobody、无能力且空环境的全新容器。在首次运行之前，它会检查容器；如果以上任何一项不成立，它会拒绝脚本并说明原因。从检出构建镜像：
 
 ```bash
 docker build -f packages/bim-script-runner/Dockerfile -t mutinybim-script-runner .
 ```
 
-Then start the tool server with `--runner container`. If the container
-can't be used, the server says why and refuses scripts. It never falls back
-to the local runner.
+然后用 `--runner container` 启动工具服务器。如果容器无法使用，服务器会说明原因并拒绝脚本。它绝不回退到本地运行器。
 
-[The runner's README](../packages/bim-script-runner/README.md) covers
-running it and its limits.
+[运行器的 README](../packages/bim-script-runner/README.md) 涵盖了运行它及其限制。
 
-### Connect your assistant
+### 连接你的助手
 
-Use the absolute path to your checkout in place of `/path/to/mutinybim`.
+用你检出路径的绝对路径替换 `/path/to/mutinybim`。
 
-**Claude Desktop** (`claude_desktop_config.json`):
+**Claude Desktop**（`claude_desktop_config.json`）：
 
 ```json
 {
@@ -181,7 +109,7 @@ Use the absolute path to your checkout in place of `/path/to/mutinybim`.
 }
 ```
 
-**Claude Code:**
+**Claude Code：**
 
 ```bash
 claude mcp add mutinybim -- node /path/to/mutinybim/packages/bim-mcp/bin/mutinybim-mcp.mjs
@@ -189,7 +117,7 @@ claude mcp add mutinybim -- node /path/to/mutinybim/packages/bim-mcp/bin/mutinyb
 claude mcp add --transport http mutinybim http://127.0.0.1:3333/mcp
 ```
 
-**Cursor** (`.cursor/mcp.json` in your project, or `~/.cursor/mcp.json`):
+**Cursor**（项目中的 `.cursor/mcp.json`，或 `~/.cursor/mcp.json`）：
 
 ```json
 {
@@ -202,26 +130,18 @@ claude mcp add --transport http mutinybim http://127.0.0.1:3333/mcp
 }
 ```
 
-or, over HTTP: `{ "mcpServers": { "mutinybim": { "url": "http://127.0.0.1:3333/mcp" } } }`.
+或者，通过 HTTP：`{ "mcpServers": { "mutinybim": { "url": "http://127.0.0.1:3333/mcp" } } }`。
 
-**ChatGPT** (a custom connector in developer mode) and other hosted
-assistants connect from the internet to an HTTPS address, so they cannot
-reach `127.0.0.1`. To try it, run `npm run mcp:http` and put it behind an
-HTTPS tunnel you control, for as long as you are trying it, and keep
-`--approve ask`. The local server has no sign-in, so anyone who has the
-tunnel address can read your models; never share it.
+**ChatGPT**（开发者模式下的自定义连接器）和其他托管助手从互联网连接到 HTTPS 地址，因此它们无法访问 `127.0.0.1`。要尝试它，运行 `npm run mcp:http` 并将其放在你控制的 HTTPS 隧道之后，持续你尝试的时间，并保持 `--approve ask`。本地服务器没有登录，因此任何拥有隧道地址的人都可以读取你的模型；绝不分享它。
 
-**Any other MCP client:** stdio with the command above, or streamable HTTP at
-`http://127.0.0.1:3333/mcp`.
+**任何其他 MCP 客户端：** 使用上述命令的 stdio，或在 `http://127.0.0.1:3333/mcp` 使用可流式 HTTP。
 
-### A worked example
+### 一个工作示例
 
-Ask your assistant: *"In the MutinyBIM model `demo`, add a second level 4 m
-above Level 1 with a script."* It does this:
+向你的助手提问：*"在 MutinyBIM 模型 `demo` 中，用脚本在 Level 1 上方 4 m 处添加第二层。"* 它这样做：
 
-1. `bim_script_reference` with no arguments: scripts can run here, the
-   workflow, the kit.
-2. It writes the script:
+1. `bim_script_reference` 不带参数：脚本可以在这里运行，工作流，工具包。
+2. 它编写脚本：
 
    ```ts
    import { defineScript } from "@permitzip/bim-script";
@@ -235,121 +155,63 @@ above Level 1 with a script."* It does this:
    });
    ```
 
-3. `bim_check_output({ model_id: "demo", script: { source, reads: { levels: true } } })`:
-   `status: "ok"`, no findings, and `script_id: "scr_…"`. This is the only
-   time the script's text is sent.
-4. `bim_run_script({ model_id: "demo", script: { id: "scr_…" } })`:
-   `status: "previewed"`, `changes: { creates: 1, edits: 0, deletes: 0 }`, and
-   `apply_with`. The model has not changed.
-5. `bim_apply_output(apply_with.args)`: `apply_with.args` names the script by
-   its id, not its text. Your assistant shows you *land "…" in model demo as
-   one undo step: 1 new, 0 changed, 0 deleted. Approve?* You approve; the
-   answer is `status: "saved"` with the new revision.
-6. `bim_model_summary({ model_id: "demo" })` now counts two levels.
+3. `bim_check_output({ model_id: "demo", script: { source, reads: { levels: true } } })`：`status: "ok"`，无发现，以及 `script_id: "scr_…"`。这是脚本文本唯一一次被发送。
+4. `bim_run_script({ model_id: "demo", script: { id: "scr_…" } })`：`status: "previewed"`，`changes: { creates: 1, edits: 0, deletes: 0 }`，以及 `apply_with`。模型还没有改变。
+5. `bim_apply_output(apply_with.args)`：`apply_with.args` 按 id 而非文本命名脚本。你的助手向你展示 *"在模型 demo 中落地"作为一个撤销步骤：1 个新建、0 个变更、0 个删除。批准？"* 你批准；答案是带有新修订的 `status: "saved"`。
+6. `bim_model_summary({ model_id: "demo" })` 现在计数为两个楼层。
 
-If the model moved between the preview and the approval, the apply answers
-`stale_preview` and nothing lands; the assistant runs the preview again. If
-the assistant changed the call itself (say, rewrote the label), the apply is
-refused and names the field; sending `apply_with.args` unchanged lands it.
-This exact sequence runs in CI
-(`packages/bim-mcp/__tests__/oss-local-end-to-end.test.ts`).
+如果模型在预览和批准之间移动了，应用回答 `stale_preview` 且什么都不落地；助手再次运行预览。如果助手改变了调用本身（比如重写了标签），应用会被拒绝并指明字段；发送未变的 `apply_with.args` 可以落地它。这个精确序列在 CI 中运行（`packages/bim-mcp/__tests__/oss-local-end-to-end.test.ts`）。
 
-### Bring the editor selection to an assistant
+### 将编辑器选择带给助手
 
-Select one or more native model elements and choose **Ask assistant about
-selection** in Properties. The editor makes an unsent draft with the exact IDs,
-saved revision, branch, project, model, and active view. It includes no geometry,
-screenshots or element properties. Copy the draft into your connected assistant,
-or open an unsent composer when your host offers one. Add your request before sending.
+选择一个或多个原生模型构件，并在属性中选择**向助手询问选择**。编辑器制作一个未发送的草稿，包含精确的 ID、已保存的修订、分支、项目、模型和活动视图。它不包含几何、截图或构件属性。将草稿复制到你连接的助手中，或在你宿主提供时打开一个未发送的 composer。在发送之前添加你的请求。
 
-The draft supplies `selection_context` to `bim_run_script`. A script with
-`reads: { ids: "selection" }` can read those records with
-`ctx.model.selection()`. The server refuses a missing or mismatched selection
-and won't switch to a newer revision or another branch for you. If the receipt
-is stale, reattach the selection in the editor. Older model servers can still
-show the preview, but can't apply a pinned edit.
+草稿向 `bim_run_script` 提供 `selection_context`。一个带 `reads: { ids: "selection" }` 的脚本可以用 `ctx.model.selection()` 读取那些记录。服务器拒绝缺失或不匹配的选择，不会为你切换到更新的修订或另一个分支。如果回执已过期，在编辑器中重新附加选择。较旧的模型服务器仍可以显示预览，但无法应用锁定的编辑。
 
-The receipt shows which selected IDs the preview would change. A report-only
-result changes nothing. An edit still needs approval through the normal
-`apply_with.args` flow. Once a pinned preview is approved, it won't rebase
-onto a newer model revision.
+回执显示预览将变更哪些选中的 ID。仅报告的结果不变更任何内容。编辑仍需通过正常的 `apply_with.args` 流程获得批准。一旦锁定的预览被批准，它不会变基到更新的模型修订。
 
-### A script is sent once
+### 脚本只发送一次
 
-An assistant pays for every character it sends and reads, on every step. So
-the tools keep each script it sends and give it a short id:
+助手为它发送和读取的每个字符付费，每次步骤都是如此。因此工具保留它发送的每个脚本并给它一个短 id：
 
-| The assistant sends | When |
+| 助手发送 | 何时 |
 | --- | --- |
-| `script: { source, reads }` | The first time. `reads` may be left out when the script declares them as plain values. |
-| `script: { id }` | Any later call about the same script: the preview after a check, a second preview with other values. |
-| `script: { id, replace: [{ old, new }] }` | A fix after an error. `old` is exact text that is in the script once (`all: true` changes every place). A replacement that isn't found, or is found more than once, changes nothing and says which one. The answer carries the changed script's own id. |
-| `script: { key, version }` | A script saved in the library. |
+| `script: { source, reads }` | 第一次。`reads` 可以在脚本将其声明为普通值时省略。 |
+| `script: { id }` | 之后任何关于同一脚本的调用：检查后的预览，带其他值的第二次预览。 |
+| `script: { id, replace: [{ old, new }] }` | 错误后的修复。`old` 是脚本中出现一次的精确文本（`all: true` 改变每一处）。未找到或找到多于一次的替换不改变任何内容并说明哪一个。答案携带变更后脚本自己的 id。 |
+| `script: { key, version }` | 保存在库中的脚本。 |
 
-What an id is tied to, so nothing can be swapped between the preview you saw
-and the change you approve:
+id 与什么绑定，这样在你看到的预览和批准的变更之间什么都不能被替换：
 
-- The id is a fingerprint of the person, the script's text and its reads.
-  Another text, other reads or another person is another id, and only the
-  person who sent a script can use its id.
-- A successful preview is recorded with what it ran with: the model, the
-  level or zone, the values, the selection, and a fingerprint of its output.
-  `bim_apply_output` and `bim_save_part_type` by id run exactly that again
-  and land only that output. A call that names other values, another
-  selection, another area or another model is refused.
-- An id lasts 36 hours, longer than an approval can wait. After that the
-  answer is "That preview has expired; run the script again".
+- id 是人、脚本文本及其读取的指纹。另一个文本、其他读取或另一个人是另一个 id，只有发送脚本的人可以使用其 id。
+- 成功的预览记录为它运行时的内容：模型、楼层或区域、值、选择，以及其输出的指纹。`bim_apply_output` 和 `bim_save_part_type` 按 id 精确重复运行并只落地该输出。命名其他值、其他选择、其他区域或其他模型的调用会被拒绝。
+- id 持续 36 小时，比批准能等待的时间更长。之后答案变为"该预览已过期；再次运行脚本"。
 
-Answers are kept short too: a search returns its two best matches whole and
-the rest by name; a preview lists at most 40 part types and a few plan
-pictures; long error messages are cut and say so. Each says how to get the
-rest.
+答案也保持简短：搜索返回其两个最佳完整匹配，其余仅按名称；预览最多列出 40 个零件类型和少量平面图；长错误消息被截断并说明。每个都说明如何获取其余内容。
 
-### Hosting the tool server
+### 托管工具服务器
 
-A product that hosts MutinyBIM gives the tool server its own answers to five
-questions through one interface (`BimToolHost` in
-`packages/bim-mcp/src/host.ts`), and the tools stay the same:
+一个托管 MutinyBIM 的产品通过一个接口（`packages/bim-mcp/src/host.ts` 中的 `BimToolHost`）为工具服务器提供它自己对五个问题的回答，而工具保持不变：
 
-- **Who is calling:** the person and the agent run acting for them.
-- **May they do it:** the host checks read access before a model is read and
-  edit access before an edit, before any model server contact; it is asked
-  before a script runs; its library says who may save.
-- **Approval:** a gate decides before anything lands. A host with its own
-  approval cards and a durable record of each decision passes the call
-  through only after the person approved (`hostDecidedApproval`); the local
-  host asks through the client (`elicitationApproval`).
-- **Where scripts run:** a sealed machine per conversation, never the
-  process serving the tools.
-- **The model server:** sessions on the model server as that person.
+- **谁在调用：** 人员和代表他们行动的代理运行。
+- **他们是否被允许：** 宿主在读取模型之前检查读取访问权限，在编辑之前检查编辑访问权限，在任何模型服务器接触之前；在脚本运行之前被询问；它的库说明谁可以保存。
+- **批准：** 一个关卡在任何内容落地之前做出决定。拥有自己的批准卡片和每个决策持久记录的产品仅在人员批准后通过调用（`hostDecidedApproval`）；本地宿主通过客户端询问（`elicitationApproval`）。
+- **脚本在哪里运行：** 每个对话一个密封机器，绝不是服务于工具的服务器进程。
+- **模型服务器：** 以该人在模型服务器上的会话。
 
-One more, optional, answer saves an assistant most of what it would send
-again: **where scripts are kept between calls** (`previews` on the host, a
-`ScriptPreviewStore` with two methods, `put` and `get`, that stores each
-record whole under its id). A hosted product keeps them somewhere that
-outlives a restart and its longest approval wait (the hosted app uses its
-account database); one person's computer uses `MemoryScriptPreviewStore`. The
-tools check the owner, the expiry and the id themselves, so the store has no
-rules of its own. A host that gives no store still works: a preview then
-returns the whole script in `apply_with.args`, as before.
+还有一个可选的答案可以节省助手大部分需要再次发送的内容：**调用之间脚本保存在哪里**（宿主上的 `previews`，一个有两个方法 `put` 和 `get` 的 `ScriptPreviewStore`，按其 id 完整存储每条记录）。托管产品将它们保存在比重启和其最长批准等待更持久的地方（托管应用使用其账户数据库）；一个人的计算机使用 `MemoryScriptPreviewStore`。工具自行检查所有者、过期时间和 id，因此存储没有自己的规则。没有提供存储的宿主仍然可以工作：预览然后在 `apply_with.args` 中返回整个脚本，与以前一样。
 
-`registerBimCoreTools(server, host)` puts the core pack on a server a host
-already runs (its own transport, sign-in and middleware);
-`createBimToolServer({ host, packs })` makes a ready one.
+`registerBimCoreTools(server, host)` 将核心包放在宿主已经运行的服务器上（它自己的传输、登录和中间件）；`createBimToolServer({ host, packs })` 构建一个就绪的服务器。
 
-## 2. Work in the repository
+## 2. 在仓库中工作
 
+最简单的方法：在一个 AI 编码助手中打开此仓库，并让它构建一个插件、编写一个脚本、修复一个 bug 或添加一个测试。指向：
 
-The simplest way: open this repository in an AI coding assistant and ask it to
-build an add-on, write a script, fix a bug or add a test. Point it at:
+- 插件的[ADD-ON-CONTRACT.md](ADD-ON-CONTRACT.md)；
+- 脚本的[SCRIPTING.md](SCRIPTING.md)；
+- 规则的[ARCHITECTURE.md](ARCHITECTURE.md) 和 [CONTRIBUTING.md](../CONTRIBUTING.md)（构建在内核之上、类型化的单位、性能预算）。
 
-- [ADD-ON-CONTRACT.md](ADD-ON-CONTRACT.md) for add-ons;
-- [SCRIPTING.md](SCRIPTING.md) for scripts;
-- [ARCHITECTURE.md](ARCHITECTURE.md) and [CONTRIBUTING.md](../CONTRIBUTING.md)
-  for the rules (build on the kernel, typed units, performance budgets).
-
-The kit reference is generated from the kernel's command schemas, so an
-assistant can ask for exact command shapes:
+工具包参考从内核的命令 schema 生成，因此助手可以请求精确的命令形状：
 
 ```ts
 import { searchReference, referenceMarkdown, commandFields } from "@permitzip/bim-script";
@@ -359,30 +221,26 @@ commandFields("route_run");          // fields and JSON Schema of one command
 referenceMarkdown();                 // the whole reference as Markdown
 ```
 
-## 3. Scripts and the command line
+## 3. 脚本和命令行
 
-An assistant writes a script with `defineScript`, then runs and checks it
-against a slice of a model:
+助手用 `defineScript` 编写一个脚本，然后针对模型的一个切片运行并检查它：
 
 ```bash
 mutinybim-script run   script.json --slice slice.json --out output.json
 mutinybim-script check output.json --slice slice.json
 ```
 
-`check` previews every batch against the slice and reports refusals, what
-would re-open, quantity changes and lint, without changing anything. The
-output is ordinary `batch_edits` that any MutinyBIM server accepts and
-re-checks. Details: [SCRIPTING.md](SCRIPTING.md).
+`check` 针对切片预览每个批处理并报告拒绝、将重新打开的内容、数量变更和 lint，不改变任何内容。输出是任何 MutinyBIM 服务器都接受并重新检查的普通 `batch_edits`。详情：[SCRIPTING.md](SCRIPTING.md)。
 
-## 4. A live model over the sync protocol
+## 4. 通过同步协议使用实时模型
 
-A program can join a live model the same way the editor does. Start the demo:
+程序可以像编辑器一样加入一个实时模型。启动演示：
 
 ```bash
 npm run demo        # dev server on http://localhost:3095, sync on ws://localhost:3095/sync
 ```
 
-Then connect with the sync client from `@permitzip/bim-sync`:
+然后用来自 `@permitzip/bim-sync` 的同步客户端连接：
 
 ```ts
 import WebSocket from "ws";
@@ -416,47 +274,20 @@ ws.on("open", () => client.opened());
 ws.on("message", (data) => client.receive(data.toString()));
 ```
 
-`client.view()` returns the model as this client sees it (confirmed edits
-plus its own pending ones), or `null` before the welcome.
-`packages/bim-devserver/scripts/agents.ts` is a complete example:
-scripted agents that read, think, commit (sometimes from a stale base) and
-report commits, rebases and conflicts.
+`client.view()` 返回该客户端看到的模型（已确认的编辑加上它自己的待处理编辑），或在 welcome 之前返回 `null`。`packages/bim-devserver/scripts/agents.ts` 是一个完整示例：读取、思考、提交（有时从过期基准）并报告提交、变基和冲突的脚本化代理。
 
-Everyone in the demo editor sees the agent's presence and its edits live.
+演示编辑器中的所有人都能看到代理的 presence 和它的编辑实时更新。
 
-**On the model server** the flow is the same, with two differences: the
-`hello` message carries a sign-in token and a model id, and the server asks
-its authorizer what that person may do before it loads the model. A person
-with view-only access gets a read-only connection. See
-`services/bim-authority/README.md` and `packages/bim-sync/AUTHORIZATION.md`.
+**在模型服务器上**，流程相同，有两个区别：`hello` 消息携带一个登录令牌和一个模型 id，服务器在加载模型之前询问其授权器该人可以做什么。仅拥有查看权限的人获得只读连接。见 `services/bim-authority/README.md` 和 `packages/bim-sync/AUTHORIZATION.md`。
 
-## 5. The plugin standard: tool packs, skills and MCP
+## 5. 插件标准：工具包、技能和 MCP
 
-`packages/bim-plugin` describes MutinyBIM's agent tools as an
-[Agent Plugins 1.0](https://agent-plugins.org) package:
+`packages/bim-plugin` 将 MutinyBIM 的代理工具描述为一个 [Agent Plugins 1.0](https://agent-plugins.org) 包：
 
-- **Core MCP server (`/mcp`) + deprecated legacy tool packs.** `mcp.json`
-  ships the single core server (`/mcp`, at most 10 tools) backed by
-  `@permitzip/bim-script`. The remaining ~11 legacy per-pack MCP servers and
-  tool families (`model`, `drafting`, `ducts-pipes`, `electrical`, `plumbing`,
-  `views-sheets`, `coordination`, `groups-phases`, `parts`, `calcs`,
-  `schedules` at `<base>/packs/<slug>/mcp`) are **deprecated** in favor of
-  the core MCP server + scripting and marked `deprecated: true` in the
-  catalogue and skills.
-- **Agent Skills** (`packages/bim-plugin/skills/*/SKILL.md`), telling the
-  assistant how to work with MutinyBIM. The `mutinybim` core skill is
-  script-first; each legacy family skill is marked deprecated and points back
-  to the core server + `@permitzip/bim-script`. The guidance in each is
-  written by hand; its frontmatter and tool list are rendered from the
-  catalogue (`npm run build:files` in the package). A host app reads the same
-  skills with `bimPluginSkills()` and adds its own notes on top; nothing
-  host-specific is written here.
-- **MCP manifest (`mcp.json`).** `renderMcpJson(baseUrl)` writes `mcp.json`
-  with only the core `<base>/mcp` server by default. (`{ perPack: true }`
-  remains only for backwards compatibility with legacy per-pack
-  `<base>/packs/<slug>/mcp` servers, which are deprecated.)
-- **Add-ons bring tools too.** An add-on declares agent tools as data
-  (`AGENT_TOOL_POINT`) and may group them in its own pack.
+- **核心 MCP 服务器（`/mcp`）+ 弃用的旧式工具包。** `mcp.json` 交付单个核心服务器（`/mcp`，最多 10 个工具），由 `@permitzip/bim-script` 支持。其余约 11 个旧式每包 MCP 服务器和工具族（`model`、`drafting`、`ducts-pipes`、`electrical`、`plumbing`、`views-sheets`、`coordination`、`groups-phases`、`parts`、`calcs`、`schedules`，位于 `<base>/packs/<slug>/mcp`）**已弃用**，转而使用核心 MCP 服务器 + 脚本化，并在目录和技能中标记为 `deprecated: true`。
+- **Agent Skills**（`packages/bim-plugin/skills/*/SKILL.md`），告诉助手如何与 MutinyBIM 协作。`mutinybim` 核心技能是脚本优先的；每个旧式工具族技能被标记为弃用并指回核心服务器 + `@permitzip/bim-script`。每个技能中的指导由人工编写；其 frontmatter 和工具列表从目录渲染（包中的 `npm run build:files`）。宿主应用用 `bimPluginSkills()` 读取相同的技能并在其上添加自己的注释；这里不写入任何宿主特定的内容。
+- **MCP 清单（`mcp.json`）。** `renderMcpJson(baseUrl)` 默认只写入核心 `<base>/mcp` 服务器。（`{ perPack: true }` 仅用于与旧式每包 `<base>/packs/<slug>/mcp` 服务器的向后兼容，这些服务器已弃用。）
+- **插件也带来工具。** 一个插件将代理工具声明为数据（`AGENT_TOOL_POINT`），并可以在它自己的包中将它们分组。
 
 ```ts
 import { bimPackCatalogue, renderMcpJson, renderPackageFiles } from "@permitzip/bim-plugin";
@@ -465,14 +296,11 @@ bimPackCatalogue();                              // packs, their tools and caps
 renderMcpJson("https://your-host.example/bim");  // mcp.json for your server
 ```
 
-The tool server in this repository (section 1) serves the core pack. The
-other packs in the catalogue are served today by host applications that
-embed MutinyBIM; they move into this repository as tool server packs.
+本仓库中的工具服务器（第 1 节）提供核心包。目录中的其他包今天由嵌入 MutinyBIM 的宿主应用提供；它们作为工具服务器包移入本仓库。
 
-## Coming next
+## 即将到来
 
-- **Hosted services for the packs that need one** (Autodesk Docs linking,
-  branches, reading pictures with AI) in the hosted free app.
-- **A hosted free app** where you bring your own assistant.
+- **为需要它的包提供托管服务**（Autodesk Docs 链接、分支、用 AI 读取图片）在托管免费应用中。
+- **一个托管免费应用**，你可以将自己的助手带到那里。
 
-Follow progress in [ROADMAP.md](../ROADMAP.md).
+在[ROADMAP.md](../ROADMAP.md)中跟踪进度。

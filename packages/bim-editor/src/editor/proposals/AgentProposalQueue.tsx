@@ -27,9 +27,9 @@ import {
 export { useAgentProposalQueue, type QueuedAgentProposal, type UseAgentProposalQueueResult }
 
 const SIDES = [
-  { side: 'both', label: 'Both' },
-  { side: 'before', label: 'Before' },
-  { side: 'after', label: 'After' },
+  { side: 'both', label: '对比' },
+  { side: 'before', label: '修改前' },
+  { side: 'after', label: '修改后' },
 ] as const
 
 export interface AgentProposalQueueDrawerProps {
@@ -161,26 +161,26 @@ export function AgentProposalQueueDrawer({
           body: JSON.stringify(payload ?? {}),
         })
         const data = (await res.json()) as { ok?: boolean; message?: string; revision?: number }
-        const actionLabel = action === 'rebase' ? 'update' : action
+        const actionLabel = action === 'rebase' ? '更新' : ({ approve: '批准', return: '退回', decline: '拒绝' } as const)[action]
         if (!res.ok || data.ok === false) {
-          toast.error(data.message ?? `Could not ${actionLabel} proposal.`)
+          toast.error(data.message ?? `无法${actionLabel}该提案。`)
           return
         }
         setActiveSheetId(null)
-        if (action === 'approve') toast.success(`Applied to model at Rev ${data.revision ?? 'head'}.`)
-        else if (action === 'rebase') toast.success('Updated from Main cleanly onto current head.')
+        if (action === 'approve') toast.success(`已应用到模型（版本 Rev ${data.revision ?? 'head'}）。`)
+        else if (action === 'rebase') toast.success('已从 Main 分支干净更新到当前 head。')
         else if (action === 'return') {
-          toast.info('Returned proposal to agent with your note.')
+          toast.info('已带着你的备注将提案退回给 Agent。')
           setReturningId(null)
           setNote('')
           setPinnedId(null)
         } else {
-          toast.info('Proposal declined. Nothing changed.')
+          toast.info('提案已拒绝。模型无变化。')
         }
         await queue.refresh()
       } catch (err) {
-        const actionLabel = action === 'rebase' ? 'update' : action
-        toast.error(err instanceof Error ? err.message : `Could not ${actionLabel} proposal.`)
+        const actionLabel = action === 'rebase' ? '更新' : ({ approve: '批准', return: '退回', decline: '拒绝' } as const)[action]
+        toast.error(err instanceof Error ? err.message : `无法${actionLabel}该提案。`)
       } finally {
         setBusyId(null)
       }
@@ -199,8 +199,8 @@ export function AgentProposalQueueDrawer({
         sheet={activeSheet}
         beforeModel={beforeModel}
         afterModel={afterModel}
-        baseLabel={active.diffBasis === 'base' ? `Base (Rev ${active.baseRevision})` : `Current (Rev ${active.currentRevision})`}
-        targetLabel={`Proposal (${active.agent})`}
+        baseLabel={active.diffBasis === 'base' ? `基线（版本 Rev ${active.baseRevision}）` : `当前（版本 Rev ${active.currentRevision}）`}
+        targetLabel={`提案（${active.agent}）`}
         mode={sheetMode}
         onModeChange={(m) => {
           setSheetMode(m)
@@ -230,7 +230,7 @@ export function AgentProposalQueueDrawer({
       {sheetOverlay ? (overlayHost ? createPortal(sheetOverlay, overlayHost) : sheetOverlay) : null}
 
       <aside
-        aria-label={readOnly ? publicationPreview ? "Publication preview comparison" : "Published model comparison" : "Agent change review queue"}
+        aria-label={readOnly ? publicationPreview ? "发布预览对比" : "已发布模型对比" : "Agent 变更审阅队列"}
         data-testid="agent-proposal-queue-drawer"
         className={
           docked
@@ -241,12 +241,12 @@ export function AgentProposalQueueDrawer({
         <div className={docked ? 'flex items-center justify-between gap-2 border-b border-border pb-2' : 'flex items-center justify-between gap-2 border-b border-border px-3 py-2'}>
           <div className="flex min-w-0 items-center gap-1.5 text-sm font-medium">
             <Inbox className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-            <span className="truncate">{readOnly ? publicationPreview ? 'Publication preview' : 'Published comparison' : docked ? 'Review queue' : 'Agent review queue'}</span>
+            <span className="truncate">{readOnly ? publicationPreview ? '发布预览' : '已发布对比' : docked ? '审阅队列' : 'Agent 审阅队列'}</span>
             <Badge className="shrink-0 whitespace-nowrap" variant={queue.pendingCount > 0 ? 'default' : 'secondary'}>
-              {readOnly ? 'Proposed' : <>{queue.pendingCount} pending</>}
+              {readOnly ? '待应用' : <>{queue.pendingCount} 待审阅</>}
             </Badge>
           </div>
-          <Button type="button" size="sm" variant="ghost" className="shrink-0" onClick={() => onOpenChange(false)} aria-label="Close review queue">
+          <Button type="button" size="sm" variant="ghost" className="shrink-0" onClick={() => onOpenChange(false)} aria-label="关闭审阅队列">
             <X className="size-4" />
           </Button>
         </div>
@@ -256,18 +256,18 @@ export function AgentProposalQueueDrawer({
             {queue.loading && queue.proposals.length === 0 ? (
               <div className="flex items-center gap-2 py-4 text-muted-foreground">
                 <Spinner />
-                <span>Loading proposals…</span>
+                <span>正在加载提案…</span>
               </div>
             ) : queue.error ? (
               <Alert variant="destructive">
-                <AlertTitle>Queue unavailable</AlertTitle>
+                <AlertTitle>队列不可用</AlertTitle>
                 <AlertDescription>{queue.error}</AlertDescription>
               </Alert>
             ) : queue.proposals.length === 0 ? (
               <Empty>
                 <EmptyHeader>
-                  <EmptyTitle>No agent proposals</EmptyTitle>
-                  <EmptyDescription>When an assistant stages model changes for review, they appear here with live 3D and sheet diffs.</EmptyDescription>
+                  <EmptyTitle>暂无 Agent 提案</EmptyTitle>
+                  <EmptyDescription>当助手为审阅暂存模型变更时，会在此显示实时三维与图纸差异对比。</EmptyDescription>
                 </EmptyHeader>
               </Empty>
             ) : (
@@ -295,11 +295,11 @@ export function AgentProposalQueueDrawer({
                           </Badge>
                         </div>
                         <div className="flex w-full items-center justify-between gap-2 text-[11px] text-muted-foreground">
-                          <span>{readOnly ? 'Proposed changes · not applied' : <>{item.agent} · {item.stepCount} step{item.stepCount === 1 ? '' : 's'}</>}</span>
+                          <span>{readOnly ? '建议变更 · 尚未应用' : <>{item.agent} · {item.stepCount} 步{item.stepCount === 1 ? '' : ''}</>}</span>
                           {item.status === 'pending' ? (
                             <span>+{item.diff.counts.added} / ~{item.diff.counts.modified} / -{item.diff.counts.removed}</span>
                           ) : item.landedRevision !== undefined ? (
-                            <span>Landed Rev {item.landedRevision}</span>
+                            <span>已应用（版本 Rev {item.landedRevision}）</span>
                           ) : null}
                         </div>
                       </Button>
@@ -313,28 +313,28 @@ export function AgentProposalQueueDrawer({
                       <div className="flex items-center justify-between gap-2">
                         <strong className="text-xs font-semibold text-foreground">{active.title}</strong>
                         {active.rebaseStatus === 'conflict' ? (
-                          <Badge variant="destructive" data-testid="proposal-rebase-conflict-badge">Update conflict · Rev {active.baseRevision} → {active.currentRevision}</Badge>
+                          <Badge variant="destructive" data-testid="proposal-rebase-conflict-badge">更新冲突 · Rev {active.baseRevision} → {active.currentRevision}</Badge>
                         ) : active.rebaseStatus === 'rebased' ? (
-                          <Badge variant="secondary" data-testid="proposal-rebased-badge">Updated from Main → Rev {active.currentRevision}</Badge>
+                          <Badge variant="secondary" data-testid="proposal-rebased-badge">已从 Main 更新 → Rev {active.currentRevision}</Badge>
                         ) : active.stale ? (
-                          <Badge variant="destructive">Model moved</Badge>
+                          <Badge variant="destructive">模型已移动</Badge>
                         ) : null}
                       </div>
                       <p className="text-muted-foreground">{active.summary}</p>
-                      {readOnly && <ul aria-label={publicationPreview ? "Selected changes" : "Published changes"} className="space-y-1.5 py-2">
+                      {readOnly && <ul aria-label={publicationPreview ? "已选变更" : "已发布变更"} className="space-y-1.5 py-2">
                         {diffRows.map(row => <li key={row.id} className="text-xs">
                           <strong>{row.label}</strong>{rationales?.[row.id] && <p className="text-muted-foreground">{rationales[row.id]}</p>}
                         </li>)}
                       </ul>}
                       <p className="text-[11px] text-muted-foreground">
-                        {readOnly ? publicationPreview ? 'Not yet published' : 'Published proposal' : <>Proposed by <strong className="font-medium text-foreground">{active.agent}</strong></>} at Rev {active.baseRevision}
-                        {active.diffBasis === 'base' ? ` · showing original diff at Rev ${active.baseRevision} until updated` : active.rebaseStatus === 'rebased' ? ` · cleanly updated onto Rev ${active.currentRevision}` : ''}
+                        {readOnly ? publicationPreview ? '尚未发布' : '已发布提案' : <>由 <strong className="font-medium text-foreground">{active.agent}</strong> 提出</>}（版本 Rev {active.baseRevision}）
+                        {active.diffBasis === 'base' ? ` · 在更新前显示 Rev ${active.baseRevision} 的原始差异` : active.rebaseStatus === 'rebased' ? ` · 已干净更新到 Rev ${active.currentRevision}` : ''}
                       </p>
                       {active.rebaseStatus === 'conflict' && active.conflicts && active.conflicts.length > 0 ? (
                         <div className="mt-1.5 space-y-1.5 rounded border border-destructive/40 bg-destructive/5 p-2 text-[11px]" data-testid="proposal-conflict-box">
                           <div className="flex items-center gap-1 font-semibold text-destructive">
                             <GitBranch className="size-3.5 shrink-0" aria-hidden />
-                            <span>Update conflict onto Rev {active.currentRevision}</span>
+                            <span>更新冲突（针对 Rev {active.currentRevision}）</span>
                           </div>
                           {active.conflicts.map((c, idx) => (
                             <div key={`${c.stepIndex}-${idx}`} className="space-y-1 text-foreground">
@@ -343,7 +343,7 @@ export function AgentProposalQueueDrawer({
                                 <ul className="space-y-0.5 pl-2 text-[10px] text-muted-foreground">
                                   {c.fieldConflicts.slice(0, 4).map((fc) => (
                                     <li key={fc.path}>
-                                      <code>{fc.path}</code>: head=<code>{String(fc.ours)}</code> vs proposal=<code>{String(fc.theirs)}</code>
+                                      <code>{fc.path}</code>：head=<code>{String(fc.ours)}</code> vs 提案=<code>{String(fc.theirs)}</code>
                                     </li>
                                   ))}
                                 </ul>
@@ -365,7 +365,7 @@ export function AgentProposalQueueDrawer({
                               data-testid="proposal-rebase"
                             >
                               {busyId === active.id ? <Spinner /> : <RefreshCw className="mr-1 size-3" aria-hidden />}
-                              Update onto Rev {active.currentRevision} &amp; acknowledge
+                              更新到 Rev {active.currentRevision} 并确认
                             </Button>
                           ) : null}
                         </div>
@@ -375,7 +375,7 @@ export function AgentProposalQueueDrawer({
                     {active.status === 'pending' ? (
                       <>
                         <div className="flex flex-wrap items-center justify-between gap-1 border-y border-border py-1.5">
-                          <div className="flex items-center gap-1" role="group" aria-label="Proposal visual diff mode">
+                          <div className="flex items-center gap-1" role="group" aria-label="提案可视化差异对比方式">
                             {SIDES.map(({ side: value, label }) => (
                               <Button
                                 key={value}
@@ -410,7 +410,7 @@ export function AgentProposalQueueDrawer({
                               }}
                             >
                               <Focus className="mr-1 size-3" aria-hidden />
-                              {readOnly ? 'Open in model' : 'Frame'}
+                              {readOnly ? '在模型中打开' : '聚焦'}
                             </Button>
                             <Button
                               type="button"
@@ -428,7 +428,7 @@ export function AgentProposalQueueDrawer({
                               }}
                             >
                               <Eye className="mr-1 size-3" aria-hidden />
-                              {isolate ? 'Isolated' : 'Isolate'}
+                              {isolate ? '已隔离' : '隔离'}
                             </Button>
                           </div>
                         </div>
@@ -438,11 +438,11 @@ export function AgentProposalQueueDrawer({
                           <div className="flex items-center justify-between text-[11px] font-medium text-muted-foreground">
                             <span className="inline-flex items-center gap-1">
                               <FileText className="size-3.5" aria-hidden />
-                              Impacted sheets ({impactedSheets.length})
+                              受影响的图纸（{impactedSheets.length}）
                             </span>
                             {activeSheet ? (
                               <Button type="button" size="sm" variant="ghost" className="h-5 px-1.5 text-[11px]" onClick={() => setActiveSheetId(null)}>
-                                Exit sheet diff
+                                退出图纸差异对比
                               </Button>
                             ) : null}
                           </div>
@@ -468,18 +468,18 @@ export function AgentProposalQueueDrawer({
                                         <span className="font-mono">{s.number}</span> · {s.name}
                                       </span>
                                       <Badge variant={isOpenSheet ? 'default' : 'secondary'} className="shrink-0 text-[10px]">
-                                        {isOpenSheet ? 'Viewing diff' : 'Sheet diff'}
+                                        {isOpenSheet ? '查看差异' : '图纸差异'}
                                       </Badge>
                                     </div>
                                     <span className="w-full truncate text-[11px] font-normal text-muted-foreground">
-                                      {s.reasons[0] ?? `${s.changedElementIds.length} changed element(s)`}
+                                      {s.reasons[0] ?? `${s.changedElementIds.length} 个构件已变更`}
                                     </span>
                                   </Button>
                                 )
                               })}
                             </div>
                           ) : (
-                            <p className="text-[11px] text-muted-foreground">No placed sheets reference these changed elements.</p>
+                            <p className="text-[11px] text-muted-foreground">没有已布图的图纸引用这些变更的构件。</p>
                           )}
                         </div>
 
@@ -529,15 +529,15 @@ export function AgentProposalQueueDrawer({
                           ))}
                         </div>
 
-                        {readOnly ? <p className="border-t border-border pt-2 text-xs text-muted-foreground">Comparison only. The saved model is unchanged.</p> : returningId === active.id ? (
+                        {readOnly ? <p className="border-t border-border pt-2 text-xs text-muted-foreground">仅对比。保存的模型未作改动。</p> : returningId === active.id ? (
                           <div className="flex flex-col gap-2 border-t border-border pt-2">
                             <div className="text-[11px] text-muted-foreground">
-                              Pinned element: <code>{effectivePin ?? 'none'}</code> (click any diff item above to pin)
+                              已固定的构件：<code>{effectivePin ?? '无'}</code>（点击上方任意差异项即可固定）
                             </div>
                             <Textarea
                               value={note}
                               onChange={(e) => setNote(e.target.value)}
-                              placeholder="Tell the agent what to revise before applying…"
+                              placeholder="告诉 Agent 在应用前需要修改什么…"
                               rows={2}
                               className="text-xs"
                               data-testid="proposal-return-note"
@@ -550,10 +550,10 @@ export function AgentProposalQueueDrawer({
                                 onClick={() => void act(active.id, 'return', { note, ...(effectivePin ? { elementId: effectivePin } : {}) })}
                                 data-testid="proposal-return-submit"
                               >
-                                Send feedback
+                                发送反馈
                               </Button>
                               <Button type="button" size="sm" variant="ghost" onClick={() => setReturningId(null)}>
-                                Cancel
+                                取消
                               </Button>
                             </div>
                           </div>
@@ -567,7 +567,7 @@ export function AgentProposalQueueDrawer({
                               data-testid="proposal-approve"
                             >
                               {busyId === active.id ? <Spinner /> : <Check className="mr-1 size-3.5" aria-hidden />}
-                              Approve &amp; apply
+                              批准并应用
                             </Button>
                             <Button
                               type="button"
@@ -578,7 +578,7 @@ export function AgentProposalQueueDrawer({
                               data-testid="proposal-return-open"
                             >
                               <MessageSquareWarning className="mr-1 size-3.5" aria-hidden />
-                              Return
+                              退回
                             </Button>
                             <Button
                               type="button"
@@ -589,17 +589,17 @@ export function AgentProposalQueueDrawer({
                               data-testid="proposal-decline"
                             >
                               <XCircle className="mr-1 size-3.5" aria-hidden />
-                              Decline
+                              拒绝
                             </Button>
                           </div>
                         )}
                       </>
                     ) : active.feedback ? (
                       <Alert>
-                        <AlertTitle>Returned for changes</AlertTitle>
+                        <AlertTitle>已退回修改</AlertTitle>
                         <AlertDescription>
                           {active.feedback.note}
-                          {active.feedback.elementId ? <> (pinned <code>{active.feedback.elementId}</code>)</> : null}
+                          {active.feedback.elementId ? <>（固定 <code>{active.feedback.elementId}</code>）</> : null}
                         </AlertDescription>
                       </Alert>
                     ) : null}

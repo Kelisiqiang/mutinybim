@@ -37,7 +37,7 @@ export function kitchenHeatSpaceRows(model: ModelState, levelId: ElementId | nul
   for (const space of elementsOfKind(model.elements, 'space')) {
     if (levelId && space.levelId !== levelId) continue
     const need = spaceHeatGainNeed(model.elements, space.id, { firm: tables.firm, project: tables.project }, locator)
-    if (need) out.push({ spaceId: space.id, label: [space.number, space.name].filter((p) => p.trim().length > 0).join(' ') || 'Unnamed space', need })
+    if (need) out.push({ spaceId: space.id, label: [space.number, space.name].filter((p) => p.trim().length > 0).join(' ') || '未命名空间', need })
   }
   return out.sort((a, b) => a.label.localeCompare(b.label, 'en-US', { numeric: true }))
 }
@@ -52,7 +52,7 @@ export function KitchenHeatPanel({ model, error, levelId, levelName, projectId, 
   const tables = useKitchenHeatTablesFrom(useEditorHost().data.firmLibrary, projectId)
   const rows = useMemo(() => (model && tables.status === 'ready' ? kitchenHeatSpaceRows(model, levelId, tables) : null), [model, levelId, tables])
   const noTable = rows !== null && rows.length > 0 && rows.every((r) => r.need.state === 'needs_table')
-  const where = levelId ? (levelName ?? 'this level') : 'the model'
+  const where = levelId ? (levelName ?? '本层') : '整个模型'
 
   const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
     if (e.key === 'Escape') {
@@ -62,13 +62,13 @@ export function KitchenHeatPanel({ model, error, levelId, levelName, projectId, 
   }
 
   return (
-    <section className="flex flex-col gap-3 p-3" aria-label="Kitchen heat" onKeyDown={onKeyDown} data-testid="kitchen-heat-panel">
+    <section className="flex flex-col gap-3 p-3" aria-label="厨房热负荷" onKeyDown={onKeyDown} data-testid="kitchen-heat-panel">
       <header className="flex items-center justify-between gap-2">
         <h2 className="flex items-center gap-2 text-sm font-medium">
           <Flame aria-hidden="true" />
-          Kitchen heat on {where}
+          {where} 的厨房热负荷
         </h2>
-        <Button variant="ghost" size="icon-sm" aria-label="Close kitchen heat" title="Close (Esc)" onClick={onClose}>
+        <Button variant="ghost" size="icon-sm" aria-label="关闭厨房热负荷" title="关闭 (Esc)" onClick={onClose}>
           <X />
         </Button>
       </header>
@@ -76,18 +76,18 @@ export function KitchenHeatPanel({ model, error, levelId, levelName, projectId, 
       {error || tables.status === 'error' ? (
         <Alert data-testid="kitchen-heat-panel-error">
           <CircleAlert />
-          <AlertTitle>Kitchen heat can’t be shown</AlertTitle>
+          <AlertTitle>无法显示厨房热负荷</AlertTitle>
           <AlertDescription className="flex flex-col items-start gap-2">
             {error ?? tables.error}
             {tables.status === 'error' ? (
               <Button size="sm" variant="outline" onClick={tables.retry}>
-                Try again
+                重试
               </Button>
             ) : null}
           </AlertDescription>
         </Alert>
       ) : rows === null ? (
-        <div className="flex flex-col gap-2" data-testid="kitchen-heat-panel-loading" aria-label="Reading the model and the kitchen heat table">
+        <div className="flex flex-col gap-2" data-testid="kitchen-heat-panel-loading" aria-label="正在读取模型与厨房热负荷表">
           <Skeleton className="h-5 w-full" />
           <Skeleton className="h-5 w-3/4" />
         </div>
@@ -97,12 +97,12 @@ export function KitchenHeatPanel({ model, error, levelId, levelName, projectId, 
             <EmptyMedia variant="icon">
               <Flame />
             </EmptyMedia>
-            <EmptyTitle>No kitchen equipment in a space on {where}</EmptyTitle>
-            <EmptyDescription>Place a part whose type names its kitchen appliance (Fryer, Range) inside a drawn space, and its heat shows here and in the space’s Loads.</EmptyDescription>
+            <EmptyTitle>{where} 的空间中没有厨房设备</EmptyTitle>
+            <EmptyDescription>在已绘制的空间内放置一个类型名含厨房电器（Fryer、Range）的构件，其热负荷将显示在此处及该空间的负荷中。</EmptyDescription>
           </EmptyHeader>
           <EmptyContent>
             <Button size="sm" variant="outline" onClick={onOpenSpaces}>
-              Open Spaces
+              打开空间
             </Button>
           </EmptyContent>
         </Empty>
@@ -111,18 +111,18 @@ export function KitchenHeatPanel({ model, error, levelId, levelName, projectId, 
           {noTable ? (
             <Alert data-testid="kitchen-heat-panel-needs-table">
               <CircleAlert />
-              <AlertTitle>No kitchen heat table yet</AlertTitle>
-              <AlertDescription>Add a kitchen heat table in the firm library › Lookup tables. The add-on ships no numbers, so nothing is added until a table with a citation is there.</AlertDescription>
+              <AlertTitle>尚无厨房热负荷表</AlertTitle>
+              <AlertDescription>请在事务所资料库 › 查算表中添加厨房热负荷表。该插件不附带任何数值，因此在存在带引用的表之前不会计入任何内容。</AlertDescription>
             </Alert>
           ) : null}
           <Table data-testid="kitchen-heat-panel-rows">
-            <TableCaption className="sr-only">Heat each space gains from its kitchen equipment</TableCaption>
+            <TableCaption className="sr-only">每个空间从其厨房设备获得的热负荷</TableCaption>
             <TableHeader>
               <TableRow>
-                <TableHead>Space</TableHead>
-                <TableHead>Heat gain</TableHead>
+                <TableHead>空间</TableHead>
+                <TableHead>热负荷</TableHead>
                 <TableHead>
-                  <span className="sr-only">Select</span>
+                  <span className="sr-only">选择</span>
                 </TableHead>
               </TableRow>
             </TableHeader>
@@ -131,12 +131,12 @@ export function KitchenHeatPanel({ model, error, levelId, levelName, projectId, 
                 <TableRow key={r.spaceId} data-testid="kitchen-heat-panel-row" data-space={r.spaceId} data-state={r.need.state}>
                   <TableCell className="text-xs">{r.label}</TableCell>
                   <TableCell className="text-xs" title={[r.need.detail, ...r.need.missing].filter(Boolean).join('\n') || undefined}>
-                    {r.need.state === 'heat' ? r.need.line : 'Needs a table'}
-                    {r.need.missing.length > 0 ? <span className="block text-warning-700">{r.need.missing.length === 1 ? '1 appliance has no row' : `${r.need.missing.length} appliances have no row`}</span> : null}
+                    {r.need.state === 'heat' ? r.need.line : '需要表格'}
+                    {r.need.missing.length > 0 ? <span className="block text-warning-700">{r.need.missing.length === 1 ? '1 台设备没有对应行' : `${r.need.missing.length} 台设备没有对应行`}</span> : null}
                   </TableCell>
                   <TableCell className="text-right">
-                    <Button size="sm" variant="ghost" onClick={() => onSelectSpace(r.spaceId)} aria-label={`Select ${r.label}`}>
-                      Select
+                    <Button size="sm" variant="ghost" onClick={() => onSelectSpace(r.spaceId)} aria-label={`选择 ${r.label}`}>
+                      选择
                     </Button>
                   </TableCell>
                 </TableRow>

@@ -14,7 +14,7 @@ import { useMainCompare } from './useMainCompare'
 
 const NO_IDS: readonly string[] = []
 
-const STATE_WORDS = { changed: 'Changed on this branch', new_on_branch: 'New on this branch', removed_on_branch: 'Removed on this branch' } as const
+const STATE_WORDS = { changed: '本分支已更改', new_on_branch: '本分支新增', removed_on_branch: '本分支已删除' } as const
 
 /**
  * A schedule on a branch › Show Main beside: the rows that differ from Main,
@@ -46,54 +46,54 @@ export function ShowMainBeside({ channel, model, viewId, onShowInModel }: { read
     <div className="mb-3 flex flex-col gap-2" data-testid="show-main-beside">
       <div>
         <Button size="sm" variant={on ? 'secondary' : 'outline'} aria-pressed={on} onClick={() => setOn((v) => !v)} data-testid="show-main-beside-toggle">
-          {on ? 'Hide Main' : 'Show Main beside'}
+          {on ? '隐藏主干' : '与主干并列显示'}
         </Button>
       </div>
       {!on ? null : failed ? (
         <Alert variant="destructive">
-          <AlertTitle>Couldn&apos;t compare with Main</AlertTitle>
+          <AlertTitle>无法与主干对比</AlertTitle>
           <AlertDescription>{failed}</AlertDescription>
           <AlertAction>
             <Button size="sm" variant="outline" onClick={retry}>
-              Retry
+              重试
             </Button>
           </AlertAction>
         </Alert>
       ) : changes.state.status === 'ready' && changedIds.length === 0 ? (
         <Empty>
           <EmptyHeader>
-            <EmptyTitle>Nothing differs from Main</EmptyTitle>
-            <EmptyDescription>This branch hasn&apos;t changed anything Main doesn&apos;t have the same way.</EmptyDescription>
+            <EmptyTitle>与主干没有差异</EmptyTitle>
+            <EmptyDescription>本分支没有以任何主干没有的方式改动过任何内容。</EmptyDescription>
           </EmptyHeader>
         </Empty>
       ) : !diff ? (
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
           <Spinner />
-          Comparing with Main…
+          正在与主干比较…
         </div>
       ) : !diff.ok ? (
         <Alert>
-          <AlertTitle>No rows to compare</AlertTitle>
+          <AlertTitle>没有可比较的明细行</AlertTitle>
           <AlertDescription>{diff.message}</AlertDescription>
         </Alert>
       ) : diff.rows.length === 0 ? (
         <Empty>
           <EmptyHeader>
-            <EmptyTitle>No rows in this schedule differ from Main</EmptyTitle>
-            <EmptyDescription>The branch changes things this schedule doesn&apos;t list.</EmptyDescription>
+            <EmptyTitle>此明细表没有与主干不同的行</EmptyTitle>
+            <EmptyDescription>本分支改动的对象不在此明细表之列。</EmptyDescription>
           </EmptyHeader>
         </Empty>
       ) : (
         <Table>
           <TableCaption>
-            {diff.rows.length} row{diff.rows.length === 1 ? '' : 's'} differ from Main{mainRevision !== null ? ` (Main at version ${mainRevision})` : ''}.{truncated ? ` Only the first ${STATE_AT_MAX_IDS.toLocaleString('en-US')} changed elements were compared.` : ''} Click a row to show it in the model.
+            有 {diff.rows.length} 行{diff.rows.length === 1 ? '' : '与主干不同'}{mainRevision !== null ? `（主干版本 ${mainRevision}）` : ''}。{truncated ? ` 仅比较前 ${STATE_AT_MAX_IDS.toLocaleString('en-US')} 个已更改的构件。` : ''}点击一行可在模型中显示。
           </TableCaption>
           <TableHeader>
             <TableRow>
-              <TableHead>Row</TableHead>
-              <TableHead>What</TableHead>
-              <TableHead>This branch</TableHead>
-              <TableHead>Main</TableHead>
+              <TableHead>行</TableHead>
+              <TableHead>内容</TableHead>
+              <TableHead>本分支</TableHead>
+              <TableHead>主干</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>

@@ -39,7 +39,7 @@ function useLoad<T>(fetcher: ((signal: AbortSignal) => Promise<T>) | null, label
       .catch((err: unknown) => {
         if (controller.signal.aborted) return
         console.error(`[ChangeOrders] ${label} failed`, err)
-        setAnswer({ attempt, fetcher, load: { state: 'error', message: err instanceof Error ? err.message : `${label} didn't load.` } })
+        setAnswer({ attempt, fetcher, load: { state: 'error', message: err instanceof Error ? err.message : `${label} 未能加载。` } })
       })
     return () => controller.abort()
   }, [fetcher, attempt, label])
@@ -75,14 +75,14 @@ export function ChangeOrdersDialog({ open, onOpenChange, projectId, model, chann
 
   const modelId = load.state === 'ready' ? load.data.modelId : null
   const powers = load.state === 'ready' ? load.data.powers : null
-  const openWhy = powers === null ? 'Loading…' : !powers.onProject ? 'Only people on this project open change orders.' : !powers.canOpen ? 'You can see change orders here but not open them. Ask the project lead for change-order access.' : !modelId ? 'This project has no building model yet.' : null
+  const openWhy = powers === null ? '加载中…' : !powers.onProject ? '只有本项目成员才能发起变更单。' : !powers.canOpen ? '你可以在此查看变更单，但无法发起。请向项目负责人申请变更单权限。' : !modelId ? '该项目尚无建筑模型。' : null
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>Change orders</DialogTitle>
-          <DialogDescription>{CHANGE_WORDS.notAChangeOrder} A change order exists only when someone opens one and addresses it to the party it is for.</DialogDescription>
+          <DialogTitle>变更单</DialogTitle>
+          <DialogDescription>{CHANGE_WORDS.notAChangeOrder} 变更单只有在有人发起并指定收件人后才会存在。</DialogDescription>
         </DialogHeader>
 
         {notice ? (
@@ -106,36 +106,36 @@ export function ChangeOrdersDialog({ open, onOpenChange, projectId, model, chann
         ) : (
           <div className="flex flex-col gap-3">
             <div className="flex items-center justify-between gap-2">
-              <p className="text-sm text-muted-foreground">{load.state === 'ready' ? `${load.data.orders.length} change order${load.data.orders.length === 1 ? '' : 's'}` : ' '}</p>
+              <p className="text-sm text-muted-foreground">{load.state === 'ready' ? `${load.data.orders.length} 份变更单` : ' '}</p>
               <Button size="sm" disabled={openWhy !== null} title={openWhy ?? undefined} onClick={() => setCreating(true)}>
-                <FilePlus2Icon aria-hidden /> New change order
+                <FilePlus2Icon aria-hidden /> 新建变更单
               </Button>
             </div>
             {openWhy && powers !== null ? <p className="text-xs text-muted-foreground">{openWhy}</p> : null}
             {load.state === 'loading' ? (
-              <div role="status" aria-label="Loading change orders" className="flex flex-col gap-2">
+              <div role="status" aria-label="加载变更单" className="flex flex-col gap-2">
                 <Skeleton className="h-12 w-full" />
                 <Skeleton className="h-12 w-full" />
               </div>
             ) : load.state === 'error' ? (
               <Alert variant="destructive">
-                <AlertTitle>Change orders didn’t load</AlertTitle>
+                <AlertTitle>变更单加载失败</AlertTitle>
                 <AlertDescription className="flex flex-wrap items-center gap-2">
                   {load.message}
                   <Button size="sm" variant="outline" onClick={reload}>
-                    <RotateCwIcon aria-hidden /> Retry
+                    <RotateCwIcon aria-hidden /> 重试
                   </Button>
                 </AlertDescription>
               </Alert>
             ) : load.data.orders.length === 0 ? (
               <Empty>
                 <EmptyHeader>
-                  <EmptyTitle>No change orders yet</EmptyTitle>
-                  <EmptyDescription>Design changes, merges and answered questions never open one. Press New change order when a change needs one.</EmptyDescription>
+                  <EmptyTitle>暂无变更单</EmptyTitle>
+                  <EmptyDescription>设计变更、合并和已答复的问题都不会自动发起变更单。当某项变更需要变更单时，请点击“新建变更单”。</EmptyDescription>
                 </EmptyHeader>
               </Empty>
             ) : (
-              <ItemGroup aria-label="Change orders" className="max-h-[50vh] overflow-y-auto">
+              <ItemGroup aria-label="变更单" className="max-h-[50vh] overflow-y-auto">
                 {load.data.orders.map((o) => (
                   <ChangeOrderRow key={o.id} order={o} onOpen={() => setSelected(o.id)} />
                 ))}
@@ -173,16 +173,16 @@ function ChangeOrderRow({ order, onOpen }: { readonly order: ChangeOrderView; re
         <ItemTitle>
           {order.title}
           <Badge variant={order.status === 'refused' ? 'destructive' : 'secondary'}>{order.statusWords}</Badge>
-          {order.iAmAddressee && order.status === 'sent' ? <Badge>For you</Badge> : null}
+          {order.iAmAddressee && order.status === 'sent' ? <Badge>发给你的</Badge> : null}
         </ItemTitle>
         <ItemDescription>
-          For {order.addressee.label} · {order.targetWords} · opened by {order.openedByLabel}
+          收件人：{order.addressee.label} · {order.targetWords} · 发起人：{order.openedByLabel}
           {order.waitingWords ? ` · ${order.waitingWords}` : ''}
         </ItemDescription>
       </ItemContent>
       <ItemActions>
         <Button size="sm" variant="outline" onClick={onOpen}>
-          Open
+          打开
         </Button>
       </ItemActions>
     </Item>
@@ -209,21 +209,21 @@ function ChangeOrderDetail({ projectId, id, model, channel, canInvite, onBack, o
   if (load.state === 'loading') {
     return (
       <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
-        <Spinner aria-hidden /> Loading the change order…
+        <Spinner aria-hidden /> 正在加载变更单…
       </p>
     )
   }
   if (load.state === 'error' || !order) {
     return (
       <Alert variant="destructive">
-        <AlertTitle>The change order didn’t load</AlertTitle>
+        <AlertTitle>该变更单加载失败</AlertTitle>
         <AlertDescription className="flex flex-wrap items-center gap-2">
           {load.state === 'error' ? load.message : ''}
           <Button size="sm" variant="outline" onClick={reload}>
-            <RotateCwIcon aria-hidden /> Retry
+            <RotateCwIcon aria-hidden /> 重试
           </Button>
           <Button size="sm" variant="ghost" onClick={onBack}>
-            Back to the list
+            返回列表
           </Button>
         </AlertDescription>
       </Alert>
@@ -246,7 +246,7 @@ function ChangeOrderDetail({ projectId, id, model, channel, canInvite, onBack, o
       done()
     } catch (err) {
       console.error('[ChangeOrderDetail] sending failed', err)
-      setActionError(err instanceof Error ? err.message : "Couldn't send it. Try again.")
+      setActionError(err instanceof Error ? err.message : '发送失败，请重试。')
     } finally {
       setBusy(null)
     }
@@ -261,32 +261,32 @@ function ChangeOrderDetail({ projectId, id, model, channel, canInvite, onBack, o
       done()
     } catch (err) {
       console.error('[ChangeOrderDetail] inviting the addressee failed', err)
-      setActionError(err instanceof Error ? err.message : "Couldn't send the invite. Try again.")
+      setActionError(err instanceof Error ? err.message : '邀请发送失败，请重试。')
     } finally {
       setBusy(null)
     }
   }
 
   const needsLogin = order.addressee.kind === 'contact' && !order.addresseeHasLogin
-  const inviteWhy = !canInvite ? 'Inviting people to the project needs client access rights. Ask a project admin.' : !order.addresseeEmail ? 'This contact has no email in the contact list. Add one on the Contacts page first.' : null
+  const inviteWhy = !canInvite ? '邀请人员加入项目需要客户端访问权限，请联系项目管理员。' : !order.addresseeEmail ? '该联系人在通讯录中没有邮箱，请先在“联系人”页面添加。' : null
 
   return (
     <div className="flex flex-col gap-3">
       <Button size="sm" variant="ghost" className="self-start" onClick={onBack}>
-        <ArrowLeftIcon aria-hidden /> All change orders
+        <ArrowLeftIcon aria-hidden /> 全部变更单
       </Button>
       <div>
         <h3 className="flex flex-wrap items-center gap-2 font-medium">
           {order.title} <Badge variant={order.status === 'refused' ? 'destructive' : 'secondary'}>{order.statusWords}</Badge>
         </h3>
         <p className="text-sm text-muted-foreground">
-          For {order.addressee.label} · {order.targetWords} · opened by {order.openedByLabel}
+          收件人：{order.addressee.label} · {order.targetWords} · 发起人：{order.openedByLabel}
         </p>
         {order.description ? <p className="mt-1 whitespace-pre-wrap text-sm">{order.description}</p> : null}
         {order.reason ? (
           <p className="mt-1 text-sm">
             {statusWords(order.status)}: {order.reason}
-            {order.citation ? ` (cites ${order.citation})` : ''}
+            {order.citation ? `（引用 ${order.citation}）` : ''}
           </p>
         ) : null}
         {order.status === 'accepted' || order.status === 'refused' || order.status === 'no_cost' ? <SignoffSignatureLine projectId={projectId} subjectId={id} /> : null}
@@ -299,11 +299,11 @@ function ChangeOrderDetail({ projectId, id, model, channel, canInvite, onBack, o
 
       {needsLogin && order.status !== 'draft' ? (
         invited || order.invitePending ? (
-          <p className="text-sm text-muted-foreground">Invite sent. They answer once they sign in.</p>
+          <p className="text-sm text-muted-foreground">邀请已发送。他们登录后即可答复。</p>
         ) : (
           <Button size="sm" variant="outline" className="self-start" disabled={inviteWhy !== null || busy !== null} title={inviteWhy ?? undefined} onClick={() => order.addresseeEmail && void invite(order.addresseeEmail, order.addressee.kind === 'contact' ? order.addressee.id : null)}>
             {busy === 'invite' ? <Spinner aria-hidden /> : <MailIcon aria-hidden />}
-            Invite {order.addressee.label}
+            邀请 {order.addressee.label}
           </Button>
         )
       ) : null}
@@ -314,22 +314,22 @@ function ChangeOrderDetail({ projectId, id, model, channel, canInvite, onBack, o
           {canSend ? (
             <Button size="sm" disabled={busy !== null} onClick={() => void send()}>
               {busy === 'send' ? <Spinner aria-hidden /> : <SendIcon aria-hidden />}
-              Send to {order.addressee.label}
+              发送给 {order.addressee.label}
             </Button>
           ) : null}
           {answers.includes('accepted') ? (
             <Button size="sm" onClick={() => setAnswer('accepted')}>
-              Accept
+              接受
             </Button>
           ) : null}
           {answers.includes('refused') ? (
             <Button size="sm" variant="outline" onClick={() => setAnswer('refused')}>
-              Refuse
+              拒绝
             </Button>
           ) : null}
           {answers.includes('no_cost') ? (
             <Button size="sm" variant="outline" onClick={() => setAnswer('no_cost')}>
-              No cost
+              无费用
             </Button>
           ) : null}
         </div>
@@ -339,12 +339,12 @@ function ChangeOrderDetail({ projectId, id, model, channel, canInvite, onBack, o
       {actionError ? <p className="text-sm text-destructive">{actionError}</p> : null}
 
       {load.data.events.length > 0 ? (
-        <ol aria-label="History" className="flex flex-col gap-0.5 border-t pt-2 text-xs text-muted-foreground">
+        <ol aria-label="历史记录" className="flex flex-col gap-0.5 border-t pt-2 text-xs text-muted-foreground">
           {load.data.events.map((e, i) => (
             <li key={`${e.at}|${i}`}>
               {new Date(e.at).toLocaleString()}: {statusWords(e.to)}
               {e.reason ? `: ${e.reason}` : ''}
-              {e.citation ? ` (cites ${e.citation})` : ''}
+              {e.citation ? `（引用 ${e.citation}）` : ''}
             </li>
           ))}
         </ol>

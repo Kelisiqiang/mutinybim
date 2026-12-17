@@ -76,7 +76,7 @@ function downloadCsv(csv: string, filename: string): void {
   URL.revokeObjectURL(url);
 }
 
-function plural(n: number, one: string, many = `${one}s`): string {
+function plural(n: number, one: string, many = `${one}`): string {
   return `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
 }
 
@@ -179,19 +179,19 @@ export function ScheduleGrid(props: ScheduleGridProps) {
       if (!sub) return;
       const keys = batch.edits.map((e) => cellKey(e));
       setOverlay(keys.map((k) => [k, { state: "pending", text: texts.get(k) ?? "" }] as const));
-      setMessage(`Saving ${plural(batch.edits.length, "change")}…`);
+      setMessage(`正在保存 ${plural(batch.edits.length, "项更改")}…`);
       try {
         const outcome = await sub.edit(batch);
         if (!outcome.ok) {
           setOverlay(keys.map((k) => [k, { state: "refused", reason: outcome.message, text: texts.get(k) ?? "" }] as const));
-          setMessage(`Not saved: ${outcome.message}`);
+          setMessage(`未保存：${outcome.message}`);
           return;
         }
         const refusedKeys = new Map(outcome.refusals.map((r) => [cellKey(r), r.reason] as const));
         setOverlay(keys.map((k) => [k, refusedKeys.has(k) ? { state: "refused", reason: refusedKeys.get(k) ?? "", text: texts.get(k) ?? "" } : { state: "saved" }] as const));
         const savedCount = keys.length - refusedKeys.size;
-        if (refusedKeys.size === 0) setMessage(savedCount === 1 ? "Saved." : `Saved ${plural(savedCount, "change")}.`);
-        else setMessage(`Saved ${savedCount} of ${keys.length}. ${plural(refusedKeys.size, "cell")} weren't changed: ${[...refusedKeys.values()][0] ?? ""}`);
+        if (refusedKeys.size === 0) setMessage(savedCount === 1 ? "已保存。" : `已保存 ${plural(savedCount, "项更改")}。`);
+        else setMessage(`已保存 ${savedCount} 项，共 ${keys.length} 项。${plural(refusedKeys.size, "个单元格")}未更改：${[...refusedKeys.values()][0] ?? ""}`);
         setTimeout(() => {
           setOverlays((prev) => {
             const next = new Map(prev);
@@ -201,9 +201,9 @@ export function ScheduleGrid(props: ScheduleGridProps) {
         }, SAVED_FLASH_MS);
       } catch (err) {
         console.error("[ScheduleGrid] edit failed", err);
-        const reason = err instanceof Error ? err.message : "The connection dropped before the change was saved.";
+        const reason = err instanceof Error ? err.message : "保存前连接中断。";
         setOverlay(keys.map((k) => [k, { state: "refused", reason, text: texts.get(k) ?? "" }] as const));
-        setMessage(`Not saved: ${reason} Try again.`);
+        setMessage(`未保存：${reason} 请重试。`);
       }
     },
     [setOverlay],
@@ -223,7 +223,7 @@ export function ScheduleGrid(props: ScheduleGridProps) {
         }
       } catch (err) {
         console.error("[ScheduleGrid] preview failed", err);
-        setMessage("Couldn't check what this change affects. Nothing was changed; try again.");
+        setMessage("无法检查此更改的影响。未做任何更改，请重试。");
         return;
       }
       await send(batch, texts);
@@ -291,7 +291,7 @@ export function ScheduleGrid(props: ScheduleGridProps) {
       console.error("[ScheduleGrid] buildGridModel failed", err);
       return {
         model: null,
-        renderError: err instanceof Error ? err.message : "This schedule could not be displayed.",
+        renderError: err instanceof Error ? err.message : "无法显示此明细表。",
       };
     }
   }, [rowSet, units, expanded, overlays, livePresence, explanations, widths, onGoToSource]);
@@ -303,7 +303,7 @@ export function ScheduleGrid(props: ScheduleGridProps) {
       if (refused.length) {
         setOverlay(refused.filter((r) => r.text !== "").map((r) => [cellKey(r.ref), { state: "refused", reason: r.reason, text: r.text }] as const));
         const first = refused[0];
-        if (first) setMessage(edits.length ? `${plural(refused.length, "cell")} skipped: ${first.reason}` : `Not changed: ${first.reason}`);
+        if (first) setMessage(edits.length ? `${plural(refused.length, "个单元格")}已跳过：${first.reason}` : `未更改：${first.reason}`);
       }
       if (edits.length === 0) return;
       const batch: CellEditBatch = { source: intent.source, edits };
@@ -313,7 +313,7 @@ export function ScheduleGrid(props: ScheduleGridProps) {
         heldRef.current = [...heldRef.current, { batch, texts, keys, heldSince: Date.now() }];
         setHeldTick((n) => n + 1);
         setOverlay(keys.map((k) => [k, { state: "held", heldBy: holder.actor.name, text: texts.get(k) ?? "" }] as const));
-        setMessage(`${holder.actor.name} is editing this cell. Your change will be sent when they finish.`);
+        setMessage(`${holder.actor.name} 正在编辑此单元格。待其完成后将发送你的更改。`);
         return;
       }
       void previewAndSend(batch, texts);
@@ -373,72 +373,72 @@ export function ScheduleGrid(props: ScheduleGridProps) {
     const filename = `${title.replace(/[^\w-]+/g, "-").toLowerCase()}.csv`;
     if (props.onExportCsv) props.onExportCsv(csv, filename);
     else downloadCsv(csv, filename);
-    setMessage(`Exported ${plural(rowSet.rowCount, "row")} to ${filename}.`);
+    setMessage(`已导出 ${plural(rowSet.rowCount, "行")}到 ${filename}。`);
   };
 
-  const notHere = "Not available in this view.";
+  const notHere = "在当前视图中不可用。";
   const menuItems: MenuItem[] = [
-    { label: "Place on sheet", ...(props.onPlaceOnSheet ? { onSelect: props.onPlaceOnSheet } : { disabledReason: notHere }) },
-    { label: "Duplicate", ...(props.onDuplicate ? { onSelect: props.onDuplicate } : { disabledReason: notHere }) },
-    { label: "Save as template", ...(props.onSaveAsTemplate ? { onSelect: props.onSaveAsTemplate } : { disabledReason: notHere }) },
-    { label: "Export CSV", ...(rowSet ? { onSelect: exportCsv } : { disabledReason: "Wait for the rows to load." }) },
-    { label: "Print preview", ...(props.onPrintPreview ? { onSelect: props.onPrintPreview } : { disabledReason: notHere }) },
+    { label: "放置到图纸", ...(props.onPlaceOnSheet ? { onSelect: props.onPlaceOnSheet } : { disabledReason: notHere }) },
+    { label: "创建副本", ...(props.onDuplicate ? { onSelect: props.onDuplicate } : { disabledReason: notHere }) },
+    { label: "另存为模板", ...(props.onSaveAsTemplate ? { onSelect: props.onSaveAsTemplate } : { disabledReason: notHere }) },
+    { label: "导出 CSV", ...(rowSet ? { onSelect: exportCsv } : { disabledReason: "请等待行数据加载完成。" }) },
+    { label: "打印预览", ...(props.onPrintPreview ? { onSelect: props.onPrintPreview } : { disabledReason: notHere }) },
   ];
 
-  const showInModelReason = !onShowInModel ? "Not available in this view." : !activeRow?.elementIds.length ? "Pick a row first." : null;
+  const showInModelReason = !onShowInModel ? "在当前视图中不可用。" : !activeRow?.elementIds.length ? "请先选择一行。" : null;
   const confirmCount = confirm
     ? confirm.impacts.reduce((n, i) => n + i.instanceCount, 0) + confirm.groupedImpacts.reduce((n, g) => n + g.itemCount, 0)
     : 0;
   const confirmTitle = confirm && confirm.impacts.length === 0 && confirm.groupedImpacts.length > 0
-    ? "Change every item on this row?"
-    : "Change every part of this type?";
+    ? "更改此行的所有构件？"
+    : "更改此类型的所有构件？"
 
   return (
     <section className="mutiny-sched" aria-label={title}>
-      <div className="mutiny-sched-toolbar" role="toolbar" aria-label={`${title} tools`}>
+      <div className="mutiny-sched-toolbar" role="toolbar" aria-label={`${title} 工具`}>
         <h2 className="mutiny-sched-title">{title}</h2>
         <div className="mutiny-sched-toolbar-actions">
           {props.onOpenColumns ? (
-            <Button variant="outline" size="sm" onClick={props.onOpenColumns} title="Add, remove, move, rename, sort, group and total columns; each change undoes on its own" data-testid="schedule-columns-open">
-              <Columns3 aria-hidden /> Columns
+            <Button variant="outline" size="sm" onClick={props.onOpenColumns} title="添加、移除、移动、重命名、排序、分组和合计列；每次更改都可单独撤销" data-testid="schedule-columns-open">
+              <Columns3 aria-hidden /> 列
             </Button>
           ) : (
-            <Button variant="outline" size="sm" onClick={() => onOpenBuilder?.("fields")} disabled={!onOpenBuilder} title={onOpenBuilder ? "Choose what this schedule lists and which columns it shows" : notHere}>
-              <Columns3 aria-hidden /> Fields
+            <Button variant="outline" size="sm" onClick={() => onOpenBuilder?.("fields")} disabled={!onOpenBuilder} title={onOpenBuilder ? "选择此明细表列出的内容和显示的列" : notHere}>
+              <Columns3 aria-hidden /> 字段
             </Button>
           )}
-          <Button variant="outline" size="sm" onClick={() => onOpenBuilder?.("arrange")} disabled={!onOpenBuilder} title={onOpenBuilder ? "Sort, group and total" : notHere}>
-            <ListOrdered aria-hidden /> Arrange
+          <Button variant="outline" size="sm" onClick={() => onOpenBuilder?.("arrange")} disabled={!onOpenBuilder} title={onOpenBuilder ? "排序、分组与合计" : notHere}>
+            <ListOrdered aria-hidden /> 排列
           </Button>
           <Button
             variant="outline"
             size="sm"
             disabled={showInModelReason !== null}
-            title={showInModelReason ?? "Select this row's item in plan and 3D"}
+            title={showInModelReason ?? "在平面图和 3D 中选择此行的构件"}
             onClick={() => activeRow?.elementIds.length && onShowInModel?.(activeRow.elementIds)}
           >
-            <Crosshair aria-hidden /> Show in model
+            <Crosshair aria-hidden /> 在模型中显示
           </Button>
-          <OverflowMenu label="More schedule actions" items={menuItems} />
+          <OverflowMenu label="更多明细表操作" items={menuItems} />
         </div>
       </div>
       <p className="mutiny-sched-status" role="status" aria-live="polite">
-        {reconnecting ? "Connection lost. Reconnecting… your unsaved edits are kept." : message}
+        {reconnecting ? "连接中断。正在重连……未保存的更改已保留。" : message}
       </p>
       {status.kind === "loading" ? (
         <div className="mutiny-sched-loading" style={{ height }}>
-          <Spinner /> Loading {title}…
+          <Spinner /> 正在加载{title}…
         </div>
       ) : status.kind === "closed" ? (
         <Alert variant={status.reason === "denied" ? "destructive" : "default"}>
-          <AlertTitle>{status.reason === "denied" ? "You can't see this schedule any more" : status.reason === "deleted" ? "This schedule was deleted" : "This schedule was closed"}</AlertTitle>
+          <AlertTitle>{status.reason === "denied" ? "你已无法查看此明细表" : status.reason === "deleted" ? "此明细表已被删除" : "此明细表已关闭"}</AlertTitle>
           <AlertDescription>
-            {status.message} {status.reason === "denied" ? "Ask the project lead for access, then open it again." : "Open another schedule from Views and Sheets."}
+            {status.message} {status.reason === "denied" ? "请向项目负责人申请访问权限，然后重新打开。" : `请从「视图与图纸」中打开其他明细表。`}
           </AlertDescription>
         </Alert>
       ) : renderError ? (
         <Alert variant="destructive">
-          <AlertTitle>This schedule could not be displayed</AlertTitle>
+          <AlertTitle>无法显示此明细表</AlertTitle>
           <AlertDescription>{renderError}</AlertDescription>
         </Alert>
       ) : model ? (
@@ -460,26 +460,26 @@ export function ScheduleGrid(props: ScheduleGridProps) {
           emptyState={
             <Empty>
               <EmptyHeader>
-                <EmptyTitle>Nothing to list yet</EmptyTitle>
-                <EmptyDescription>No items in the model match this schedule. Change what it lists with {props.onOpenColumns ? "Columns › What it lists, formulas and paper" : "Fields"}.</EmptyDescription>
+                <EmptyTitle>暂无可列出的内容</EmptyTitle>
+                <EmptyDescription>模型中没有与明细表匹配的构件。请通过{props.onOpenColumns ? "列 › 列出内容、公式与图纸" : "字段"}更改其列出内容。</EmptyDescription>
               </EmptyHeader>
             </Empty>
           }
         />
       ) : (
         <Alert>
-          <AlertTitle>This schedule is unavailable</AlertTitle>
-          <AlertDescription>No schedule rows were received from the model server. Try reopening it from Views and Sheets.</AlertDescription>
+          <AlertTitle>此明细表不可用</AlertTitle>
+          <AlertDescription>未从模型服务器收到明细表行数据。请从"视图与图纸"中重新打开。</AlertDescription>
         </Alert>
       )}
       <ConfirmDialog
         open={confirm !== null}
         title={confirmTitle}
-        confirmLabel={confirm ? `Change all ${confirmCount.toLocaleString("en-US")}` : "Change all"}
+        confirmLabel={confirm ? `更改全部 ${confirmCount.toLocaleString("en-US")} 项` : "更改全部"}
         onCancel={() => {
           if (confirm) {
             setOverlay(confirm.batch.edits.map((e) => [cellKey(e), null] as const));
-            setMessage("Not changed.");
+            setMessage("未更改。");
           }
           setConfirm(null);
           gridRef.current?.focus();
@@ -494,7 +494,7 @@ export function ScheduleGrid(props: ScheduleGridProps) {
         <ul className="mutiny-sched-impacts">
           {(confirm?.impacts ?? []).map((i) => (
             <li key={`type|${i.typeLabel}|${i.columnHeading}`}>
-              Changes all {plural(i.instanceCount, "part")} of type {i.typeLabel} ({i.columnHeading}), including any not in this schedule.
+              将更改类型为 {i.typeLabel} 的全部 {plural(i.instanceCount, "个构件")}（{i.columnHeading}），包括不在本明细表中的部分。
             </li>
           ))}
           {(confirm?.groupedImpacts ?? []).map((g) => (

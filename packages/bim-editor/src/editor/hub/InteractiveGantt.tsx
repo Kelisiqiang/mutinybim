@@ -392,7 +392,7 @@ export function InteractiveGantt({
       setCascadeBanner(null)
       setCascadeBlocked(false)
       setCascadeSnapshot(null)
-      setError('The schedule changed after this cascade was previewed, so no downstream stages were shifted. Drag the stage again to preview.')
+      setError('该级联预览后日程已变更，因此下游阶段未被移动。请再次拖动该阶段以预览。')
       return
     }
     for (const u of cascadeBanner.updates) {
@@ -441,22 +441,22 @@ export function InteractiveGantt({
       {/* Top toolbar: KPI summary + zoom + overlay toggles */}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/20 px-3 py-2 text-xs">
         <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="secondary">{analysis.stages.length} stages &amp; milestones</Badge>
+          <Badge variant="secondary">{analysis.stages.length} 个阶段与里程碑</Badge>
           <Badge variant={analysis.criticalStageIds.length > 0 ? 'destructive' : 'secondary'}>
-            {analysis.criticalStageIds.length} critical
+            {analysis.criticalStageIds.length} 个关键
           </Badge>
-          <Badge variant="outline">{analysis.totalDurationDays}d span</Badge>
+          <Badge variant="outline">{analysis.totalDurationDays} 天跨度</Badge>
           {analysis.unscheduledStageIds.length > 0 && (
-            <Badge variant="outline">{analysis.unscheduledStageIds.length} unscheduled</Badge>
+            <Badge variant="outline">{analysis.unscheduledStageIds.length} 个未排程</Badge>
           )}
           {analysis.dependencyViolations.length > 0 && (
             <Badge variant="destructive" className="gap-1">
               <AlertTriangle className="size-3" aria-hidden />
-              {analysis.dependencyViolations.length} logic conflict{analysis.dependencyViolations.length === 1 ? '' : 's'}
+              {analysis.dependencyViolations.length} 处逻辑冲突{analysis.dependencyViolations.length === 1 ? '' : 's'}
             </Badge>
           )}
           {analysis.cycles.length > 0 && (
-            <Badge variant="destructive">Circular dependency detected</Badge>
+            <Badge variant="destructive">检测到循环依赖</Badge>
           )}
         </div>
 
@@ -476,20 +476,20 @@ export function InteractiveGantt({
           </div>
           <Button size="sm" variant={groupByPhase ? 'secondary' : 'outline'} className="h-7 px-2 text-[11px]" onClick={() => setGroupByPhase((v) => !v)}>
             <Layers className="size-3" data-icon="inline-start" />
-            WBS Phases
+            WBS 阶段
           </Button>
           <Button size="sm" variant={showCritical ? 'secondary' : 'outline'} className="h-7 px-2 text-[11px]" onClick={() => setShowCritical((v) => !v)}>
-            Critical Path
+            关键路径
           </Button>
           <Button size="sm" variant={showDeps ? 'secondary' : 'outline'} className="h-7 px-2 text-[11px]" onClick={() => setShowDeps((v) => !v)}>
             <GitFork className="size-3" data-icon="inline-start" />
-            Links
+            关联
           </Button>
           <Button size="sm" variant={showBaseline ? 'secondary' : 'outline'} className="h-7 px-2 text-[11px]" onClick={() => setShowBaseline((v) => !v)}>
-            Baseline
+            基准
           </Button>
           <Button size="sm" variant={showFloat ? 'secondary' : 'outline'} className="h-7 px-2 text-[11px]" onClick={() => setShowFloat((v) => !v)}>
-            Float
+            浮动时间
           </Button>
         </div>
       </div>
@@ -513,9 +513,9 @@ export function InteractiveGantt({
         >
           <span className="flex items-center gap-1.5">
             <GripVertical className="size-3.5 text-primary" aria-hidden />
-            <strong>{selectedIds.length} 3D element{selectedIds.length === 1 ? '' : 's'} selected</strong> — drag this bar onto any stage row below to assign 4D scope.
+            <strong>{selectedIds.length} 个 3D 构件已选中</strong> — 将此条拖到下方任意阶段行即可分配 4D 范围。
           </span>
-          <Badge variant="secondary" className="text-[10px]">Drag to assign</Badge>
+          <Badge variant="secondary" className="text-[10px]">拖动以分配</Badge>
         </div>
       )}
 
@@ -523,7 +523,7 @@ export function InteractiveGantt({
         <div className="flex items-center gap-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs" data-testid="gantt-cascade-blocked">
           <AlertTriangle className="size-3.5 text-destructive" aria-hidden />
           <span>
-            Downstream cascade blocked: this shift reaches a dependency cycle, so downstream stages were not shifted.
+            下游级联被阻断：此移动触及依赖循环，因此下游阶段未被移动。
           </span>
         </div>
       )}
@@ -534,7 +534,7 @@ export function InteractiveGantt({
           <div className="flex items-center gap-2">
             <Sparkles className="size-3.5 text-primary" aria-hidden />
             <span>
-              Shifting that stage impacts <strong>{cascadeBanner.updates.length - 1} downstream dependent{cascadeBanner.updates.length - 1 === 1 ? '' : 's'}</strong>:{' '}
+              移动该阶段影响到 <strong>{cascadeBanner.updates.length - 1} 个下游依赖{cascadeBanner.updates.length - 1 === 1 ? '' : 's'}</strong>：{' '}
               {cascadeBanner.updates
                 .filter((u) => u.stageId !== cascadeBanner.rootStageId)
                 .map((u) => `${u.name} (${u.deltaDays > 0 ? `+${u.deltaDays}` : u.deltaDays}d)`)
@@ -543,10 +543,10 @@ export function InteractiveGantt({
           </div>
           <div className="flex items-center gap-1.5">
             <Button size="sm" className="h-7 text-xs" onClick={applyCascade}>
-              Cascade downstream stages
+              级联下游阶段
             </Button>
             <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => setCascadeBanner(null)}>
-              Keep as-is
+              保持现状
             </Button>
           </div>
         </div>
@@ -558,8 +558,8 @@ export function InteractiveGantt({
           {/* Sticky header row */}
           <div className="flex border-b bg-muted/40 text-[11px] font-medium text-muted-foreground">
             <div className="sticky left-0 z-20 flex shrink-0 items-center justify-between border-r bg-muted/95 px-3 py-2 backdrop-blur" style={{ width: LABEL_COL_W }}>
-              <span>WBS / Stage &amp; Drag to Reorder</span>
-              <span className="text-[10px]">Drag bars · Hold Shift = 7d</span>
+              <span>WBS / 阶段（拖动重排）</span>
+              <span className="text-[10px]">拖动条形 · 按住 Shift = 7天</span>
             </div>
             <div className="relative h-8 flex-1">
               {ticks.map((t, i) => (
@@ -571,9 +571,9 @@ export function InteractiveGantt({
               <div
                 className="absolute top-0.5 z-10 -translate-x-1/2 rounded bg-destructive px-1.5 py-0.5 text-[10px] font-semibold text-destructive-foreground"
                 style={{ left: dataDateX }}
-                title={`Data date: ${analysis.dataDate}`}
+                title={`数据日期：${analysis.dataDate}`}
               >
-                Data {analysis.dataDate.slice(5)}
+                数据 {analysis.dataDate.slice(5)}
               </div>
             </div>
           </div>
@@ -670,7 +670,7 @@ export function InteractiveGantt({
                         </span>
                       </Button>
                       <span className="shrink-0 text-[10px] font-normal text-muted-foreground">
-                        {row.childCount} · {row.elementCount} el
+                        {row.childCount} · {row.elementCount} 个构件
                       </span>
                     </div>
                     <div className="relative flex-1">
@@ -738,20 +738,20 @@ export function InteractiveGantt({
                         </div>
                         <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
                           {st.kind === 'milestone' ? (
-                            <span>Milestone · {st.plannedStart ?? 'Unscheduled'}</span>
+                            <span>里程碑 · {st.plannedStart ?? '未排程'}</span>
                           ) : !st.scheduled ? (
-                            <span>Unscheduled</span>
+                            <span>未排程</span>
                           ) : (
                             <span>
-                              {st.durationDays}d · {st.percentComplete}%
-                              {st.totalFloatDays !== null && st.totalFloatDays > 0 ? ` · +${st.totalFloatDays}d float` : ''}
+                              {st.durationDays} 天 · {st.percentComplete}%
+                              {st.totalFloatDays !== null && st.totalFloatDays > 0 ? ` · +${st.totalFloatDays} 天浮动` : ''}
                             </span>
                           )}
                           {st.slipStatus === 'slipped' && (
-                            <span className="font-semibold text-destructive">+{st.finishVarianceDays}d slip</span>
+                            <span className="font-semibold text-destructive">+{st.finishVarianceDays} 天延误</span>
                           )}
                           {st.slipStatus === 'ahead' && (
-                            <span className="font-semibold text-primary">{st.finishVarianceDays}d ahead</span>
+                            <span className="font-semibold text-primary">{st.finishVarianceDays} 天提前</span>
                           )}
                         </div>
                       </div>
@@ -765,7 +765,7 @@ export function InteractiveGantt({
                           e.stopPropagation()
                           onShowInModel(ids)
                         }}
-                        title={`Highlight ${ids.length} elements in 3D`}
+                        title={`在 3D 中高亮 ${ids.length} 个构件`}
                       >
                         3D ({ids.length})
                       </Button>
@@ -776,7 +776,7 @@ export function InteractiveGantt({
                   <div className="relative flex-1">
                     {!range ? (
                       <div className="flex h-full items-center gap-2 px-3 text-[11px] text-muted-foreground">
-                        <span>No planned dates</span>
+                        <span>无计划日期</span>
                         {canEdit && (
                           <Button
                             size="sm"
@@ -790,7 +790,7 @@ export function InteractiveGantt({
                             }}
                           >
                             <CalendarClock className="size-3" data-icon="inline-start" />
-                            Schedule now
+                            立即排程
                           </Button>
                         )}
                       </div>
@@ -804,7 +804,7 @@ export function InteractiveGantt({
                               left: xOfIso(st.baselineStart),
                               width: Math.max(8, xOfIso(st.baselineFinish) - xOfIso(st.baselineStart)),
                             }}
-                            title={`Baseline: ${st.baselineStart} → ${st.baselineFinish}`}
+                            title={`基准：${st.baselineStart} → ${st.baselineFinish}`}
                           />
                         )}
 
@@ -816,7 +816,7 @@ export function InteractiveGantt({
                               left: xOfDay(range.finishDay),
                               width: xOfIso(st.lateFinish) - xOfDay(range.finishDay),
                             }}
-                            title={`Total float: +${st.totalFloatDays}d (Late finish ${st.lateFinish})`}
+                            title={`总浮动：+${st.totalFloatDays} 天（最迟完成 ${st.lateFinish}）`}
                           />
                         )}
 
@@ -857,9 +857,9 @@ export function InteractiveGantt({
                                     critHighlight ? 'bg-destructive text-destructive-foreground' : 'bg-primary text-primary-foreground'
                                   }`}
                                   style={{ left: Math.max(0, segStart), width: segW }}
-                                  title={`${seg.label ?? `Segment ${segIdx + 1}`}: ${seg.start} → ${seg.finish}`}
+                                  title={`${seg.label ?? `分段 ${segIdx + 1}`}：${seg.start} → ${seg.finish}`}
                                 >
-                                  <span className="truncate">{seg.label ?? `Seg ${segIdx + 1}`}</span>
+                                  <span className="truncate">{seg.label ?? `分段 ${segIdx + 1}`}</span>
                                 </div>
                               )
                             })}
@@ -890,7 +890,7 @@ export function InteractiveGantt({
                               <div
                                 onPointerDown={(e) => beginBarDrag(e, st, 'resize-start')}
                                 className="absolute top-0 bottom-0 left-0 z-20 w-2 cursor-ew-resize hover:bg-foreground/30"
-                                title="Drag left edge to adjust start date"
+                                title="拖动左边缘调整开始日期"
                               />
                             )}
                             <span className="relative z-10 truncate px-2 text-[10px] font-medium">
@@ -902,7 +902,7 @@ export function InteractiveGantt({
                               <div
                                 onPointerDown={(e) => beginBarDrag(e, st, 'resize-end')}
                                 className="absolute top-0 right-0 bottom-0 z-20 w-2 cursor-ew-resize hover:bg-foreground/30"
-                                title="Drag right edge to adjust finish date"
+                                title="拖动右边缘调整完成日期"
                               />
                             )}
                           </div>
@@ -924,7 +924,7 @@ export function InteractiveGantt({
             <div className="flex items-center gap-2">
               <span className="text-sm font-semibold">{selectedStage.name}</span>
               <Badge variant={selectedStage.isCritical ? 'destructive' : 'secondary'}>
-                {selectedStage.isCritical ? 'Critical Path' : selectedStage.totalFloatDays !== null ? `+${selectedStage.totalFloatDays}d float` : 'Unscheduled'}
+                {selectedStage.isCritical ? '关键路径' : selectedStage.totalFloatDays !== null ? `+${selectedStage.totalFloatDays} 天浮动` : '未排程'}
               </Badge>
               {selectedStage.phaseId && <Badge variant="outline">{phaseNameById.get(selectedStage.phaseId) ?? selectedStage.phaseId}</Badge>}
             </div>
@@ -936,12 +936,12 @@ export function InteractiveGantt({
                   className="h-7 text-xs"
                   onClick={() => setError(submit({ type: 'set_construction_stage', elementIds: [...selectedIds], stageId: selectedStage.id }, `assign selected to ${selectedStage.name}`))}
                 >
-                  Assign {selectedIds.length} selected in 3D
+                  将 {selectedIds.length} 个已选构件分配到该阶段
                 </Button>
               )}
               {(elementIdsByStage.get(selectedStage.id)?.length ?? 0) > 0 && (
                 <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => onShowInModel(elementIdsByStage.get(selectedStage.id) ?? [])}>
-                  Show {elementIdsByStage.get(selectedStage.id)?.length} in 3D
+                  在 3D 中显示 {elementIdsByStage.get(selectedStage.id)?.length} 个
                 </Button>
               )}
             </div>
@@ -949,7 +949,7 @@ export function InteractiveGantt({
 
           <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-5">
             <label className="flex flex-col gap-1">
-              <span className="text-[11px] text-muted-foreground">Stage Name</span>
+              <span className="text-[11px] text-muted-foreground">阶段名称</span>
               <Input
                 key={`${selectedStage.id}:${selectedStage.name}`}
                 defaultValue={selectedStage.name}
@@ -962,7 +962,7 @@ export function InteractiveGantt({
               />
             </label>
             <label className="flex flex-col gap-1">
-              <span className="text-[11px] text-muted-foreground">Parent Design Phase</span>
+              <span className="text-[11px] text-muted-foreground">上级设计阶段</span>
               <Select
                 value={selectedStage.phaseId ?? NO_PHASE}
                 disabled={!canEdit}
@@ -972,7 +972,7 @@ export function InteractiveGantt({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value={NO_PHASE}>No linked phase</SelectItem>
+                  <SelectItem value={NO_PHASE}>无关联阶段</SelectItem>
                   {phases.map((p) => (
                     <SelectItem key={p.id} value={p.id}>
                       {p.name}
@@ -982,7 +982,7 @@ export function InteractiveGantt({
               </Select>
             </label>
             <label className="flex flex-col gap-1">
-              <span className="text-[11px] text-muted-foreground">Planned Start</span>
+              <span className="text-[11px] text-muted-foreground">计划开始</span>
               <Input
                 key={`${selectedStage.id}:s:${selectedStage.plannedStart ?? ''}`}
                 type="date"
@@ -1006,7 +1006,7 @@ export function InteractiveGantt({
               />
             </label>
             <label className="flex flex-col gap-1">
-              <span className="text-[11px] text-muted-foreground">Planned Finish</span>
+              <span className="text-[11px] text-muted-foreground">计划完成</span>
               <Input
                 key={`${selectedStage.id}:f:${selectedStage.plannedFinish ?? ''}`}
                 type="date"
@@ -1017,7 +1017,7 @@ export function InteractiveGantt({
               />
             </label>
             <label className="flex flex-col gap-1">
-              <span className="text-[11px] text-muted-foreground">Recorded Progress ({selectedStage.percentComplete}%)</span>
+              <span className="text-[11px] text-muted-foreground">已记录进度（{selectedStage.percentComplete}%）</span>
               <Input
                 key={`${selectedStage.id}:p:${selectedStage.percentComplete}`}
                 type="number"
@@ -1039,8 +1039,8 @@ export function InteractiveGantt({
 
           {/* Dependencies editor (FS/SS/FF/SF + lag/lead) */}
           <div className="flex flex-wrap items-center gap-2 border-t pt-2.5">
-            <span className="font-medium text-muted-foreground">Predecessors:</span>
-            {selectedStage.dependencies.length === 0 && <span className="text-muted-foreground">None</span>}
+            <span className="font-medium text-muted-foreground">前置任务：</span>
+            {selectedStage.dependencies.length === 0 && <span className="text-muted-foreground">无</span>}
             {selectedStage.dependencies.map((dep, idx) => {
               const predName = rawById.get(dep.predecessorId)?.stage.name ?? dep.predecessorId
               const lagTxt = dep.lagDays ? ` ${dep.lagDays > 0 ? `+${dep.lagDays}` : dep.lagDays}d` : ''
@@ -1060,7 +1060,7 @@ export function InteractiveGantt({
                         const next = selectedStage.dependencies.filter((_, i) => i !== idx)
                         setError(submit({ type: 'edit_construction_stage', stageId: selectedStage.id, dependencies: next }, `remove dependency`))
                       }}
-                      aria-label="Remove dependency"
+                      aria-label="移除依赖"
                     >
                       <Trash2 className="size-3" />
                     </Button>
@@ -1072,7 +1072,7 @@ export function InteractiveGantt({
               <div className="ml-auto flex flex-wrap items-center gap-1.5">
                 <Select value={newDepPred} onValueChange={setNewDepPred}>
                   <SelectTrigger size="sm" className="h-7 w-44 text-[11px]">
-                    <SelectValue placeholder="Add predecessor…" />
+                    <SelectValue placeholder="添加前置任务…" />
                   </SelectTrigger>
                   <SelectContent>
                     {stages
@@ -1100,8 +1100,8 @@ export function InteractiveGantt({
                   value={newDepLag}
                   onChange={(e) => setNewDepLag(e.target.value)}
                   className="h-7 w-16 text-[11px]"
-                  title="Lag (+) or lead (-) days"
-                  placeholder="Lag d"
+                  title="滞后（+）或提前（-）天数"
+                  placeholder="滞后天数"
                 />
                 <Button
                   size="sm"
@@ -1119,7 +1119,7 @@ export function InteractiveGantt({
                     setNewDepLag('0')
                   }}
                 >
-                  Link
+                  链接
                 </Button>
               </div>
             )}
@@ -1156,20 +1156,20 @@ export function InteractiveGantt({
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="task">4D Stage Bar</SelectItem>
-            <SelectItem value="milestone">Milestone ♦</SelectItem>
+            <SelectItem value="task">4D 阶段条</SelectItem>
+            <SelectItem value="milestone">里程碑 ♦</SelectItem>
           </SelectContent>
         </Select>
         <Input
           value={newName}
           onChange={(e) => setNewName(e.target.value)}
-          placeholder={newKind === 'milestone' ? 'Add milestone (e.g. Utility Energization)…' : 'Add construction stage (e.g. Phase 3 Commissioning)…'}
+          placeholder={newKind === 'milestone' ? '添加里程碑（如 Utility Energization）…' : '添加施工阶段（如 Phase 3 Commissioning）…'}
           disabled={!canEdit}
           className="max-w-md text-xs"
         />
         <Button type="submit" size="sm" disabled={!canEdit || !newName.trim()}>
           <Plus className="size-3.5" data-icon="inline-start" />
-          Add {newKind === 'milestone' ? 'Milestone' : 'Stage'}
+          添加{newKind === 'milestone' ? '里程碑' : '阶段'}
         </Button>
       </form>
     </div>

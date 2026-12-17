@@ -132,12 +132,12 @@ export function GovernanceImpactBanner({
             value: det?.value ?? impact.title,
             ...(det?.unit ? { unit: det.unit } : {}),
             ...(det?.title ? { title: det.title } : { title: impact.title }),
-            reasoning: `Superseded prior decision "${impact.title}" during merge review.`,
+            reasoning: `在合并审查时取代了先前决定 "${impact.title}"。`,
             decidedBy: actorName,
             decidedAt: new Date().toISOString(),
             confidence,
           },
-          `Supersede decision ${impact.title}`,
+          `取代决定 ${impact.title}`,
         )
         if (refusal) {
           setActionError(refusal)
@@ -146,7 +146,7 @@ export function GovernanceImpactBanner({
         setSupersededIds((prev) => new Set([...prev, impact.id]))
       }
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Could not supersede prior decision.')
+      setActionError(err instanceof Error ? err.message : '无法取代先前决定。')
     } finally {
       setWorkingId(null)
     }
@@ -166,9 +166,9 @@ export function GovernanceImpactBanner({
         <Alert variant="destructive" data-testid="governance-self-clashes">
           <ShieldAlert className="size-4" aria-hidden />
           <AlertTitle className="flex flex-wrap items-center gap-2 text-xs font-medium">
-            <span>Self-clashes detected</span>
+            <span>检测到自冲突</span>
             <Badge variant="destructive" data-testid="governance-self-clashes-count">
-              {selfClashes.length} {selfClashes.length === 1 ? 'self-clash' : 'self-clashes'}
+              {selfClashes.length} {selfClashes.length === 1 ? '项自冲突' : '项自冲突'}
             </Badge>
           </AlertTitle>
           <AlertDescription>
@@ -183,13 +183,13 @@ export function GovernanceImpactBanner({
                       onClick={() => onSelectElements(clash.elementIds!)}
                       data-testid="governance-self-clash-select"
                     >
-                      Select
+                      选择
                     </Button>
                   ) : null}
                 </li>
               ))}
               {selfClashes.length > 6 ? (
-                <li className="text-muted-foreground">+{selfClashes.length - 6} more self-clashes</li>
+                <li className="text-muted-foreground">还有 {selfClashes.length - 6} 项自冲突</li>
               ) : null}
             </ul>
           </AlertDescription>
@@ -200,7 +200,7 @@ export function GovernanceImpactBanner({
         <Alert data-testid="governance-decision-impacts">
           <Scale className="size-4" aria-hidden />
           <AlertTitle className="flex flex-wrap items-center gap-2 text-xs font-medium">
-            <span>Prior engineering decisions affected</span>
+            <span>受影响的先前工程决定</span>
             <Badge variant="secondary" data-testid="governance-decision-impacts-count">
               {decisionImpacts.length}
             </Badge>
@@ -224,10 +224,10 @@ export function GovernanceImpactBanner({
                         </Badge>
                         {isSuperseded ? (
                           <Badge variant="secondary" data-testid={`governance-decision-superseded-${impact.id}`}>
-                            Superseded
+                            已取代
                           </Badge>
                         ) : (
-                          <Badge variant="destructive">Active</Badge>
+                          <Badge variant="destructive">生效中</Badge>
                         )}
                       </div>
                       {impact.publicNote ? (
@@ -239,12 +239,12 @@ export function GovernanceImpactBanner({
                         size="sm"
                         variant="outline"
                         disabled={busy || workingId === impact.id || !canSupersede}
-                        title={canSupersede ? `Supersede determination ${impact.id}` : 'Provide a supersede handler or open model to supersede this decision'}
+                        title={canSupersede ? `取代决定 ${impact.id}` : '请提供取代处理逻辑或打开模型以取代此决定'}
                         onClick={() => void handleSupersede(impact)}
                         data-testid="governance-supersede-decision"
                       >
                         <AlertTriangle data-icon="inline-start" className="size-3.5" aria-hidden />
-                        Supersede prior decision
+                        取代先前决定
                       </Button>
                     ) : null}
                   </li>
@@ -259,7 +259,7 @@ export function GovernanceImpactBanner({
         <Alert data-testid="governance-detail-impacts">
           <FileWarning className="size-4" aria-hidden />
           <AlertTitle className="flex flex-wrap items-center gap-2 text-xs font-medium">
-            <span>Linked detail may be stale</span>
+            <span>关联详图可能已过期</span>
             <Badge variant="outline" data-testid="governance-detail-impacts-count">
               {detailImpacts.length}
             </Badge>
@@ -278,7 +278,7 @@ export function GovernanceImpactBanner({
                       onClick={() => onOpenView(detail.viewId)}
                       data-testid={`governance-open-detail-${detail.viewId}`}
                     >
-                      Open detail
+                      打开详图
                     </Button>
                   ) : null}
                 </li>

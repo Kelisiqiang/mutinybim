@@ -25,30 +25,30 @@ export function MessageUnitsDialog({ model, canEdit, blockedReason, submit, onCl
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent container={portal}>
         <DialogHeader>
-          <DialogTitle>Message units</DialogTitle>
-          <DialogDescription>Choose how this model reports lengths in refusals, findings and Properties. This does not change model measurements or units on drawings.</DialogDescription>
+          <DialogTitle>消息单位</DialogTitle>
+          <DialogDescription>选择本模型在拒绝、发现说明和属性中报告长度的方式。这不会更改模型测量值或图纸上的单位。</DialogDescription>
         </DialogHeader>
         {!canEdit && <Alert><AlertDescription>{blockedReason}</AlertDescription></Alert>}
         <Field>
-          <Label htmlFor={selectId}>Lengths in messages</Label>
+          <Label htmlFor={selectId}>消息中的长度</Label>
           <NativeSelect id={selectId} value={draft?.unitSystem ?? current} disabled={!canEdit} onChange={(event) => {
             const unitSystem = event.currentTarget.value === 'metric' ? 'metric' : 'imperial'
             setDraft(unitSystem === current ? null : { unitSystem, expected: current })
             setError(null)
           }}>
-            <option value="imperial">Feet and inches</option>
-            <option value="metric">Millimetres</option>
+            <option value="imperial">英尺与英寸</option>
+            <option value="metric">毫米</option>
           </NativeSelect>
         </Field>
         {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>{canEdit ? 'Cancel' : 'Close'}</Button>
+          <Button variant="outline" onClick={onClose}>{canEdit ? '取消' : '关闭'}</Button>
           {canEdit && <Button disabled={!draft || draft.unitSystem === current} onClick={() => {
             if (!draft || draft.unitSystem === current) return
             const refusal = submit({ type: 'set_model_unit_system', ...draft }, 'Change message units')
             if (refusal) setError(refusal)
             else onClose()
-          }}>Save changes</Button>}
+          }}>保存更改</Button>}
         </DialogFooter>
       </DialogContent>
     </Dialog>

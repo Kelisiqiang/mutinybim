@@ -20,8 +20,8 @@ export function ConnectorReport({ report }: { readonly report: PartImportReport 
           <EmptyMedia variant="icon">
             <TriangleAlert />
           </EmptyMedia>
-          <EmptyTitle>No connectors</EmptyTitle>
-          <EmptyDescription>{report.typeName} has no connectors, so nothing can be joined to it. Add them in the part editor before connecting this part.</EmptyDescription>
+          <EmptyTitle>无连接件</EmptyTitle>
+          <EmptyDescription>{report.typeName} 没有连接件，因此无法与任何构件连接。请在连接此构件之前，在部件编辑器中添加连接件。</EmptyDescription>
         </EmptyHeader>
       </Empty>
     )
@@ -33,9 +33,9 @@ export function ConnectorReport({ report }: { readonly report: PartImportReport 
           <EmptyMedia variant="icon">
             <CircleCheck />
           </EmptyMedia>
-          <EmptyTitle>Every connector checks out</EmptyTitle>
+          <EmptyTitle>所有连接件均通过检查</EmptyTitle>
           <EmptyDescription>
-            {report.connectorCount === 1 ? 'Its one connector has' : `All ${report.connectorCount} connectors have`} a size, a direction out of the part, a system and an end type where one is needed.
+            {report.connectorCount === 1 ? '它的唯一连接件' : `全部 ${report.connectorCount} 个连接件`}都有尺寸、离开构件的方向、系统，以及需要时的端部类型。
           </EmptyDescription>
         </EmptyHeader>
       </Empty>
@@ -44,9 +44,9 @@ export function ConnectorReport({ report }: { readonly report: PartImportReport 
   return (
     <div className="flex flex-col gap-2" data-testid="connector-report-problems">
       <p className="text-sm">
-        {report.problems.length === 1 ? '1 connector problem' : `${report.problems.length} connector problems`} on {report.typeName}. You can still save it; the problems show as issues wherever it is placed.
+        {report.problems.length === 1 ? '1 个连接件问题' : `${report.problems.length} 个连接件问题`}：{report.typeName}。仍可保存；问题会在其放置的任何位置显示为问题。
       </p>
-      <ItemGroup className="gap-1" aria-label={`Connector problems on ${report.typeName}`}>
+      <ItemGroup className="gap-1" aria-label={`${report.typeName} 的连接件问题`}>
         {report.problems.map((p, i) => (
           <Item key={`${p.connectorId}-${p.check}-${i}`} variant="outline" size="sm">
             <ItemContent>

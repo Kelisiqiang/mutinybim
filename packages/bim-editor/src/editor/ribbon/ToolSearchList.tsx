@@ -31,7 +31,7 @@ export function ToolSearchList({
   readonly onOpenChange: (open: boolean) => void
   readonly onTab: (tabId: string) => void
 }) {
-  const tabs = useMemo<readonly RibbonTab[]>(() => (quick.length > 0 ? [...ribbonTabs, { id: QUICK_TAB_ID, label: 'Quick access', groups: [{ id: QUICK_TAB_ID, label: 'Quick access', commands: quick }] }] : ribbonTabs), [ribbonTabs, quick])
+  const tabs = useMemo<readonly RibbonTab[]>(() => (quick.length > 0 ? [...ribbonTabs, { id: QUICK_TAB_ID, label: '快速访问', groups: [{ id: QUICK_TAB_ID, label: '快速访问', commands: quick }] }] : ribbonTabs), [ribbonTabs, quick])
   const entries = useMemo(() => searchEntries(tabs), [tabs])
   const byTab = useMemo(() => {
     const map = new Map<string, typeof entries>()
@@ -84,9 +84,9 @@ export function ToolSearchList({
   }
   return (
     <Command filter={toolSearchScore}>
-      <CommandInput autoFocus placeholder="Find a tool…" aria-label="Find a tool" value={search} onValueChange={setSearch} />
+      <CommandInput autoFocus placeholder="查找工具…" aria-label="查找工具" value={search} onValueChange={setSearch} />
       <CommandList>
-        <CommandEmpty>No tool by that name. Try another word, like “duct”, “sheet” or “dimension”.</CommandEmpty>
+        <CommandEmpty>没有找到该工具。请尝试其他关键词，如「duct」「sheet」或「dimension」。</CommandEmpty>
         {search.trim() ? (
           // One list while searching, so the best match is on top whichever tab it is on (results across groups don't reorder).
           <CommandGroup heading="Tools">{matches.map((entry) => item(entry, entry.path.split(' › ')[0] ?? null))}</CommandGroup>

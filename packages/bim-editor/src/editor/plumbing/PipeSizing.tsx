@@ -16,27 +16,27 @@ import { useEditorHost } from '@permitzip/bim-editor/host'
 import { useProjectPlumbingCodesFrom } from './use-auto-size'
 
 const registry = builtinCalcRegistry()
-const NOT_LIVE = "Live editing isn't connected, so changes can't be saved"
+const NOT_LIVE = '实时编辑未连接，因此更改无法保存'
 const SHOWN = 8
 
 /** What a sizing rests on, for the undo label: "Sized 3 pipes on Storm from Tables 1106.2(1) and 1106.3". */
 export function sizingBasis(sizing: PipeSystemSizing): string {
-  if (sizing.service === 'water') return sizing.curve?.label ?? 'the demand curve'
-  if (sizing.service === 'vent') return 'Table 906.1 and 906.2'
-  if (sizing.service === 'storm') return 'Tables 1106.2(1) and 1106.3'
-  return 'the DFU tables'
+  if (sizing.service === 'water') return sizing.curve?.label ?? '需求曲线'
+  if (sizing.service === 'vent') return '表 906.1 和 906.2'
+  if (sizing.service === 'storm') return '表 1106.2(1) 和 1106.3'
+  return 'DFU 表'
 }
 
 function summary(sizing: PipeSystemSizing): string {
   switch (sizing.service) {
     case 'water':
-      return `${sizing.totalLoad} WSFU${sizing.designPoint ? `, ${sizing.designPoint.gpm} gpm on ${sizing.curve?.label}` : ''}. ${sizing.allowablePsiPer100Ft !== null ? `Friction within ${sizing.allowablePsiPer100Ft} psi/100 ft (${sizing.availablePsi} psi over ${sizing.developedLengthFt} ft + fittings), ` : ''}velocity within ${sizing.maxVelocityFps} ft/s.`
+      return `${sizing.totalLoad} WSFU${sizing.designPoint ? `，在 ${sizing.curve?.label} 上 ${sizing.designPoint.gpm} gpm` : ''}。${sizing.allowablePsiPer100Ft !== null ? `摩擦在 ${sizing.allowablePsiPer100Ft} psi/100 ft 内（${sizing.availablePsi} psi 跨 ${sizing.developedLengthFt} ft 加管件），` : ''}流速在 ${sizing.maxVelocityFps} ft/s 内。`
     case 'vent':
-      return `${sizing.totalLoad} DFU vented${sizing.developedLengthFt !== null ? `, longest developed length ${sizing.developedLengthFt} ft` : ''}. Vent stacks by Table 906.1 on the stack they serve; other vents half the drain they vent, 1-1/4" least, a size up over 40 ft.`
+      return `${sizing.totalLoad} DFU 已通气${sizing.developedLengthFt !== null ? `，最长发展长度 ${sizing.developedLengthFt} ft` : ''}。通气管按表 906.1 针对其服务的立管；其他通气管为其排水的管径一半，至少 1-1/4&quot;，超过 40 ft 加一号。`
     case 'storm':
-      return sizing.rainfallInPerHr === undefined ? 'Storm pipe sizes on roof area at the design rainfall rate.' : `${sizing.totalLoad} sq ft of roof at ${sizing.rainfallInPerHr} in/h. Leaders by Table 1106.2(1), horizontal drains by Table 1106.3 at their fall, never smaller downstream.`
+      return sizing.rainfallInPerHr === undefined ? '雨水管按设计降雨强度下的屋面面积确定管径。' : `${sizing.totalLoad} 平方英尺屋面，按 ${sizing.rainfallInPerHr} in/h。雨水管按表 1106.2(1)，水平排水管按表 1106.3 按其坡度，下游永不缩小。`
     default:
-      return `${sizing.totalLoad} DFU at the outfall. Building drain by Table 710.1(1) at its fall, branches and stacks by Table 710.1(2), never smaller downstream.`
+      return `${sizing.totalLoad} DFU 排至场外。建筑排水管按表 710.1(1) 按其坡度，分支管和立管按表 710.1(2)，下游永不缩小。`
   }
 }
 
@@ -50,18 +50,18 @@ function RainfallRate({ systemId, systemName, canEdit, onCommand }: { systemId: 
     if (!valid) return
     const why = onCommand({ type: 'set_system_design', systemId, design: { pipe: { rainfallInPerHr: value } } })
     setError(why)
-    if (!why) toast.success(`${systemName} sizes at ${value} in/h. Undo puts it back.`)
+    if (!why) toast.success(`${systemName} 按 ${value} in/h 计算管径。撤销可还原。`)
   }
   return (
     <Field data-testid="pipe-sizing-rainfall">
-      <FieldLabel htmlFor={`bm-rainfall-${systemId}`}>Design rainfall (in/h)</FieldLabel>
+      <FieldLabel htmlFor={`bm-rainfall-${systemId}`}>设计降雨强度（in/h）</FieldLabel>
       <div className="flex gap-2">
         <Input id={`bm-rainfall-${systemId}`} inputMode="decimal" placeholder="3.2" className="h-8 w-24" value={rate} onChange={(e) => setRate(e.target.value)} disabled={!canEdit} data-testid="pipe-sizing-rainfall-input" />
-        <Button type="button" size="sm" onClick={save} disabled={!canEdit || !valid} title={!canEdit ? NOT_LIVE : !valid ? 'Type the 100-year, 1-hour rate in inches per hour (0 to 20)' : undefined} data-testid="pipe-sizing-rainfall-save">
-          Save rate
+        <Button type="button" size="sm" onClick={save} disabled={!canEdit || !valid} title={!canEdit ? NOT_LIVE : !valid ? '输入以英寸每小时计的百年一遇一小时强度（0 到 20）' : undefined} data-testid="pipe-sizing-rainfall-save">
+          保存强度
         </Button>
       </div>
-      <FieldDescription>The 100-year, 1-hour rate for the site from approved local weather data (VPC 1106.1). It is saved on {systemName}.</FieldDescription>
+      <FieldDescription>来自当地获批气象数据的场地百年一遇一小时强度（VPC 1106.1）。它保存在{systemName}上。</FieldDescription>
       {error && (
         <FieldDescription className="text-danger-600" role="alert">
           {error}
@@ -94,25 +94,25 @@ export function PipeSizing({ systemId, model, projectId, canEdit, onCommand }: P
     return registry.run({ calc: 'plumbing.size_system', inputs: { system_id: systemId }, model, ...(picked ? { plumbingEdition: picked } : {}), projectAdoptions: { plumbing: code.plumbing } })
   }, [systemId, model, picked, code.plumbing, code.loading])
   const chart = useMemo(() => hunterChart(model), [model])
-  if (code.loading || !result) return <FieldDescription data-testid="pipe-sizing-loading">Reading the project&apos;s plumbing code…</FieldDescription>
+  if (code.loading || !result) return <FieldDescription data-testid="pipe-sizing-loading">正在读取项目的给排水规范…</FieldDescription>
   if (!result.ok) {
     return (
       <div className="flex flex-col gap-2" data-testid="pipe-sizing">
-        <span className="text-sm font-medium">Pipe sizing</span>
+        <span className="text-sm font-medium">管道计算</span>
         {!code.plumbing && !picked ? (
           <Field>
-            <FieldLabel htmlFor="bm-plumbing-code">Plumbing code</FieldLabel>
+            <FieldLabel htmlFor="bm-plumbing-code">给排水规范</FieldLabel>
             <Select value={picked ?? undefined} onValueChange={(v) => setPicked(v === '2021' ? '2021' : null)}>
               <SelectTrigger id="bm-plumbing-code" data-testid="pipe-sizing-code-pick">
-                <SelectValue placeholder="Pick the edition" />
+                <SelectValue placeholder="选择版本" />
               </SelectTrigger>
               <SelectContent>
                 <SelectGroup>
-                  <SelectItem value="2021">2021 (IPC; VPC in Virginia)</SelectItem>
+                  <SelectItem value="2021">2021（IPC；弗吉尼亚州为 VPC）</SelectItem>
                 </SelectGroup>
               </SelectContent>
             </Select>
-            <FieldDescription>{code.problem ?? 'The Code Study names no plumbing code. Record it there to size (and auto-size) without asking; this pick is for this panel only.'}</FieldDescription>
+            <FieldDescription>{code.problem ?? '规范研究未指定给排水规范。在那里记录即可无需询问地进行计算（和自动计算）；此选择仅对本面板有效。'}</FieldDescription>
           </Field>
         ) : (
           <FieldDescription role="status">{result.reason}</FieldDescription>
@@ -130,22 +130,22 @@ export function PipeSizing({ systemId, model, projectId, canEdit, onCommand }: P
   const apply = (which: 'up' | 'all') => {
     const changes = which === 'up' ? up : [...up, ...down]
     const basis = sizingBasis(sizing)
-    const why = onCommand({ type: 'set_pipe_sizes', idPrefix: `size-${sizing.systemId}-r${model.revision}`, systemId: sizing.systemId, label: `Sized ${changes.length} pipe${changes.length === 1 ? '' : 's'} on ${sizing.systemName} from ${basis}`.slice(0, 160), sizes: changes.map((p) => ({ segmentId: p.segmentId, nominalIn: p.proposedIn })) })
+    const why = onCommand({ type: 'set_pipe_sizes', idPrefix: `size-${sizing.systemId}-r${model.revision}`, systemId: sizing.systemId, label: `按${basis}计算 ${sizing.systemName} 上 ${changes.length} 根管的管径`.slice(0, 160), sizes: changes.map((p) => ({ segmentId: p.segmentId, nominalIn: p.proposedIn })) })
     setError(why)
-    if (!why) toast.success(`Sized ${changes.length} pipe${changes.length === 1 ? '' : 's'} on ${sizing.systemName}. Undo puts them back.`)
+    if (!why) toast.success(`已按${basis}计算 ${sizing.systemName} 上 ${changes.length} 根管的管径。撤销可还原。`)
   }
   const blocked = !canEdit ? NOT_LIVE : undefined
   return (
     <div className="flex flex-col gap-2" data-testid="pipe-sizing">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-sm font-medium">Pipe sizing</span>
-        <Badge variant={auto ? 'default' : 'secondary'} data-testid="pipe-sizing-mode" title={sizing.sizingModeFrom === 'system' ? "This system's own setting (Plumbing › Systems)" : 'The project setting (Plumbing › Analyze › Auto-size)'}>
-          {auto ? 'Auto-size on' : 'Check only'}
+        <span className="text-sm font-medium">管道计算</span>
+        <Badge variant={auto ? 'default' : 'secondary'} data-testid="pipe-sizing-mode" title={sizing.sizingModeFrom === 'system' ? '此系统的设置（管道 › 系统）' : '项目设置（管道 › 分析 › 自动计算）'}>
+          {auto ? '自动计算已开启' : '仅检查'}
         </Badge>
       </div>
       <FieldDescription className="text-xs">
         {summary(sizing)}{' '}
-        {auto ? 'Sizes follow as you model; each resize is its own undo.' : 'Nothing changes until you size.'}
+        {auto ? '建模时尺寸自动跟随；每次调整各为一次可撤销操作。' : '在您计算之前不会有任何更改。'}
       </FieldDescription>
       {sizing.service === 'water' && sizing.curve && <HunterCurveChart chart={chart} only={[sizing.curve.id]} className="h-[180px] w-full" />}
       {needsRainfall && <RainfallRate systemId={sizing.systemId} systemName={sizing.systemName} canEdit={canEdit} onCommand={onCommand} />}
@@ -163,26 +163,26 @@ export function PipeSizing({ systemId, model, projectId, canEdit, onCommand }: P
               </ItemContent>
             </Item>
           ))}
-          {up.length > SHOWN && <FieldDescription>{up.length - SHOWN} more pipes need a larger size.</FieldDescription>}
+          {up.length > SHOWN && <FieldDescription>还有 {up.length - SHOWN} 根管需要加大管径。</FieldDescription>}
         </ItemGroup>
       ) : (
         <Badge variant="secondary" className="w-fit" data-testid="pipe-sized-ok">
-          Every pipe is large enough
+          每根管均已足够
         </Badge>
       )}
-      {down.length > 0 && <FieldDescription className="text-xs">{down.length} pipe{down.length === 1 ? ' is' : 's are'} larger than needed.</FieldDescription>}
+      {down.length > 0 && <FieldDescription className="text-xs">{down.length} 根管{down.length === 1 ? '比' : '均比'}所需更大。</FieldDescription>}
       {problems.map((f) => (
         <FieldDescription key={`${f.code}:${f.elementId ?? ''}:${f.message}`} className={f.severity === 'error' ? 'text-danger-600' : 'text-warning-700'} role={f.severity === 'error' ? 'alert' : 'status'} data-testid="pipe-sizing-finding">
           {f.message}
         </FieldDescription>
       ))}
       <div className="flex flex-wrap gap-2">
-        <Button type="button" size="sm" onClick={() => apply('up')} disabled={blocked !== undefined || up.length === 0} title={blocked ?? (up.length === 0 ? 'Every pipe already carries its load' : undefined)} data-testid="pipe-size-pipes">
-          {up.length > 0 ? `Size ${up.length} pipe${up.length === 1 ? '' : 's'}` : 'Size pipes'}
+        <Button type="button" size="sm" onClick={() => apply('up')} disabled={blocked !== undefined || up.length === 0} title={blocked ?? (up.length === 0 ? '每根管已能承载其负荷' : undefined)} data-testid="pipe-size-pipes">
+          {up.length > 0 ? `计算 ${up.length} 根管径` : '计算管径'}
         </Button>
         {down.length > 0 && (
           <Button type="button" size="sm" variant="outline" onClick={() => apply('all')} disabled={blocked !== undefined} title={blocked} data-testid="pipe-size-pipes-all">
-            Also reduce {down.length}
+            同时缩减 {down.length} 根
           </Button>
         )}
       </div>

@@ -63,7 +63,7 @@ export function LinkedDisplayBeforeAfter({ preset }: { preset: ReferenceDisplayP
       <LinkedDisplayPreview preset="normal" />
       <span aria-hidden="true">→</span>
       <LinkedDisplayPreview preset={preset} />
-      <span className="sr-only">Normal on the left, this look on the right.</span>
+      <span className="sr-only">左侧为正常显示，右侧为当前显示样式。</span>
     </div>
   )
 }

@@ -31,7 +31,7 @@ export function TypeFieldControl({ idPrefix, field, value, disabled, onChange }:
           </SelectTrigger>
           <SelectContent>
             <SelectGroup>
-              <SelectItem value={NONE}>Not set</SelectItem>
+              <SelectItem value={NONE}>未设置</SelectItem>
               {(field.choices ?? []).map((c) => (
                 <SelectItem key={c} value={c}>
                   {c}

@@ -33,9 +33,9 @@ function plural(n: number, one: string): string {
 
 function dates(s: ConstructionStageElement): string | null {
   const { plannedStart, plannedFinish } = s.stage
-  if (plannedStart && plannedFinish) return `Planned ${plannedStart.slice(0, 10)} to ${plannedFinish.slice(0, 10)}`
-  if (plannedStart) return `Starts ${plannedStart.slice(0, 10)}`
-  if (plannedFinish) return `Finishes ${plannedFinish.slice(0, 10)}`
+  if (plannedStart && plannedFinish) return `计划 ${plannedStart.slice(0, 10)} 至 ${plannedFinish.slice(0, 10)}`
+  if (plannedStart) return `开始 ${plannedStart.slice(0, 10)}`
+  if (plannedFinish) return `完成 ${plannedFinish.slice(0, 10)}`
   return null
 }
 
@@ -116,7 +116,7 @@ function StageGanttChart({
                     <span className="truncate">{days}d</span>
                   </div>
                 ) : (
-                  <span className="flex h-full items-center px-2 text-[10px] text-muted-foreground">No planned dates set</span>
+                  <span className="flex h-full items-center px-2 text-[10px] text-muted-foreground">未设置计划日期</span>
                 )}
               </div>
             </div>
@@ -133,7 +133,7 @@ function StageGanttChart({
  */
 export function ConstructionStagesDialog({ model, canEdit, blockedReason, submit, onClose, selectedIds = [] }: Props) {
   const selected = selectedIds.length
-  const putReason = !canEdit ? blockedReason : selected === 0 ? 'Select elements in the model first, then open Construction stages again.' : null
+  const putReason = !canEdit ? blockedReason : selected === 0 ? '请先在模型中选择构件，然后再打开施工阶段。' : null
   const stages = constructionStages(model.elements)
   const members = stageMembersOf(model.elements)
   const org = organizationOf(model)
@@ -158,9 +158,9 @@ export function ConstructionStagesDialog({ model, canEdit, blockedReason, submit
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl" data-testid="construction-stages-dialog">
         <DialogHeader>
-          <DialogTitle>4D Construction stages &amp; Gantt timeline</DialogTitle>
+          <DialogTitle>4D 施工阶段与甘特时间线</DialogTitle>
           <DialogDescription>
-            Sequence how the building goes up, link each stage to its Design Phase, and set planned start/finish dates. Stages drive 4D timelines and staged 5D takeoffs without altering design geometry.
+            按建筑搭建顺序排列各阶段，将每个阶段关联到其设计阶段，并设置计划开始/完成日期。各阶段驱动 4D 时间线和分阶段 5D 算量，而不改变设计几何。
           </DialogDescription>
         </DialogHeader>
         {!canEdit && (
@@ -175,8 +175,8 @@ export function ConstructionStagesDialog({ model, canEdit, blockedReason, submit
               <EmptyMedia variant="icon">
                 <Layers3 />
               </EmptyMedia>
-              <EmptyTitle>No construction stages yet</EmptyTitle>
-              <EmptyDescription>Add the first stage below, for example &quot;Foundations&quot; or &quot;Level 2 fit-out&quot;. Then select elements in the model, open this list again and press Put selected here on their stage.</EmptyDescription>
+              <EmptyTitle>暂无施工阶段</EmptyTitle>
+              <EmptyDescription>在下方添加第一个阶段，例如“基础”或“2 层精装”。然后在模型中选择构件，重新打开此列表并按“将所选构件放入此阶段”。</EmptyDescription>
             </EmptyHeader>
           </Empty>
         ) : (
@@ -190,7 +190,7 @@ export function ConstructionStagesDialog({ model, canEdit, blockedReason, submit
                   <ItemContent>
                     <Input
                       key={`${s.id}:${s.stage.name}`}
-                      aria-label={`Name of stage ${i + 1}`}
+                      aria-label={`第 ${i + 1} 个阶段的名称`}
                       defaultValue={s.stage.name}
                       disabled={!canEdit}
                       className="h-8"
@@ -220,11 +220,11 @@ export function ConstructionStagesDialog({ model, canEdit, blockedReason, submit
                           )
                         }
                       >
-                        <SelectTrigger size="sm" className="h-7 w-56 text-xs" aria-label={`Phase for ${s.stage.name}`}>
-                          <SelectValue placeholder="Link to phase" />
+                        <SelectTrigger size="sm" className="h-7 w-56 text-xs" aria-label={`${s.stage.name} 的设计阶段`}>
+                          <SelectValue placeholder="关联到设计阶段" />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value={NO_PHASE}>No linked phase</SelectItem>
+                          <SelectItem value={NO_PHASE}>未关联设计阶段</SelectItem>
                           {org.phases.map((p) => (
                             <SelectItem key={p.id} value={p.id}>
                               {p.entry.name}
@@ -236,24 +236,24 @@ export function ConstructionStagesDialog({ model, canEdit, blockedReason, submit
                     </div>
                   </ItemContent>
                   <ItemActions>
-                    <Badge variant="secondary">{plural(count, 'element')}</Badge>
+                    <Badge variant="secondary">{plural(count, '构件')}</Badge>
                     <Button
                       size="sm"
                       variant="outline"
                       disabled={putReason !== null}
-                      title={putReason ?? `Put the ${plural(selected, 'selected element')} in ${s.stage.name}`}
+                      title={putReason ?? `将 ${plural(selected, '所选构件')} 放入 ${s.stage.name}`}
                       onClick={() => run(submit({ type: 'set_construction_stage', elementIds: [...selectedIds], stageId: s.id }, `put ${plural(selected, 'element')} in ${s.stage.name}`))}
                       data-testid={`construction-stage-put-${s.id}`}
                     >
-                      Put selected here
+                      将所选放入此阶段
                     </Button>
-                    <Button size="icon-sm" variant="ghost" aria-label={`Move ${s.stage.name} earlier`} disabled={!canEdit || i === 0} onClick={() => move(i, i - 1)}>
+                    <Button size="icon-sm" variant="ghost" aria-label={`将 ${s.stage.name} 上移`} disabled={!canEdit || i === 0} onClick={() => move(i, i - 1)}>
                       <ArrowUp />
                     </Button>
-                    <Button size="icon-sm" variant="ghost" aria-label={`Move ${s.stage.name} later`} disabled={!canEdit || i === stages.length - 1} onClick={() => move(i, i + 1)}>
+                    <Button size="icon-sm" variant="ghost" aria-label={`将 ${s.stage.name} 下移`} disabled={!canEdit || i === stages.length - 1} onClick={() => move(i, i + 1)}>
                       <ArrowDown />
                     </Button>
-                    <Button size="icon-sm" variant="ghost" aria-label={`Delete ${s.stage.name}`} disabled={!canEdit} onClick={() => setDeleting({ id: s.id, name: s.stage.name, count })}>
+                    <Button size="icon-sm" variant="ghost" aria-label={`删除 ${s.stage.name}`} disabled={!canEdit} onClick={() => setDeleting({ id: s.id, name: s.stage.name, count })}>
                       <Trash2 />
                     </Button>
                   </ItemActions>
@@ -271,11 +271,11 @@ export function ConstructionStagesDialog({ model, canEdit, blockedReason, submit
           }}
         >
           <Field className="flex-1">
-            <FieldLabel htmlFor="new-construction-stage">Add a stage</FieldLabel>
-            <Input id="new-construction-stage" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="e.g. Level 2 fit-out" disabled={!canEdit} />
+            <FieldLabel htmlFor="new-construction-stage">添加阶段</FieldLabel>
+            <Input id="new-construction-stage" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="例如 2 层精装" disabled={!canEdit} />
           </Field>
           <Button type="submit" disabled={!canEdit || !draft.trim()}>
-            <Plus /> Add
+            <Plus /> 添加
           </Button>
         </form>
         {error && (
@@ -285,22 +285,22 @@ export function ConstructionStagesDialog({ model, canEdit, blockedReason, submit
         )}
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>
-            Done
+            完成
           </Button>
         </DialogFooter>
       </DialogContent>
       <AlertDialog open={deleting !== null} onOpenChange={(open) => !open && setDeleting(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete {deleting?.name}?</AlertDialogTitle>
+            <AlertDialogTitle>删除 {deleting?.name}？</AlertDialogTitle>
             <AlertDialogDescription>
               {deleting && deleting.count > 0
-                ? `${plural(deleting.count, 'element')} will have no construction stage. Their geometry and design properties stay as they are.`
-                : 'No elements are in this stage.'}
+                ? `${plural(deleting.count, '个构件')}将没有施工阶段。其几何和设计属性保持不变。`
+                : '本阶段中没有任何构件。'}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>取消</AlertDialogCancel>
             <AlertDialogAction
               onClick={() => {
                 if (!deleting) return
@@ -308,7 +308,7 @@ export function ConstructionStagesDialog({ model, canEdit, blockedReason, submit
                 setDeleting(null)
               }}
             >
-              Delete stage
+              删除阶段
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

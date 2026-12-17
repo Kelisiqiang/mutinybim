@@ -60,7 +60,7 @@ export function NewChangeOrderDialog({ open, onOpenChange, projectId, modelId, m
   }, [since, branch, head, choices, modelId])
   const { state: delta, retry } = useQuantityDelta(channel, model, open ? target : null)
 
-  const blocked = !target ? 'Pick what the change order covers.' : !addressee ? 'Pick whom it is for.' : title.trim().length === 0 ? 'Give it a title.' : null
+  const blocked = !target ? '请选择变更单涵盖的范围。' : !addressee ? '请选择收件人。' : title.trim().length === 0 ? '请输入标题。' : null
 
   async function save(send: boolean) {
     if (blocked || !target || !addressee) return
@@ -74,7 +74,7 @@ export function NewChangeOrderDialog({ open, onOpenChange, projectId, modelId, m
           await setChangeOrderStatusFrom(changeOrders, projectId, id, { status: 'sent', ...(digest ? { deltaDigest: digest } : {}) })
         } catch (err) {
           console.error('[NewChangeOrderDialog] saved, but sending failed', err)
-          onOpened(id, `Saved as a draft, but it wasn't sent: ${err instanceof Error ? err.message : 'press Send on the change order to try again.'}`)
+          onOpened(id, `已保存为草稿，但未能发送：${err instanceof Error ? err.message : '请在变更单上点击“发送”以重试。'}`)
           onOpenChange(false)
           return
         }
@@ -83,7 +83,7 @@ export function NewChangeOrderDialog({ open, onOpenChange, projectId, modelId, m
       onOpenChange(false)
     } catch (err) {
       console.error('[NewChangeOrderDialog] opening the change order failed', err)
-      setError(err instanceof Error ? err.message : "Couldn't open the change order. Try again.")
+      setError(err instanceof Error ? err.message : '无法发起变更单，请重试。')
     } finally {
       setSaving(null)
     }
@@ -93,54 +93,54 @@ export function NewChangeOrderDialog({ open, onOpenChange, projectId, modelId, m
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>New change order</DialogTitle>
-          <DialogDescription>A change order is separate from the design change. It has no price here; whoever it is for prices it with their own book.</DialogDescription>
+          <DialogTitle>新建变更单</DialogTitle>
+          <DialogDescription>变更单与设计变更是分开的。本处不含价格；收件人需用其自己的价格手册计价。</DialogDescription>
         </DialogHeader>
         <FieldGroup>
           <Field>
-            <FieldLabel htmlFor="co-since">Covers</FieldLabel>
+            <FieldLabel htmlFor="co-since">涵盖范围</FieldLabel>
             <Select value={since} onValueChange={setSince}>
-              <SelectTrigger id="co-since" aria-label="Covers">
-                <SelectValue placeholder={versions === null ? 'Loading versions…' : 'Since version…'} />
+              <SelectTrigger id="co-since" aria-label="涵盖范围">
+                <SelectValue placeholder={versions === null ? '加载版本中…' : '自版本…'} />
               </SelectTrigger>
               <SelectContent>
-                {branch ? <SelectItem value={THIS_BRANCH}>This branch ({branch.name}) against Main</SelectItem> : null}
+                {branch ? <SelectItem value={THIS_BRANCH}>本分支（{branch.name}）相对 Main</SelectItem> : null}
                 {choices.map((v) => (
                   <SelectItem key={v.key} value={v.key}>
-                    Since {v.label} (version {v.revision})
+                    自 {v.label}（版本 {v.revision}）
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
-            {versions !== null && choices.length === 0 && !branch ? <FieldDescription>No saved version to start from yet. Save one in Manage › Versions, or open a branch.</FieldDescription> : null}
+            {versions !== null && choices.length === 0 && !branch ? <FieldDescription>暂无可供起始的已保存版本。请在“管理 › 版本”中保存一个，或开启分支。</FieldDescription> : null}
           </Field>
           {target ? <QuantityDeltaList state={delta} onRetry={retry} onSelect={onSelectQuantitySource} projectId={projectId} versions={versions} /> : null}
           <Field>
-            <FieldLabel>Address to</FieldLabel>
+            <FieldLabel>收件人</FieldLabel>
             <AddresseePicker projectId={projectId} value={addressee} onChange={setAddressee} />
-            <FieldDescription>Only they can accept it, refuse it or mark it no cost.</FieldDescription>
+            <FieldDescription>只有收件人才能接受、拒绝或将其标记为无费用。</FieldDescription>
           </Field>
           <Field>
-            <FieldLabel htmlFor="co-title">Title</FieldLabel>
-            <Input id="co-title" value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Lobby ceiling raised to 12 ft" />
+            <FieldLabel htmlFor="co-title">标题</FieldLabel>
+            <Input id="co-title" value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} placeholder="例如 大堂天花抬高至 12 英尺" />
           </Field>
           <Field>
-            <FieldLabel htmlFor="co-description">Description (optional)</FieldLabel>
+            <FieldLabel htmlFor="co-description">描述（可选）</FieldLabel>
             <Textarea id="co-description" value={description} maxLength={4000} onChange={(e) => setDescription(e.target.value)} />
           </Field>
           {error ? <FieldError>{error}</FieldError> : null}
         </FieldGroup>
         <DialogFooter>
           <DialogClose asChild>
-            <Button variant="outline">Cancel</Button>
+            <Button variant="outline">取消</Button>
           </DialogClose>
           <Button variant="outline" disabled={blocked !== null || saving !== null} title={blocked ?? undefined} onClick={() => void save(false)}>
             {saving === 'draft' ? <Spinner aria-hidden /> : null}
-            Save as draft
+            保存为草稿
           </Button>
           <Button disabled={blocked !== null || saving !== null} title={blocked ?? undefined} onClick={() => void save(true)}>
             {saving === 'send' ? <Spinner aria-hidden /> : null}
-            Send
+            发送
           </Button>
         </DialogFooter>
       </DialogContent>

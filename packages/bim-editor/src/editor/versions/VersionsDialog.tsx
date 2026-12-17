@@ -31,8 +31,8 @@ export function VersionsDialog({ onOpenChange, projectId, modelId, state, onRetr
     <Dialog open onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[85dvh] max-w-2xl overflow-y-auto" data-testid="versions-dialog">
         <DialogHeader>
-          <DialogTitle>Versions</DialogTitle>
-          <DialogDescription>Saved versions and issued sets of this model. Start a branch from one, or say what kind of change it was.</DialogDescription>
+          <DialogTitle>版本</DialogTitle>
+          <DialogDescription>此模型的已保存版本和已发布图纸集。可从某个版本创建分支，或说明该版本包含的变更类型。</DialogDescription>
         </DialogHeader>
         {playback && modelId && entries ? (
           <WallRevisionPlayback key={JSON.stringify([modelId, playback.wallId, playback.connected, playback.historySupported])} modelId={modelId} channel={channel} entries={entries} {...playback} />

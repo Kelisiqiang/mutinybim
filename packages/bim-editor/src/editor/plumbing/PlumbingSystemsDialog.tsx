@@ -88,51 +88,51 @@ export function PlumbingSystemsDialog({ open, onOpenChange, tab, model, editBloc
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl" data-testid="plumbing-systems-dialog">
         <DialogHeader>
-          <DialogTitle>Plumbing systems</DialogTitle>
-          <DialogDescription>How each pipe system looks on screen and in print, and whether pipe sizes are only checked or applied as you model.</DialogDescription>
+          <DialogTitle>管道系统</DialogTitle>
+          <DialogDescription>每个管道系统在屏幕和图纸上的显示方式，以及管径是仅检查还是建模时自动应用。</DialogDescription>
         </DialogHeader>
         {editBlocked && (
           <Alert>
             <CircleAlert />
-            <AlertTitle>View only</AlertTitle>
+            <AlertTitle>仅查看</AlertTitle>
             <AlertDescription>{editBlocked}</AlertDescription>
           </Alert>
         )}
         {error && (
           <Alert variant="destructive" data-testid="plumbing-systems-error">
             <CircleAlert />
-            <AlertTitle>Not saved</AlertTitle>
+            <AlertTitle>未保存</AlertTitle>
             <AlertDescription>{error}</AlertDescription>
           </Alert>
         )}
         <Tabs value={current} onValueChange={(v) => (v === 'systems' || v === 'project' || v === 'insulation') && setCurrent(v)}>
           <TabsList>
-            <TabsTrigger value="systems">Systems</TabsTrigger>
-            <TabsTrigger value="project">Project</TabsTrigger>
+            <TabsTrigger value="systems">系统</TabsTrigger>
+            <TabsTrigger value="project">项目</TabsTrigger>
             <TabsTrigger value="insulation" data-testid="plumbing-insulation-tab">
-              Insulation
+              保温
             </TabsTrigger>
           </TabsList>
           <TabsContent value="systems">
             {systems.length === 0 ? (
               <Empty className="border py-4">
                 <EmptyHeader>
-                  <EmptyTitle>No pipe systems yet</EmptyTitle>
-                  <EmptyDescription>Route pipe (Plumbing › Route pipe) and its system appears here, with its standard look: cold water blue dash-dot, vent dashed, gas long dash.</EmptyDescription>
+                  <EmptyTitle>暂无管道系统</EmptyTitle>
+                  <EmptyDescription>路由管道（管道 › 路由管道）后，其系统会出现在这里，采用其标准样式：冷水蓝点划线、通风虚线、燃气长划线。</EmptyDescription>
                 </EmptyHeader>
               </Empty>
             ) : (
               <Table data-testid="plumbing-systems-table">
-                <TableCaption className="sr-only">Pipe systems</TableCaption>
+                <TableCaption className="sr-only">管道系统</TableCaption>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>System</TableHead>
-                    <TableHead>Colour</TableHead>
-                    <TableHead>Lines</TableHead>
-                    <TableHead>Weight</TableHead>
-                    <TableHead>Auto-size</TableHead>
+                    <TableHead>系统</TableHead>
+                    <TableHead>颜色</TableHead>
+                    <TableHead>线型</TableHead>
+                    <TableHead>线宽</TableHead>
+                    <TableHead>自动计算</TableHead>
                     <TableHead>
-                      <span className="sr-only">Standard look</span>
+                      <span className="sr-only">标准样式</span>
                     </TableHead>
                   </TableRow>
                 </TableHeader>
@@ -147,15 +147,15 @@ export function PlumbingSystemsDialog({ open, onOpenChange, tab, model, editBloc
           <TabsContent value="project">
             <FieldGroup>
               <Field orientation="horizontal">
-                <Switch id="plumbing-auto-size" checked={settings.sizingMode === 'auto'} disabled={!canEdit} onCheckedChange={(on) => send(projectSettingsCommand(settings, { sizingMode: on ? 'auto' : 'check' }), on ? 'turn auto-sizing on' : 'turn auto-sizing off')} data-testid="plumbing-project-auto-size" />
-                <FieldLabel htmlFor="plumbing-auto-size">Auto-size pipes</FieldLabel>
-                <FieldDescription>{settings.sizingMode === 'auto' ? 'On: suggested sizes apply as you model, except on systems set to check.' : 'Off: every pipe is checked and sizes are suggested; nothing changes until you accept.'}</FieldDescription>
+                <Switch id="plumbing-auto-size" checked={settings.sizingMode === 'auto'} disabled={!canEdit} onCheckedChange={(on) => send(projectSettingsCommand(settings, { sizingMode: on ? 'auto' : 'check' }), on ? '开启自动计算' : '关闭自动计算')} data-testid="plumbing-project-auto-size" />
+                <FieldLabel htmlFor="plumbing-auto-size">管道自动计算</FieldLabel>
+                <FieldDescription>{settings.sizingMode === 'auto' ? '开启：建议尺寸随建模应用，设定为「仅检查」的系统除外。' : '关闭：每根管都被检查并给出建议尺寸；在您接受之前不会有任何更改。'}</FieldDescription>
               </Field>
               <Field>
-                <FieldLabel htmlFor="plumbing-building-type">Building type</FieldLabel>
-                <Select value={settings.buildingType ?? ''} disabled={!canEdit} onValueChange={(v) => (PLUMBING_BUILDING_TYPES as readonly string[]).includes(v) && send(projectSettingsCommand(settings, { buildingType: v as PlumbingBuildingType }), 'set the building type')}>
+                <FieldLabel htmlFor="plumbing-building-type">建筑类型</FieldLabel>
+                <Select value={settings.buildingType ?? ''} disabled={!canEdit} onValueChange={(v) => (PLUMBING_BUILDING_TYPES as readonly string[]).includes(v) && send(projectSettingsCommand(settings, { buildingType: v as PlumbingBuildingType }), '设置建筑类型')}>
                   <SelectTrigger id="plumbing-building-type" size="sm" data-testid="plumbing-building-type">
-                    <SelectValue placeholder="Choose (restaurant, office…)" />
+                    <SelectValue placeholder="选择（餐厅、办公楼…）" />
                   </SelectTrigger>
                   <SelectContent>
                     {PLUMBING_BUILDING_TYPES.map((b) => (
@@ -165,16 +165,16 @@ export function PlumbingSystemsDialog({ open, onOpenChange, tab, model, editBloc
                     ))}
                   </SelectContent>
                 </Select>
-                <FieldDescription>Picks the demand curve unless you choose one: restaurant → ASHRAE Curve A, hospital or hotel → B, apartments → C, office or school → D.</FieldDescription>
+                <FieldDescription>除非您另行选择，否则会据此选定需求曲线：餐厅 → ASHRAE 曲线 A，医院或酒店 → B，公寓 → C，办公楼或学校 → D。</FieldDescription>
               </Field>
               <Field>
-                <FieldLabel htmlFor="plumbing-demand-curve">Demand curve</FieldLabel>
-                <Select value={settings.demandCurve ?? BY_BUILDING} disabled={!canEdit} onValueChange={(v) => send(projectSettingsCommand(settings, { demandCurve: v === BY_BUILDING ? null : (v as PlumbingDemandCurve) }), 'set the demand curve')}>
+                <FieldLabel htmlFor="plumbing-demand-curve">需求曲线</FieldLabel>
+                <Select value={settings.demandCurve ?? BY_BUILDING} disabled={!canEdit} onValueChange={(v) => send(projectSettingsCommand(settings, { demandCurve: v === BY_BUILDING ? null : (v as PlumbingDemandCurve) }), '设置需求曲线')}>
                   <SelectTrigger id="plumbing-demand-curve" size="sm" data-testid="plumbing-project-demand-curve">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value={BY_BUILDING}>From the building type</SelectItem>
+                    <SelectItem value={BY_BUILDING}>按建筑类型</SelectItem>
                     {PLUMBING_DEMAND_CURVES.map((c) => (
                       <SelectItem key={c} value={c}>
                         {DEMAND_CURVE_LABEL[c]}
@@ -182,7 +182,7 @@ export function PlumbingSystemsDialog({ open, onOpenChange, tab, model, editBloc
                     ))}
                   </SelectContent>
                 </Select>
-                <FieldDescription>How water supply fixture units become gpm when water pipes are sized. A system can use its own (Systems tab).</FieldDescription>
+                <FieldDescription>给水管道计算时水供给洁具当量如何转为 gpm。系统可使用自己的（系统选项卡）。</FieldDescription>
               </Field>
             </FieldGroup>
           </TabsContent>
@@ -205,7 +205,7 @@ export function PlumbingSystemsDialog({ open, onOpenChange, tab, model, editBloc
 function SystemRow({ system, projectMode, canEdit, send }: { system: MepSystem; projectMode: PipeSizingMode; canEdit: boolean; send: (command: Command, label: string) => void }) {
   const style = systemStyle(system)
   const own = system.design?.pipe?.sizingMode
-  const graphics = (patch: { colour?: string | null; pattern?: SystemLinePattern | null; weight?: SystemLineWeight | null }, label: string) => send({ type: 'set_system_graphics', systemId: system.id, ...patch }, `${label} on ${system.name}`)
+  const graphics = (patch: { colour?: string | null; pattern?: SystemLinePattern | null; weight?: SystemLineWeight | null }, label: string) => send({ type: 'set_system_graphics', systemId: system.id, ...patch }, `${label}：${system.name}`)
   const custom = style.overridden.colour || style.overridden.pattern || style.overridden.weight
   const fuel = gasFuelOf(system)
   return (
@@ -218,10 +218,10 @@ function SystemRow({ system, projectMode, canEdit, send }: { system: MepSystem; 
             disabled={!canEdit}
             onValueChange={(v) => {
               if (v !== 'natural' && v !== 'propane') return
-              send({ type: 'set_system_design', systemId: system.id, design: { pipe: { gasType: v } } }, `set ${system.name} to ${GAS_FUEL_LABEL[v].toLowerCase()}`)
+              send({ type: 'set_system_design', systemId: system.id, design: { pipe: { gasType: v } } }, `将 ${system.name} 设为${GAS_FUEL_LABEL[v].toLowerCase()}`)
             }}
           >
-            <SelectTrigger size="sm" className="mt-1" aria-label={`Gas on ${system.name}`} title="Sets the gas tables used to size this system and the word its labels, tags and schedules print" data-testid="plumbing-system-fuel">
+            <SelectTrigger size="sm" className="mt-1" aria-label={`${system.name} 的燃气类型`} title="设置计算此系统所用的燃气表，以及其标签、标记和明细表打印所用的词" data-testid="plumbing-system-fuel">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -234,11 +234,11 @@ function SystemRow({ system, projectMode, canEdit, send }: { system: MepSystem; 
         )}
       </TableCell>
       <TableCell>
-        <Input type="color" aria-label={`Colour of ${system.name}`} className="h-8 w-12 p-1" value={style.colour} disabled={!canEdit} onChange={(e) => graphics({ colour: e.target.value }, 'change the colour')} data-testid="plumbing-system-colour" />
+        <Input type="color" aria-label={`${system.name} 的颜色`} className="h-8 w-12 p-1" value={style.colour} disabled={!canEdit} onChange={(e) => graphics({ colour: e.target.value }, '更改颜色')} data-testid="plumbing-system-colour" />
       </TableCell>
       <TableCell>
         <Select value={style.pattern} disabled={!canEdit} onValueChange={(v) => (SYSTEM_LINE_PATTERNS as readonly string[]).includes(v) && graphics({ pattern: v as SystemLinePattern }, 'change the line pattern')}>
-          <SelectTrigger size="sm" aria-label={`Line pattern of ${system.name}`} data-testid="plumbing-system-pattern">
+          <SelectTrigger size="sm" aria-label={`${system.name} 的线型`} data-testid="plumbing-system-pattern">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -252,11 +252,11 @@ function SystemRow({ system, projectMode, canEdit, send }: { system: MepSystem; 
       </TableCell>
       <TableCell>
         <Select value={style.weight ?? 'standard'} disabled={!canEdit} onValueChange={(v) => graphics({ weight: v === 'standard' ? null : (v as SystemLineWeight) }, 'change the line weight')}>
-          <SelectTrigger size="sm" aria-label={`Line weight of ${system.name}`} data-testid="plumbing-system-weight">
+          <SelectTrigger size="sm" aria-label={`${system.name} 的线宽`} data-testid="plumbing-system-weight">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="standard">Standard</SelectItem>
+            <SelectItem value="standard">标准</SelectItem>
             {SYSTEM_LINE_WEIGHTS.map((w) => (
               <SelectItem key={w} value={w}>
                 {SYSTEM_WEIGHT_LABEL[w]}
@@ -273,21 +273,21 @@ function SystemRow({ system, projectMode, canEdit, send }: { system: MepSystem; 
             if (v !== PROJECT && v !== 'check' && v !== 'auto') return
             const sizingMode: PipeSizingMode | null = v === PROJECT ? null : v
             const design = { pipe: { sizingMode } }
-            send({ type: 'set_system_design', systemId: system.id, design }, `auto-size ${system.name}`)
+            send({ type: 'set_system_design', systemId: system.id, design }, `自动计算 ${system.name}`)
           }}
         >
-          <SelectTrigger size="sm" aria-label={`Auto-size ${system.name}`} data-testid="plumbing-system-sizing">
+          <SelectTrigger size="sm" aria-label={`自动计算 ${system.name}`} data-testid="plumbing-system-sizing">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value={PROJECT}>As the project ({projectMode === 'auto' ? 'on' : 'off'})</SelectItem>
-            <SelectItem value="check">Off: check only</SelectItem>
-            <SelectItem value="auto">On: apply sizes</SelectItem>
+            <SelectItem value={PROJECT}>按项目（{projectMode === 'auto' ? '开启' : '关闭'}）</SelectItem>
+            <SelectItem value="check">关闭：仅检查</SelectItem>
+            <SelectItem value="auto">开启：应用尺寸</SelectItem>
           </SelectContent>
         </Select>
       </TableCell>
       <TableCell>
-        <Button variant="ghost" size="icon-sm" aria-label={`Standard look for ${system.name}`} title={custom ? 'Back to the standard look for this kind of system' : 'Already the standard look'} disabled={!canEdit || !custom} onClick={() => graphics({ colour: null, pattern: null, weight: null }, 'reset the look')}>
+        <Button variant="ghost" size="icon-sm" aria-label={`${system.name} 的标准样式`} title={custom ? '恢复为该类型系统的标准样式' : '已是标准样式'} disabled={!canEdit || !custom} onClick={() => graphics({ colour: null, pattern: null, weight: null }, '重置样式')}>
           <RotateCcw />
         </Button>
       </TableCell>

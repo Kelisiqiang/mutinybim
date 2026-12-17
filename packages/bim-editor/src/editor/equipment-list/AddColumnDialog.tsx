@@ -13,7 +13,7 @@ import { Spinner } from '../../ui/spinner'
 import { NEW_FIELD_UNITS, type EquipmentLibrary, type NewFieldType } from './library-fields'
 import type { EquipmentParameter, ParameterSource } from './parameters'
 
-const SOURCE_LABELS: Readonly<Record<ParameterSource, string>> = { builtin: 'Built-in', firm: 'Firm', project: 'This project' }
+const SOURCE_LABELS: Readonly<Record<ParameterSource, string>> = { builtin: '内置', firm: '事务所库', project: '本项目' }
 
 interface Props {
   readonly library: EquipmentLibrary
@@ -63,42 +63,42 @@ export function AddColumnDialog({ library, shown, editBlocked, onClose, onAdd }:
     }
   }
 
-  const newBlocked = editBlocked ?? (library.project.allowed ? null : (library.project.reason ?? "You can't add columns to this project's library."))
-  const createWhy = newBlocked ?? (label.trim() === '' ? 'Give the column a name first.' : type === 'number' && unit === '' ? 'Choose the unit first.' : null)
+  const newBlocked = editBlocked ?? (library.project.allowed ? null : (library.project.reason ?? "您无法为该项目的库添加列。"))
+  const createWhy = newBlocked ?? (label.trim() === '' ? '请先为列命名。' : type === 'number' && unit === '' ? '请先选择单位。' : null)
   const bySource = (['project', 'firm', 'builtin'] as const).map((s) => ({ source: s, items: available.filter((p) => p.source === s) })).filter((g) => g.items.length > 0)
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent data-testid="equipment-add-column-dialog">
         <DialogHeader>
-          <DialogTitle>Add a column to the equipment list</DialogTitle>
-          <DialogDescription>Columns are parameters: once added, the value shows in the list, the Inspector and tags, and a pasted sheet can fill it.</DialogDescription>
+          <DialogTitle>为设备清单添加一列</DialogTitle>
+          <DialogDescription>列即参数：添加后，其值会显示在明细表、检查器和标记中，粘贴的明细表也可以填充它。</DialogDescription>
         </DialogHeader>
         {library.status === 'loading' && (
           <p className="flex items-center gap-2 text-sm text-muted-foreground" role="status">
             <Spinner data-icon="inline-start" />
-            Loading the firm&rsquo;s and this project&rsquo;s columns…
+            正在加载事务所库与本项目库的列…
           </p>
         )}
         {library.error && (
           <Alert variant="destructive" data-testid="equipment-columns-error">
-            <AlertTitle>Some columns are missing</AlertTitle>
+            <AlertTitle>部分列缺失</AlertTitle>
             <AlertDescription className="flex flex-col items-start gap-2">
               {library.error}
               <Button size="sm" variant="outline" onClick={library.retry}>
-                Try again
+                重试
               </Button>
             </AlertDescription>
           </Alert>
         )}
         <FieldSet>
-          <FieldLegend variant="label">From the library</FieldLegend>
+          <FieldLegend variant="label">来自库</FieldLegend>
           <FieldGroup className="gap-2">
             <Field>
-              <FieldLabel htmlFor="bm-add-column-pick">Column</FieldLabel>
+              <FieldLabel htmlFor="bm-add-column-pick">列</FieldLabel>
               <Select value={pick || undefined} onValueChange={setPick} disabled={editBlocked !== null || available.length === 0}>
                 <SelectTrigger id="bm-add-column-pick" data-testid="equipment-add-column-pick">
-                  <SelectValue placeholder={available.length === 0 ? 'Every library column is already shown' : 'Choose a column'} />
+                  <SelectValue placeholder={available.length === 0 ? '库中每一列均已显示' : '选择列'} />
                 </SelectTrigger>
                 <SelectContent>
                   {bySource.map((g) => (
@@ -114,44 +114,44 @@ export function AddColumnDialog({ library, shown, editBlocked, onClose, onAdd }:
                   ))}
                 </SelectContent>
               </Select>
-              <FieldDescription>Firm columns are added by a library editor in Settings › MutinyBIM library.</FieldDescription>
+              <FieldDescription>事务所库的列由库编辑者在「设置 › MutinyBIM 库」中添加。</FieldDescription>
             </Field>
-            <Button size="sm" onClick={() => show(available.find((p) => p.name === pick))} disabled={editBlocked !== null || pick === ''} title={editBlocked ?? (pick === '' ? 'Choose a column first.' : undefined)} data-testid="equipment-add-column-show">
+            <Button size="sm" onClick={() => show(available.find((p) => p.name === pick))} disabled={editBlocked !== null || pick === ''} title={editBlocked ?? (pick === '' ? '请先选择列。' : undefined)} data-testid="equipment-add-column-show">
               <Columns3 data-icon="inline-start" />
-              Show this column
+              显示此列
             </Button>
           </FieldGroup>
         </FieldSet>
         <Separator />
         <FieldSet>
-          <FieldLegend variant="label">New column for this project</FieldLegend>
+          <FieldLegend variant="label">为本项目新建列</FieldLegend>
           <FieldGroup className="gap-2">
             <Field>
-              <FieldLabel htmlFor="bm-add-column-label">Name</FieldLabel>
-              <Input id="bm-add-column-label" value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Hood ID" disabled={newBlocked !== null} data-testid="equipment-add-column-label" />
+              <FieldLabel htmlFor="bm-add-column-label">名称</FieldLabel>
+              <Input id="bm-add-column-label" value={label} onChange={(e) => setLabel(e.target.value)} placeholder="排风罩编号" disabled={newBlocked !== null} data-testid="equipment-add-column-label" />
             </Field>
             <div className="grid grid-cols-2 gap-2">
               <Field>
-                <FieldLabel htmlFor="bm-add-column-type">Holds</FieldLabel>
+                <FieldLabel htmlFor="bm-add-column-type">容纳</FieldLabel>
                 <Select value={type} onValueChange={(v) => setType(v === 'number' || v === 'yes_no' ? v : 'text')} disabled={newBlocked !== null}>
                   <SelectTrigger id="bm-add-column-type">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectGroup>
-                      <SelectItem value="text">Text</SelectItem>
-                      <SelectItem value="number">A number</SelectItem>
-                      <SelectItem value="yes_no">Yes or no</SelectItem>
+                      <SelectItem value="text">文本</SelectItem>
+                      <SelectItem value="number">数字</SelectItem>
+                      <SelectItem value="yes_no">是或否</SelectItem>
                     </SelectGroup>
                   </SelectContent>
                 </Select>
               </Field>
               {type === 'number' && (
                 <Field>
-                  <FieldLabel htmlFor="bm-add-column-unit">Unit</FieldLabel>
+                  <FieldLabel htmlFor="bm-add-column-unit">单位</FieldLabel>
                   <Select value={unit || undefined} onValueChange={setUnit} disabled={newBlocked !== null}>
                     <SelectTrigger id="bm-add-column-unit">
-                      <SelectValue placeholder="Choose" />
+                      <SelectValue placeholder="选择" />
                     </SelectTrigger>
                     <SelectContent>
                       <SelectGroup>
@@ -171,19 +171,19 @@ export function AddColumnDialog({ library, shown, editBlocked, onClose, onAdd }:
             )}
             <Button size="sm" variant="outline" onClick={() => void create()} disabled={createWhy !== null || busy} title={createWhy ?? undefined} data-testid="equipment-add-column-create">
               {busy ? <Spinner data-icon="inline-start" /> : <Plus data-icon="inline-start" />}
-              {busy ? 'Saving…' : 'Make the column'}
+              {busy ? '保存中…' : '创建此列'}
             </Button>
           </FieldGroup>
         </FieldSet>
         {problem && (
           <Alert variant="destructive" data-testid="equipment-add-column-problem">
-            <AlertTitle>Column not added</AlertTitle>
+            <AlertTitle>列未添加</AlertTitle>
             <AlertDescription>{problem}</AlertDescription>
           </Alert>
         )}
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>
-            Close
+            关闭
           </Button>
         </DialogFooter>
       </DialogContent>

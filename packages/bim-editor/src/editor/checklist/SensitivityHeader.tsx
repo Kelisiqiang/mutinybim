@@ -43,7 +43,7 @@ function Detail({ model, item, onSelect }: { model: ModelState; item: Sensitivit
   if (!answer.ok) {
     return (
       <p className="text-xs text-danger-600" data-testid="sensitivity-detail-error">
-        Couldn&apos;t list what {item.label} drives: {answer.message}
+        无法列出 {item.label} 驱动的条目：{answer.message}
       </p>
     )
   }
@@ -52,12 +52,12 @@ function Detail({ model, item, onSelect }: { model: ModelState; item: Sensitivit
   const anchors = [...new Set(answer.value.requirements.map((r) => r.anchor.id).filter((id): id is string => id !== null))]
   return (
     <div className="flex flex-col gap-1.5 pl-6" data-testid="sensitivity-detail">
-      <ul className="flex flex-col gap-1 text-xs" aria-label={`Requirements ${item.label} drives`}>
+      <ul className="flex flex-col gap-1 text-xs" aria-label={`${item.label} 驱动的要求`}>
         {lines.map((l) => (
           <li key={l.requirement.id} className="flex items-center gap-2" data-testid="sensitivity-line">
             <span className="min-w-0 flex-1">{l.words}</span>
             <Badge variant={l.open ? 'secondary' : 'outline'} className="shrink-0">
-              {l.open ? 'Open' : 'Met or decided'}
+              {l.open ? '待处理' : '已满足或已决定'}
             </Badge>
           </li>
         ))}
@@ -65,12 +65,12 @@ function Detail({ model, item, onSelect }: { model: ModelState; item: Sensitivit
       <div className="flex flex-wrap gap-2">
         {more > 0 && (
           <Button size="sm" variant="link" className="px-0" onClick={() => setAll(true)} data-testid="sensitivity-detail-more">
-            and {more} more
+            还有 {more} 项
           </Button>
         )}
         <Button size="sm" variant="outline" onClick={() => onSelect([item.node.id, ...anchors])} data-testid="sensitivity-show">
           <Crosshair data-icon="inline-start" />
-          Show in model
+          在模型中显示
         </Button>
       </div>
     </div>
@@ -100,7 +100,7 @@ export function SensitivityHeader({ model, requirements, onSelect }: Sensitivity
 
   const ranking = load.state === 'ready' ? load.ranking : null
   const pickedItem = ranking?.items.find((i) => i.node.id === picked) ?? null
-  const teaser = load.state === 'loading' ? 'Working out what drives the most requirements…' : load.state === 'error' ? 'Couldn’t work out what drives the most requirements.' : (ranking?.items[0]?.words ?? 'Nothing drives a requirement yet.')
+  const teaser = load.state === 'loading' ? '正在计算驱动要求最多的输入…' : load.state === 'error' ? '无法计算驱动要求最多的输入。' : (ranking?.items[0]?.words ?? '尚无输入驱动任何要求。')
 
   return (
     <section
@@ -117,7 +117,7 @@ export function SensitivityHeader({ model, requirements, onSelect }: Sensitivity
       <Button variant="ghost" size="sm" className="h-auto justify-start gap-2 px-1 py-1 text-left" aria-expanded={open} onClick={() => setOpen((v) => !v)} data-testid="sensitivity-toggle">
         {open ? <ChevronDown data-icon="inline-start" /> : <ChevronRight data-icon="inline-start" />}
         <span className="flex min-w-0 flex-col items-start">
-          <span className="text-sm font-medium">What drives the most</span>
+          <span className="text-sm font-medium">驱动最多的输入</span>
           {!open && (
             <span className="truncate text-xs font-normal text-muted-foreground" data-testid="sensitivity-teaser">
               {teaser}
@@ -138,11 +138,11 @@ export function SensitivityHeader({ model, requirements, onSelect }: Sensitivity
       {open && load.state === 'error' && (
         <Alert variant="destructive" data-testid="sensitivity-error">
           <TriangleAlert />
-          <AlertTitle>Couldn&apos;t work out what drives the most requirements</AlertTitle>
+          <AlertTitle>无法计算驱动要求最多的输入</AlertTitle>
           <AlertDescription>
             {load.message}
             <Button variant="outline" size="sm" className="mt-2" onClick={() => setAttempt((n) => n + 1)} data-testid="sensitivity-retry">
-              Retry
+              重试
             </Button>
           </AlertDescription>
         </Alert>
@@ -154,7 +154,7 @@ export function SensitivityHeader({ model, requirements, onSelect }: Sensitivity
             <EmptyMedia variant="icon">
               <Network />
             </EmptyMedia>
-            <EmptyTitle>Nothing drives a requirement yet</EmptyTitle>
+            <EmptyTitle>尚无输入驱动任何要求</EmptyTitle>
             <EmptyDescription>{ranking.empty}</EmptyDescription>
           </EmptyHeader>
         </Empty>
@@ -162,7 +162,7 @@ export function SensitivityHeader({ model, requirements, onSelect }: Sensitivity
 
       {open && ranking && ranking.items.length > 0 && (
         <>
-          <ItemGroup className="gap-1.5" aria-label="What drives the most requirements">
+          <ItemGroup className="gap-1.5" aria-label="驱动要求最多的输入">
             {ranking.items.map((item) => {
               const shown = picked === item.node.id
               return (
@@ -172,7 +172,7 @@ export function SensitivityHeader({ model, requirements, onSelect }: Sensitivity
                     size="sm"
                     className="h-auto w-full justify-start gap-2 px-2 py-1.5 text-left"
                     aria-expanded={shown}
-                    aria-label={`${item.label}: drives ${item.drives} ${item.drives === 1 ? 'requirement' : 'requirements'}. ${shown ? 'Hide' : 'See'} them`}
+                    aria-label={`${item.label}：驱动 ${item.drives} 项${item.drives === 1 ? '要求' : '要求'}。${shown ? '隐藏' : '查看'}它们`}
                     onClick={() => setPicked(shown ? null : item.node.id)}
                     data-testid="sensitivity-row-toggle"
                   >
@@ -180,8 +180,8 @@ export function SensitivityHeader({ model, requirements, onSelect }: Sensitivity
                     <ItemContent className="min-w-0 gap-0.5">
                       <ItemTitle className="text-sm">{item.label}</ItemTitle>
                       <ItemDescription className="text-xs">
-                        Drives {item.drives.toLocaleString('en-US')} {item.drives === 1 ? 'requirement' : 'requirements'}
-                        {item.open > 0 ? `, ${item.open.toLocaleString('en-US')} still open` : ', none open'}
+                        驱动 {item.drives.toLocaleString('en-US')} 项{item.drives === 1 ? '要求' : '要求'}
+                        {item.open > 0 ? `，其中 ${item.open.toLocaleString('en-US')} 项仍待处理` : '，无待处理项'}
                       </ItemDescription>
                     </ItemContent>
                   </Button>
@@ -192,7 +192,7 @@ export function SensitivityHeader({ model, requirements, onSelect }: Sensitivity
           </ItemGroup>
           {ranking.more > 0 && (
             <p className="text-xs text-muted-foreground" data-testid="sensitivity-more">
-              and {ranking.more.toLocaleString('en-US')} more {ranking.more === 1 ? 'input drives' : 'inputs drive'} at least one requirement
+              还有 {ranking.more.toLocaleString('en-US')} 个输入至少驱动一项要求
             </p>
           )}
         </>

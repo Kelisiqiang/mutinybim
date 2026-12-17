@@ -9,9 +9,9 @@ import { advanceWalker, walkFloor, walkingPose } from './floor-walk'
 import { defaultFlight, flightPose, pointAlong, traceCameraRoute, trackingPose, validFlight, type CameraPose, type RunEnd, type Waypoint } from './camera-paths'
 
 const modes = [
-  { id: 'walk', title: 'Floor walk' },
-  { id: 'route', title: 'Route tracking' },
-  { id: 'flight', title: 'Waypoint flyover' },
+  { id: 'walk', title: '楼层行走' },
+  { id: 'route', title: '路线跟踪' },
+  { id: 'flight', title: '航点飞行' },
 ] as const
 type Mode = typeof modes[number]['id']
 type Frame = { pose: CameraPose; status: string; done?: boolean }
@@ -72,11 +72,11 @@ export default function CameraTools({ viewer, model, initialLevel, selectedId, r
 
   const play = useCallback((tick: Tick, guide?: readonly CameraPose['target'][]) => {
     const motion = viewer.beginCameraMotion(guide, () => stopRef.current?.())
-    if (!motion) { setStatus('Finish the current edit to use the camera.'); return }
+    if (!motion) { setStatus('请先完成当前编辑再使用相机。'); return }
     keys.current.clear()
     look.current = { dx: 0, dy: 0 }
     let frame = 0, previous: number | undefined, elapsed = 0, announced = -1
-    const stop = (reason = 'Camera released') => {
+    const stop = (reason = '相机已释放') => {
       if (stopRef.current !== stop) return
       stopRef.current = null
       cancelAnimationFrame(frame)
@@ -132,7 +132,7 @@ export default function CameraTools({ viewer, model, initialLevel, selectedId, r
     if (mode === 'walk' && level) {
       const floor = walkFloor(model, level)
       const spawn = floor.spawn(camera)
-      if (!spawn) { setStatus('Frame an open space on this floor and try again.'); return }
+      if (!spawn) { setStatus('请框选此楼层上的一个开阔空间再试。'); return }
       let walker = spawn
       const axis = (pos: string, neg: string) => Number(keys.current.has(pos)) - Number(keys.current.has(neg))
       play(dt => {
@@ -143,7 +143,7 @@ export default function CameraTools({ viewer, model, initialLevel, selectedId, r
         const step = 1800 * dt / Math.max(1, Math.hypot(forward, right))
         walker = advanceWalker({ ...walker, yaw, pitch }, step * (Math.cos(yaw) * forward + Math.sin(yaw) * right),
           step * (Math.sin(yaw) * forward - Math.cos(yaw) * right), floor.clear)
-        return { pose: walkingPose(walker, level), status: `${level.name} · 1.60 m eye height` }
+        return { pose: walkingPose(walker, level), status: `${level.name} · 眼高 1.60 m` }
       })
     } else if (mode === 'route' && route && route.length > 0) {
       play((_, seconds) => {
@@ -153,7 +153,7 @@ export default function CameraTools({ viewer, model, initialLevel, selectedId, r
       }, route.points)
     } else if (mode === 'flight' && validFlight(shots)) {
       const duration = shots[shots.length - 1]!.seconds
-      play((_, seconds) => ({ pose: flightPose(shots, seconds), done: seconds >= duration, status: seconds >= duration ? 'Flyover complete' : `${seconds.toFixed(1)} / ${duration} s` }))
+      play((_, seconds) => ({ pose: flightPose(shots, seconds), done: seconds >= duration, status: seconds >= duration ? '飞行完成' : `${seconds.toFixed(1)} / ${duration} s` }))
     }
   }
   const movePointer = (e: ReactPointerEvent) => {
@@ -173,13 +173,13 @@ export default function CameraTools({ viewer, model, initialLevel, selectedId, r
       saveShots([...shots, { seconds, eye, target }])
       setShotIndex(shots.length)
     }
-    setStatus('Position and aim captured')
+    setStatus('位置与视角已捕获')
   }
   const canStart = mode === 'walk' ? !!level : mode === 'route' ? !!route?.length : validFlight(shots)
 
   return (
     <div ref={root} className="pointer-events-none absolute inset-y-0 left-0 z-20" style={{ right: rightInset }}>
-      {running && <div ref={viewport} tabIndex={-1} aria-label="Camera playback" className="pointer-events-auto absolute inset-0 touch-none outline-none"
+      {running && <div ref={viewport} tabIndex={-1} aria-label="相机播放" className="pointer-events-auto absolute inset-0 touch-none outline-none"
         onPointerDown={e => {
           if (mode !== 'walk' || e.button !== 0) return
           e.currentTarget.setPointerCapture(e.pointerId)
@@ -187,7 +187,7 @@ export default function CameraTools({ viewer, model, initialLevel, selectedId, r
         }}
         onPointerMove={movePointer} onLostPointerCapture={() => { drag.current = null }}
         onContextMenu={e => e.preventDefault()} />}
-      <Card aria-label="Camera tools" className="pointer-events-auto absolute left-3 top-3 max-h-[calc(100%-1.5rem)] w-72 max-w-[calc(100%-1.5rem)] gap-3 overflow-y-auto p-3 shadow-md"
+      <Card aria-label="相机工具" className="pointer-events-auto absolute left-3 top-3 max-h-[calc(100%-1.5rem)] w-72 max-w-[calc(100%-1.5rem)] gap-3 overflow-y-auto p-3 shadow-md"
         onKeyDown={e => {
           if (e.metaKey || e.ctrlKey || e.altKey) return
           // Stop native propagation too so single-key shortcuts (W, Esc, O, F) inside the card do not reach BuildingModelSurface's window listener.
@@ -196,24 +196,24 @@ export default function CameraTools({ viewer, model, initialLevel, selectedId, r
           if (e.key === 'Escape') { e.preventDefault(); onClose() }
         }}>
         <header className="flex items-center justify-between gap-2">
-          <h2 className="flex items-center gap-2 text-sm font-semibold"><Camera className="size-4" />{running ? modes.find(m => m.id === mode)?.title : 'Camera tools'}</h2>
-          <Button variant="ghost" size="icon-sm" aria-label="Close camera tools" onClick={onClose}><X /></Button>
+          <h2 className="flex items-center gap-2 text-sm font-semibold"><Camera className="size-4" />{running ? modes.find(m => m.id === mode)?.title : '相机工具'}</h2>
+          <Button variant="ghost" size="icon-sm" aria-label="关闭相机工具" onClick={onClose}><X /></Button>
         </header>
-        {!running && <Label className="grid gap-1 text-xs">Camera mode
-          <NativeSelect aria-label="Camera mode" value={mode} onChange={e => { setMode(e.target.value as Mode); setStatus('') }}>
+        {!running && <Label className="grid gap-1 text-xs">相机模式
+          <NativeSelect aria-label="相机模式" value={mode} onChange={e => { setMode(e.target.value as Mode); setStatus('') }}>
             {modes.map(m => <option key={m.id} value={m.id}>{m.title}</option>)}
           </NativeSelect>
         </Label>}
         {mode === 'walk' && <>
-          {!running && <Label className="grid gap-1 text-xs">Floor
-            <NativeSelect aria-label="Walk floor" value={level?.id ?? ''} disabled={!levels.length} onChange={e => setLevelId(e.target.value)}>
-              {!levels.length && <option value="">No floor levels in this model</option>}
+          {!running && <Label className="grid gap-1 text-xs">楼层
+            <NativeSelect aria-label="行走楼层" value={level?.id ?? ''} disabled={!levels.length} onChange={e => setLevelId(e.target.value)}>
+              {!levels.length && <option value="">本模型没有楼层</option>}
               {levels.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
             </NativeSelect>
           </Label>}
-          <p className="text-xs text-muted-foreground">Walk with WASD. Drag to look around or use the arrow keys. Esc releases the camera.</p>
-          {running && <div className="grid grid-cols-4 gap-1" aria-label="Walk controls">
-            {([['KeyA', 'Left'], ['KeyW', 'Forward'], ['KeyS', 'Back'], ['KeyD', 'Right']] as const).map(([code, label]) =>
+          <p className="text-xs text-muted-foreground">使用 WASD 行走。拖动以环视，或使用方向键。Esc 释放相机。</p>
+          {running && <div className="grid grid-cols-4 gap-1" aria-label="行走控制">
+            {([['KeyA', '左'], ['KeyW', '前'], ['KeyS', '后'], ['KeyD', '右']] as const).map(([code, label]) =>
               <Button key={code} size="sm" variant="outline" className="touch-none px-1 text-xs"
                 onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); keys.current.add(code) }}
                 onLostPointerCapture={() => keys.current.delete(code)}
@@ -221,47 +221,47 @@ export default function CameraTools({ viewer, model, initialLevel, selectedId, r
           </div>}
         </>}
         {mode === 'route' && !running && <>
-          <Label className="grid gap-1 text-xs">Starting run
-            <NativeSelect aria-label="Starting run" value={run?.id ?? ''} disabled={!runs.length} onChange={e => { setRunId(e.target.value); setStatus('') }}>
-              {!runs.length && <option value="">No physical runs in this model</option>}
+          <Label className="grid gap-1 text-xs">起始管段
+            <NativeSelect aria-label="起始管段" value={run?.id ?? ''} disabled={!runs.length} onChange={e => { setRunId(e.target.value); setStatus('') }}>
+              {!runs.length && <option value="">本模型没有物理管段</option>}
               {runs.map((r, i) => <option key={r.id} value={r.id}>{runLabel(model.elements, r)} · {i + 1}</option>)}
             </NativeSelect>
           </Label>
           {selectedId && selectedId !== run?.id && model.elements[selectedId]?.kind === 'run_segment' &&
-            <Button size="sm" variant="outline" onClick={() => { setRunId(selectedId); setStatus('') }}>Use selected run</Button>}
-          {run && <Label className="grid gap-1 text-xs">Direction
-            <NativeSelect value={entry} onChange={e => { setEntry(e.target.value as RunEnd); setStatus('') }}><option value="start">From start</option><option value="end">From end</option></NativeSelect>
+            <Button size="sm" variant="outline" onClick={() => { setRunId(selectedId); setStatus('') }}>使用选中的管段</Button>}
+          {run && <Label className="grid gap-1 text-xs">方向
+            <NativeSelect value={entry} onChange={e => { setEntry(e.target.value as RunEnd); setStatus('') }}><option value="start">从起点</option><option value="end">从终点</option></NativeSelect>
           </Label>}
           {route && <p className="text-xs text-muted-foreground">{(route.length / 1000).toFixed(1)} m · {route.end}</p>}
         </>}
         {mode === 'flight' && !running && <>
-          <p className="text-xs text-muted-foreground">Frame a shot in the model, then capture its position and aim. Edited waypoints stay in this tab.</p>
+          <p className="text-xs text-muted-foreground">在模型中框选一个镜头，然后捕获其位置和视角。编辑后的航点保留在此标签页中。</p>
           {shot && <div className="grid grid-cols-[1fr_5rem] gap-2">
-            <Label className="grid gap-1 text-xs">Waypoint
+            <Label className="grid gap-1 text-xs">航点
               <NativeSelect value={shotIndex} onChange={e => setShotIndex(Number(e.target.value))}>
-                {shots.map((s, i) => <option key={i} value={i}>Shot {i + 1} · {Number.isFinite(s.seconds) ? s.seconds : '…'} s</option>)}
+                {shots.map((s, i) => <option key={i} value={i}>镜头 {i + 1} · {Number.isFinite(s.seconds) ? s.seconds : '…'} s</option>)}
               </NativeSelect>
             </Label>
-            <Label className="grid gap-1 text-xs">Seconds
+            <Label className="grid gap-1 text-xs">秒数
               <Input type="number" step="any" min="0" disabled={!shotIndex} value={Number.isFinite(shot.seconds) ? shot.seconds : ''}
                 onChange={e => saveShots(shots.map((s, i) => i === shotIndex ? { ...s, seconds: e.target.valueAsNumber } : s))} />
             </Label>
           </div>}
           <div className="grid grid-cols-2 gap-1.5">
-            <Button size="sm" variant="outline" onClick={() => capture(false)}>Add current view</Button>
-            <Button size="sm" variant="outline" disabled={!shot} onClick={() => capture(true)}>Replace shot</Button>
+            <Button size="sm" variant="outline" onClick={() => capture(false)}>添加当前视图</Button>
+            <Button size="sm" variant="outline" disabled={!shot} onClick={() => capture(true)}>替换镜头</Button>
             <Button size="sm" variant="ghost" disabled={!shot} onClick={() => {
               const pose = viewer.camera3dState()
-              if (pose && shot) void viewer.setCamera3d({ ...pose, eye: shot.eye, target: shot.target }).catch(() => setStatus('The view changed before the shot could open.'))
-            }}>Go to shot</Button>
+              if (pose && shot) void viewer.setCamera3d({ ...pose, eye: shot.eye, target: shot.target }).catch(() => setStatus('视图在镜头打开前已更改。'))
+            }}>跳转至镜头</Button>
             <Button size="sm" variant="ghost" disabled={shots.length <= 2 || !shotIndex} onClick={() => {
               saveShots(shots.filter((_, i) => i !== shotIndex)); setShotIndex(shotIndex - 1)
-            }}>Remove shot</Button>
+            }}>移除镜头</Button>
           </div>
-          {!validFlight(shots) && <p className="text-xs text-muted-foreground">Use at least two waypoints with increasing times.</p>}
+          {!validFlight(shots) && <p className="text-xs text-muted-foreground">至少需要两个时间递增的航点。</p>}
         </>}
-        {running ? <Button size="sm" className="w-full" onClick={() => stopRef.current?.()}><Square />Stop camera</Button>
-          : <Button size="sm" className="w-full" disabled={!canStart} onClick={start}><Play />{mode === 'walk' ? 'Start floor walk' : mode === 'route' ? 'Track route' : 'Play flyover'}</Button>}
+        {running ? <Button size="sm" className="w-full" onClick={() => stopRef.current?.()}><Square />停止相机</Button>
+          : <Button size="sm" className="w-full" disabled={!canStart} onClick={start}><Play />{mode === 'walk' ? '开始楼层行走' : mode === 'route' ? '跟踪路线' : '播放飞行'}</Button>}
         {status && <p aria-live={running ? 'off' : 'polite'} className="text-xs tabular-nums text-muted-foreground">{status}</p>}
       </Card>
     </div>

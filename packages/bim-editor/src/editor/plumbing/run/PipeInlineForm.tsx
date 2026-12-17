@@ -8,18 +8,18 @@ import { Field, FieldDescription, FieldLabel } from '../../../ui/field'
 import { Input } from '../../../ui/input'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '../../../ui/select'
 
-const NOT_LIVE = "Live editing isn't connected, so changes can't be saved"
+const NOT_LIVE = '实时编辑未连接，因此更改无法保存'
 const MM_PER_FT = 304.8
 
 type AccessoryKind = NonNullable<NonNullable<FittingFamily['pipe']>['accessory']>
 
 /** How a plumber looks for an inline item (review video V1 3:12: "a menu of these kind of fittings"). */
 const GROUPS: readonly { readonly label: string; readonly kinds: readonly AccessoryKind[] }[] = [
-  { label: 'Fittings', kinds: ['coupling', 'union'] },
-  { label: 'Cleanouts', kinds: ['cleanout', 'test_tee'] },
-  { label: 'Valves', kinds: ['valve', 'prv'] },
-  { label: 'Traps', kinds: ['trap'] },
-  { label: 'Gas', kinds: ['gas_cock', 'drip_leg'] },
+  { label: '管件', kinds: ['coupling', 'union'] },
+  { label: '检查口', kinds: ['cleanout', 'test_tee'] },
+  { label: '阀门', kinds: ['valve', 'prv'] },
+  { label: '存水弯', kinds: ['trap'] },
+  { label: '燃气', kinds: ['gas_cock', 'drip_leg'] },
 ]
 
 /** The inline items this pipe takes, by group; empty groups are left out. */
@@ -29,7 +29,7 @@ export function inlineChoices(segment: RunSegment, model: ModelState): { label: 
   const fits = fittingFamilies().filter((f) => f.fittingTypes.includes('accessory') && familyMismatch(f, { fittingType: 'accessory', domain: 'pipe', sizes: [segment.size], systemKind: system.systemKind }) === null)
   const grouped = GROUPS.map((g) => ({ label: g.label, families: fits.filter((f) => f.pipe?.accessory !== undefined && g.kinds.includes(f.pipe.accessory)) }))
   const rest = fits.filter((f) => !GROUPS.some((g) => f.pipe?.accessory !== undefined && g.kinds.includes(f.pipe.accessory)))
-  return [...grouped, ...(rest.length > 0 ? [{ label: 'Other', families: rest }] : [])].filter((g) => g.families.length > 0)
+  return [...grouped, ...(rest.length > 0 ? [{ label: '其他', families: rest }] : [])].filter((g) => g.families.length > 0)
 }
 
 /**
@@ -49,11 +49,11 @@ export function PipeInlineForm({ segment, model, canEdit, onCommand }: { segment
     e.preventDefault()
     const ft = Number(at)
     if (!family) {
-      setError('Choose what to add.')
+      setError('选择要添加的内容。')
       return
     }
     if (!(ft > 0)) {
-      setError('Enter how far along the pipe, in feet from its start.')
+      setError('输入沿管距离，以英尺计，从起点算起。')
       return
     }
     setError(onCommand({ type: 'place_run_accessory', accessoryId: `acc-${segment.id}-${Date.now().toString(36)}`, segmentId: segment.id, atMm: Math.round(ft * MM_PER_FT * 1000) / 1000, family }))
@@ -62,10 +62,10 @@ export function PipeInlineForm({ segment, model, canEdit, onCommand }: { segment
     <form onSubmit={submit} className="flex flex-col gap-2" data-testid="pipe-accessory">
       <div className="grid grid-cols-[1fr_6rem] gap-2">
         <Field>
-          <FieldLabel htmlFor="bm-pipe-accessory">Add inline</FieldLabel>
+          <FieldLabel htmlFor="bm-pipe-accessory">添加内嵌件</FieldLabel>
           <Select value={family} onValueChange={setFamily} disabled={!canEdit}>
             <SelectTrigger id="bm-pipe-accessory" size="sm" title={canEdit ? undefined : NOT_LIVE}>
-              <SelectValue placeholder="Cleanout, trap, valve…" />
+              <SelectValue placeholder="检查口、存水弯、阀门…" />
             </SelectTrigger>
             <SelectContent>
               {groups.map((g) => (
@@ -82,20 +82,20 @@ export function PipeInlineForm({ segment, model, canEdit, onCommand }: { segment
           </Select>
         </Field>
         <Field>
-          <FieldLabel htmlFor="bm-pipe-accessory-at">Ft from start</FieldLabel>
+          <FieldLabel htmlFor="bm-pipe-accessory-at">距起点（英尺）</FieldLabel>
           <Input id="bm-pipe-accessory-at" inputMode="decimal" value={at} onChange={(e) => setAt(e.target.value)} disabled={!canEdit} />
         </Field>
       </div>
       <Button type="submit" size="sm" variant="outline" disabled={!canEdit} title={canEdit ? undefined : NOT_LIVE}>
         <Plus data-icon="inline-start" />
-        Add to this pipe
+        添加到本管
       </Button>
       {error ? (
         <FieldDescription className="text-danger-600" role="alert">
           {error}
         </FieldDescription>
       ) : (
-        <FieldDescription>Drag it in the view afterwards to slide it along the pipe.</FieldDescription>
+        <FieldDescription>稍后在视图中拖动它沿管滑动。</FieldDescription>
       )}
     </form>
   )

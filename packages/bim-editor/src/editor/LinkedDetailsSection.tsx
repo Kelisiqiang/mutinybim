@@ -29,7 +29,7 @@ export function ElementLinkedDetails({
       <Separator />
       <div className="flex items-center gap-1.5">
         <Link2 className="size-3.5 text-muted-foreground" />
-        <span className="text-xs font-medium text-muted-foreground">Linked details ({details.length})</span>
+        <span className="text-xs font-medium text-muted-foreground">关联明细（{details.length}）</span>
       </div>
       <ItemGroup className="gap-1">
         {details.map((d) => (
@@ -40,7 +40,7 @@ export function ElementLinkedDetails({
                 <Badge variant="secondary" className="px-1 py-0 text-[10px]">
                   {d.refCode}
                 </Badge>
-                <span>{d.linkKind === 'element' ? 'Direct link' : 'Via system'}</span>
+                <span>{d.linkKind === 'element' ? '直接关联' : '经由系统'}</span>
               </ItemDescription>
             </ItemContent>
             {onOpenView && (
@@ -53,7 +53,7 @@ export function ElementLinkedDetails({
                   onClick={() => onOpenView(d.viewId)}
                   data-testid={`open-linked-detail-${d.viewId}`}
                 >
-                  Open
+                  打开
                   <ExternalLink data-icon="inline-end" className="size-3" />
                 </Button>
               </ItemActions>
@@ -84,8 +84,8 @@ export function DetailLinkedElements({
     return (
       <div className="flex flex-col gap-1" data-testid="detail-linked-elements">
         <Separator />
-        <span className="text-xs font-medium text-muted-foreground">Linked model elements</span>
-        <p className="text-xs text-muted-foreground">No model elements linked to this detail yet.</p>
+        <span className="text-xs font-medium text-muted-foreground">关联的模型构件</span>
+        <p className="text-xs text-muted-foreground">尚无模型构件关联到此明细。</p>
       </div>
     )
   }
@@ -94,14 +94,14 @@ export function DetailLinkedElements({
       <Separator />
       <div className="flex items-center gap-1.5">
         <Link2 className="size-3.5 text-muted-foreground" />
-        <span className="text-xs font-medium text-muted-foreground">Linked model elements ({linked.length})</span>
+        <span className="text-xs font-medium text-muted-foreground">关联的模型构件（{linked.length}）</span>
       </div>
       <ItemGroup className="gap-1">
         {linked.map((entry) => (
           <Item key={`${entry.linkKind}:${entry.elementId}`} size="xs" variant="outline" className="gap-1.5 px-2 py-1" data-testid={`linked-element-row-${entry.elementId}`}>
             <ItemContent className="min-w-0">
               <ItemTitle className="truncate text-xs">{entry.label}</ItemTitle>
-              <ItemDescription className="text-[11px]">{entry.linkKind === 'system' ? 'System' : entry.kind.replace(/_/g, ' ')}</ItemDescription>
+              <ItemDescription className="text-[11px]">{entry.linkKind === 'system' ? '系统' : entry.kind.replace(/_/g, ' ')}</ItemDescription>
             </ItemContent>
             {onSelectElement && entry.kind !== 'missing' && entry.linkKind === 'element' && (
               <ItemActions>
@@ -113,7 +113,7 @@ export function DetailLinkedElements({
                   onClick={() => onSelectElement(entry.elementId)}
                   data-testid={`select-linked-element-${entry.elementId}`}
                 >
-                  Inspect
+                  检查
                 </Button>
               </ItemActions>
             )}

@@ -1,10 +1,10 @@
-# Reviewed title-block bindings
+# 已审核图框绑定
 
-Use separate project and contract identifiers. The project number identifies the drawing project. The contract number identifies the agreement and does not replace the project number. A reviewed profile has both values, a project name, the SHA-256 reference of the chosen metadata source, and explicit signature-field assignments for each relevant sheet discipline. A profile is a local operator assertion, not a certificate, permission grant or automatic update of other files.
+使用相互独立的项目编号与合同编号。项目编号标识图纸项目。合同编号标识协议，且不能替代项目编号。一份已审核（reviewed）的配置档案（profile）同时具备这两个值、一个项目名称、所选元数据源的 SHA-256 引用，以及针对每个相关图纸专业的显式签名栏分配。配置档案是本地操作员的断言，不是证书、权限授予，也不是对其他文件的自动更新。
 
-`documents.bindReviewedTitleBlock` can set those three identifiers on a selected unissued native sheet, cover or index. Run it through the ordinary script preview and apply flow. It refuses to modify a sheet with a revision record, a discipline without an exact reviewed assignment, or a library title block with no sheet-data slot. It does not populate any signature, seal, checker name or engineer name. The Showcase G-025 plate and the `reviewed-title-block` example use synthetic identifiers.
+`documents.bindReviewedTitleBlock` 可以为一个选中的、尚未出图（unissued）的原生图纸、封面或索引设置这三个标识符。通过常规的脚本预览与应用流程来运行它。它拒绝修改带有修订记录（revision record）的图纸、没有精确已审核分配的专业，或没有图纸数据槽位的图框库（library title block）。它不会填充任何签名、印章、检查人或工程师姓名。Showcase G-025 图纸和 `reviewed-title-block` 示例使用合成标识符。
 
-For an existing received or stamped PDF, run the **read-only** local comparison. This never updates that PDF. The `original.pdf` argument is the actual file and the request provides its exact `sha256:` digest. The following example illustrates the request shape. Replace both digests before using it.
+对于已有的接收或盖章 PDF，运行**只读**的本地比对。它永远不会更新该 PDF。`original.pdf` 参数是实际文件，而请求会提供其精确的 `sha256:` 摘要。下面的示例只说明请求的形状。使用前请替换两个摘要。
 
 ```json
 {
@@ -39,4 +39,4 @@ For an existing received or stamped PDF, run the **read-only** local comparison.
 mutiny title-block-review original.pdf --expect review.json
 ```
 
-Each region is a non-overlapping value cell in fractions from the visible page's top left. Select values, not the label next to a value. The comparison reports matches, mismatches and unobserved cells for the named fields. A visually absent signature needs human review. The command can tell when a selected cell has no **selectable text** or contains a placeholder, not whether a handwritten signature, image, stamp or digital signature exists or is valid. PDFs with no selectable text, including wholly scanned pages, require separate manual review. The `stamped_pdf` tag records the operator's classification, not authentication. Omitted cells do not count as a blank-field exception.
+每个区域（region）是以页面左上角为基准、以小数表示的互不重叠的值单元格（value cell）。请选取值，而不是值旁边的标签。比对会报告所命名字段的匹配、不匹配和未被观察到的单元格。视觉上缺失的签名需要人工审核。该命令能判断所选单元格是否没有**可选文本**或包含占位符，但无法判断手写签名、图片、印章或数字签名是否存在或是否有效。没有可选文本的 PDF（包括整页扫描件）需要单独的人工审核。`stamped_pdf` 标签记录的是操作员的分类，而不是身份认证。未出现的单元格不计为空白字段例外。

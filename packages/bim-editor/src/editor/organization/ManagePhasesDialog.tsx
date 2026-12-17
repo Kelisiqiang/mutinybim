@@ -47,8 +47,8 @@ export function ManagePhasesDialog({ model, canEdit, blockedReason, submit, onCl
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="sm:max-w-lg" data-testid="manage-phases-dialog">
         <DialogHeader>
-          <DialogTitle>Phases</DialogTitle>
-          <DialogDescription>Phases are steps in time, earliest first. Each element is built in one phase and may be demolished in a later one; each view shows the model as of its phase.</DialogDescription>
+          <DialogTitle>阶段</DialogTitle>
+          <DialogDescription>阶段是按时间先后排列的步骤。每个构件在一个阶段中建造，并可能在后续阶段中拆除；每个视图显示模型截至其阶段的状态。</DialogDescription>
         </DialogHeader>
         {!canEdit && (
           <Alert>
@@ -62,7 +62,7 @@ export function ManagePhasesDialog({ model, canEdit, blockedReason, submit, onCl
               <ItemContent>
                 <Input
                   key={`${p.id}:${p.entry.name}`}
-                  aria-label="Phase name"
+                  aria-label="阶段名称"
                   defaultValue={p.entry.name}
                   disabled={!canEdit}
                   className="h-8"
@@ -75,16 +75,16 @@ export function ManagePhasesDialog({ model, canEdit, blockedReason, submit, onCl
               </ItemContent>
               <ItemActions>
                 {org.activePhaseId === p.id ? (
-                  <Badge variant="secondary">Active</Badge>
+                  <Badge variant="secondary">活动</Badge>
                 ) : (
                   <Button variant="ghost" size="sm" disabled={!canEdit} onClick={() => run(submit({ type: 'set_active_phase', phaseId: p.id }, `work in ${p.entry.name}`))}>
-                    Make active
+                    设为活动
                   </Button>
                 )}
-                <Button variant="ghost" size="icon-sm" aria-label={`Move ${p.entry.name} earlier`} disabled={!canEdit || i === 0} onClick={() => moveUp(i)}>
+                <Button variant="ghost" size="icon-sm" aria-label={`将 ${p.entry.name} 提前`} disabled={!canEdit || i === 0} onClick={() => moveUp(i)}>
                   <ArrowUp />
                 </Button>
-                <Button variant="ghost" size="icon-sm" aria-label={`Move ${p.entry.name} later`} disabled={!canEdit || i === phases.length - 1} onClick={() => moveDown(i)}>
+                <Button variant="ghost" size="icon-sm" aria-label={`将 ${p.entry.name} 延后`} disabled={!canEdit || i === phases.length - 1} onClick={() => moveDown(i)}>
                   <ArrowDown />
                 </Button>
                 <Tooltip>
@@ -93,7 +93,7 @@ export function ManagePhasesDialog({ model, canEdit, blockedReason, submit, onCl
                       <Button
                         variant="ghost"
                         size="icon-sm"
-                        aria-label={`Delete ${p.entry.name}`}
+                        aria-label={`删除 ${p.entry.name}`}
                         disabled={!canEdit || p.id === DEFAULT_PHASE_ID || phases.length <= 1}
                         onClick={() => run(submit({ type: 'delete_phase', phaseId: p.id }, `delete phase ${p.entry.name}`))}
                       >
@@ -101,7 +101,7 @@ export function ManagePhasesDialog({ model, canEdit, blockedReason, submit, onCl
                       </Button>
                     </span>
                   </TooltipTrigger>
-                  <TooltipContent>{p.id === DEFAULT_PHASE_ID ? 'Elements without a phase are built here, so it stays. Rename it instead.' : `Delete ${p.entry.name} (only when nothing and no view uses it; undo brings it back)`}</TooltipContent>
+                  <TooltipContent>{p.id === DEFAULT_PHASE_ID ? '没有阶段的构件在此建造，因此保留它。请改用重命名。' : `删除 ${p.entry.name}（仅当没有任何内容和视图使用它时；撤销可恢复）`}</TooltipContent>
                 </Tooltip>
               </ItemActions>
             </Item>
@@ -116,12 +116,12 @@ export function ManagePhasesDialog({ model, canEdit, blockedReason, submit, onCl
           }}
         >
           <Field className="flex-1">
-            <FieldLabel htmlFor="new-phase-name">New phase (added last)</FieldLabel>
-            <Input id="new-phase-name" value={draft} placeholder="e.g. Phase 2" disabled={!canEdit} onChange={(e) => setDraft(e.target.value)} />
+            <FieldLabel htmlFor="new-phase-name">新阶段（添加到末尾）</FieldLabel>
+            <Input id="new-phase-name" value={draft} placeholder="例如：阶段 2" disabled={!canEdit} onChange={(e) => setDraft(e.target.value)} />
           </Field>
           <Button type="submit" disabled={!canEdit || draft.trim() === ''}>
             <Plus data-icon="inline-start" />
-            Add phase
+            添加阶段
           </Button>
         </form>
         {error && (
@@ -131,7 +131,7 @@ export function ManagePhasesDialog({ model, canEdit, blockedReason, submit, onCl
         )}
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>
-            Done
+            完成
           </Button>
         </DialogFooter>
       </DialogContent>

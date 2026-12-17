@@ -1,151 +1,83 @@
-# Your first add-on: a planter
+# 你的第一个插件：花坛
 
-This walkthrough adds a made-up planter. It is not a manufacturer's product,
-structural design or quantity take-off method. All example data is synthetic.
+本指南添加一个虚构的花坛。它不是制造商的产品，也不是结构设计或工程量计算方法。所有示例数据都是合成的。
 
-The finished code is in `packages/bim-pack-tutorial/src/index.ts`. Its only
-package dependency is `@permitzip/bim-pack`. The host integration and test
-engines belong to the host, not the add-on.
+完成后的代码在 `packages/bim-pack-tutorial/src/index.ts`。它唯一的包依赖是 `@permitzip/bim-pack`。宿主集成和测试引擎属于宿主，不属于插件。
 
-## 1. Make the package
+## 1. 制作包
 
-From a checkout with Node 22.13 or newer:
+在一个有 Node 22.13 或更高版本的检出中：
 
 ```sh
 npm ci
 ```
 
-Read `packages/bim-pack-tutorial/package.json`. The repository's workspace
-pattern already includes it. A fresh `npm ci` links the package; after adding
-your own package to an existing checkout, run `npm install` to refresh links
-and the lockfile. Add its public import to `packages/tsconfig.bim.json` too.
+阅读 `packages/bim-pack-tutorial/package.json`。仓库的工作区模式已经包含它。全新的 `npm ci` 会链接该包；向已有检出中添加你自己的包后，运行 `npm install` 以刷新链接和 lockfile。也要把它加入 `packages/tsconfig.bim.json` 的公开导入。
 
-Use `@permitzip/bim-pack/runtime` for the pack's code and the package root for
-its conformance and test tools. Do not import a kernel `src` path or another
-trade's implementation. The [contract](ADD-ON-CONTRACT.md) lists the points.
+对包的代码使用 `@permitzip/bim-pack/runtime`，对它的合规性和测试工具使用包根目录。不要导入内核的 `src` 路径或另一个工种的实现。[契约](ADD-ON-CONTRACT.md)列出这些要点。
 
-## 2. Register a class and typed properties
+## 2. 注册类和类型化属性
 
-Open the finished source beside this page. `PLANTER_CLASSES` declares
-`garden.planter`, a subclass of `gen.generic_model`. Recognition limits it to
-parts that explicitly carry that class. Contributing a class does not place
-anything or assign the class to every generic part.
+打开本页旁边的完成源码。`PLANTER_CLASSES` 声明 `garden.planter`，`gen.generic_model` 的子类。识别限制于明确携带该类的构件。贡献一个类不会放置任何东西，也不会把该类赋给每个通用构件。
 
-`PLANTER_PARAMETERS` adds two instance properties:
+`PLANTER_PARAMETERS` 增加两个实例属性：
 
-| Key | Type | Stored unit |
+| 键 | 类型 | 存储单位 |
 | --- | --- | --- |
-| `garden.soil_volume` | quantity, kind `volume` | `m3` |
+| `garden.soil_volume` | quantity，kind `volume` | `m3` |
 | `garden.plant` | text | none |
 
-The unit is part of the definition, not a suffix attached to a number. A
-value of `0.12` means 0.12 cubic metres. The schedule engine carries its
-quantity kind and converts for display. These values are written with
-`set_element_values` after assigning the class.
+单位是定义的一部分，不是附加在数字上的后缀。取值 `0.12` 意为 0.12 立方米。明细表引擎携带其数量种类并为显示而转换。这些取值在赋类之后用 `set_element_values` 写出。
 
-The `garden` prefix belongs to the pack's namespace. Keep stored ids stable.
-A new label is harmless; a new id is a different class or property.
+`garden` 前缀属于包的命名空间。保持存储的 ID 稳定。一个新的标签无害；一个新的 ID 就是另一个类或属性。
 
-## 3. Give it a type, schedule and tag
+## 3. 给它一个类型、明细表和标签
 
-A class is not geometry. `PLANTER_TYPE` contributes a separate stored part
-type through `PART_TYPE_POINT`: a 600 mm box, a square plan symbol and no
-connectors. `garden:planter@1` is the part type's stored id, not a registry
-row id. This sample deliberately keeps the shape fixed. Soil volume is
-metadata and does not change the box.
+一个类不是几何。`PLANTER_TYPE` 通过 `PART_TYPE_POINT` 贡献一个单独存储的构件类型：600 mm 的方盒、一个平面方形符号、无连接件。`garden:planter@1` 是构件类型的存储 ID，不是注册表行 ID。本示例刻意保持形状固定。土壤体积是元数据，不改变方盒。
 
-`PLANTER_SCHEDULE` contributes one `scheduleTemplates` library row through
-`LIBRARY_ROWS_POINT`. Its class source finds only `garden.planter` instances.
-Its fields are mark, plant and soil volume.
+`PLANTER_SCHEDULE` 通过 `LIBRARY_ROWS_POINT` 贡献一个 `scheduleTemplates` 库行。它的类来源只找到 `garden.planter` 实例。它的字段是编号（mark）、植物和土壤体积。
 
-`PLANTER_TAGS` contributes a starter style through `TAG_STYLE_PRESET_POINT`.
-It prints `{mark}` and `{type}`. This is a preset, not a tag already placed
-in a view. Its `part` category makes it available to parts; it does not
-filter the picker to the planter class. The example intentionally uses the
-existing mark/type fields rather than assuming arbitrary namespaced
-properties are supported by every tag field reader.
+`PLANTER_TAGS` 通过 `TAG_STYLE_PRESET_POINT` 贡献一个起始样式。它打印 `{mark}` 和 `{type}`。这是一个预设，不是已放置在视图中的标签。它的 `part` 类别使其对构件可用；它不会把选择器过滤到花坛类。示例刻意使用现有的 mark/type 字段，而不是假设任意命名空间的属性被每个标签字段读取器支持。
 
-Finally, `definePack` combines the manifest and contributions. The manifest
-pins the pack version separately from its supported contract range.
+最后，`definePack` 组合清单和贡献。清单把包版本与其支持的契约范围分开固定。
 
-## 4. Run conformance and the working example
+## 4. 运行合规性和工作示例
 
 ```sh
 npx jest packages/bim-pack/__tests__/first-addon-tutorial.test.ts --runInBand
 ```
 
-The test is part of the repository's ordinary Jest suite, so CI runs it too.
-It checks conformance against the current contract, pins the pack, places
-its part, assigns the class and writes both values. It then checks the real
-schedule row values and rendered tag text. It also checks that the example
-has only the contract dependency.
+该测试是仓库普通 Jest 套件的一部分，因此 CI 也会运行它。它对照当前契约检查合规性、固定包、放置其构件、赋类并写出两个取值。然后它检查真实明细表行的取值和渲染的标签文字。它还检查该示例只有契约依赖。
 
-The engine test supplies `packFieldRegistry(set)` to `buildRowSet`. Without
-it, the schedule engine's default registry does not include the pack's
-classes and parameter fields. The host owns that registry and scope.
+引擎测试向 `buildRowSet` 提供 `packFieldRegistry(set)`。没有它，明细表引擎默认注册表不包含包的类和参数字段。宿主拥有该注册表和范围。
 
-Conformance checks the pack's contract. It does not prove that geometry is
-correct, that a host installed the pack, or that its rendered result is useful.
+合规性检查包的契约。它不证明几何正确、不证明宿主安装了包，也不证明其渲染结果有用。
 
-## 5. Load it in the local demo
+## 5. 在本地演示中加载它
 
-Code packs run as application code. The demo does not discover arbitrary
-packages from disk. A host loads only the add-on packages named in its
-opt-in list, `MUTINYBIM_OPT_IN_ADDONS` (package names, separated by commas).
-Each listed package exports its pack as `addOnPack`; the tutorial does:
+代码包作为应用代码运行。演示不会从磁盘发现任意包。宿主只加载其选入清单中命名的插件包，`MUTINYBIM_OPT_IN_ADDONS`（逗号分隔的包名）。每个列出的包导出其包为 `addOnPack`；本教程如此：
 
 ```ts
 export const addOnPack = PLANTER_PACK;
 ```
 
-The script runner reads the list at build time. The local MCP tool server
-and the model server (`services/bim-authority`) read it at startup.
-All three use the same reader and checks. Each loads every listed package
-once to check its `addOnPack`, and a bad list (a package that won't load,
-no `addOnPack`, a first-party id, an id listed twice) stops the build or
-the start with the reason. Where the runner is built decides where you set
-the list:
+脚本运行器在构建时读取该清单。本地 MCP 工具服务器和模型服务器（`services/bim-authority`）在启动时读取它。三者使用同一个读取器和检查。每个加载每个列出的包一次以检查其 `addOnPack`，而一个坏清单（无法加载的包、没有 `addOnPack`、第一方 ID、重复列出的 ID）会以原因停止构建或启动。运行器在哪里构建，就在哪里设置清单：
 
-- **Your own computer.** A local host builds the runner the first time it
-  runs a script, so set the list in that host's environment:
+- **你自己的计算机。** 本地宿主在第一次运行脚本时构建运行器，所以把清单设置在该宿主的环境中：
 
   ```sh
   MUTINYBIM_OPT_IN_ADDONS=@permitzip/bim-pack-tutorial npm run mcp
   ```
 
-  The web host reads it only in local mode, which is for one person's own
-  computer: `MUTINYBIM_WEB_SCRIPTS=local MUTINYBIM_OPT_IN_ADDONS=@permitzip/bim-pack-tutorial npm run web`.
-  Its default is the sealed script box, and that box runs the runner built
-  into its image, not one built from this variable.
-- **The supplied image.** `apps/mutinybim-web/Dockerfile` builds the runner
-  with no opt-in list, so it carries no opt-in add-ons. Setting the variable
-  when the container runs changes nothing: the runner was already built.
-- **Your own image.** Set `MUTINYBIM_OPT_IN_ADDONS` on the step that runs
-  `packages/bim-script-runner/src/build.ts`, with those packages installed.
-  The build writes `opt-in-addons.json` (package, id, version) beside the
-  runner's two files.
+  Web 宿主只在本地模式读取它，即单人自己的计算机：`MUTINYBIM_WEB_SCRIPTS=local MUTINYBIM_OPT_IN_ADDONS=@permitzip/bim-pack-tutorial npm run web`。其默认是密封脚本盒，该盒运行其镜像内置的运行器，而不是由该变量构建的运行器。
+- **提供的镜像。** `apps/mutinybim-web/Dockerfile` 在没有选入清单的情况下构建运行器，因此它不带选入插件。容器运行时设置该变量不会改变任何东西：运行器已经构建完成。
+- **你自己的镜像。** 在运行 `packages/bim-script-runner/src/build.ts` 的那一步设置 `MUTINYBIM_OPT_IN_ADDONS`，并安装这些包。构建会在运行器两个文件旁边写出 `opt-in-addons.json`（包、ID、版本）。
 
-Scripts there can then use the pack on a model that pins it. Carrying a
-pack makes it available to the host. Only a script whose model pins the
-pack loads its code in the runner child. The list adds no MCP tool: a
-listed pack's agent tools stay off the tool list, with `--packs` or
-without, and scripts reach its reads with `ctx.read`.
+然后其中的脚本可以在固定了该包的模型上使用该包。携带一个包使它对宿主可用。只有脚本的模型固定了该包，运行器子进程中才会加载其代码。该清单不增加任何 MCP 工具：一个列出的包的智能体工具保持不在工具列表上，无论带不带 `--packs`，而脚本用 `ctx.read` 触达其读取。
 
-**Find a read.** Call `bim_script_reference({ target_add_ons: ["<packId>"] })`
-on a tool server that lists the pack. The index lists the pack's reads
-under `addon_reads`, with each read's label, pack id, version and call
-signature; without `target_add_ons`, the index names the listed packs
-under `opt_in_add_ons`. Add `search` to find a read, or `topic` set to its
-id to see how to call it. Listing reads switches nothing on: a script
-still needs a model that pins the pack. The tutorial pack currently contributes library data. A pack
-publishes a script read by contributing it to `PACK_READ_POINT`.
+**查找一个读取。** 在列出该包的工具服务器上调用 `bim_script_reference({ target_add_ons: ["<packId>"] })`。索引在 `addon_reads` 下列出该包的读取，每个读取的标签、包 ID、版本和调用签名；不带 `target_add_ons` 时，索引在 `opt_in_add_ons` 下点名列出的包。添加 `search` 查找一个读取，或用 `topic` 设为它的 ID 以查看如何调用它。列出读取不会打开任何东西：脚本仍然需要一个固定了该包的模型。教程包目前贡献库数据。一个包通过把读取贡献到 `PACK_READ_POINT` 来发布一个脚本读取。
 
-**Offer a Showcase sheet.** Contribute an optional read named
-`<packId>.showcase_commands`. It receives the model and `{ levelId }`
-and returns `{ commands: [...] }` or `{ refused: "what to change" }`.
-The seed passes `L1`. Choose the placement and sheet number in the add-on.
-To seed a Showcase with the packages you selected, pass their exported
-pack objects to the existing seed function:
+**提供一张 Showcase 图纸。** 贡献一个名为 `<packId>.showcase_commands` 的可选读取。它接收模型和 `{ levelId }` 并返回 `{ commands: [...] }` 或 `{ refused: "what to change" }`。种子传入 `L1`。放置位置和图纸编号在插件中选择。要用你选择的包播种 Showcase，把它们导出的包对象传给现有的种子函数：
 
 ```ts
 import { createShowcaseDemoModel } from "@permitzip/bim-first-party/seed";
@@ -154,14 +86,9 @@ import { addOnPack } from "@permitzip/bim-pack-tutorial";
 const model = createShowcaseDemoModel("showcase-demo", { optIn: [addOnPack] });
 ```
 
-The seed pins each selected version, then applies each pack's own Showcase
-commands if it offers them. Calling the seed with just the model id builds
-the standard Showcase. To inspect the edits proposed for a pinned model,
-open the read's reference topic for a script that calls `ctx.read` and
-reports the command types in order. Set its level id and declare the model
-data the read needs before running it.
+种子固定每个选定版本，然后应用每个包自己的 Showcase 命令（如果它提供）。只传入模型 ID 调用种子会构建标准 Showcase。要检查为固定模型提出的编辑，打开该读取的参考主题——一个调用 `ctx.read` 并按顺序报告命令类型的脚本。在运行它之前设置它的层 ID 并声明该读取所需的模型数据。
 
-**The model server.** Set the same list where it starts:
+**模型服务器。** 在它启动的地方设置同一清单：
 
 ```sh
 MUTINYBIM_OPT_IN_ADDONS=@permitzip/bim-pack-tutorial \
@@ -169,79 +96,44 @@ MUTINYBIM_OPT_IN_INVENTORY=/usr/local/lib/mutinybim/script-runner \
   npm --prefix services/bim-authority start
 ```
 
-Each listed package must resolve from `services/bim-authority`; in a
-checkout it does, and the supplied image copies none, so your own image
-copies them in. `MUTINYBIM_OPT_IN_INVENTORY` names the runner's build
-folder (or its `opt-in-addons.json`). When it is set, the server compares
-its list with the runner's and refuses to start if any add-on's package,
-id or version differs, so a script never runs with add-ons the server
-lacks, or the reverse. Unset, the server starts and says it didn't compare.
-As on the runner, a listed add-on is available, not on: a model the server
-serves gets it only by pinning it.
+每个列出的包必须能从 `services/bim-authority` 解析；在检出中它可以，提供的镜像不复制任何包，所以你自己的镜像要复制它们。`MUTINYBIM_OPT_IN_INVENTORY` 命名运行器的构建文件夹（或其 `opt-in-addons.json`）。当它被设置时，服务器把它与运行器的清单比较，任何插件的包、ID 或版本不同时拒绝启动，因此脚本绝不会在服务器缺少插件的情况下运行，反之亦然。未设置时，服务器启动并说明它没有比较。与运行器一样，一个列出的插件是可用，不是开启：服务器提供的模型只有通过固定它才能获得它。
 
-The editor and the demo server don't read the list yet: each host bundles
-the editor itself, so the list would have to reach every host's build.
-For this local exercise, explicitly make the pack available on **both** of
-them. These are temporary checkout edits, not changes to ship in a
-production host.
+编辑器和演示服务器还没有读取该清单：每个宿主都自行打包编辑器，所以清单必须到达每个宿主的构建。对这次本地练习，在**两者**上都显式使该包可用。这些是临时的检出编辑，不是生产宿主要发布的改动。
 
-In `packages/bim-editor/src/contracts/building-model/installed-packs.ts`,
-add this import:
+在 `packages/bim-editor/src/contracts/building-model/installed-packs.ts` 中，添加这个导入：
 
 ```ts
 import { PLANTER_PACK } from '@permitzip/bim-pack-tutorial'
 ```
 
-Append it to the existing `INSTALLED_PACKS` array.
-This makes it available in the browser's model settings. Availability alone
-does not switch it on in a model.
+把它追加到现有的 `INSTALLED_PACKS` 数组。这使它可在浏览器的模型设置中使用。仅可用不会在模型中把它打开。
 
-In `packages/bim-devserver/src/server.ts`, add:
+在 `packages/bim-devserver/src/server.ts` 中，添加：
 
 ```ts
 import { createPlanterDemoModel, installPlanterDemoHost } from '../../bim-pack/__tests__/fixtures/planter-demo'
 ```
 
-Immediately after `installFirstPartyAddOns()`, call `installPlanterDemoHost()`.
-For this exercise, replace the existing `const startingModel = ...` selection
-with:
+紧接在 `installFirstPartyAddOns()` 之后调用 `installPlanterDemoHost()`。对本次练习，替换现有的 `const startingModel = ...` 选择为：
 
 ```ts
 const startingModel = createPlanterDemoModel()
 ```
 
-The helper is the same host code the test runs. It pins garden 0.1.0, creates
-a Garden level, places P1 at the origin, assigns its class and writes Lavender
-and 0.12 m3. It uses real kernel commands, not a hand-built element record.
-Its feature-upgrade policy is for this current-checkout local demo only.
-It is not part of the pack and must not be copied into a production host.
-The helper installs only garden as an optional pack; retain any other optional
-packs if you have modified this demo. First-party packs remain installed.
+该辅助函数与测试运行的是同一宿主代码。它固定 garden 0.1.0，创建一个 Garden 层，在原点放置 P1，赋它的类并写入 Lavender 和 0.12 m3。它使用真实内核命令，不是手工构建的构件记录。它的特性升级策略仅用于本次当前检出的本地演示。它不是包的一部分，不得复制到生产宿主。该辅助函数只把 garden 安装为可选插件；如果你改过这个演示，保留任何其他可选插件。第一方插件保持安装。
 
-Restart the demo after these source changes:
+这些源码改动后重启演示：
 
 ```sh
 npm run demo
 ```
 
-Open the local address printed in the terminal. The model already has P1
-placed on Garden. Its settings pin **Tutorial garden**; both hosts must have
-that same version available. The add-on also appears in Building Model >
-Manage > Model settings > Add-ons.
+打开终端里打印的本地地址。模型已在 Garden 上放置了 P1。它的设置固定了 **Tutorial garden**；两个宿主必须都可用该同一版本。该插件还会出现在 Building Model > Manage > Model settings > Add-ons 中。
 
-The helper shows the placement sequence for a second planter: `place_part`,
-`set_element_class`, then `set_element_values`. Use your model's actual level
-and element ids. A bare class contribution does not assign itself when a
-part is placed from the catalog.
+该辅助函数展示了第二个花坛的放置序列：`place_part`、`set_element_class`，然后 `set_element_values`。使用你模型的实际层和构件 ID。从目录放置一个构件时，仅贡献一个类不会自行赋类。
 
-Create a schedule from **Planters**. It should have one row for P1, with
-Lavender and a soil volume equivalent to 0.12 m3 in the model's display units.
-Create a project tag style from **Planter mark and type**, then tag P1. It
-should print two lines: `P1` and `600 mm square`.
+从 **Planters** 创建一个明细表。它应该有一行 P1，带 Lavender 和一个等于 0.12 m3 的土壤体积（以模型的显示单位）。从 **Planter mark and type** 创建一个项目标签样式，然后给 P1 打标签。它应该打印两行：`P1` 和 `600 mm square`。
 
-If the class, template or type is missing, check both host lists, the
-opt-in list, the model's pack pin and the restart before changing the pack. A type can be stored in a
-model while its pack's class or fields are unavailable.
+如果类、模板或类型缺失，在改动插件之前检查两个宿主清单、选入清单、模型的插件固定和重启。一个类型可以存储在模型中，而其包的类或字段不可用。
 
-Stop the demo and revert the two local host edits after the exercise. Keep
-the tutorial package and its test as the starting point for your own pack.
+练习结束后停止演示并还原两个本地宿主编辑。把教程包及其测试保留为你自己包的起点。

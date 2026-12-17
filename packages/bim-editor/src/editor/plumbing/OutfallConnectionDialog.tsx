@@ -76,8 +76,8 @@ export function OutfallConnectionDialog({ open, onOpenChange, model, drainId, ed
   const walk = walkedFrom ? outfallWalk(model, asElementId(walkedFrom)) : null
   const invertMm = feetToMm(invert)
   const rimMm = feetToMm(rim)
-  const badNumber = picked === NEW && (invertMm === undefined || rimMm === undefined) ? 'Type the invert and rim in feet above project zero (for example -8.5), or leave them blank to add later.' : null
-  const blocked = editBlocked ?? badNumber ?? (picked === NEW && mark.trim() === '' ? 'Give the manhole a mark (MH-1).' : null)
+  const badNumber = picked === NEW && (invertMm === undefined || rimMm === undefined) ? '以高于项目零点的英尺输入管底标高和井口标高（例如 -8.5），或留空稍后添加。' : null
+  const blocked = editBlocked ?? badNumber ?? (picked === NEW && mark.trim() === '' ? '为雨水井指定标记（MH-1）。' : null)
 
   const connect = () => {
     setError(null)
@@ -115,44 +115,44 @@ export function OutfallConnectionDialog({ open, onOpenChange, model, drainId, ed
 
         {walk === null ? (
           <div className="flex flex-col gap-4">
-            <RadioGroup value={picked} onValueChange={setPicked} aria-label="Manhole">
+            <RadioGroup value={picked} onValueChange={setPicked} aria-label="雨水井">
               {choices.map((c) => (
                 <div key={c.id} className="flex items-center gap-2">
                   <RadioGroupItem value={c.id} id={`outfall-${c.id}`} />
                   <Label htmlFor={`outfall-${c.id}`}>
                     {c.label}
-                    {c.invertMm !== null ? `, invert ${(c.invertMm / MM_PER_FT).toFixed(2)} ft` : ', no invert yet'}
+                    {c.invertMm !== null ? `，管底标高 ${(c.invertMm / MM_PER_FT).toFixed(2)} ft` : '，暂无管底标高'}
                   </Label>
                 </div>
               ))}
               <div className="flex items-center gap-2">
                 <RadioGroupItem value={NEW} id="outfall-new" />
-                <Label htmlFor="outfall-new">A new manhole</Label>
+                <Label htmlFor="outfall-new">新建雨水井</Label>
               </div>
             </RadioGroup>
             {picked === NEW && (
               <div className="grid grid-cols-3 gap-3">
                 <Field>
-                  <FieldLabel htmlFor="outfall-mark">Mark</FieldLabel>
+                  <FieldLabel htmlFor="outfall-mark">标记</FieldLabel>
                   <Input id="outfall-mark" value={mark} onChange={(e) => setMark(e.target.value)} />
                 </Field>
                 <Field>
-                  <FieldLabel htmlFor="outfall-invert">Invert (ft)</FieldLabel>
+                  <FieldLabel htmlFor="outfall-invert">管底标高（ft）</FieldLabel>
                   <Input id="outfall-invert" inputMode="decimal" value={invert} onChange={(e) => setInvert(e.target.value)} placeholder="-8.5" />
                 </Field>
                 <Field>
-                  <FieldLabel htmlFor="outfall-rim">Rim (ft)</FieldLabel>
+                  <FieldLabel htmlFor="outfall-rim">井口标高（ft）</FieldLabel>
                   <Input id="outfall-rim" inputMode="decimal" value={rim} onChange={(e) => setRim(e.target.value)} placeholder="-2" />
                 </Field>
-                <FieldDescription className="col-span-3">Feet above project zero. Leave one blank and the check says what to add; it never guesses.</FieldDescription>
+                <FieldDescription className="col-span-3">以高于项目零点的英尺计。留空一项，检查会说明要添加什么；它从不猜测。</FieldDescription>
               </div>
             )}
           </div>
         ) : walk.findings.length === 0 ? (
           <Alert>
             <CircleCheck />
-            <AlertTitle>The drain reaches {walk.outfall?.label ?? 'the manhole'} by gravity</AlertTitle>
-            <AlertDescription>No backwater valve is needed for the floors it serves.</AlertDescription>
+            <AlertTitle>排水管在重力下到达{walk.outfall?.label ?? '雨水井'}</AlertTitle>
+            <AlertDescription>其服务的楼层无需防虹吸阀。</AlertDescription>
           </Alert>
         ) : (
           <ItemGroup data-testid="outfall-walk-findings">
@@ -160,12 +160,12 @@ export function OutfallConnectionDialog({ open, onOpenChange, model, drainId, ed
               <Item key={`${f.code}-${f.message}`} variant="outline">
                 <ItemContent>
                   <ItemTitle>{f.message}</ItemTitle>
-                  {f.fix && <ItemDescription>{f.fix.label} places the starter part on that pipe; connect it there.</ItemDescription>}
+                  {f.fix && <ItemDescription>{f.fix.label}将起始部件放置在该管上；在那里连接它。</ItemDescription>}
                 </ItemContent>
                 <ItemActions>
                   <Button size="sm" variant="outline" onClick={() => select(f.selectIds)}>
                     <Crosshair />
-                    Select
+                    选择
                   </Button>
                   {f.fix && (
                     <Button size="sm" onClick={() => fix(f)} disabled={editBlocked !== null} title={editBlocked ?? undefined}>
@@ -182,23 +182,23 @@ export function OutfallConnectionDialog({ open, onOpenChange, model, drainId, ed
         {error && (
           <Alert variant="destructive">
             <CircleAlert />
-            <AlertTitle>That didn&apos;t go through</AlertTitle>
+            <AlertTitle>未能完成</AlertTitle>
             <AlertDescription>{error}</AlertDescription>
           </Alert>
         )}
 
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
-            {walk ? 'Done' : 'Cancel'}
+            {walk ? '完成' : '取消'}
           </Button>
           {walk === null && pending === null && (
             <Button onClick={connect} disabled={blocked !== null} title={blocked ?? undefined}>
-              Connect and check
+              连接并检查
             </Button>
           )}
           {walk === null && pending !== null && (
-            <Button onClick={placeManhole} disabled={!routedOn || editBlocked !== null} title={routedOn ? (editBlocked ?? undefined) : 'Routing the drain on…'}>
-              {routedOn ? `Place ${mark.trim()} and check` : 'Routing the drain on…'}
+            <Button onClick={placeManhole} disabled={!routedOn || editBlocked !== null} title={routedOn ? (editBlocked ?? undefined) : '正在为排水管路由…'}>
+              {routedOn ? `放置${mark.trim()}并检查` : '正在为排水管路由…'}
             </Button>
           )}
         </DialogFooter>

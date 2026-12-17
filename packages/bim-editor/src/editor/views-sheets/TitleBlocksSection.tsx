@@ -60,7 +60,7 @@ export function TitleBlocksSection({
       .then((list) => setState({ kind: 'ready', list }))
       .catch((err: unknown) => {
         console.error('[TitleBlocksSection] the title blocks failed to load', err)
-        setState({ kind: 'error', message: `Title blocks couldn't be read (${err instanceof Error ? err.message : 'unknown error'}).` })
+        setState({ kind: 'error', message: `标题栏读取失败（${err instanceof Error ? err.message : '未知错误'}）。` })
       })
   }, [load])
 
@@ -68,11 +68,11 @@ export function TitleBlocksSection({
     fetchList()
   }, [fetchList])
 
-  if (state.kind === 'loading') return <SettingsLoading rows={3} label="Loading title blocks" />
+  if (state.kind === 'loading') return <SettingsLoading rows={3} label="加载标题栏" />
   if (state.kind === 'error')
     return (
       <SettingsLoadError
-        title="Title blocks didn't load"
+        title="标题栏加载失败"
         message={state.message}
         onRetry={() => {
           setState({ kind: 'loading' })
@@ -82,17 +82,17 @@ export function TitleBlocksSection({
     )
 
   const { choices, canWrite } = state.list
-  const blocked = canWrite ? null : 'Making a title block the default needs MutinyBIM library publishing.'
+  const blocked = canWrite ? null : '将标题栏设为默认需要 MutinyBIM 库发布。'
 
   const choose = async (id: string, name: string) => {
     setSaving(id)
     try {
       await makeDefault(id)
-      toast.success(`${name} is now the title block new sheets start with`)
+      toast.success(`${name} 已设为新图纸的默认标题栏`)
       fetchList()
     } catch (err) {
       console.error('[TitleBlocksSection] make default failed', err)
-      toast.error(`${name} couldn't be made the default: ${err instanceof Error ? err.message : 'unknown error'}`)
+      toast.error(`${name} 无法设为默认：${err instanceof Error ? err.message : '未知错误'}`)
     } finally {
       setSaving(null)
     }
@@ -107,7 +107,7 @@ export function TitleBlocksSection({
 
   const openNewGraphic = () => {
     setInspector({
-      name: 'Custom Graphic Title Block',
+      name: '自定义图形标题栏',
       definition: createStarterGraphicTitleBlock('bottom'),
     })
   }
@@ -116,36 +116,36 @@ export function TitleBlocksSection({
     <>
       <SettingsCard
         id="title-blocks"
-        title="Title blocks"
-        description="The title blocks sheets can use, with live vector previews, paper size, and strip orientation. New sheets start with the default; a sheet keeps its own title block until you change it in Sheets › Title block."
+        title="标题栏"
+        description="图纸可用的标题栏，含实时矢量预览、纸张尺寸和栏位方向。新图纸使用默认标题栏；图纸会保留自己的标题栏，直到你在「图纸 › 标题栏」中更改。"
         actions={
           <Button type="button" size="sm" variant="outline" onClick={openNewGraphic}>
             <Plus className="h-3.5 w-3.5" />
-            New graphic title block
+            新建图形标题栏
           </Button>
         }
       >
         {choices.length === 0 ? (
           <Empty>
             <EmptyHeader>
-              <EmptyTitle>No title blocks in the library</EmptyTitle>
-              <EmptyDescription>Sheets use the built-in MutinyBIM title block until the firm adds one.</EmptyDescription>
+              <EmptyTitle>库中没有标题栏</EmptyTitle>
+              <EmptyDescription>在事务所添加标题栏之前，图纸使用内置的 MutinyBIM 标题栏。</EmptyDescription>
             </EmptyHeader>
             <EmptyContent>
               <Button type="button" size="sm" variant="outline" onClick={openNewGraphic}>
                 <Plus className="h-3.5 w-3.5" />
-                Author graphic title block
+                创建图形标题栏
               </Button>
             </EmptyContent>
           </Empty>
         ) : (
-          <Table aria-label="Title blocks">
+          <Table aria-label="标题栏">
             <TableHeader>
               <TableRow>
-                <TableHead>Preview</TableHead>
-                <TableHead>Title block</TableHead>
-                <TableHead>Paper &amp; layout</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
+                <TableHead>预览</TableHead>
+                <TableHead>标题栏</TableHead>
+                <TableHead>纸张与布局</TableHead>
+                <TableHead className="text-right">操作</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -156,7 +156,7 @@ export function TitleBlocksSection({
                 const graphicCount = def.slots.filter((s) => s.kind === 'graphic').length
                 const defaultButton = (
                   <Button size="sm" variant="outline" disabled={Boolean(blocked) || saving !== null} onClick={() => void choose(c.id, c.name)}>
-                    {saving === c.id ? 'Saving…' : 'Make default'}
+                    {saving === c.id ? '保存中…' : '设为默认'}
                   </Button>
                 )
                 return (
@@ -167,7 +167,7 @@ export function TitleBlocksSection({
                         variant="ghost"
                         onClick={() => setInspector({ name: c.name, definition: def })}
                         className="block h-auto rounded-(--mutiny-radius) p-0 hover:bg-transparent focus-visible:ring-2 focus-visible:ring-(--mutiny-focus-ring)"
-                        aria-label={`Inspect ${c.name} title block preview`}
+                        aria-label={`检查 ${c.name} 标题栏预览`}
                       >
                         <TitleBlockSvgPreview definition={def} compact showDrawingArea={false} />
                       </Button>
@@ -176,14 +176,14 @@ export function TitleBlocksSection({
                       <div className="flex flex-col gap-1">
                         <span>{c.name}</span>
                         <div className="flex flex-wrap items-center gap-1">
-                          <Badge variant="outline">{orientation === 'bottom' ? 'Bottom strip' : 'Right strip'}</Badge>
-                          <Badge variant="secondary">{def.slots.length} slots</Badge>
-                          {graphicCount > 0 && <Badge variant="default">{graphicCount} graphic</Badge>}
+                          <Badge variant="outline">{orientation === 'bottom' ? '底缘栏' : '右缘栏'}</Badge>
+                          <Badge variant="secondary">{def.slots.length} 个栏位</Badge>
+                          {graphicCount > 0 && <Badge variant="default">{graphicCount} 个图形</Badge>}
                         </div>
                       </div>
                     </TableCell>
                     <TableCell className="text-(--mutiny-muted)">
-                      {c.paperName} · {inches(paper.y)} × {inches(paper.x)} in, landscape
+                      {c.paperName} · {inches(paper.y)} × {inches(paper.x)} 英寸，横向
                     </TableCell>
                     <TableCell className="text-right">
                       <div className="flex items-center justify-end gap-2">
@@ -194,10 +194,10 @@ export function TitleBlocksSection({
                           onClick={() => setInspector({ name: c.name, definition: def })}
                         >
                           <Eye className="h-3.5 w-3.5" />
-                          Inspect
+                          检查
                         </Button>
                         {c.isDefault ? (
-                          <Badge variant="secondary">Default</Badge>
+                          <Badge variant="secondary">默认</Badge>
                         ) : blocked ? (
                           <Tooltip>
                             <TooltipTrigger asChild>

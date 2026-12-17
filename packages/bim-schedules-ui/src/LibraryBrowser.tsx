@@ -7,17 +7,17 @@ import type { LibraryItemSummary, LibraryItemType, LibraryProviderPort, LibraryS
 import { NewFieldForm } from "./NewFieldForm";
 
 const TYPE_LABELS: Readonly<Record<LibraryItemType, { one: string; many: string }>> = {
-  formula: { one: "calculation", many: "Calculations" },
-  field: { one: "shared field", many: "Shared fields" },
-  schedule_template: { one: "schedule template", many: "Schedule templates" },
-  unit_profile: { one: "display profile", many: "Display profiles" },
-  class: { one: "object class", many: "Object classes" },
-  relationship: { one: "relationship", many: "Relationships" },
-  tag_type: { one: "tag type", many: "Tag types" },
-  discipline: { one: "discipline", many: "Disciplines" },
-  element_type: { one: "type", many: "Types" },
-  performance_curve: { one: "performance curve", many: "Performance curves" },
-  operating_schedule: { one: "operating schedule", many: "Operating schedules" },
+  formula: { one: "计算", many: "计算" },
+  field: { one: "共享字段", many: "共享字段" },
+  schedule_template: { one: "明细表模板", many: "明细表模板" },
+  unit_profile: { one: "显示配置", many: "显示配置" },
+  class: { one: "对象类别", many: "对象类别" },
+  relationship: { one: "关系", many: "关系" },
+  tag_type: { one: "标记类型", many: "标记类型" },
+  discipline: { one: "专业", many: "专业" },
+  element_type: { one: "类型", many: "类型" },
+  performance_curve: { one: "性能曲线", many: "性能曲线" },
+  operating_schedule: { one: "运行时间表", many: "运行时间表" },
 };
 
 export interface LibraryBrowserProps {
@@ -35,7 +35,7 @@ type Load = { readonly kind: "loading" } | { readonly kind: "error"; readonly me
  * Browses library items by scope (built-in, firm, project) and type, with
  * search. Shows loading, empty, error and read-only states in plain words.
  */
-export function LibraryBrowser({ provider, types = ["formula", "schedule_template", "field"], onUse, useLabel = "Use" }: LibraryBrowserProps) {
+export function LibraryBrowser({ provider, types = ["formula", "schedule_template", "field"], onUse, useLabel = "使用" }: LibraryBrowserProps) {
   const ids = useId();
   const [scopes, setScopes] = useState<readonly LibraryScope[] | null>(null);
   const [scopeError, setScopeError] = useState<string | null>(null);
@@ -59,7 +59,7 @@ export function LibraryBrowser({ provider, types = ["formula", "schedule_templat
       })
       .catch((err: unknown) => {
         console.error("[LibraryBrowser] scopes failed", err);
-        if (live) setScopeError("Couldn't load your libraries. Check your connection and try again.");
+        if (live) setScopeError("无法加载你的库。请检查网络连接后重试。");
       });
     return () => {
       live = false;
@@ -93,25 +93,25 @@ export function LibraryBrowser({ provider, types = ["formula", "schedule_templat
     setAttempt((n) => n + 1);
   }, []);
 
-  const scopeName = scopes?.find((s) => s.id === scope)?.name ?? "this library";
+  const scopeName = scopes?.find((s) => s.id === scope)?.name ?? "本库";
   const label = TYPE_LABELS[type];
 
   if (scopeError) {
     return (
-      <div className="mutiny-sched-section" role="region" aria-label="Library">
+      <div className="mutiny-sched-section" role="region" aria-label="库">
         <p className="mutiny-sched-error">{scopeError}</p>
         <Button variant="outline" size="sm" onClick={retry}>
-          Try again
+          重试
         </Button>
       </div>
     );
   }
 
   return (
-    <div className="mutiny-sched-section" role="region" aria-label="Library">
+    <div className="mutiny-sched-section" role="region" aria-label="库">
       <div className="mutiny-sched-row">
         <div className="mutiny-sched-field">
-          <label htmlFor={`${ids}-scope`}>Library</label>
+          <label htmlFor={`${ids}-scope`}>库</label>
           <NativeSelect id={`${ids}-scope`} value={scope} disabled={!scopes} onChange={(e) => setScope(e.target.value)}>
             {(scopes ?? []).map((s) => (
               <NativeSelectOption key={s.id} value={s.id}>
@@ -122,7 +122,7 @@ export function LibraryBrowser({ provider, types = ["formula", "schedule_templat
         </div>
         {types.length > 1 ? (
           <div className="mutiny-sched-field">
-            <label htmlFor={`${ids}-type`}>Show</label>
+            <label htmlFor={`${ids}-type`}>类型</label>
             <NativeSelect id={`${ids}-type`} value={type} onChange={(e) => {
                 const next = types.find((t) => t === e.target.value);
                 if (next) setType(next);
@@ -137,14 +137,14 @@ export function LibraryBrowser({ provider, types = ["formula", "schedule_templat
           </div>
         ) : null}
         <div className="mutiny-sched-field">
-          <label htmlFor={`${ids}-q`}>Search</label>
-          <Input id={`${ids}-q`} type="search" placeholder="Name or formula name" value={text} onChange={(e) => setText(e.target.value)} />
+          <label htmlFor={`${ids}-q`}>搜索</label>
+          <Input id={`${ids}-q`} type="search" placeholder="名称或公式名称" value={text} onChange={(e) => setText(e.target.value)} />
         </div>
       </div>
       <label className="mutiny-sched-row">
-        <Checkbox checked={showDeprecated} onChange={(e) => setShowDeprecated(e.target.checked)} /> Include retired items
+        <Checkbox checked={showDeprecated} onChange={(e) => setShowDeprecated(e.target.checked)} /> 包含已停用项
       </label>
-      {caps && !caps.publish ? <p className="mutiny-sched-help">{caps.reason ?? `${scopeName} is read-only here.`}</p> : null}
+      {caps && !caps.publish ? <p className="mutiny-sched-help">{caps.reason ?? `在此库中为只读。`}</p> : null}
       {type === "field" && provider.publish ? (
         adding && caps?.publish ? (
           <NewFieldForm
@@ -159,36 +159,36 @@ export function LibraryBrowser({ provider, types = ["formula", "schedule_templat
           />
         ) : (
           <div className="mutiny-sched-row">
-            <Button size="sm" variant="outline" disabled={!caps?.publish} title={caps?.publish ? undefined : (caps?.reason ?? `${scopeName} is read-only here.`)} onClick={() => setAdding(true)} data-testid="library-add-field">
-              New field
+            <Button size="sm" variant="outline" disabled={!caps?.publish} title={caps?.publish ? undefined : (caps?.reason ?? `在此库中为只读。`)} onClick={() => setAdding(true)} data-testid="library-add-field">
+              新建字段
             </Button>
           </div>
         )
       ) : null}
       {load.kind === "loading" ? (
         <p className="mutiny-sched-muted" role="status">
-          <Spinner /> Loading {label.many.toLowerCase()}…
+          <Spinner /> 正在加载{label.many.toLowerCase()}…
         </p>
       ) : load.kind === "error" ? (
         <div>
           <p className="mutiny-sched-error">{load.message}</p>
           <Button variant="outline" size="sm" onClick={retry}>
-            Try again
+            重试
           </Button>
         </div>
       ) : load.items.length === 0 ? (
-        <p className="mutiny-sched-muted">{text.trim() ? `No ${label.many.toLowerCase()} in ${scopeName} match “${text.trim()}”.` : `${scopeName} has no ${label.many.toLowerCase()} yet.`}</p>
+        <p className="mutiny-sched-muted">{text.trim() ? `${scopeName} 中没有与“${text.trim()}”匹配的${label.many.toLowerCase()}。` : `${scopeName} 还没有${label.many.toLowerCase()}。`}</p>
       ) : (
-        <ul className="mutiny-sched-list" aria-label={`${label.many} in ${scopeName}`}>
+        <ul className="mutiny-sched-list" aria-label={`${scopeName}中的${label.many}`}>
           {load.items.map((item) => (
             <li key={item.id} className="mutiny-sched-list-item">
               <div className="mutiny-sched-grow">
                 <div>{item.name}</div>
                 <div className="mutiny-sched-muted">
-                  <code>{item.key}</code> · revision {item.revision}
+                  <code>{item.key}</code> · 版本 {item.revision}
                 </div>
               </div>
-              {item.deprecated ? <span className="mutiny-sched-badge">Retired</span> : null}
+              {item.deprecated ? <span className="mutiny-sched-badge">已停用</span> : null}
               {onUse ? (
                 <Button variant="outline" size="sm" aria-label={`${useLabel} ${item.name}`} onClick={() => onUse(item)}>
                   {useLabel}

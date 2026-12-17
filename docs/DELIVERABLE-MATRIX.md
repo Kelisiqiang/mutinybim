@@ -1,23 +1,23 @@
-# Declared deliverables by phase and discipline
+# 按阶段和专业声明的交付物
 
-Use `documents.deliverableMatrix(ctx, template, evidence)` to inspect what a phase and discipline are expected to hand over. In Showcase, open General sheet **G-902, Permit deliverable checklist**. Run `npm run example -- deliverable-matrix` or fetch `bim_script_reference({ example: "deliverable-matrix" })` to try the synthetic matrix. The example optionally creates a display sheet. The matrix itself does not edit the model, issue a file, or approve any package.
+使用 `documents.deliverableMatrix(ctx, template, evidence)` 检查某个阶段和专业预期交付什么。在 Showcase 中，打开 General 图纸 **G-902, Permit deliverable checklist**（许可交付物清单）。运行 `npm run example -- deliverable-matrix` 或获取 `bim_script_reference({ example: "deliverable-matrix" })` 以试用合成矩阵。该示例可选地创建一个展示图纸。矩阵本身不编辑模型、不发出文件、也不批准任何包。
 
-A versioned template contains rules with phase IDs, discipline IDs, and deliverable requirements. Each rule expands across its listed phases and disciplines. Use the same stable IDs across projects when a template is reused. Each requirement names its own kind, label, and required standing. Duplicate generated rows fail rather than choosing an implicit precedence rule.
+一个带版本的模板包含带阶段 ID、专业 ID 和交付物要求的规则。每条规则在其列出的阶段与专业范围内展开。在模板跨项目复用时，在各处使用相同的稳定 ID。每个要求命名其自身的种类、标签和所需状态。重复生成的行会失败，而不是选择一个隐式优先级规则。
 
-| Result | Meaning |
+| 结果 | 含义 |
 | --- | --- |
-| Missing | No exact current receipt was supplied. A native sheet may exist without having arrived as a reviewed file. |
-| Waived | This precise phase, discipline, and deliverable has a documented waiver. It does not carry forward to a different phase or excuse another discipline's row. |
-| Received | A current receipt identifies the artifact, revision and complete SHA-256. |
-| Reviewed | A supplied review record refers to the same current artifact. A revision or digest change leaves the prior review visible as stale instead. |
-| Signed | A trusted host resolves an authorized approval of this exact model, template, row and artifact. The result names the signer and approval record. |
+| Missing（缺失） | 未提供确切的当前回执。原生图纸可能存在，但尚未作为已审查文件到达。 |
+| Waived（豁免） | 该确切阶段、专业和交付物有书面豁免。它不延续到另一个阶段，也不免除其他专业的行。 |
+| Received（已收到） | 当前回执标识产物、修订和完整的 SHA-256。 |
+| Reviewed（已审查） | 提供的审查记录指向同一当前产物。修订或摘要变更会使先前的审查可见为过期（stale）。 |
+| Signed（已签署） | 可信的宿主解析对该确切模型、模板、行和产物的授权批准。结果指明签署人与批准记录。 |
 
-`documents.issuedDeliverableReceipt` accepts an existing drawing-set issue manifest and the digest you measured from its retained per-sheet PDF. It requires the exact model and sheet ID and refuses a different file or an older manifest that has no per-page fingerprint. Printing or issuing is not evidence that a person signed. Calculation, report and editable-file receipts can be supplied as exact artifact references from the host that owns those records. If a receipt includes a document locator, the locator must name the same file digest as the receipt.
+`documents.issuedDeliverableReceipt` 接受现有图纸集发布清单，以及你从其保留的每页 PDF 测得的摘要。它要求确切的模型与图纸 ID，并拒绝不同的文件或没有每页指纹的旧清单。打印或发布并不证明有人签署。计算、报告和可编辑文件的回执可以从拥有这些记录的宿主作为确切产物引用提供。如果回执包含文档定位器，该定位器必须命名与回执相同的文件摘要。
 
-Script inputs describe the template, receipts and recorded reviews. They do not authenticate a waiver author, verify a signer, or grant access to evidence. The script output says signatures were not checked. An arbitrary `signed` flag is ignored.
+脚本输入描述模板、回执和记录的审查。它们不对豁免授权者进行身份验证、不验证签署人、也不授予对证据的访问权限。脚本输出说明未检查签名。任意 `signed` 标志被忽略。
 
-A host can use `buildHostedDeliverableMatrix` after admitting the viewer and loading the current evidence and approval records through its existing authorization. It reads the current approval for each received, non-waived row, checks the signature through the host's identity registry, then asks the host to recheck the approval and the person's current standing for that scope. `deliverableApprovalBytes` binds the project's approval reference to the exact model, template, phase, discipline, deliverable and received artifact revision and digest. An approval from another project or one copied to a new reference won't verify. Neither a revoked approval nor one from a former reviewer clears the signature requirement. If the receipt has an independent current review, it remains Reviewed. The verification report keeps those checks distinct and carries no signatures or approval credentials.
+宿主可以在允许查看者进入并通过其现有授权加载当前证据与批准记录之后使用 `buildHostedDeliverableMatrix`。它读取每个已收到且未豁免行的当前批准，通过宿主的身份注册表检查签名，然后要求宿主重新检查该批准以及该人当前在此范围内的资质。`deliverableApprovalBytes` 将项目的批准引用绑定到确切的模型、模板、阶段、专业、交付物以及已收到产物的修订与摘要。来自其他项目的批准或复制到新引用的批准都无法验证。既非撤销的批准，也不是前审查者的批准，能清除签名要求。如果回执有独立的当前审查，它保持为 Reviewed。验证报告保持这些检查的区分，不携带任何签名或批准凭据。
 
-This adapter is a read operation. It does not record an approval or revocation, issue a file, or add a permission. A host that already resolves verified approval standing may continue using the existing `buildDeliverableMatrix` callback directly.
+此适配器是一个只读操作。它不记录批准或撤销、不发出文件、也不添加权限。已有能解析已验证批准资质的宿主可继续直接使用现有的 `buildDeliverableMatrix` 回调。
 
-Only rows that still need action appear in `outstanding`. Choose a required standing per rule rather than treating every received item as if it needed a signature. The matrix is a review aid and does not replace existing issue preflight, sharing rules, or the user's approval step.
+只有仍需行动的行才会出现在 `outstanding` 中。按每条规则选择所需状态，而不是把每个已收到项都当作需要签名。矩阵是审查辅助工具，不取代现有的发布预检、共享规则或用户的批准步骤。

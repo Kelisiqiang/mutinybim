@@ -26,7 +26,7 @@ type SystemKey = keyof typeof SYSTEMS
 const SYSTEM_KEYS: readonly SystemKey[] = ['208-3', '480-3', '240-1']
 const isSystem = (v: string): v is SystemKey => SYSTEM_KEYS.some((k) => k === v)
 
-const CLASS_WORD: Record<LoadClass, string> = { lighting: 'Lighting', receptacle: 'Receptacles', kitchen: 'Kitchen (220.56)', motor: 'Motor', hvac: 'HVAC', heating: 'Heating', cooling: 'Cooling', other: 'Other (100%)' }
+const CLASS_WORD: Record<LoadClass, string> = { lighting: '照明', receptacle: '插座', kitchen: '厨房（220.56）', motor: '电机', hvac: '暖通空调', heating: '供暖', cooling: '制冷', other: '其他（100%）' }
 
 /**
  * Electrical › Service size: before any layout, paste the kitchen
@@ -55,7 +55,7 @@ export function ServiceSizeDialog({ nec, model, onClose, onStartLayout, capacity
     setTextIn(modelLoadListText(fromModel))
     setClasses(new Map())
     const planned = fromModel.filter((r) => r.from === 'planned item').length
-    setFillNote(`Filled from the model: ${planned} planned item${planned === 1 ? '' : 's'} and ${fromModel.length - planned} estimate${fromModel.length - planned === 1 ? '' : 's'}. Edit any row; the model doesn't change.`)
+    setFillNote(`已从模型填充：${planned} 项计划设备${planned === 1 ? '' : '与'} ${fromModel.length - planned} 项估算${fromModel.length - planned === 1 ? '' : '。'}。可编辑任何行；模型不会改变。`)
   }
   const rows = useMemo<ParsedEquipment[]>(() => (nec.necEdition && textIn.trim() ? parseEquipmentList(nec.necEdition, textIn, { voltageV: sys.voltage, phases: sys.phases }) : []), [nec.necEdition, textIn, sys])
   const sparePct = Math.min(100, Math.max(0, Number(spare) || 0))
@@ -75,7 +75,7 @@ export function ServiceSizeDialog({ nec, model, onClose, onStartLayout, capacity
       .then((t) => setTextIn(t))
       .catch((err: unknown) => {
         console.error('[ServiceSizeDialog] reading the file failed', { name: file.name, err })
-        setFileError(`Couldn't read ${file.name}: ${err instanceof Error ? err.message : String(err)}`)
+        setFileError(`无法读取 ${file.name}：${err instanceof Error ? err.message : String(err)}`)
       })
   }
 
@@ -83,19 +83,19 @@ export function ServiceSizeDialog({ nec, model, onClose, onStartLayout, capacity
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="sm:max-w-4xl" data-testid="service-size-dialog">
         <DialogHeader>
-          <DialogTitle>Service size from an equipment list</DialogTitle>
-          <DialogDescription>Paste the kitchen and mechanical schedules (from a spreadsheet, a CSV, or text copied out of a PDF). Check each row&apos;s load class; the size follows NEC Article 220. Nothing in the model changes.</DialogDescription>
+          <DialogTitle>由设备清单确定供电容量</DialogTitle>
+          <DialogDescription>粘贴厨房与机电设备清单（来自电子表格、CSV，或从 PDF 复制的文本）。核对每行的负荷类别；容量遵循 NEC 第 220 条。模型不会改变。</DialogDescription>
         </DialogHeader>
         {!nec.necEdition && (
           <Alert>
             <CircleAlert />
-            <AlertTitle>No NEC edition</AlertTitle>
+            <AlertTitle>无 NEC 版本</AlertTitle>
             <AlertDescription>{nec.label}</AlertDescription>
           </Alert>
         )}
         <div className="flex flex-wrap gap-3">
           <Field className="min-w-48 flex-1">
-            <FieldLabel htmlFor="bm-service-system">Service</FieldLabel>
+            <FieldLabel htmlFor="bm-service-system">供电系统</FieldLabel>
             <Select value={system} onValueChange={(v) => isSystem(v) && setSystem(v)}>
               <SelectTrigger id="bm-service-system" data-testid="service-system">
                 <SelectValue />
@@ -112,11 +112,11 @@ export function ServiceSizeDialog({ nec, model, onClose, onStartLayout, capacity
             </Select>
           </Field>
           <Field className="w-36">
-            <FieldLabel htmlFor="bm-service-spare">Spare capacity (%)</FieldLabel>
+            <FieldLabel htmlFor="bm-service-spare">备用容量 (%)</FieldLabel>
             <Input id="bm-service-spare" type="number" min={0} max={100} value={spare} onChange={(e) => setSpare(e.target.value)} data-testid="service-spare" />
           </Field>
           <Field className="min-w-56 flex-1">
-            <FieldLabel htmlFor="bm-service-file">Or open a CSV or text file</FieldLabel>
+            <FieldLabel htmlFor="bm-service-file">或打开 CSV 或文本文件</FieldLabel>
             <Input id="bm-service-file" type="file" accept=".csv,.txt,.tsv,text/csv,text/plain" onChange={openFile} data-testid="service-file" />
             {fileError && (
               <FieldDescription className="text-danger-600" role="alert">
@@ -127,31 +127,31 @@ export function ServiceSizeDialog({ nec, model, onClose, onStartLayout, capacity
         </div>
         {model !== undefined && (
           <div className="flex flex-wrap items-center gap-2">
-            <Button variant="outline" size="sm" onClick={fill} disabled={fromModel.length === 0} title={fromModel.length === 0 ? 'Nothing to fill yet: add planned equipment (Equipment list) or an estimate on a space first.' : 'Replace the list with the planned equipment and estimates already in the model'} data-testid="service-fill-from-model">
+            <Button variant="outline" size="sm" onClick={fill} disabled={fromModel.length === 0} title={fromModel.length === 0 ? '暂无可填充内容：请先添加计划设备（设备清单）或空间上的估算。' : '用模型中已有的计划设备与估算替换清单'} data-testid="service-fill-from-model">
               <ListRestart data-icon="inline-start" />
-              Fill from the model{fromModel.length > 0 ? ` (${fromModel.length})` : ''}
+              从模型填充{fromModel.length > 0 ? ` (${fromModel.length})` : ''}
             </Button>
             {fromModel.length === 0 ? (
-              <FieldDescription>Nothing planned or estimated in the model yet: add planned equipment (Equipment list) or an estimate on a space first.</FieldDescription>
+              <FieldDescription>模型中尚无计划或估算：请先添加计划设备（设备清单）或空间上的估算。</FieldDescription>
             ) : (
               fillNote && <FieldDescription data-testid="service-fill-note">{fillNote}</FieldDescription>
             )}
           </div>
         )}
         <Field>
-          <FieldLabel htmlFor="bm-service-text">Equipment list</FieldLabel>
+          <FieldLabel htmlFor="bm-service-text">设备清单</FieldLabel>
           <Textarea id="bm-service-text" rows={5} value={textIn} onChange={(e) => setTextIn(e.target.value)} placeholder={'K-10\tSandwich prep refrigerator\t1\t120\t1\t4.2 A\nK-14\tFryer, electric\t2\t208\t3\t17 kW'} data-testid="service-text" />
         </Field>
         {rows.length > 0 && (
           <div className="max-h-64 overflow-auto rounded-md border">
             <Table data-testid="service-rows">
-              <TableCaption className="sr-only">Equipment read from the list</TableCaption>
+              <TableCaption className="sr-only">从清单读取的设备</TableCaption>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Item</TableHead>
-                  <TableHead>Qty</TableHead>
-                  <TableHead>Load</TableHead>
-                  <TableHead>Class</TableHead>
+                  <TableHead>项目</TableHead>
+                  <TableHead>数量</TableHead>
+                  <TableHead>负荷</TableHead>
+                  <TableHead>类别</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -169,7 +169,7 @@ export function ServiceSizeDialog({ nec, model, onClose, onStartLayout, capacity
                     </TableCell>
                     <TableCell className="text-xs">
                       <Select value={classes.get(r.line) ?? r.suggestedClass} onValueChange={(v) => { const c = LOAD_CLASSES.find((x) => x === v); if (c) setClasses(new Map([...classes, [r.line, c]])) }}>
-                        <SelectTrigger size="sm" aria-label={`Load class of ${r.tag || r.description}`} data-testid={`service-class-${r.line}`}>
+                        <SelectTrigger size="sm" aria-label={`${r.tag || r.description} 的负荷类别`} data-testid={`service-class-${r.line}`}>
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -182,7 +182,7 @@ export function ServiceSizeDialog({ nec, model, onClose, onStartLayout, capacity
                           </SelectGroup>
                         </SelectContent>
                       </Select>
-                      <span className="block text-muted-foreground">{classes.has(r.line) ? 'you chose it' : r.classBasis}</span>
+                      <span className="block text-muted-foreground">{classes.has(r.line) ? '您所选' : r.classBasis}</span>
                     </TableCell>
                   </TableRow>
                 ))}
@@ -190,38 +190,38 @@ export function ServiceSizeDialog({ nec, model, onClose, onStartLayout, capacity
             </Table>
           </div>
         )}
-        {problems.length > 0 && <FieldDescription className="text-warning-700">{problems.length} row{problems.length === 1 ? '' : 's'} could not be read and are left out; fix them in the list.</FieldDescription>}
+        {problems.length > 0 && <FieldDescription className="text-warning-700">{problems.length} 行无法读取，已排除；请在清单中修正。</FieldDescription>}
         {result && (
           <Alert data-testid="service-result">
             <Gauge />
             <AlertTitle>
-              Service: {result.detail.label} ({Math.round(result.detail.requiredA)} A needed)
+              供电：{result.detail.label}（需 {Math.round(result.detail.requiredA)} A）
             </AlertTitle>
             <AlertDescription>
               <p className="font-medium" data-testid="service-connected">
-                Connected (every load at 100%): {(result.detail.connectedVa / 1000).toLocaleString('en-US', { maximumFractionDigits: 1 })} kW = {Math.round(result.detail.connectedA)} A at {sys.voltage} V{sys.phases === 1 ? ' single-phase' : ' 3-phase'}
+                连接负荷（所有负荷按 100%）：{(result.detail.connectedVa / 1000).toLocaleString('en-US', { maximumFractionDigits: 1 })} kW = {Math.round(result.detail.connectedA)} A（{sys.voltage} V{sys.phases === 1 ? ' 单相' : ' 三相'}）
               </p>
               <CapacityTargetLine reading={serviceCushionReading({ demandA: result.detail.demand.sizingA, serviceA: result.detail.serviceA }, capacityTargets?.sources)} targets={capacityTargets} canEdit={canEdit} testId="service-cushion" />
               <ol className="list-decimal pl-4" data-testid="service-trail">
                 {result.steps.map((s, i) => (
                   <li key={`${s.label}-${i}`}>
-                    <span className="font-medium">{s.label}:</span> {s.detail}
-                    {s.cite.length > 0 && <span className="text-muted-foreground"> ({s.cite.map((c) => c.text).join('; ')})</span>}
+                    <span className="font-medium">{s.label}：</span> {s.detail}
+                    {s.cite.length > 0 && <span className="text-muted-foreground">（{s.cite.map((c) => c.text).join('；')}）</span>}
                   </li>
                 ))}
               </ol>
-              <p className="text-muted-foreground">An early estimate: confirm with the utility, and with the full calculation once the design has panels.</p>
+              <p className="text-muted-foreground">这是早期估算：请与公用事业公司确认，并在设计有了配电箱后进行完整计算。</p>
             </AlertDescription>
           </Alert>
         )}
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>
-            Close
+            关闭
           </Button>
           {onStartLayout && result?.detail.serviceA && (
             <Button onClick={() => result.detail.serviceA && onStartLayout({ serviceA: result.detail.serviceA, system: sys.service })} data-testid="service-start-layout">
               <Network data-icon="inline-start" />
-              Start a {result.detail.serviceA} A service layout
+              开始 {result.detail.serviceA} A 供电布置
             </Button>
           )}
         </DialogFooter>

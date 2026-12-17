@@ -75,8 +75,8 @@ export function AddonsPreview({ model, canEdit, blockedReason, submit, onClose, 
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl" data-testid="addons-preview-dialog">
         <DialogHeader>
-          <DialogTitle>Add-ons</DialogTitle>
-          <DialogDescription>Every installed first-party trade and optional add-on available on this server. Built-in first-party add-ons are active in every model; optional add-ons switch on per model (undoable).</DialogDescription>
+          <DialogTitle>插件</DialogTitle>
+          <DialogDescription>列出本服务器上已安装的第一方专业插件及可选插件。内置第一方插件在每个模型中均处于启用状态；可选插件按模型开启（可撤销）。</DialogDescription>
         </DialogHeader>
         {!canEdit && (
           <Alert>
@@ -94,8 +94,8 @@ export function AddonsPreview({ model, canEdit, blockedReason, submit, onClose, 
               <EmptyMedia variant="icon">
                 <PackageOpen />
               </EmptyMedia>
-              <EmptyTitle>No add-ons on this server</EmptyTitle>
-              <EmptyDescription>Settings › MutinyBIM library › Add-ons lists what a server has.</EmptyDescription>
+              <EmptyTitle>本服务器上没有插件</EmptyTitle>
+              <EmptyDescription>设置 › MutinyBIM 库 › 插件可查看服务器提供的插件。</EmptyDescription>
             </EmptyHeader>
           </Empty>
         ) : (
@@ -103,8 +103,8 @@ export function AddonsPreview({ model, canEdit, blockedReason, submit, onClose, 
             {firstPartyPacks.length > 0 && (
               <div className="flex flex-col gap-2" data-testid="addons-first-party-section">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Installed first-party add-ons ({firstPartyPacks.length})</span>
-                  <span className="text-xs text-muted-foreground">Active on this server</span>
+                  <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">已安装的内置第一方插件（{firstPartyPacks.length}）</span>
+                  <span className="text-xs text-muted-foreground">在本服务器上启用</span>
                 </div>
                 <ItemGroup>
                   {firstPartyPacks.map((pack) => (
@@ -112,13 +112,13 @@ export function AddonsPreview({ model, canEdit, blockedReason, submit, onClose, 
                       <ItemContent>
                         <ItemTitle>
                           {pack.manifest.name}
-                          <Badge variant="secondary">Built in</Badge>
+                          <Badge variant="secondary">内置</Badge>
                           <span className="text-muted-foreground text-xs tabular-nums">{pack.manifest.version}</span>
                         </ItemTitle>
                         {pack.manifest.description && <ItemDescription>{pack.manifest.description}</ItemDescription>}
                       </ItemContent>
                       <ItemActions>
-                        <Badge variant="outline" data-testid={`addon-active-${pack.manifest.id}`}>Active</Badge>
+                        <Badge variant="outline" data-testid={`addon-active-${pack.manifest.id}`}>已启用</Badge>
                       </ItemActions>
                     </Item>
                   ))}
@@ -127,17 +127,17 @@ export function AddonsPreview({ model, canEdit, blockedReason, submit, onClose, 
             )}
             {optionalPacks.length > 0 && (
               <div className="flex flex-col gap-2" data-testid="addons-optional-section">
-                <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Optional &amp; preview add-ons ({optionalPacks.length})</span>
+                <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">可选与预览插件（{optionalPacks.length}）</span>
                 <ItemGroup>
                   {optionalPacks.map((pack) => {
                     const on = isOn(pack)
                     const preview = previewIds.has(pack.manifest.id)
-                    const label = `${pack.manifest.name}${preview ? ' (Preview)' : ''}`
+                    const label = `${pack.manifest.name}${preview ? '（预览）' : ''}`
                     const toggle = (
                       <Switch
                         checked={on}
                         disabled={!canEdit}
-                        aria-label={`${label}: ${on ? 'on' : 'off'} for this model`}
+                        aria-label={`${label}：${on ? '开' : '关'}（此模型）`}
                         data-testid={`addon-switch-${pack.manifest.id}`}
                         onCheckedChange={(next) => (next ? flip(pack, true) : setConfirmOff(pack))}
                       />
@@ -147,7 +147,7 @@ export function AddonsPreview({ model, canEdit, blockedReason, submit, onClose, 
                         <ItemContent>
                           <ItemTitle>
                             {pack.manifest.name}
-                            {preview && <Badge variant="outline">Preview</Badge>}
+                            {preview && <Badge variant="outline">预览</Badge>}
                             <span className="text-muted-foreground text-xs tabular-nums">{pack.manifest.version}</span>
                           </ItemTitle>
                           {pack.manifest.description && <ItemDescription>{pack.manifest.description}</ItemDescription>}
@@ -174,18 +174,18 @@ export function AddonsPreview({ model, canEdit, blockedReason, submit, onClose, 
             {optInList.length > 0 && (
               <div className="flex flex-col gap-2" data-testid="addons-opt-in-section">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Opt-in add-ons ({optInList.length})</span>
-                  <span className="text-xs text-muted-foreground">Off by default — switch on per model</span>
+                  <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">按需启用插件（{optInList.length}）</span>
+                  <span className="text-xs text-muted-foreground">默认关闭 — 按模型开启</span>
                 </div>
                 <ItemGroup>
                   {optInList.map((pack) => {
                     const on = isOn(pack)
-                    const label = `${pack.manifest.name} (Opt-in)`
+                    const label = `${pack.manifest.name}（按需启用）`
                     const toggle = (
                       <Switch
                         checked={on}
                         disabled={!canEdit}
-                        aria-label={`${label}: ${on ? 'on' : 'off'} for this model`}
+                        aria-label={`${label}：${on ? '开' : '关'}（此模型）`}
                         data-testid={`addon-switch-${pack.manifest.id}`}
                         onCheckedChange={(next) => (next ? flip(pack, true) : setConfirmOff(pack))}
                       />
@@ -195,7 +195,7 @@ export function AddonsPreview({ model, canEdit, blockedReason, submit, onClose, 
                         <ItemContent>
                           <ItemTitle>
                             {pack.manifest.name}
-                            <Badge variant="outline">Opt-in</Badge>
+                            <Badge variant="outline">按需启用</Badge>
                             <span className="text-muted-foreground text-xs tabular-nums">{pack.manifest.version}</span>
                           </ItemTitle>
                           {pack.manifest.description && <ItemDescription>{pack.manifest.description}</ItemDescription>}
@@ -230,11 +230,11 @@ export function AddonsPreview({ model, canEdit, blockedReason, submit, onClose, 
       <AlertDialog open={confirmOff !== null} onOpenChange={(open) => !open && setConfirmOff(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Switch {confirmOff?.manifest.name} off for this model?</AlertDialogTitle>
-            <AlertDialogDescription>Its rows are hidden; nothing is deleted. Switch it back on, or undo, to see them again.</AlertDialogDescription>
+            <AlertDialogTitle>为此模型关闭 {confirmOff?.manifest.name}？</AlertDialogTitle>
+            <AlertDialogDescription>其行将被隐藏；不会删除任何内容。重新开启或撤销即可再次查看。</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Keep it on</AlertDialogCancel>
+            <AlertDialogCancel>保持开启</AlertDialogCancel>
             <AlertDialogAction
               data-testid="addon-switch-off-confirm"
               onClick={() => {
@@ -242,7 +242,7 @@ export function AddonsPreview({ model, canEdit, blockedReason, submit, onClose, 
                 setConfirmOff(null)
               }}
             >
-              Switch off
+              关闭
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

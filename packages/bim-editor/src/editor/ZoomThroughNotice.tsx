@@ -20,17 +20,17 @@ export function ZoomThroughNotice({ viewer }: { readonly viewer: ModelViewer3D }
     <div className="absolute bottom-3 right-3 max-w-xs" data-testid="zoomed-through">
       <Alert>
         <Undo2 />
-        <AlertTitle>You zoomed through a surface</AlertTitle>
+        <AlertTitle>你已穿透表面缩放</AlertTitle>
         <AlertDescription>
-          <p>The view is inside or behind what you were zooming toward.</p>
+          <p>视图已位于你所缩放目标的内部或背面。</p>
           <div className="mt-2 flex gap-2">
             <Button size="sm" onClick={() => viewer.stepBackOut()} data-testid="step-back-out">
               <Undo2 data-icon="inline-start" />
-              Step back out
+              后退一步
             </Button>
-            <Button size="sm" variant="ghost" onClick={() => viewer.dismissPassThrough()} aria-label="Stay here">
+            <Button size="sm" variant="ghost" onClick={() => viewer.dismissPassThrough()} aria-label="留在这里">
               <X data-icon="inline-start" />
-              Stay here
+              留在这里
             </Button>
           </div>
         </AlertDescription>

@@ -40,7 +40,7 @@ function DisconnectNoteInput({
         elementIds: [partId],
         values: { 'electrical.disconnect_note': trimmed || null },
       },
-      'update local disconnect note',
+      '更新本地断开备注',
     )
   }
 
@@ -53,7 +53,7 @@ function DisconnectNoteInput({
         id="electrical-disconnect-note"
         value={draft}
         disabled={disabled}
-        placeholder="e.g. NEC 422.31(B) — lockable breaker in HP-1"
+        placeholder="例如 NEC 422.31(B) — HP-1 中的可锁断路器"
         onChange={(e) => setDraft(e.target.value)}
         onBlur={commit}
         onKeyDown={(e) => {
@@ -113,31 +113,31 @@ export function ElectricalProperties({
           <ItemGroup className="gap-1">
             <Item size="sm">
               <ItemContent>
-                <ItemDescription className="text-xs">System</ItemDescription>
+                <ItemDescription className="text-xs">系统</ItemDescription>
                 <ItemTitle className="text-xs font-normal">{s.system}</ItemTitle>
               </ItemContent>
             </Item>
             <Item size="sm">
               <ItemContent>
-                <ItemDescription className="text-xs">Supply from</ItemDescription>
+                <ItemDescription className="text-xs">供电来源</ItemDescription>
                 <ItemTitle className="text-xs font-normal" data-testid="electrical-props-supply">
-                  {s.fedBy ? `${s.fedBy.sourceName} (${s.fedBy.name})` : 'Not fed yet'}
+                  {s.fedBy ? `${s.fedBy.sourceName} (${s.fedBy.name})` : '尚未供电'}
                 </ItemTitle>
               </ItemContent>
             </Item>
             <Item size="sm">
               <ItemContent>
-                <ItemDescription className="text-xs">{hasPositions(s.kind) ? 'Circuits' : 'Feeds'}</ItemDescription>
+                <ItemDescription className="text-xs">{hasPositions(s.kind) ? '回路' : '馈线'}</ItemDescription>
                 <ItemTitle className="text-xs font-normal" data-testid="electrical-props-circuits">
-                  {s.circuits.length === 0 ? 'None yet' : s.circuits.slice(0, 8).map((c) => (c.role === 'feeder' ? `${c.name} (feeder)` : `${c.name} ${c.description}`.trim())).join(' · ')}
-                  {s.circuits.length > 8 ? ` · and ${s.circuits.length - 8} more` : ''}
+                  {s.circuits.length === 0 ? '暂无' : s.circuits.slice(0, 8).map((c) => (c.role === 'feeder' ? `${c.name}（馈线）` : `${c.name} ${c.description}`.trim())).join(' · ')}
+                  {s.circuits.length > 8 ? ` · 另有 ${s.circuits.length - 8} 条` : ''}
                 </ItemTitle>
               </ItemContent>
             </Item>
             {fault && (
               <Item size="sm">
                 <ItemContent>
-                  <ItemDescription className="text-xs">Fault current</ItemDescription>
+                  <ItemDescription className="text-xs">故障电流</ItemDescription>
                   <ItemTitle className={`text-xs font-normal${fault.passes === false ? ' text-danger-600' : ''}`} data-testid="electrical-props-fault">
                     {faultCurrentSummary(fault)}
                   </ItemTitle>
@@ -152,7 +152,7 @@ export function ElectricalProperties({
             </Button>
             <Button variant="outline" size="sm" onClick={onFeed} data-testid="electrical-props-feed">
               <Unplug data-icon="inline-start" />
-              {s.fedBy ? 'Change feeder' : `Feed ${s.name}`}
+              {s.fedBy ? '更改馈线' : `供电至 ${s.name}`}
             </Button>
           </div>
           {panelPart?.kind === 'part' && <DedicatedSpaceForm key={panelId} model={model} part={panelPart} canEdit={editBlocked === null} editBlocked={editBlocked} submit={submit} />}
@@ -196,7 +196,7 @@ export function ElectricalProperties({
             elementIds: [part.id],
             values: { 'electrical.disconnect_required': !exempt, 'electrical.local_disconnect': exempt ? 'not_required' : 'required' },
           },
-          exempt ? 'mark local disconnect not required' : 'require local disconnect',
+          exempt ? '标记本地断开非必需' : '要求本地断开',
         )
       }
 
@@ -257,7 +257,7 @@ export function ElectricalProperties({
           description: `${part.mark || part.id} local feed`,
           electrical: { ratingA },
         })
-        submit({ type: 'batch_edits', label: `Add local disconnect ${mark}`, commands: cmds }, `add local disconnect ${mark}`)
+        submit({ type: 'batch_edits', label: `添加本地断开 ${mark}`, commands: cmds }, `添加本地断开 ${mark}`)
       }
 
       const handleRemoveDisconnect = () => {
@@ -280,7 +280,7 @@ export function ElectricalProperties({
             ...(upstreamLink.electrical ? { electrical: upstreamLink.electrical } : {}),
           })
         }
-        submit({ type: 'batch_edits', label: `Remove local disconnect ${localDisc.mark || localDisc.id}`, commands: cmds }, 'remove local disconnect')
+        submit({ type: 'batch_edits', label: `移除本地断开 ${localDisc.mark || localDisc.id}`, commands: cmds }, '移除本地断开')
       }
 
       return (
@@ -288,23 +288,23 @@ export function ElectricalProperties({
           <ItemGroup className="gap-1">
             <Item size="sm">
               <ItemContent>
-                <ItemDescription className="text-xs">Circuit</ItemDescription>
+                <ItemDescription className="text-xs">回路</ItemDescription>
                 <ItemTitle className="text-xs font-normal" data-testid="electrical-props-circuit">
                   {localDisc
                     ? upstreamName
                       ? `${upstreamName} (via ${localDisc.mark || localDisc.id})`
-                      : `Via ${localDisc.mark || localDisc.id}`
+                      : `经 ${localDisc.mark || localDisc.id}`
                     : circuit
                       ? `${circuit.name} (panel ${circuit.sourceName})`
-                      : 'Not on a circuit'}
+                      : '未接入回路'}
                 </ItemTitle>
               </ItemContent>
             </Item>
             <Item size="sm">
               <ItemContent>
-                <ItemDescription className="text-xs">Needs</ItemDescription>
+                <ItemDescription className="text-xs">需求</ItemDescription>
                 <ItemTitle className="text-xs font-normal">
-                  {conn?.voltage ? `${conn.voltage} V, ${conn.poles ?? 1} pole${(conn.poles ?? 1) === 1 ? '' : 's'}` : 'No voltage set: set it above before circuiting'}
+                  {conn?.voltage ? `${conn.voltage} V, ${conn.poles ?? 1} pole${(conn.poles ?? 1) === 1 ? '' : 's'}` : '未设置电压：接入回路前请在上方设置'}
                   {conn?.loadVa ? `, ${Math.round(conn.loadVa)} VA` : ''}
                 </ItemTitle>
               </ItemContent>
@@ -312,13 +312,13 @@ export function ElectricalProperties({
             {showDisconnectControls && (
               <Item size="sm">
                 <ItemContent>
-                  <ItemDescription className="text-xs">Local disconnect</ItemDescription>
+                  <ItemDescription className="text-xs">本地断开</ItemDescription>
                   <ItemTitle className="text-xs font-normal" data-testid="electrical-props-disconnect">
                     {localDisc
                       ? `${localDisc.mark || localDisc.id}${upstreamName ? ` → ${upstreamName}` : ''}`
                       : disconnectExempt
-                        ? 'Not required (exempt)'
-                        : 'None (direct feed)'}
+                        ? '不需要（豁免）'
+                        : '无（直供）'}
                   </ItemTitle>
                 </ItemContent>
               </Item>
@@ -347,7 +347,7 @@ export function ElectricalProperties({
                     onCheckedChange={(v) => handleToggleDisconnectExempt(v === true)}
                     data-testid="electrical-props-disconnect-exempt"
                   />
-                  Disconnect not required (integral / lockable breaker)
+                  断开非必需（整体式/可锁断路器）
                 </Label>
               )}
               {part?.kind === 'part' && (
@@ -359,7 +359,7 @@ export function ElectricalProperties({
           <div className="flex flex-wrap gap-2">
             <Button variant={circuit ? 'outline' : 'default'} size="sm" onClick={onAdd} disabled={addBlocked !== null} title={addBlocked ?? undefined} data-testid="electrical-props-add">
               <Cable data-icon="inline-start" />
-              {circuit ? 'Change circuit' : 'Add to circuit'}
+              {circuit ? '更改回路' : '添加到回路'}
             </Button>
             {circuit && (
               <>
@@ -410,9 +410,9 @@ export function ElectricalProperties({
   })()
   if (!body) return null
   return (
-    <section className="flex flex-col gap-2" aria-label="Electrical" data-testid="electrical-properties">
+    <section className="flex flex-col gap-2" aria-label="电气" data-testid="electrical-properties">
       <Separator />
-      <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Electrical</span>
+      <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">电气</span>
       {body}
     </section>
   )

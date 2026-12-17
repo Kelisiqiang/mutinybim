@@ -21,8 +21,8 @@ export interface WindowControlsProps {
 export function WindowControls({ fullscreenTarget, newWindowHref, newWindowName = "mutinybim", onProblem, onOpenedNewWindow }: WindowControlsProps) {
   const { Button, Tooltip, TooltipTrigger, TooltipContent } = useMutinyComponents();
   const { active, supported, toggle } = useFullscreen(fullscreenTarget);
-  const fullLabel = active ? "Exit full screen" : "Open in full screen";
-  const fullHint = !supported ? FULLSCREEN_UNSUPPORTED : active ? "Exit full screen (Esc)" : "Open in full screen. Esc exits.";
+  const fullLabel = active ? "退出全屏" : "进入全屏";
+  const fullHint = !supported ? FULLSCREEN_UNSUPPORTED : active ? "退出全屏（Esc）" : "进入全屏。按 Esc 退出。";
 
   return (
     <span className="inline-flex items-center gap-1" data-testid="mutiny-window-controls">
@@ -57,7 +57,7 @@ export function WindowControls({ fullscreenTarget, newWindowHref, newWindowName 
               type="button"
               variant="ghost"
               size="icon-sm"
-              aria-label="Open in new window"
+              aria-label="在新窗口中打开"
               data-testid="mutiny-new-window"
               onClick={() => {
                 const problem = openInNewWindow(newWindowHref, newWindowName);
@@ -68,7 +68,7 @@ export function WindowControls({ fullscreenTarget, newWindowHref, newWindowName 
               <ExternalLink />
             </Button>
           </TooltipTrigger>
-          <TooltipContent>Open in new window, with nothing else on screen</TooltipContent>
+          <TooltipContent>在新窗口中打开，屏幕上仅显示本内容</TooltipContent>
         </Tooltip>
       ) : null}
     </span>

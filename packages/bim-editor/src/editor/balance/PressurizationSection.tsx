@@ -41,15 +41,15 @@ export function PressurizationSection({ model, scope, onSelectPart }: Pressuriza
   const detail = view?.rows.find((r) => r.id === open) ?? null
 
   return (
-    <section className="flex flex-col gap-2" aria-label="Pressurization" data-testid="pressurization-section">
+    <section className="flex flex-col gap-2" aria-label="正压" data-testid="pressurization-section">
       <h3 className="flex items-center gap-1 text-xs font-semibold">
         <Wind className="size-3.5 text-muted-foreground" aria-hidden />
-        Pressurization
+        正压
       </h3>
       {computed && 'failure' in computed && (
         <Alert variant="destructive">
-          <AlertTitle>The pressurization couldn’t be worked out</AlertTitle>
-          <AlertDescription>{computed.failure}. Reload the page; if it keeps happening, tell the team which model this is.</AlertDescription>
+          <AlertTitle>无法计算正压</AlertTitle>
+          <AlertDescription>{computed.failure}。请重新加载页面；如果问题持续存在，请告知团队这是哪个模型。</AlertDescription>
         </Alert>
       )}
       {view?.empty && (
@@ -58,7 +58,7 @@ export function PressurizationSection({ model, scope, onSelectPart }: Pressuriza
             <EmptyMedia variant="icon">
               <Wind />
             </EmptyMedia>
-            <EmptyTitle>No air balance to show</EmptyTitle>
+            <EmptyTitle>没有可显示的气流平衡数据</EmptyTitle>
             <EmptyDescription>{view.empty}</EmptyDescription>
           </EmptyHeader>
         </Empty>
@@ -67,13 +67,13 @@ export function PressurizationSection({ model, scope, onSelectPart }: Pressuriza
         <>
           <Table>
             <TableCaption>
-              Net = makeup air + outdoor air − exhaust. {view.tolerance}
+              净值 = 补风 + 新风 − 排风。{view.tolerance}
             </TableCaption>
             <TableHeader>
               <TableRow>
-                <TableHead>Zone</TableHead>
-                <TableHead className="text-right">Net</TableHead>
-                <TableHead>Pressure</TableHead>
+                <TableHead>区域</TableHead>
+                <TableHead className="text-right">净值</TableHead>
+                <TableHead>压力</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -97,7 +97,7 @@ export function PressurizationSection({ model, scope, onSelectPart }: Pressuriza
           {detail && <RowDetail row={detail} onSelectPart={onSelectPart} />}
           {view.heat.length > 0 && (
             <div className="flex flex-col gap-1 text-xs" data-testid="pressurization-heat">
-              <span className="font-medium">Makeup air load</span>
+              <span className="font-medium">补风负荷</span>
               {view.heat.map((h) => (
                 <p key={h.partId} className={h.problem ? 'text-muted-foreground' : 'tabular-nums'}>
                   {h.problem ? h.text : `${h.mark}: ${h.text}`}
@@ -105,7 +105,7 @@ export function PressurizationSection({ model, scope, onSelectPart }: Pressuriza
               ))}
             </div>
           )}
-          {view.unassigned.length > 0 && <p className="text-xs text-muted-foreground">In no zone (counted for the building only): {view.unassigned.join(', ')}. Name a zone in its “serves zone” value, or place it inside a space.</p>}
+          {view.unassigned.length > 0 && <p className="text-xs text-muted-foreground">不在任何区域（仅计入整栋建筑）：{view.unassigned.join('、')}。请在其「服务区域」值中指定区域，或将其放入某个空间内。</p>}
         </>
       )}
     </section>
@@ -113,11 +113,11 @@ export function PressurizationSection({ model, scope, onSelectPart }: Pressuriza
 }
 
 function VerdictBadge({ row }: { readonly row: PressurizationRow }) {
-  if (row.verdict === 'incomplete') return <Badge variant="outline">can’t add up</Badge>
-  if (row.verdict === 'nothing') return <Badge variant="outline">no air moved</Badge>
+  if (row.verdict === 'incomplete') return <Badge variant="outline">无法合计</Badge>
+  if (row.verdict === 'nothing') return <Badge variant="outline">无气流</Badge>
   const word = row.state ?? '—'
-  if (row.verdict === 'misses') return <Badge variant="destructive">{`${word}, should be ${row.target}`}</Badge>
-  if (row.verdict === 'meets') return <Badge variant="secondary">{`${word}, as targeted`}</Badge>
+  if (row.verdict === 'misses') return <Badge variant="destructive">{`${word}，应为 ${row.target}`}</Badge>
+  if (row.verdict === 'meets') return <Badge variant="secondary">{`${word}，符合目标`}</Badge>
   return <Badge variant="outline">{word}</Badge>
 }
 
@@ -126,24 +126,24 @@ function RowDetail({ row, onSelectPart }: { readonly row: PressurizationRow; rea
     <div className="flex flex-col gap-1 rounded-md border p-2 text-xs" data-testid="pressurization-detail">
       <span className="font-medium">{row.name}</span>
       <p className={row.verdict === 'incomplete' || row.verdict === 'misses' ? 'text-destructive' : 'text-muted-foreground'}>{row.text}</p>
-      {row.why && <p className="text-muted-foreground">Target: {row.why}</p>}
+      {row.why && <p className="text-muted-foreground">目标：{row.why}</p>}
       <dl className="grid grid-cols-2 gap-x-2 tabular-nums">
-        <dt className="text-muted-foreground">Exhaust</dt>
+        <dt className="text-muted-foreground">排风</dt>
         <dd>{row.exhaust}</dd>
-        <dt className="text-muted-foreground">Makeup air</dt>
+        <dt className="text-muted-foreground">补风</dt>
         <dd>{row.makeup}</dd>
-        <dt className="text-muted-foreground">Outdoor air</dt>
+        <dt className="text-muted-foreground">新风</dt>
         <dd>{row.outdoor}</dd>
       </dl>
       {row.exhaustNote && <p className="text-muted-foreground">{row.exhaustNote}</p>}
       {row.items.length === 0 ? (
-        <p className="text-muted-foreground">Nothing here moves air in or out. Give exhaust fans an exhaust airflow, makeup air units a makeup airflow and units an outdoor airflow.</p>
+        <p className="text-muted-foreground">此处没有进出气流的设备。请为排风机设置排风量、为补风机设置补风量、为设备设置新风量。</p>
       ) : (
         <ul className="flex flex-col gap-0.5">
           {row.items.map((it) => (
             <li key={it.partId} className="flex items-center gap-2">
               {onSelectPart ? (
-                <Button variant="link" size="xs" className="h-auto p-0" onClick={() => onSelectPart(it.partId)} title={`Select ${it.label} in the model`}>
+                <Button variant="link" size="xs" className="h-auto p-0" onClick={() => onSelectPart(it.partId)} title={`在模型中选择 ${it.label}`}>
                   {it.label}
                 </Button>
               ) : (
@@ -151,9 +151,9 @@ function RowDetail({ row, onSelectPart }: { readonly row: PressurizationRow; rea
               )}
               <span className="text-muted-foreground">
                 {it.role}
-                {it.planned ? ' (planned)' : ''}
+                {it.planned ? '（计划）' : ''}
               </span>
-              <span className="ml-auto tabular-nums">{it.missing ? <Badge variant="outline">no airflow</Badge> : it.cfm}</span>
+              <span className="ml-auto tabular-nums">{it.missing ? <Badge variant="outline">无风量</Badge> : it.cfm}</span>
             </li>
           ))}
         </ul>

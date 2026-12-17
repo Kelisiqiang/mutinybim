@@ -22,18 +22,18 @@ export function RouteDefaultsControl({ choices, api }: { choices: RouteChoices; 
   const { domain, settings } = defaultsFromChoices(choices)
   const row = api.state.status === 'ready' ? api.state.rows.find((r) => r.domain === domain) : undefined
   const saved = scope === 'project' ? row?.thisProject : row?.allProjects
-  const where = scope === 'project' ? 'this project' : 'every project'
+  const where = scope === 'project' ? '本项目' : '所有项目'
 
   const status =
     api.state.status === 'loading'
-      ? 'Loading your defaults…'
+      ? '正在加载你的默认设置…'
       : api.state.status === 'error'
-        ? `Couldn't load your saved defaults: ${api.state.message}. Saving still works.`
+        ? `无法加载已保存的默认设置：${api.state.message}。保存仍可用。`
         : row?.thisProject
-          ? `Opened on your ${domain} defaults for this project.`
+          ? `已按你在本项目的 ${domain} 默认设置打开。`
           : row?.allProjects
-            ? `Opened on your ${domain} defaults for every project.`
-            : `No ${domain} defaults saved yet; the panel starts on the standard choices.`
+            ? `已按你在所有项目的 ${domain} 默认设置打开。`
+            : `尚未保存 ${domain} 默认设置；面板按标准选项打开。`
 
   const run = async (next: typeof settings | null, done: string) => {
     setBusy(true)
@@ -44,22 +44,22 @@ export function RouteDefaultsControl({ choices, api }: { choices: RouteChoices; 
 
   return (
     <Field data-testid="route-defaults">
-      <FieldLabel htmlFor="bm-route-defaults-scope">My defaults</FieldLabel>
+      <FieldLabel htmlFor="bm-route-defaults-scope">我的默认设置</FieldLabel>
       <FieldDescription className={api.state.status === 'error' ? 'text-danger-600' : undefined} data-testid="route-defaults-status">
         {api.state.status === 'loading' && <Spinner data-icon="inline-start" />}
         {status}
       </FieldDescription>
-      <ToggleGroup id="bm-route-defaults-scope" type="single" variant="outline" size="sm" value={scope} onValueChange={(v) => (v === 'project' || v === 'all') && setScope(v)} aria-label="Save my defaults for">
-        <ToggleGroupItem value="all">Every project</ToggleGroupItem>
-        <ToggleGroupItem value="project">This project</ToggleGroupItem>
+      <ToggleGroup id="bm-route-defaults-scope" type="single" variant="outline" size="sm" value={scope} onValueChange={(v) => (v === 'project' || v === 'all') && setScope(v)} aria-label="保存我的默认设置范围为">
+        <ToggleGroupItem value="all">所有项目</ToggleGroupItem>
+        <ToggleGroupItem value="project">本项目</ToggleGroupItem>
       </ToggleGroup>
       <div className="grid grid-cols-2 gap-2">
-        <Button size="sm" variant="outline" disabled={busy} onClick={() => run(settings, `Saved: new ${domain} routes on ${where} start like this.`)} data-testid="route-defaults-save">
+        <Button size="sm" variant="outline" disabled={busy} onClick={() => run(settings, `已保存：新的 ${domain} 管路在${where}按此方式开始。`)} data-testid="route-defaults-save">
           {busy ? <Spinner data-icon="inline-start" /> : <Save data-icon="inline-start" />}
-          Save as my default
+          保存为我的默认设置
         </Button>
-        <Button size="sm" variant="ghost" disabled={busy || !saved} title={saved ? undefined : `Nothing is saved for ${where}`} onClick={() => run(null, `Forgot your ${domain} defaults for ${where}.`)} data-testid="route-defaults-clear">
-          Forget
+        <Button size="sm" variant="ghost" disabled={busy || !saved} title={saved ? undefined : `${where}没有已保存的内容`} onClick={() => run(null, `已忘记你在${where}的 ${domain} 默认设置。`)} data-testid="route-defaults-clear">
+          忘记
         </Button>
       </div>
       {message && (
@@ -67,7 +67,7 @@ export function RouteDefaultsControl({ choices, api }: { choices: RouteChoices; 
           {message.text}
         </FieldDescription>
       )}
-      <FieldDescription>Saves the shape, size, insulation, elbows, takeoffs and rises shown above, for you only. This project&apos;s defaults win over every-project ones.</FieldDescription>
+      <FieldDescription>保存上方所示的形状、尺寸、保温、弯头、支管升高等设置，仅对你本人生效。本项目的默认设置优先于所有项目的设置。</FieldDescription>
     </Field>
   )
 }

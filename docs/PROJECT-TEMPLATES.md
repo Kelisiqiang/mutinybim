@@ -1,14 +1,8 @@
-# Reuse a project structure without reusing its data
+# 复用项目结构而不复用其数据
 
-A reference template contains phase IDs and numbers, portable folder paths,
-document slots, review policy, and exact references to shared methods. It
-does not contain a project's history, client data, access credentials, private
-notes, source files, or model geometry. There is no implicit method download.
+一份参考模板（reference template）包含阶段编号与号、可移植的文件夹路径、文档槽位、审核策略，以及对共享方法的精确引用。它不包含某个项目的历史记录、客户数据、访问凭据、私有笔记、源文件或模型几何体。不存在隐式的插件下载。
 
-Use the [worked example](../packages/bim-script/examples/project-template-preview.ts)
-as a structural example, or inspect a template on Showcase sheet **Q-001**.
-The existing model stays unchanged unless you separately apply the optional
-synthetic notes sheet.
+使用[工作示例](../packages/bim-script/examples/project-template-preview.ts)作为结构示例，或查看 Showcase 图纸 **Q-001** 上的模板。除非你另行应用可选的合成笔记图纸，现有模型保持不变。
 
 ```sh
 mutiny template seal reference.json > sealed.json
@@ -17,20 +11,11 @@ mutiny template preview sealed.json --project pilot-b --optional survey
 mutiny template scaffold sealed.json --project pilot-b --optional survey --root ./pilot-b
 ```
 
-Seal and preview print JSON without changing anything. Scaffolding makes only
-the selected empty directories and a new `workspace.json`. The chosen root
-must not exist. A failed scaffold is explicitly incomplete rather than a
-valid workspace. It does not configure permissions or create a model in
-another host.
+封存（seal）与预览（preview）只打印 JSON，不改变任何内容。脚手架（scaffold）只创建选中的空目录和一个新的 `workspace.json`。所选的根目录必须不存在。脚手架失败时结果是显式不完整的，而不是一个有效的工作区。它不会配置权限，也不会在另一个宿主（host）中创建模型。
 
-An optional disabled discipline keeps its reserved deliverable numbers in
-the register but creates no folders. Other discipline and phase numbers do
-not move. Method revisions are separate from the template revision and from
-each new project's evidence.
+一个可选但被停用的专业（trade）会在登记表（register）中保留其预留的交付物编号，但不会创建文件夹。其他专业和阶段的编号不会移动。方法（method）版本与模板版本以及每个新项目自身的证据相互独立。
 
-To start again from a workspace that already contains project values, extract
-only its retained reference. The command rechecks the template digest and
-discards the rest of the workspace.
+要从一个已包含项目数值的工作区重新开始，仅提取其保留的引用。命令会重新校验模板摘要（digest），并丢弃工作区的其余部分。
 
 ```sh
 mutiny template extract ./pilot-b/workspace.json > next-reference.json

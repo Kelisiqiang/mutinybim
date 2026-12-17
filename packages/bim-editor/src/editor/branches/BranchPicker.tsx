@@ -22,9 +22,9 @@ export function branchRevisionLabel(branch: BranchWithOptionalHead): string {
   const head = branch.headRevision
   const base =
     typeof head === 'number' && Number.isFinite(head)
-      ? `Rev ${head} · branched from Main v${branch.baseRevision}`
-      : `Branched from Main v${branch.baseRevision}`
-  return `${base}${branch.state === 'merge_proposed' ? ', merge proposed' : ''}`
+      ? `版本 ${head} · 分支自主干 v${branch.baseRevision}`
+      : `分支自主干 v${branch.baseRevision}`
+  return `${base}${branch.state === 'merge_proposed' ? '，待合并' : ''}`
 }
 
 export interface BranchPickerProps {
@@ -50,9 +50,9 @@ export function BranchPicker({ current, state, onOpen, onNewBranch, onRetry, can
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="sm" className="min-w-0 shrink gap-1.5 px-1.5 text-xs" aria-label={`Branch: ${current ? current.name : 'Main'}. Change branch`}>
+        <Button variant="ghost" size="sm" className="min-w-0 shrink gap-1.5 px-1.5 text-xs" aria-label={`分支：${current ? current.name : '主'}。切换分支`}>
           <GitBranchIcon aria-hidden />
-          <span className="max-w-40 truncate">{current ? current.name : 'Main'}</span>
+          <span className="max-w-40 truncate">{current ? current.name : '主'}</span>
           <ChevronDownIcon aria-hidden />
         </Button>
       </DropdownMenuTrigger>
@@ -60,25 +60,25 @@ export function BranchPicker({ current, state, onOpen, onNewBranch, onRetry, can
         <DropdownMenuGroup>
           <DropdownMenuItem onSelect={() => onOpen(null)}>
             {current === null ? <CheckIcon aria-hidden /> : <span aria-hidden className="size-4" />}
-            Main
+            主
           </DropdownMenuItem>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
-        <DropdownMenuLabel>Branches</DropdownMenuLabel>
+        <DropdownMenuLabel>分支</DropdownMenuLabel>
         {state.status === 'loading' ? (
           <div role="status" className="flex items-center gap-2 px-2 py-1.5 text-sm text-muted-foreground">
-            <Spinner aria-hidden /> Loading branches…
+            <Spinner aria-hidden /> 正在加载分支…
           </div>
         ) : null}
         {state.status === 'error' ? (
           <div role="alert" className="flex flex-col gap-2 px-2 py-1.5 text-sm">
-            <span>Couldn&apos;t load branches: {state.message}</span>
+            <span>无法加载分支：{state.message}</span>
             <Button variant="outline" size="sm" onClick={onRetry}>
-              <RotateCwIcon aria-hidden /> Retry
+              <RotateCwIcon aria-hidden /> 重试
             </Button>
           </div>
         ) : null}
-        {state.status === 'ready' && open.length === 0 ? <div className="px-2 py-1.5 text-sm text-muted-foreground">No branches yet</div> : null}
+        {state.status === 'ready' && open.length === 0 ? <div className="px-2 py-1.5 text-sm text-muted-foreground">暂无分支</div> : null}
         {open.map((b) => (
           <DropdownMenuItem key={b.modelId} onSelect={() => onOpen(b)}>
             {current?.modelId === b.modelId ? <CheckIcon aria-hidden /> : <span aria-hidden className="size-4" />}
@@ -92,7 +92,7 @@ export function BranchPicker({ current, state, onOpen, onNewBranch, onRetry, can
         <DropdownMenuItem disabled={cantStartReason !== null} onSelect={onNewBranch} title={cantStartReason ?? undefined}>
           <PlusIcon aria-hidden />
           <span className="flex flex-col">
-            <span>New branch…</span>
+            <span>新建分支…</span>
             {cantStartReason ? <span className="text-xs text-muted-foreground">{cantStartReason}</span> : null}
           </span>
         </DropdownMenuItem>

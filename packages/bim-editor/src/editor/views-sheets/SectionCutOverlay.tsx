@@ -118,7 +118,7 @@ export function SectionCutOverlay({ viewer, elevationMm, drawing, kind = 'sectio
     viewer.setNavigationEnabled(true)
     if (cut && Math.hypot(cut.end.x - cut.start.x, cut.end.y - cut.start.y) < MIN_CUT_MM) {
       setCut(null)
-      setError('Drag a longer line, at least 1 ft.')
+      setError('请拖动更长的线，至少 1 英尺。')
     }
   }
 
@@ -157,17 +157,17 @@ export function SectionCutOverlay({ viewer, elevationMm, drawing, kind = 'sectio
         onPointerMove={onPointerMove}
         onPointerUp={endDrag}
         onPointerCancel={endDrag}
-        aria-label={drawing ? 'Drag a cut line for the section' : 'Section marks'}
+        aria-label={drawing ? '为剖面拖动切割线' : '剖面标记'}
         data-testid="section-overlay"
       >
         {existing.map(({ view, a: p, b: q, m, d, depthMm }) => (
           <g key={view.id}>
             <g className="pointer-events-auto cursor-pointer" onClick={() => onOpenSection(view.id)}>
-              <title>{`${view.name}: click to open`}</title>
+              <title>{`${view.name}：点击打开`}</title>
               <line x1={p.x} y1={p.y} x2={q.x} y2={q.y} stroke="var(--mutiny-selection)" strokeWidth={8} strokeOpacity={0} />
               <line x1={p.x} y1={p.y} x2={q.x} y2={q.y} stroke="var(--mutiny-selection)" strokeWidth={2} strokeDasharray="10 4 2 4" />
               <text x={p.x} y={p.y - 6} fontSize={11} fill="var(--mutiny-selection)">
-                {farDrag?.viewId === view.id ? `${view.name}: sees ${(depthMm / FT).toFixed(1)} ft. Release to save.` : view.name}
+                {farDrag?.viewId === view.id ? `${view.name}：可见 ${(depthMm / FT).toFixed(1)} 英尺。松开即保存。` : view.name}
               </text>
             </g>
             {onFarClip && !drawing && m && d && (
@@ -190,7 +190,7 @@ export function SectionCutOverlay({ viewer, elevationMm, drawing, kind = 'sectio
                     setFarDrag({ viewId: view.id, depthMm })
                   }}
                 >
-                  <title>{`Drag to set how far ${view.name} sees (its far clip)`}</title>
+                  <title>{`拖动以设置 ${view.name} 的可见距离（远裁剪面）`}</title>
                 </circle>
               </>
             )}
@@ -203,9 +203,9 @@ export function SectionCutOverlay({ viewer, elevationMm, drawing, kind = 'sectio
             {!handle && (
               <>
                 {[
-                  { at: a, h: 'start' as const, label: 'Drag to move this end' },
-                  { at: b, h: 'end' as const, label: 'Drag to move this end' },
-                  { at: d, h: 'depth' as const, label: 'Drag to set how far the section sees' },
+                  { at: a, h: 'start' as const, label: '拖动以移动此端点' },
+                  { at: b, h: 'end' as const, label: '拖动以移动此端点' },
+                  { at: d, h: 'depth' as const, label: '拖动以设置剖面可见距离' },
                 ].map(({ at, h, label }) => (
                   <circle key={h} cx={at.x} cy={at.y} r={7} fill="var(--mutiny-panel)" stroke="var(--mutiny-selection)" strokeWidth={2} className="pointer-events-auto cursor-grab" onPointerDown={grab(h)} data-testid={`section-handle-${h}`}>
                     <title>{label}</title>
@@ -219,7 +219,7 @@ export function SectionCutOverlay({ viewer, elevationMm, drawing, kind = 'sectio
                   }}
                   data-testid="section-flip"
                 >
-                  <title>Click to look the other way</title>
+                  <title>点击改为向另一侧观察</title>
                   <circle cx={m.x} cy={m.y} r={9} fill="var(--mutiny-selection)" />
                   <text x={m.x} y={m.y + 4} fontSize={12} textAnchor="middle" fill="var(--mutiny-panel)">
                     ⇄
@@ -248,21 +248,21 @@ export function SectionCutOverlay({ viewer, elevationMm, drawing, kind = 'sectio
               }}
             >
               <span className="whitespace-nowrap">
-                {(g.len / FT).toFixed(1)} ft {kind === 'elevation' ? 'width' : 'cut'}, sees {(cut.depthMm / FT).toFixed(0)} ft.
+                {(g.len / FT).toFixed(1)} 英尺{kind === 'elevation' ? ' 宽度' : ' 切割'}，可见 {(cut.depthMm / FT).toFixed(0)} 英尺。
               </span>
-              <Input value={name} onChange={(e) => setName(e.target.value)} aria-label={kind === 'elevation' ? 'Elevation name' : 'Section name'} className="h-7 w-44" maxLength={120} required />
+              <Input value={name} onChange={(e) => setName(e.target.value)} aria-label={kind === 'elevation' ? '立面名称' : '剖面名称'} className="h-7 w-44" maxLength={120} required />
               <Button type="submit" size="sm" disabled={!name.trim()}>
-                {kind === 'elevation' ? 'Create elevation' : 'Create section'}
+                {kind === 'elevation' ? '创建立面' : '创建剖面'}
               </Button>
               <Button type="button" size="sm" variant="ghost" onClick={onCancel}>
-                Cancel
+                取消
               </Button>
             </form>
           ) : (
             <>
-              <span>{error ?? (kind === 'elevation' ? 'Drag across the plan where the elevation looks. Esc to cancel.' : 'Drag across the plan where the section cuts. Esc to cancel.')}</span>
+              <span>{error ?? (kind === 'elevation' ? '在立面向着的位置拖动。Esc 取消。' : '在剖面切割的位置拖动。Esc 取消。')}</span>
               <Button size="sm" variant="ghost" onClick={onCancel}>
-                Cancel
+                取消
               </Button>
             </>
           )}

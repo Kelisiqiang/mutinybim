@@ -30,18 +30,18 @@ export function CeilingToolBar({ settings, parsed, onChange, last, onStop }: Pro
   const slopes = formSlopes(settings.form)
   const set = (patch: Partial<CeilingToolSettings>) => onChange({ ...settings, ...patch })
   return (
-    <div className="flex flex-col gap-2 rounded-lg border border-border bg-background p-3 shadow-md" role="toolbar" aria-label="Ceiling tool" data-testid="ceiling-tool-bar">
+    <div className="flex flex-col gap-2 rounded-lg border border-border bg-background p-3 shadow-md" role="toolbar" aria-label="天花板工具" data-testid="ceiling-tool-bar">
       <div className="flex flex-wrap items-end gap-3">
         <Field className="w-auto">
-          <FieldLabel>Make it by</FieldLabel>
-          <ToggleGroup type="single" variant="outline" size="sm" value={settings.how} onValueChange={(v) => (v === 'outline' || v === 'space') && set({ how: v })} aria-label="How to make the ceiling">
-            <ToggleGroupItem value="outline">Draw outline</ToggleGroupItem>
-            <ToggleGroupItem value="space">Fill a space</ToggleGroupItem>
+          <FieldLabel>创建方式</FieldLabel>
+          <ToggleGroup type="single" variant="outline" size="sm" value={settings.how} onValueChange={(v) => (v === 'outline' || v === 'space') && set({ how: v })} aria-label="创建天花板的方式">
+            <ToggleGroupItem value="outline">绘制轮廓</ToggleGroupItem>
+            <ToggleGroupItem value="space">填充空间</ToggleGroupItem>
           </ToggleGroup>
         </Field>
         <Field className="w-auto">
-          <FieldLabel>Form</FieldLabel>
-          <ToggleGroup type="single" variant="outline" size="sm" value={settings.form} onValueChange={(v) => isForm(v) && set({ form: v })} aria-label="Ceiling form">
+          <FieldLabel>形式</FieldLabel>
+          <ToggleGroup type="single" variant="outline" size="sm" value={settings.form} onValueChange={(v) => isForm(v) && set({ form: v })} aria-label="天花板形式">
             {CEILING_TOOL_FORMS.map((f) => (
               <ToggleGroupItem key={f.id} value={f.id}>
                 {f.label}
@@ -50,18 +50,18 @@ export function CeilingToolBar({ settings, parsed, onChange, last, onStop }: Pro
           </ToggleGroup>
         </Field>
         <Field className="w-28">
-          <FieldLabel htmlFor="bm-ceiling-height">{slopes ? 'Height at first corner' : 'Height above floor'}</FieldLabel>
+          <FieldLabel htmlFor="bm-ceiling-height">{slopes ? '第一角点高度' : '距地面高度'}</FieldLabel>
           <Input id="bm-ceiling-height" inputMode="decimal" value={settings.height} onChange={(e) => set({ height: e.target.value })} aria-invalid={!parsed.ok} placeholder={`9'6"`} />
         </Field>
         {slopes ? (
           <Field className="w-52">
-            <FieldLabel htmlFor="bm-ceiling-rise">Rises</FieldLabel>
+            <FieldLabel htmlFor="bm-ceiling-rise">起坡</FieldLabel>
             <InputGroup>
-              <InputGroupInput id="bm-ceiling-rise" inputMode="decimal" value={settings.rise} onChange={(e) => set({ rise: e.target.value })} aria-label="Rise in inches per 12" />
+              <InputGroupInput id="bm-ceiling-rise" inputMode="decimal" value={settings.rise} onChange={(e) => set({ rise: e.target.value })} aria-label="每12英寸的起坡高度" />
               <InputGroupAddon align="inline-end">
-                <InputGroupText>in 12 toward</InputGroupText>
+                <InputGroupText>每12英寸</InputGroupText>
               </InputGroupAddon>
-              <InputGroupInput inputMode="decimal" value={settings.towardDeg} onChange={(e) => set({ towardDeg: e.target.value })} aria-label="Direction it rises toward, degrees (0 east, 90 north)" className="w-12" />
+              <InputGroupInput inputMode="decimal" value={settings.towardDeg} onChange={(e) => set({ towardDeg: e.target.value })} aria-label="起坡方向，角度（0 为东，90 为北）" className="w-12" />
               <InputGroupAddon align="inline-end">
                 <InputGroupText>°</InputGroupText>
               </InputGroupAddon>
@@ -70,7 +70,7 @@ export function CeilingToolBar({ settings, parsed, onChange, last, onStop }: Pro
         ) : null}
         <Button variant="outline" size="sm" onClick={onStop} data-testid="ceiling-tool-stop">
           <X data-icon="inline-start" />
-          Stop
+          停止
         </Button>
       </div>
       {!parsed.ok ? (
@@ -80,7 +80,7 @@ export function CeilingToolBar({ settings, parsed, onChange, last, onStop }: Pro
           {last.message}
         </p>
       ) : (
-        <p className="text-xs text-muted-foreground">{settings.how === 'outline' ? 'Click corners on the plan; Enter closes the outline, Esc stops.' : 'Click a space on the plan to fill it; Esc stops.'}</p>
+        <p className="text-xs text-muted-foreground">{settings.how === 'outline' ? '在平面图上点击角点；按 Enter 闭合轮廓，按 Esc 停止。' : '在平面图上点击一个空间进行填充；按 Esc 停止。'}</p>
       )}
     </div>
   )

@@ -14,7 +14,7 @@ const RECT_ROUND = 'duct.transition.rect_round'
 type Flat = 'top' | 'bottom' | 'left' | 'right'
 const FLATS: readonly Flat[] = ['top', 'bottom', 'left', 'right']
 const OPPOSITE: Readonly<Record<Flat, Flat>> = { top: 'bottom', bottom: 'top', left: 'right', right: 'left' }
-const NOT_LIVE = "Live editing isn't connected, so changes can't be saved"
+const NOT_LIVE = '编辑功能未连接，无法保存更改'
 
 const isFlat = (v: unknown): v is Flat => typeof v === 'string' && (FLATS as readonly string[]).includes(v)
 
@@ -32,20 +32,20 @@ export function RunTransitionShape({ fitting, canEdit, onCommand }: { fitting: R
   const eccentric = fitting.family === ECCENTRIC
   const authoredFlat = fitting.params?.flat
   const flat: Flat = eccentric && isFlat(authoredFlat) ? authoredFlat : 'top'
-  const name = fittingFamily(fitting.family ?? '')?.name ?? 'The system’s default transition'
+  const name = fittingFamily(fitting.family ?? '')?.name ?? '系统的默认变径'
 
   const send = (family: string, params: Record<string, string> | undefined, done: string) => {
     const err = onCommand({ type: 'swap_fitting', fittingId: fitting.id, family, ...(params ? { params } : {}) })
     setMessage(err ? { error: true, text: err } : { error: false, text: done })
   }
-  const setFlat = (side: Flat) => send(ECCENTRIC, { flat: side }, `Flat on the ${side} now. Ctrl+Z undoes it.`)
+  const setFlat = (side: Flat) => send(ECCENTRIC, { flat: side }, `${side[0]?.toUpperCase()}${side.slice(1)} 侧为平面。Ctrl+Z 可撤销。`)
 
   return (
     <div className="flex flex-col gap-2" data-testid="run-transition-shape">
       <Separator />
       <Field>
-        <FieldLabel htmlFor="bm-transition-kind">Transition shape</FieldLabel>
-        <FieldDescription>Now: {eccentric ? `${name}, flat on the ${flat}` : name}.</FieldDescription>
+        <FieldLabel htmlFor="bm-transition-kind">变径形状</FieldLabel>
+        <FieldDescription>当前：{eccentric ? `${name}，${flat[0]?.toUpperCase()}${flat.slice(1)} 侧为平面` : name}。</FieldDescription>
         <ToggleGroup
           id="bm-transition-kind"
           type="single"
@@ -55,20 +55,20 @@ export function RunTransitionShape({ fitting, canEdit, onCommand }: { fitting: R
           disabled={!canEdit}
           onValueChange={(v) => {
             if (v === 'eccentric' && !eccentric) setFlat('top')
-            if (v === 'concentric' && eccentric) send(shapeChange ? RECT_ROUND : CONCENTRIC, undefined, 'Every side slopes now. Ctrl+Z undoes it.')
+            if (v === 'concentric' && eccentric) send(shapeChange ? RECT_ROUND : CONCENTRIC, undefined, '各侧均倾斜。Ctrl+Z 可撤销。')
           }}
-          aria-label="Transition shape"
+          aria-label="变径形状"
         >
           <ToggleGroupItem value="concentric" data-testid="transition-concentric">
-            {shapeChange ? 'Centred' : 'Concentric'}
+            {shapeChange ? '居中' : '同心'}
           </ToggleGroupItem>
           <ToggleGroupItem value="eccentric" data-testid="transition-eccentric">
-            Flat on one side
+            一侧平直
           </ToggleGroupItem>
         </ToggleGroup>
         {eccentric && (
           <div className="flex items-center gap-2">
-            <ToggleGroup type="single" variant="outline" size="sm" value={flat} disabled={!canEdit} onValueChange={(v) => isFlat(v) && v !== flat && setFlat(v)} aria-label="Flat side">
+            <ToggleGroup type="single" variant="outline" size="sm" value={flat} disabled={!canEdit} onValueChange={(v) => isFlat(v) && v !== flat && setFlat(v)} aria-label="平直侧">
               {FLATS.map((s) => (
                 <ToggleGroupItem key={s} value={s} data-testid={`transition-flat-${s}`}>
                   {s[0]?.toUpperCase()}
@@ -76,9 +76,9 @@ export function RunTransitionShape({ fitting, canEdit, onCommand }: { fitting: R
                 </ToggleGroupItem>
               ))}
             </ToggleGroup>
-            <Button size="sm" variant="outline" disabled={!canEdit} title={canEdit ? `Put the flat on the ${OPPOSITE[flat]}` : NOT_LIVE} onClick={() => setFlat(OPPOSITE[flat])} data-testid="transition-mirror">
+            <Button size="sm" variant="outline" disabled={!canEdit} title={canEdit ? `将平直侧移至 ${OPPOSITE[flat][0]?.toUpperCase()}${OPPOSITE[flat].slice(1)}` : NOT_LIVE} onClick={() => setFlat(OPPOSITE[flat])} data-testid="transition-mirror">
               <FlipVertical2 data-icon="inline-start" />
-              Mirror
+              镜像
             </Button>
           </div>
         )}
@@ -87,7 +87,7 @@ export function RunTransitionShape({ fitting, canEdit, onCommand }: { fitting: R
             {message.text}
           </FieldDescription>
         )}
-        <FieldDescription>Left and right are as seen looking from the end that kept its size into the resized duct.</FieldDescription>
+        <FieldDescription>左与右以保留原尺寸的一端看向变径后的风管为准。</FieldDescription>
       </Field>
     </div>
   )

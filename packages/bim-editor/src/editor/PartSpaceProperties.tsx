@@ -53,8 +53,8 @@ interface Props {
 }
 
 const STATUS_BADGE = { seated: 'secondary', floating: 'destructive', buried: 'destructive', missing: 'destructive', none: 'outline' } as const
-const STATUS_WORDS = { seated: 'On its host', floating: 'Floating', buried: 'Sunk in', missing: 'Host gone', none: 'No host' } as const
-const NO_EDIT = "Live editing isn't connected, so changes can't be saved"
+const STATUS_WORDS = { seated: '已就位', floating: '悬浮', buried: '沉入', missing: '宿主缺失', none: '无宿主' } as const
+const NO_EDIT = '实时编辑未连接，因此无法保存更改'
 
 const round = (n: number, places: number) => Math.round(n * 10 ** places) / 10 ** places
 
@@ -76,7 +76,7 @@ export function PartSpaceProperties({ projectId, backgrounds, model, part, type,
   const curbMm = (): number | null | undefined => {
     const n = Number(curbIn)
     if (!Number.isFinite(n) || n < 0) {
-      setError('Curb height must be a number of inches, 0 or more.')
+      setError('挡水高度须为不小于 0 的英寸数。')
       return undefined
     }
     return n === 0 ? null : round(n * MM_PER_IN, 1)
@@ -91,12 +91,12 @@ export function PartSpaceProperties({ projectId, backgrounds, model, part, type,
     if (part.host && host.status !== 'missing') send({ type: 'set_part_host', ids: [part.id], host: part.host, curbMm: c })
     else if (deck) send({ type: 'set_part_host', ids: [part.id], host: { kind: 'slab', elementId: deck }, curbMm: c })
   }
-  const sitDisabled = !canEdit ? NO_EDIT : wallHost && !updated ? (wall ? 'No finish face remains at this station. Choose a new mounting point.' : 'The linked wall is unavailable') : !part.host && !deck ? 'None of our slabs is under it; place it again by pointing at the roof or floor in 3D' : null
+  const sitDisabled = !canEdit ? NO_EDIT : wallHost && !updated ? (wall ? '该位置已无饰面。请选择新的安装点。' : '关联墙体不可用') : !part.host && !deck ? '其下方没有我们的板；请在 3D 中重新指向屋顶或地板来放置' : null
 
   return (
     <div className="flex flex-col gap-3" data-testid="part-space-properties">
       <FieldSet>
-        <FieldLegend variant="label">{wallHost ? 'Mounted on' : 'Stands on'}</FieldLegend>
+        <FieldLegend variant="label">{wallHost ? '安装于' : '坐落于'}</FieldLegend>
         <div className="flex items-start justify-between gap-2">
           <span className="text-xs" data-testid="part-host-label">
             {host.label}
@@ -107,10 +107,10 @@ export function PartSpaceProperties({ projectId, backgrounds, model, part, type,
         </div>
         {(!part.host || host.status === 'missing') && decks.length > 0 && (
           <Field>
-            <FieldLabel htmlFor="bm-part-deck">Our slab under it</FieldLabel>
+            <FieldLabel htmlFor="bm-part-deck">其下方的板</FieldLabel>
             <Select value={deck || undefined} onValueChange={setDeck} disabled={!canEdit}>
               <SelectTrigger id="bm-part-deck" size="sm">
-                <SelectValue placeholder="Choose a slab" />
+                <SelectValue placeholder="选择板" />
               </SelectTrigger>
               <SelectContent>
                 <SelectGroup>
@@ -125,7 +125,7 @@ export function PartSpaceProperties({ projectId, backgrounds, model, part, type,
           </Field>
         )}
         {!wallHost && <Field>
-          <FieldLabel htmlFor="bm-part-curb">Curb or rail (in)</FieldLabel>
+          <FieldLabel htmlFor="bm-part-curb">挡水或轨道（英寸）</FieldLabel>
           <Input id="bm-part-curb" inputMode="decimal" value={curbIn} onChange={(e) => setCurbIn(e.target.value)} disabled={!canEdit} />
         </Field>}
         <div className="flex gap-2">
@@ -133,14 +133,14 @@ export function PartSpaceProperties({ projectId, backgrounds, model, part, type,
             <TooltipTrigger asChild>
               <span className="flex-1">
                 <Button type="button" size="sm" className="w-full" onClick={sitOn} disabled={sitDisabled !== null} data-testid="part-host-seat">
-                  {wallHost ? 'Refresh wall face' : 'Sit on it'}
+                  {wallHost ? '刷新墙面' : '坐于其上'}
                 </Button>
               </span>
             </TooltipTrigger>
-            <TooltipContent>{sitDisabled ?? (wallHost ? 'Reapply this station on the current IFC wall' : 'Moves the part onto its host plus the curb')}</TooltipContent>
+            <TooltipContent>{sitDisabled ?? (wallHost ? '在当前的 IFC 墙面上重新应用此定位' : '将零件移动到其宿主之上并加上挡水')}</TooltipContent>
           </Tooltip>
           <Button type="button" size="sm" variant="outline" onClick={() => send({ type: 'set_part_host', ids: [part.id], host: null, curbMm: null })} disabled={!canEdit || !part.host}>
-            Remove host
+            移除宿主
           </Button>
         </div>
       </FieldSet>
@@ -176,9 +176,9 @@ function ClearanceList({
   const offZones = Object.entries(part.clearances ?? {}).filter(([id, o]) => o.off && typeIds.has(id))
   return (
     <FieldSet>
-      <FieldLegend variant="label">Clearances</FieldLegend>
-      {zones.length === 0 && offZones.length === 0 && <p className="text-xs text-muted-foreground">No clearance zones. Add them in the part editor (every part of the type), or add working space below.</p>}
-      <ItemGroup className="gap-1" aria-label="Clearance zones">
+      <FieldLegend variant="label">净距</FieldLegend>
+      {zones.length === 0 && offZones.length === 0 && <p className="text-xs text-muted-foreground">没有净距区域。请在零件编辑器中添加（该类型的每个零件），或在下方添加工作空间。</p>}
+      <ItemGroup className="gap-1" aria-label="净距区域">
         {zones.map((z) => {
           const depth = z.face === 'front' || z.face === 'back' ? z.max[0] - z.min[0] : z.face === 'left' || z.face === 'right' ? z.max[1] - z.min[1] : z.max[2] - z.min[2]
           const alongX = z.face === 'left' || z.face === 'right'
@@ -204,14 +204,14 @@ function ClearanceList({
               <ItemContent>
                 <ItemTitle className="text-xs font-normal">
                   {z.name}
-                  {z.overridden ? ' (this part)' : ''}
+                  {z.overridden ? '（本零件）' : ''}
                 </ItemTitle>
                 <ItemDescription className="text-xs">
                   {CLEARANCE_PURPOSE_LABELS[z.purpose]} · {z.face} · {feetInches(depth, unitSystemOf(model))} deep{z.basis ? ` · NEC ${z.basis.edition} 110.26, condition ${z.basis.condition}` : ''}
                 </ItemDescription>
                 {maxShiftMm > 10 && (
-                  <div className="mt-1 flex items-center gap-1" role="group" aria-label={`Shift ${z.name}`}>
-                    <span className="text-[11px] text-muted-foreground mr-1">Shift:</span>
+                  <div className="mt-1 flex items-center gap-1" role="group" aria-label={`偏移 ${z.name}`}>
+                    <span className="text-[11px] text-muted-foreground mr-1">偏移：</span>
                     {(['auto', 'left', 'center', 'right'] as const).map((m) => (
                       <Button
                         key={m}
@@ -230,7 +230,7 @@ function ClearanceList({
               </ItemContent>
               <ItemActions>
                 <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(editing === z.id ? null : z.id)} disabled={!canEdit}>
-                  {editing === z.id ? 'Close' : 'Change'}
+                  {editing === z.id ? '关闭' : '更改'}
                 </Button>
               </ItemActions>
             </Item>
@@ -239,11 +239,11 @@ function ClearanceList({
         {offZones.map(([id]) => (
           <Item key={id} size="xs">
             <ItemContent>
-              <ItemTitle className="text-xs font-normal">{type?.clearances?.find((z) => z.id === id)?.name ?? id} (off for this part)</ItemTitle>
+              <ItemTitle className="text-xs font-normal">{type?.clearances?.find((z) => z.id === id)?.name ?? id}（本零件已关闭）</ItemTitle>
             </ItemContent>
             <ItemActions>
               <Button type="button" size="sm" variant="ghost" onClick={() => send({ type: 'set_part_clearances', id: part.id, scope: 'instance', overrides: { [id]: null } })} disabled={!canEdit}>
-                Turn back on
+                重新开启
               </Button>
             </ItemActions>
           </Item>
@@ -274,15 +274,15 @@ function ZoneEditor({ part, zone, fromType, send, onDone }: { part: PartInstance
     <form onSubmit={save} className="flex flex-col gap-2 rounded-md border border-border p-2" data-testid="clearance-editor">
       <FieldGroup className="grid grid-cols-3 gap-2">
         <Field>
-          <FieldLabel htmlFor="bm-zone-depth">Depth (ft)</FieldLabel>
+          <FieldLabel htmlFor="bm-zone-depth">深度（英尺）</FieldLabel>
           <Input id="bm-zone-depth" inputMode="decimal" value={depthFt} onChange={(e) => setDepthFt(e.target.value)} />
         </Field>
         <Field>
-          <FieldLabel htmlFor="bm-zone-offset">Slide (ft)</FieldLabel>
+          <FieldLabel htmlFor="bm-zone-offset">滑动（英尺）</FieldLabel>
           <Input id="bm-zone-offset" inputMode="decimal" value={offsetFt} onChange={(e) => setOffsetFt(e.target.value)} />
         </Field>
         <Field>
-          <FieldLabel htmlFor="bm-zone-face">Side</FieldLabel>
+          <FieldLabel htmlFor="bm-zone-face">侧面</FieldLabel>
           <Select value={face} onValueChange={(v) => setFace(v as ClearanceFace)}>
             <SelectTrigger id="bm-zone-face" size="sm">
               <SelectValue />
@@ -301,16 +301,16 @@ function ZoneEditor({ part, zone, fromType, send, onDone }: { part: PartInstance
       </FieldGroup>
       <div className="flex flex-wrap gap-2">
         <Button type="submit" size="sm">
-          Save for this part
+          为本零件保存
         </Button>
         {fromType && (
           <Button type="button" size="sm" variant="outline" onClick={() => (send({ type: 'set_part_clearances', id: part.id, scope: 'instance', overrides: { [zone.id]: { off: true } } }), onDone())}>
-            Turn off here
+            在此关闭
           </Button>
         )}
         {part.clearances?.[zone.id] && (
           <Button type="button" size="sm" variant="ghost" onClick={() => (send({ type: 'set_part_clearances', id: part.id, scope: 'instance', overrides: { [zone.id]: null } }), onDone())}>
-            {fromType ? 'Back to the type' : 'Remove'}
+            {fromType ? '恢复为类型默认' : '移除'}
           </Button>
         )}
       </div>
@@ -329,7 +329,7 @@ function WorkingSpaceForm({ projectId, part, type, canEdit, send }: { projectId:
     e.preventDefault()
     const v = Number(volts)
     if (!nec.necEdition) {
-      setError('Choose the NEC edition first: the Code Study has none.')
+      setError('请先选择 NEC 版本：代码研究中没有版本。')
       return
     }
     const b = localBounds(resolveGeometry(type, part.values))
@@ -346,20 +346,20 @@ function WorkingSpaceForm({ projectId, part, type, canEdit, send }: { projectId:
     <form onSubmit={add} className="flex flex-col gap-2" data-testid="working-space-form">
       <FieldGroup className="grid grid-cols-2 gap-2">
         <Field>
-          <FieldLabel htmlFor="bm-ws-volts">Volts to ground</FieldLabel>
+          <FieldLabel htmlFor="bm-ws-volts">对地电压</FieldLabel>
           <Input id="bm-ws-volts" inputMode="decimal" value={volts} onChange={(e) => setVolts(e.target.value)} disabled={!canEdit} />
         </Field>
         <Field>
-          <FieldLabel htmlFor="bm-ws-condition">Condition</FieldLabel>
+          <FieldLabel htmlFor="bm-ws-condition">条件</FieldLabel>
           <Select value={condition} onValueChange={(v) => setCondition(v as '1' | '2' | '3')} disabled={!canEdit}>
             <SelectTrigger id="bm-ws-condition" size="sm">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
               <SelectGroup>
-                <SelectItem value="1">1: nothing opposite</SelectItem>
-                <SelectItem value="2">2: grounded parts opposite</SelectItem>
-                <SelectItem value="3">3: live parts opposite</SelectItem>
+                <SelectItem value="1">1：对面无部件</SelectItem>
+                <SelectItem value="2">2：对面为接地部件</SelectItem>
+                <SelectItem value="3">3：对面为带电部件</SelectItem>
               </SelectGroup>
             </SelectContent>
           </Select>
@@ -368,10 +368,10 @@ function WorkingSpaceForm({ projectId, part, type, canEdit, send }: { projectId:
       <FieldDescription className="text-xs">{nec.label}</FieldDescription>
       {nec.source !== 'project' && (
         <Field>
-          <FieldLabel htmlFor="bm-ws-edition">NEC edition</FieldLabel>
+          <FieldLabel htmlFor="bm-ws-edition">NEC 版本</FieldLabel>
           <Select value={nec.edition ?? undefined} onValueChange={(v) => nec.pick(NEC_EDITIONS.find((e) => e === v) ?? null)} disabled={!canEdit}>
             <SelectTrigger id="bm-ws-edition" size="sm">
-              <SelectValue placeholder="Choose" />
+              <SelectValue placeholder="选择" />
             </SelectTrigger>
             <SelectContent>
               <SelectGroup>
@@ -388,18 +388,18 @@ function WorkingSpaceForm({ projectId, part, type, canEdit, send }: { projectId:
       <Field orientation="horizontal">
         <Checkbox id="bm-ws-double" checked={double} onCheckedChange={(v) => setDouble(v === true)} disabled={!canEdit} />
         <FieldLabel htmlFor="bm-ws-double" className="font-normal">
-          Double the depth (as noted on the drawings)
+          深度加倍（如图纸所注）
         </FieldLabel>
       </Field>
       <Tooltip>
         <TooltipTrigger asChild>
           <span>
             <Button type="submit" size="sm" variant="outline" className="w-full" disabled={!canEdit} data-testid="working-space-add">
-              Set NEC 110.26 working space
+              设置 NEC 110.26 工作空间
             </Button>
           </span>
         </TooltipTrigger>
-        <TooltipContent>{canEdit ? 'Depth from Table 110.26(A)(1); at least 30 in. wide and 6½ ft high, from the floor' : NO_EDIT}</TooltipContent>
+        <TooltipContent>{canEdit ? '深度取自表 110.26(A)(1)：至少宽 30 英寸、高 6½ 英尺，从地面起算' : NO_EDIT}</TooltipContent>
       </Tooltip>
       {error && (
         <FieldDescription className="text-danger-600" role="alert">

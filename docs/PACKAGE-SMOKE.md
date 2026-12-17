@@ -1,17 +1,7 @@
-# Smoke-test a packaged tool server
+# 对打包后的工具服务器做冒烟测试
 
-Run `npm run release:smoke-package` from the repository root. This packs
-the tool server, its opt-in pack catalogue and their local dependencies,
-then installs the tarballs into a fresh temp directory. Third-party
-dependencies come from the public npm registry. It needs no package
-publishing credentials and does not publish anything.
+在仓库根目录运行 `npm run release:smoke-package`。它会打包工具服务器、其可选的 pack 目录（opt-in pack catalogue）以及它们的本地依赖，然后把 tarball 安装到一个全新的临时目录中。第三方依赖来自公共 npm registry。它不需要任何包发布凭证，也不会发布任何东西。
 
-The probe launches the installed `mutinybim-mcp` bin over stdio in read-only
-mode. It checks the core tool budget and uses the installed server to open
-and summarize a synthetic model with one level. The JSON result includes
-the Node, package and MCP server versions, the active tools and the model
-revision. A failing command exits nonzero and names the failed stage.
+探测程序以只读模式通过 stdio 启动安装好的 `mutinybim-mcp` 命令行，检查核心工具预算，并使用该服务器打开一个含一个楼层的合成模型并生成摘要。JSON 结果包含 Node、包和 MCP 服务器的版本、当前启用的工具以及模型修订版。失败的命令以非零状态退出，并指明失败的阶段。
 
-This catches missing runtime dependencies and packaging errors that a
-workspace install can hide. It does not test a private registry, a
-remote model server, every opt-in pack, or a full editor install.
+这能捕捉到工作区安装可能掩盖的运行时依赖缺失和打包错误。它不测试私有 registry、远程模型服务器、每一个可选 pack，也不测试完整的编辑器安装。

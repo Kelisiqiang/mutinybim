@@ -27,18 +27,18 @@ export function ProjectPersonPicker({ state, selected, onSelect, onRetry }: { re
     return (
       <p className="flex items-center gap-2 text-sm text-muted-foreground" role="status" data-testid="person-picker-loading">
         <Spinner />
-        Loading the project&apos;s people…
+        正在加载项目成员…
       </p>
     )
   if (state.kind === 'error')
     return (
       <Alert variant="destructive" data-testid="person-picker-error">
-        <AlertTitle>The project&apos;s people didn&apos;t load</AlertTitle>
+        <AlertTitle>项目成员加载失败</AlertTitle>
         <AlertDescription className="flex flex-col items-start gap-2">
           <span>{state.message}</span>
           <Button size="sm" variant="outline" onClick={onRetry}>
             <RefreshCw data-icon="inline-start" />
-            Try again
+            重试
           </Button>
         </AlertDescription>
       </Alert>
@@ -50,24 +50,24 @@ export function ProjectPersonPicker({ state, selected, onSelect, onRetry }: { re
           <EmptyMedia variant="icon">
             <Users />
           </EmptyMedia>
-          <EmptyTitle>No one else here can open the model</EmptyTitle>
-          <EmptyDescription>Ask a project lead to add them to the project, or forward it to a company outside the project.</EmptyDescription>
+          <EmptyTitle>此项目中没有其他人能打开模型</EmptyTitle>
+          <EmptyDescription>请让项目负责人将他们加入项目，或转发给项目外的公司。</EmptyDescription>
         </EmptyHeader>
       </Empty>
     )
   return (
     <Command className="rounded-md border" data-testid="person-picker">
-      <CommandInput placeholder="Search by name or company" aria-label="Search the project's people" />
+      <CommandInput placeholder="按姓名或公司搜索" aria-label="搜索项目成员" />
       <CommandList className="max-h-56">
-        <CommandEmpty>No one on this project matches.</CommandEmpty>
-        <CommandGroup heading="People on this project">
+        <CommandEmpty>此项目中无人匹配。</CommandEmpty>
+        <CommandGroup heading="本项目成员">
           {state.people.map((p) => (
             <CommandItem key={p.userId} value={`${p.name} ${p.company ?? ''} ${p.email}`} onSelect={() => onSelect(p)} data-testid="person-picker-option" data-user={p.userId} aria-selected={selected === p.userId}>
               <div className="flex min-w-0 flex-1 flex-col">
                 <span className="truncate text-sm font-medium">{p.name}</span>
                 <span className="truncate text-xs text-muted-foreground">{personDetail(p)}</span>
               </div>
-              {selected === p.userId ? <Check aria-label="Picked" /> : null}
+              {selected === p.userId ? <Check aria-label="已选中" /> : null}
             </CommandItem>
           ))}
         </CommandGroup>

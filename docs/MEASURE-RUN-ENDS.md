@@ -1,16 +1,7 @@
-# Measure between run ends in 3D
+# 在 3D 中测量管段两端的距离
 
-Select one native run segment in the 3D model. In **Properties**, under
-**Measure between run ends in 3D**, choose **Start** or **End** and select
-**Pin first end**. Select the other run segment, choose its end, and select
-**Pin second end**. You can also choose the opposite end of the same segment.
+在 3D 模型中选择一个原生管段。在**属性**面板下，进入**Measure between run ends in 3D**，选择**Start**或**End**，并勾选**Pin first end**。再选择另一个管段，指定它的端点，并勾选**Pin second end**。也可以选择同一管段的另一端。
 
-The result shows the straight 3D distance, its length in plan, and the
-elevation difference. Each end uses its own level to find its elevation in
-the model. The number follows the model's metric or imperial display units.
-It is a centreline measurement, not surface clearance or length along a run.
+结果显示直线 3D 距离、其平面长度以及高差。每个端点使用各自的楼层（level）确定其在模型中的标高。数值遵循模型的公制或英制显示单位。这是轴线测量，不是表面净距，也不是沿管段的实际长度。
 
-Pins are temporary and belong to one saved model revision. Pending edits,
-missing ends, missing levels, another branch, and a newer revision don't
-produce a distance. Pin the ends again once the new revision is available.
-This does not add a dimension, write to the model, or use linked or mesh picks.
+图钉是临时的，隶属于一个已保存的模型修订版。待提交的编辑、缺失的端点、缺失的楼层、其他分支以及更新的修订版都不会产生距离。一旦新修订版可用，就重新固定两端。本操作不添加尺寸、不写入模型，也不使用关联或网格（mesh）选取。

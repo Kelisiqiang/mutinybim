@@ -21,13 +21,13 @@ type Shape = 'rect' | 'round' | 'oval'
 type TransitionPick = 'auto' | 'concentric' | 'eccentric_top' | 'eccentric_bottom' | 'eccentric_left' | 'eccentric_right' | 'rect_round'
 
 const TRANSITIONS: readonly { value: TransitionPick; label: string }[] = [
-  { value: 'auto', label: "The system's default" },
-  { value: 'concentric', label: 'Concentric' },
-  { value: 'eccentric_top', label: 'Eccentric, flat on top' },
-  { value: 'eccentric_bottom', label: 'Eccentric, flat on bottom' },
-  { value: 'eccentric_left', label: 'Eccentric, flat on the left' },
-  { value: 'eccentric_right', label: 'Eccentric, flat on the right' },
-  { value: 'rect_round', label: 'Rectangular-to-round' },
+  { value: 'auto', label: '系统默认' },
+  { value: 'concentric', label: '同心' },
+  { value: 'eccentric_top', label: '偏心，平面朝上' },
+  { value: 'eccentric_bottom', label: '偏心，平面朝下' },
+  { value: 'eccentric_left', label: '偏心，平面朝左' },
+  { value: 'eccentric_right', label: '偏心，平面朝右' },
+  { value: 'rect_round', label: '矩形转圆形' },
 ]
 
 function transitionChoice(pick: TransitionPick): FittingChoice | undefined {
@@ -51,12 +51,12 @@ function transitionChoice(pick: TransitionPick): FittingChoice | undefined {
 
 /** "2 straight pieces (the fitting follows)": what Resize changes, so a selection of 3 doesn't read as 2. */
 export function resizeLabel(segments: number, fittings: number): string {
-  const pieces = `${segments} straight piece${segments === 1 ? '' : 's'}`
+  const pieces = `${segments} 段直管${segments === 1 ? '' : '段'}`
   if (fittings === 0) return pieces
-  return `${pieces} (the ${fittings === 1 ? 'fitting follows' : `${fittings} fittings follow`})`
+  return `${pieces}（管件会随之移动${fittings === 1 ? '' : `，共 ${fittings} 个`}）`
 }
 
-const SCOPE_WORD: Readonly<Record<string, string>> = { stretch: 'Stretch', run: 'Run', branch: 'Branch', system: 'System', box: 'Box selection', element: 'Selection' }
+const SCOPE_WORD: Readonly<Record<string, string>> = { stretch: '拉伸', run: '管路', branch: '分支', system: '系统', box: '框选', element: '选中' }
 
 interface Props {
   readonly scope: string
@@ -93,7 +93,7 @@ function GroupPropertiesFields({ scope, count, totals, canEdit, onMove, onResize
   const s = totals?.summary
   const isPipe = s?.domain === 'pipe'
   const isDuct = s?.domain === 'duct'
-  const flowWord = isPipe ? 'Flow entering (the system\u2019s unit)' : 'Airflow entering'
+  const flowWord = isPipe ? '\u8fdb\u5165\u6d41\u91cf\uff08\u7cfb\u7edf\u5355\u4f4d\uff09' : '\u8fdb\u5165\u98ce\u91cf'
 
   const run = (result: string | null, ok: string) => {
     setProblem(result)
@@ -103,10 +103,10 @@ function GroupPropertiesFields({ scope, count, totals, canEdit, onMove, onResize
   const size = (): RunSize | string => {
     const n = (v: string) => Number(v)
     const mm = (inches: number) => Math.round(inches * MM_PER_IN * 1000) / 1000
-    if (isPipe) return n(pipeIn) > 0 ? { shape: 'pipe', nominalMm: mm(n(pipeIn)), material: 'copper' } : 'Give the pipe size in inches.'
-    if (shape === 'round') return n(d) > 0 ? { shape: 'round', diameter: mm(n(d)) } : 'Give the diameter in inches.'
-    if (!(n(w) > 0 && n(h) > 0)) return 'Give the width and height in inches.'
-    if (shape === 'oval' && n(w) < n(h)) return 'A flat oval is wider than it is tall; swap the width and height.'
+    if (isPipe) return n(pipeIn) > 0 ? { shape: 'pipe', nominalMm: mm(n(pipeIn)), material: 'copper' } : '请输入管径（英寸）。'
+    if (shape === 'round') return n(d) > 0 ? { shape: 'round', diameter: mm(n(d)) } : '请输入直径（英寸）。'
+    if (!(n(w) > 0 && n(h) > 0)) return '请输入宽和高（英寸）。'
+    if (shape === 'oval' && n(w) < n(h)) return '扁椭圆形的宽度应大于高度，请交换宽和高。'
     return { shape, width: mm(n(w)), height: mm(n(h)) }
   }
 
@@ -114,46 +114,46 @@ function GroupPropertiesFields({ scope, count, totals, canEdit, onMove, onResize
     <div className="flex flex-col gap-3" data-testid="group-properties">
       <div className="flex flex-col gap-0.5">
         <span className="text-sm font-medium" data-testid="group-title">
-          {SCOPE_WORD[scope] ?? 'Selection'} · {count} element{count === 1 ? '' : 's'}
+          {SCOPE_WORD[scope] ?? '选中'} · {count} 个构件{count === 1 ? '' : ''}
         </span>
-        <span className="text-xs text-muted-foreground">Tab while hovering widens what a click selects; Esc clears.</span>
+        <span className="text-xs text-muted-foreground">悬停时按 Tab 可扩大单击选中的范围；按 Esc 清除。</span>
       </div>
       {s ? (
         <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 text-sm" data-testid="group-totals">
-          <dt className="text-muted-foreground">Straight pieces</dt>
+          <dt className="text-muted-foreground">直管段</dt>
           <dd data-testid="group-segments">{s.segments}</dd>
-          <dt className="text-muted-foreground">Fittings</dt>
+          <dt className="text-muted-foreground">管件</dt>
           <dd>{s.fittings}</dd>
-          <dt className="text-muted-foreground">Parts</dt>
+          <dt className="text-muted-foreground">零件</dt>
           <dd>{s.parts}</dd>
-          <dt className="text-muted-foreground">Length</dt>
+          <dt className="text-muted-foreground">长度</dt>
           <dd>{feetText(s.lengthMm, units)}</dd>
           <dt className="text-muted-foreground">{flowWord}</dt>
-          <dd data-testid="group-flow">{s.flowEntering === null ? 'None yet' : `${Math.round(s.flowEntering)}${isPipe ? '' : ' CFM'}`}</dd>
+          <dd data-testid="group-flow">{s.flowEntering === null ? '暂无' : `${Math.round(s.flowEntering)}${isPipe ? '' : ' CFM'}`}</dd>
           {(totals?.pressure ?? []).map((p) => (
             <div key={p.system} className="contents">
-              <dt className="text-muted-foreground">{p.system} fan static</dt>
-              <dd data-testid="group-esp">{p.espInWc === null ? (p.reason ? 'Not calculated' : 'No fan yet') : `${p.espInWc.toFixed(2)} in. w.c.`}</dd>
+              <dt className="text-muted-foreground">{p.system} 风机静压</dt>
+              <dd data-testid="group-esp">{p.espInWc === null ? (p.reason ? '未计算' : '暂无风机') : `${p.espInWc.toFixed(2)} in. w.c.`}</dd>
             </div>
           ))}
         </dl>
       ) : (
-        <FieldDescription>Totals appear once the model is connected.</FieldDescription>
+        <FieldDescription>模型连接后将显示汇总数据。</FieldDescription>
       )}
       <Separator />
       <FieldSet disabled={!canEdit}>
-        <FieldLegend variant="label">Move all of it</FieldLegend>
+        <FieldLegend variant="label">整体移动</FieldLegend>
         <div className="grid grid-cols-3 gap-2">
           <Field>
-            <FieldLabel htmlFor="bm-group-dx">East ({moveUnit})</FieldLabel>
+            <FieldLabel htmlFor="bm-group-dx">东向（{moveUnit}）</FieldLabel>
             <Input id="bm-group-dx" inputMode="decimal" value={dx} onChange={(e) => setDx(e.target.value)} />
           </Field>
           <Field>
-            <FieldLabel htmlFor="bm-group-dy">North ({moveUnit})</FieldLabel>
+            <FieldLabel htmlFor="bm-group-dy">北向（{moveUnit}）</FieldLabel>
             <Input id="bm-group-dy" inputMode="decimal" value={dy} onChange={(e) => setDy(e.target.value)} />
           </Field>
           <Field>
-            <FieldLabel htmlFor="bm-group-dz">Up ({moveUnit})</FieldLabel>
+            <FieldLabel htmlFor="bm-group-dz">向上（{moveUnit}）</FieldLabel>
             <Input id="bm-group-dz" inputMode="decimal" value={dz} onChange={(e) => setDz(e.target.value)} />
           </Field>
         </div>
@@ -164,44 +164,44 @@ function GroupPropertiesFields({ scope, count, totals, canEdit, onMove, onResize
           onClick={() => {
             const read = (text: string) => (text.trim() === '' ? 0 : parseLengthMm(text, units))
             const [x, y, z] = [read(dx), read(dy), read(dz)]
-            if (x === null || y === null || z === null) return run(`${units === 'metric' ? 'Enter millimetres, like 600, -450 or 1.2 m' : `Enter feet, like 2, -1.5 or 2'6"`}. East, north and up are positive; west, south and down negative.`, '')
-            if (x === 0 && y === 0 && z === 0) return run('Give a distance east, north or up (negative goes west, south or down).', '')
-            run(onMove({ x, y }, z), 'Moved. Ctrl+Z undoes it.')
+            if (x === null || y === null || z === null) return run(`${units === 'metric' ? '请输入毫米，如 600、-450 或 1.2 m' : `请输入英尺，如 2、-1.5 或 2'6"`}。东、北、向上为正；西、南、向下为负。`, '')
+            if (x === 0 && y === 0 && z === 0) return run('请输入一个东向、北向或向上的距离（负值向西、南或向下）。', '')
+            run(onMove({ x, y }, z), '已移动。Ctrl+Z 可撤销。')
           }}
         >
           <Move data-icon="inline-start" />
-          Move
+          移动
         </Button>
       </FieldSet>
       {(isDuct || isPipe) && (
         <FieldSet disabled={!canEdit}>
-          <FieldLegend variant="label">New size for every {isPipe ? 'pipe' : 'duct'} piece</FieldLegend>
+          <FieldLegend variant="label">为每个{isPipe ? '管道' : '风管'}段设置新尺寸</FieldLegend>
           {isDuct ? (
             <FieldGroup className="flex flex-col gap-2">
-              <ToggleGroup type="single" variant="outline" size="sm" value={shape} onValueChange={(v) => (v === 'rect' || v === 'round' || v === 'oval') && setShape(v)} aria-label="Duct shape">
-                <ToggleGroupItem value="rect">Rectangular</ToggleGroupItem>
-                <ToggleGroupItem value="round">Round</ToggleGroupItem>
-                <ToggleGroupItem value="oval">Flat oval</ToggleGroupItem>
+              <ToggleGroup type="single" variant="outline" size="sm" value={shape} onValueChange={(v) => (v === 'rect' || v === 'round' || v === 'oval') && setShape(v)} aria-label="风管形状">
+                <ToggleGroupItem value="rect">矩形</ToggleGroupItem>
+                <ToggleGroupItem value="round">圆形</ToggleGroupItem>
+                <ToggleGroupItem value="oval">扁椭圆</ToggleGroupItem>
               </ToggleGroup>
               {shape === 'round' ? (
                 <Field>
-                  <FieldLabel htmlFor="bm-group-size">Diameter (in)</FieldLabel>
+                  <FieldLabel htmlFor="bm-group-size">直径（英寸）</FieldLabel>
                   <Input id="bm-group-size" inputMode="decimal" value={d} onChange={(e) => setD(e.target.value)} />
                 </Field>
               ) : (
                 <div className="grid grid-cols-2 gap-2">
                   <Field>
-                    <FieldLabel htmlFor="bm-group-size">Width (in)</FieldLabel>
+                    <FieldLabel htmlFor="bm-group-size">宽度（英寸）</FieldLabel>
                     <Input id="bm-group-size" inputMode="decimal" value={w} onChange={(e) => setW(e.target.value)} />
                   </Field>
                   <Field>
-                    <FieldLabel htmlFor="bm-group-h">Height (in)</FieldLabel>
+                    <FieldLabel htmlFor="bm-group-h">高度（英寸）</FieldLabel>
                     <Input id="bm-group-h" inputMode="decimal" value={h} onChange={(e) => setH(e.target.value)} />
                   </Field>
                 </div>
               )}
               <Field>
-                <FieldLabel htmlFor="bm-group-transition">Transitions where it meets another size</FieldLabel>
+                <FieldLabel htmlFor="bm-group-transition">与其他尺寸相接处的过渡</FieldLabel>
                 <Select value={transition} onValueChange={(v) => setTransition(TRANSITIONS.find((t) => t.value === v)?.value ?? 'auto')}>
                   <SelectTrigger id="bm-group-transition" size="sm">
                     <SelectValue />
@@ -216,12 +216,12 @@ function GroupPropertiesFields({ scope, count, totals, canEdit, onMove, onResize
                     </SelectGroup>
                   </SelectContent>
                 </Select>
-                <FieldDescription>Length follows the wall angle. If it doesn&apos;t fit beside a fitting, nothing changes and you&apos;re told why.</FieldDescription>
+                <FieldDescription>长度跟随管壁角度。若无法与管件相邻放置，则不会改变，并会告知原因。</FieldDescription>
               </Field>
             </FieldGroup>
           ) : (
             <Field>
-              <FieldLabel htmlFor="bm-group-size">Pipe size (in)</FieldLabel>
+              <FieldLabel htmlFor="bm-group-size">管径（英寸）</FieldLabel>
               <Input id="bm-group-size" inputMode="decimal" value={pipeIn} onChange={(e) => setPipeIn(e.target.value)} />
             </Field>
           )}
@@ -232,11 +232,11 @@ function GroupPropertiesFields({ scope, count, totals, canEdit, onMove, onResize
             onClick={() => {
               const next = size()
               if (typeof next === 'string') return run(next, '')
-              run(onResize(next, isDuct ? transitionChoice(transition) : undefined), 'Resized in one edit. Ctrl+Z undoes it.')
+              run(onResize(next, isDuct ? transitionChoice(transition) : undefined), '已一次性调整尺寸。Ctrl+Z 可撤销。')
             }}
           >
             <Maximize data-icon="inline-start" />
-            Resize {resizeLabel(s?.segments ?? 0, s?.fittings ?? 0)}
+            调整尺寸 {resizeLabel(s?.segments ?? 0, s?.fittings ?? 0)}
           </Button>
         </FieldSet>
       )}
@@ -253,7 +253,7 @@ function GroupPropertiesFields({ scope, count, totals, canEdit, onMove, onResize
       <Separator />
       <Button size="sm" variant="outline" className="text-danger-600" disabled={!canEdit} onClick={onDelete} data-testid="group-delete">
         <Trash2 data-icon="inline-start" />
-        Delete all {count}…
+        删除全部 {count}…
       </Button>
     </div>
   )

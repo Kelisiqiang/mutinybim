@@ -18,16 +18,16 @@ function disciplineWords(id: string): string {
 }
 
 const FILTER_OPS: readonly { readonly value: FilterOp; readonly label: string; readonly needsValue: boolean }[] = [
-  { value: "equals", label: "is", needsValue: true },
-  { value: "not_equals", label: "is not", needsValue: true },
-  { value: "contains", label: "contains", needsValue: true },
-  { value: "greater_than", label: "is more than", needsValue: true },
-  { value: "less_than", label: "is less than", needsValue: true },
-  { value: "present", label: "has a value", needsValue: false },
-  { value: "absent", label: "is empty", needsValue: false },
+  { value: "equals", label: "等于", needsValue: true },
+  { value: "not_equals", label: "不等于", needsValue: true },
+  { value: "contains", label: "包含", needsValue: true },
+  { value: "greater_than", label: "大于", needsValue: true },
+  { value: "less_than", label: "小于", needsValue: true },
+  { value: "present", label: "有值", needsValue: false },
+  { value: "absent", label: "为空", needsValue: false },
 ];
 
-export function emptyDefinition(name = "New schedule"): ScheduleDefinitionV2 {
+export function emptyDefinition(name = "新明细表"): ScheduleDefinitionV2 {
   return {
     name,
     source: { kind: "classes", classes: [], includeSubclasses: true },
@@ -144,13 +144,13 @@ export function ScheduleBuilder({ open, onOpenChange, catalog, formulaEngine, li
   };
 
   const totalRefusal = (c: ScheduleColumnDef): string | null => {
-    if (c.kind === "expand") return "Sub-lists aren't totalled; total a column inside them instead.";
+    if (c.kind === "expand") return "子列表不汇总；请改为汇总其中的某列。";
     if (c.kind === "field" || c.kind === "parameter") {
       const f = fieldByPath.get(c.path);
       if (!f) return null;
       if (f.totalRefusedReason) return f.totalRefusedReason;
-      if (f.valueType !== "quantity") return `${f.label} is text, so it has no total.`;
-      if (f.aggregation === "none") return `${f.label} values aren't added together.`;
+      if (f.valueType !== "quantity") return `${f.label} 是文本，没有合计值。`;
+      if (f.aggregation === "none") return `${f.label} 的值不做相加。`;
     }
     return null;
   };
@@ -172,8 +172,8 @@ export function ScheduleBuilder({ open, onOpenChange, catalog, formulaEngine, li
     setFormulaHeading("");
   };
 
-  const addFormulaBlocked = !expression.trim() ? "Type a formula first." : firstError ? "Fix the formula first." : null;
-  const saveBlocked = classes.length === 0 ? "Choose at least one kind of item to list." : draft.columns.length === 0 ? "Add at least one column." : draft.name.trim() === "" ? "Give the schedule a name." : null;
+  const addFormulaBlocked = !expression.trim() ? "请先输入公式。" : firstError ? "请先修正公式。" : null;
+  const saveBlocked = classes.length === 0 ? "请至少选择一种要列出的构件类别。" : draft.columns.length === 0 ? "请至少添加一列。" : draft.name.trim() === "" ? "请为明细表命名。" : null;
   const hasExpand = draft.columns.some((c) => c.kind === "expand");
   const expandCol = draft.columns.find((c): c is Extract<ScheduleColumnDef, { kind: "expand" }> => c.kind === "expand");
 
@@ -186,7 +186,7 @@ export function ScheduleBuilder({ open, onOpenChange, catalog, formulaEngine, li
       onOpenChange(false);
     } catch (err) {
       console.error("[ScheduleBuilder] save failed", err);
-      setSaveError(err instanceof Error ? `Not saved: ${err.message}` : "Not saved. Try again.");
+      setSaveError(err instanceof Error ? `未保存：${err.message}` : "未保存。请重试。");
     } finally {
       setSaving(false);
     }
@@ -199,8 +199,8 @@ export function ScheduleBuilder({ open, onOpenChange, catalog, formulaEngine, li
       <Sheet
         open={open}
         onOpenChange={onOpenChange}
-        title={initial ? `Edit ${initial.name}` : "New schedule"}
-        description="Choose what this schedule lists, its columns and how it reads on paper."
+        title={initial ? `编辑 ${initial.name}` : "新建明细表"}
+        description="选择此明细表列出的内容、其列以及在图纸上的呈现方式。"
         initialFocusId={section ? `${ids}-${section}` : undefined}
         footer={
           <>
@@ -211,20 +211,20 @@ export function ScheduleBuilder({ open, onOpenChange, catalog, formulaEngine, li
               </span>
             ) : null}
             <Button variant="outline" size="sm" onClick={() => onOpenChange(false)}>
-              Cancel
+              取消
             </Button>
             <Button variant="default" size="sm" disabled={saveBlocked !== null || saving} onClick={() => void save()}>
-              {saving ? "Saving…" : "Save schedule"}
+              {saving ? "保存中…" : "保存明细表"}
             </Button>
           </>
         }
       >
         <section className="mutiny-sched-section" aria-labelledby={`${ids}-source`}>
           <h3 id={`${ids}-source`} tabIndex={-1} className="mutiny-sched-section-title">
-            What to list
+            列出内容
           </h3>
           <div className="mutiny-sched-field">
-            <label htmlFor={`${ids}-name`}>Schedule name</label>
+            <label htmlFor={`${ids}-name`}>明细表名称</label>
             <Input id={`${ids}-name`} value={draft.name} onChange={(e) => update({ name: e.target.value })} />
           </div>
           {byDiscipline.map(([discipline, { label: disciplineHeading, list }]) => (
@@ -241,24 +241,24 @@ export function ScheduleBuilder({ open, onOpenChange, catalog, formulaEngine, li
           ))}
           {draft.source.kind === "classes" ? (
             <label className="mutiny-sched-row">
-              <Checkbox checked={draft.source.includeSubclasses} onChange={(e) => update({ source: { kind: "classes", classes, includeSubclasses: e.target.checked } })} /> Include more specific kinds (a pump schedule also lists booster pumps)
+              <Checkbox checked={draft.source.includeSubclasses} onChange={(e) => update({ source: { kind: "classes", classes, includeSubclasses: e.target.checked } })} /> 包含更具体的类别（泵明细表也会列出增压泵）
             </label>
           ) : null}
         </section>
 
         <section className="mutiny-sched-section" aria-labelledby={`${ids}-fields`}>
           <h3 id={`${ids}-fields`} tabIndex={-1} className="mutiny-sched-section-title">
-            Columns
+            列
           </h3>
-          {draft.columns.length === 0 ? <p className="mutiny-sched-muted">No columns yet. Add fields or a calculation below.</p> : null}
-          <ul className="mutiny-sched-list" aria-label="Columns in this schedule">
+          {draft.columns.length === 0 ? <p className="mutiny-sched-muted">还没有列。请在下方添加字段或计算。</p> : null}
+          <ul className="mutiny-sched-list" aria-label="此明细表中的列">
             {draft.columns.map((c, i) => {
               const refusal = totalRefusal(c);
               const heading = headingOf(c);
               return (
                 <li key={c.id} className="mutiny-sched-list-item">
                   <span className="mutiny-sched-grow">{heading}</span>
-                  <span className="mutiny-sched-badge">{c.kind === "formula" ? "Calculation" : c.kind === "expand" ? "Sub-list" : c.kind === "aggregate" ? "Total" : "Field"}</span>
+                  <span className="mutiny-sched-badge">{c.kind === "formula" ? "计算" : c.kind === "expand" ? "子列表" : c.kind === "aggregate" ? "合计" : "字段"}</span>
                   <label className="mutiny-sched-row" title={refusal ?? undefined}>
                     <Input
                       type="checkbox"
@@ -267,20 +267,20 @@ export function ScheduleBuilder({ open, onOpenChange, catalog, formulaEngine, li
                       aria-describedby={refusal ? `${ids}-total-${c.id}` : undefined}
                       onChange={(e) => update({ columns: draft.columns.map((x) => (x.id === c.id ? { ...x, total: e.target.checked } : x)) })}
                     />
-                    Total
+                    合计
                   </label>
                   {refusal ? (
                     <span id={`${ids}-total-${c.id}`} className="mutiny-sched-help mutiny-sched-list-note">
                       {refusal}
                     </span>
                   ) : null}
-                  <Button variant="ghost" size="icon-sm" aria-label={`Move ${heading} up`} disabled={i === 0} onClick={() => move(i, -1)}>
+                  <Button variant="ghost" size="icon-sm" aria-label={`上移 ${heading}`} disabled={i === 0} onClick={() => move(i, -1)}>
                     ↑
                   </Button>
-                  <Button variant="ghost" size="icon-sm" aria-label={`Move ${heading} down`} disabled={i === draft.columns.length - 1} onClick={() => move(i, 1)}>
+                  <Button variant="ghost" size="icon-sm" aria-label={`下移 ${heading}`} disabled={i === draft.columns.length - 1} onClick={() => move(i, 1)}>
                     ↓
                   </Button>
-                  <Button variant="ghost" size="icon-sm" aria-label={`Remove ${heading}`} onClick={() => update({ columns: draft.columns.filter((x) => x.id !== c.id) })}>
+                  <Button variant="ghost" size="icon-sm" aria-label={`移除 ${heading}`} onClick={() => update({ columns: draft.columns.filter((x) => x.id !== c.id) })}>
                     ×
                   </Button>
                 </li>
@@ -288,12 +288,12 @@ export function ScheduleBuilder({ open, onOpenChange, catalog, formulaEngine, li
             })}
           </ul>
           <div className="mutiny-sched-field">
-            <label htmlFor={`${ids}-fieldq`}>Add a field</label>
+            <label htmlFor={`${ids}-fieldq`}>添加字段</label>
             <Input
               id={`${ids}-fieldq`}
               type="search"
-             
-              placeholder={classes.length ? "Search fields" : "Choose what to list first"}
+
+              placeholder={classes.length ? "搜索字段" : "请先选择要列出的内容"}
               disabled={classes.length === 0}
               value={fieldQuery}
               onChange={(e) => setFieldQuery(e.target.value)}
@@ -301,21 +301,21 @@ export function ScheduleBuilder({ open, onOpenChange, catalog, formulaEngine, li
           </div>
           {classes.length > 0 ? (
             available.length ? (
-              <ul className="mutiny-sched-list" aria-label="Fields you can add">
+              <ul className="mutiny-sched-list" aria-label="可添加的字段">
                 {available.map((f) => (
                   <li key={f.path} className="mutiny-sched-list-item">
                     <span className="mutiny-sched-grow">
                       {f.label} <span className="mutiny-sched-muted">{f.unit ? `(${f.unit})` : ""}</span>
-                      {!f.editable ? <span className="mutiny-sched-muted"> · from the model</span> : null}
+                      {!f.editable ? <span className="mutiny-sched-muted"> · 来自模型</span> : null}
                     </span>
-                    <Button variant="outline" size="sm" aria-label={`Add ${f.label}`} onClick={() => addField(f)}>
-                      Add
+                    <Button variant="outline" size="sm" aria-label={`添加 ${f.label}`} onClick={() => addField(f)}>
+                      添加
                     </Button>
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="mutiny-sched-muted">{q ? `No fields match “${fieldQuery.trim()}”.` : "Every field is already a column."}</p>
+              <p className="mutiny-sched-muted">{q ? `没有与“${fieldQuery.trim()}”匹配的字段。` : "所有字段都已是列。"}</p>
             )
           ) : null}
           {relationships.map((r) => (
@@ -326,7 +326,7 @@ export function ScheduleBuilder({ open, onOpenChange, catalog, formulaEngine, li
                 disabled={draft.columns.some((c) => c.kind === "aggregate" && c.relationship === r.id && c.fn === "count")}
                 onClick={() => update({ columns: [...draft.columns, { id: nextColumnId("agg"), kind: "aggregate", fn: "count", relationship: r.id, heading: `${r.label} count` }] })}
               >
-                Add {r.label} count
+                添加 {r.label} 计数
               </Button>
               <Button
                 variant="outline"
@@ -334,7 +334,7 @@ export function ScheduleBuilder({ open, onOpenChange, catalog, formulaEngine, li
                 disabled={draft.columns.some((c) => c.kind === "expand" && c.relationship === r.id)}
                 onClick={() => update({ columns: [...draft.columns, { id: nextColumnId("exp"), kind: "expand", relationship: r.id, columns: ["mark"], paper: "nested", heading: r.label }] })}
               >
-                Add {r.label} as a sub-list
+                将 {r.label} 作为子列表添加
               </Button>
             </div>
           ))}
@@ -342,14 +342,14 @@ export function ScheduleBuilder({ open, onOpenChange, catalog, formulaEngine, li
 
         <section className="mutiny-sched-section" aria-labelledby={`${ids}-formulas`}>
           <h3 id={`${ids}-formulas`} tabIndex={-1} className="mutiny-sched-section-title">
-            Calculations
+            计算
           </h3>
           <div className="mutiny-sched-field">
-            <label htmlFor={`${ids}-fh`}>Column heading</label>
-            <Input id={`${ids}-fh`} value={formulaHeading} placeholder="Gas input (Btu/h)" onChange={(e) => setFormulaHeading(e.target.value)} />
+            <label htmlFor={`${ids}-fh`}>列标题</label>
+            <Input id={`${ids}-fh`} value={formulaHeading} placeholder="燃气输入 (Btu/h)" onChange={(e) => setFormulaHeading(e.target.value)} />
           </div>
           <div className="mutiny-sched-field">
-            <label htmlFor={`${ids}-expr`}>Formula</label>
+            <label htmlFor={`${ids}-expr`}>公式</label>
             <Textarea
               id={`${ids}-expr`}
              
@@ -368,26 +368,26 @@ export function ScheduleBuilder({ open, onOpenChange, catalog, formulaEngine, li
                   <SpanView source={expression} error={firstError} />
                 </>
               ) : check?.ok ? (
-                <p className="mutiny-sched-help">Result: {check.formula.type.type === "quantity" ? `${check.formula.type.kind.replace(/_/g, " ")} (${check.formula.type.unit})` : check.formula.type.type}</p>
+                <p className="mutiny-sched-help">结果：{check.formula.type.type === "quantity" ? `${check.formula.type.kind.replace(/_/g, " ")} (${check.formula.type.unit})` : check.formula.type.type}</p>
               ) : (
-                <p className="mutiny-sched-help">{classes.length ? "Use fields in braces, like {own.mbh} * 1000. Units are checked as you type." : "Choose what to list first."}</p>
+                <p className="mutiny-sched-help">{classes.length ? "使用花括号中的字段，如 {own.mbh} * 1000。输入时会检查单位。" : "请先选择要列出的内容。"}</p>
               )}
             </div>
           </div>
           <div className="mutiny-sched-row">
             <Button variant="outline" size="sm" disabled={addFormulaBlocked !== null} title={addFormulaBlocked ?? undefined} onClick={addFormula}>
-              Add as column
+              添加为列
             </Button>
             {library ? (
-              <Button variant="outline" size="sm" disabled={!check?.ok} title={check?.ok ? undefined : "Fix the formula first."} onClick={() => setSaveOpen(true)}>
-                Save to firm library
+              <Button variant="outline" size="sm" disabled={!check?.ok} title={check?.ok ? undefined : "请先修正公式。"} onClick={() => setSaveOpen(true)}>
+                保存到公司库
               </Button>
             ) : null}
             {addFormulaBlocked && expression.trim() ? <span className="mutiny-sched-help">{addFormulaBlocked}</span> : null}
           </div>
           {library ? (
             <details open={libraryOpen} onToggle={(e) => setLibraryOpen(e.currentTarget.open)}>
-              <summary>Use a calculation from a library</summary>
+              <summary>使用库中的计算</summary>
               {libraryOpen ? (
               <LibraryBrowser
                 provider={library}
@@ -402,14 +402,14 @@ export function ScheduleBuilder({ open, onOpenChange, catalog, formulaEngine, li
 
         <section className="mutiny-sched-section" aria-labelledby={`${ids}-filters`}>
           <h3 id={`${ids}-filters`} tabIndex={-1} className="mutiny-sched-section-title">
-            Filters
+            筛选
           </h3>
-          {draft.filters.length === 0 ? <p className="mutiny-sched-muted">Every matching item is listed.</p> : null}
+          {draft.filters.length === 0 ? <p className="mutiny-sched-muted">列出所有匹配的构件。</p> : null}
           {draft.filters.map((f, i) => {
             const op = FILTER_OPS.find((o) => o.value === f.op);
             return (
-              <div key={i} className="mutiny-sched-row" role="group" aria-label={`Filter ${i + 1}`}>
-                <NativeSelect aria-label="Field" value={f.path} onChange={(e) => setFilter(i, { path: e.target.value })}>
+              <div key={i} className="mutiny-sched-row" role="group" aria-label={`筛选 ${i + 1}`}>
+                <NativeSelect aria-label="字段" value={f.path} onChange={(e) => setFilter(i, { path: e.target.value })}>
                   {fields.map((x) => (
                     <NativeSelectOption key={x.path} value={x.path}>
                       {x.label}
@@ -417,8 +417,8 @@ export function ScheduleBuilder({ open, onOpenChange, catalog, formulaEngine, li
                   ))}
                 </NativeSelect>
                 <NativeSelect
-                  aria-label="Condition"
-                 
+                  aria-label="条件"
+
                   value={f.op}
                   onChange={(e) => {
                     const next = FILTER_OPS.find((o) => o.value === e.target.value);
@@ -431,8 +431,8 @@ export function ScheduleBuilder({ open, onOpenChange, catalog, formulaEngine, li
                     </NativeSelectOption>
                   ))}
                 </NativeSelect>
-                {op?.needsValue ? <Input aria-label="Value" value={f.value ?? ""} onChange={(e) => setFilter(i, { value: e.target.value })} /> : null}
-                <Button variant="ghost" size="icon-sm" aria-label={`Remove filter ${i + 1}`} onClick={() => update({ filters: draft.filters.filter((_, k) => k !== i) })}>
+                {op?.needsValue ? <Input aria-label="值" value={f.value ?? ""} onChange={(e) => setFilter(i, { value: e.target.value })} /> : null}
+                <Button variant="ghost" size="icon-sm" aria-label={`移除筛选 ${i + 1}`} onClick={() => update({ filters: draft.filters.filter((_, k) => k !== i) })}>
                   ×
                 </Button>
               </div>
@@ -440,25 +440,25 @@ export function ScheduleBuilder({ open, onOpenChange, catalog, formulaEngine, li
           })}
           <div>
             <Button variant="outline" size="sm" disabled={fields.length === 0} onClick={() => update({ filters: [...draft.filters, { path: fields[0]?.path ?? "mark", op: "equals", value: "" }] })}>
-              Add filter
+              添加筛选
             </Button>
           </div>
         </section>
 
         <section className="mutiny-sched-section" aria-labelledby={`${ids}-arrange`}>
           <h3 id={`${ids}-arrange`} tabIndex={-1} className="mutiny-sched-section-title">
-            Sort, group and totals
+            排序、分组与合计
           </h3>
           <div className="mutiny-sched-row">
             <div className="mutiny-sched-field">
-              <label htmlFor={`${ids}-sort`}>Sort by</label>
+              <label htmlFor={`${ids}-sort`}>排序依据</label>
               <NativeSelect
                 id={`${ids}-sort`}
                
                 value={draft.sort[0]?.path ?? ""}
                 onChange={(e) => update({ sort: e.target.value ? [{ path: e.target.value, direction: draft.sort[0]?.direction ?? "asc" }] : [] })}
               >
-                <NativeSelectOption value="">Model order</NativeSelectOption>
+                <NativeSelectOption value="">模型顺序</NativeSelectOption>
                 {fields.map((f) => (
                   <NativeSelectOption key={f.path} value={f.path}>
                     {f.label}
@@ -467,7 +467,7 @@ export function ScheduleBuilder({ open, onOpenChange, catalog, formulaEngine, li
               </NativeSelect>
             </div>
             <div className="mutiny-sched-field">
-              <label htmlFor={`${ids}-dir`}>Order</label>
+              <label htmlFor={`${ids}-dir`}>顺序</label>
               <NativeSelect
                 id={`${ids}-dir`}
                
@@ -478,19 +478,19 @@ export function ScheduleBuilder({ open, onOpenChange, catalog, formulaEngine, li
                   if (first) update({ sort: [{ path: first.path, direction: e.target.value === "desc" ? "desc" : "asc" }] });
                 }}
               >
-                <NativeSelectOption value="asc">A to Z, smallest first</NativeSelectOption>
-                <NativeSelectOption value="desc">Z to A, largest first</NativeSelectOption>
+                <NativeSelectOption value="asc">A 到 Z，从小到大</NativeSelectOption>
+                <NativeSelectOption value="desc">Z 到 A，从大到小</NativeSelectOption>
               </NativeSelect>
             </div>
             <div className="mutiny-sched-field">
-              <label htmlFor={`${ids}-group`}>Group by</label>
+              <label htmlFor={`${ids}-group`}>分组依据</label>
               <NativeSelect
                 id={`${ids}-group`}
                
                 value={draft.groups[0]?.path ?? ""}
                 onChange={(e) => update({ groups: e.target.value ? [{ path: e.target.value, header: true, footer: true, totals: draft.groups[0]?.totals ?? true }] : [] })}
               >
-                <NativeSelectOption value="">No groups</NativeSelectOption>
+                <NativeSelectOption value="">不分组</NativeSelectOption>
                 {fields
                   .filter((f) => f.valueType !== "quantity")
                   .map((f) => (
@@ -502,17 +502,17 @@ export function ScheduleBuilder({ open, onOpenChange, catalog, formulaEngine, li
             </div>
           </div>
           <label className="mutiny-sched-row">
-            <Checkbox checked={draft.groups[0]?.totals ?? false} disabled={!draft.groups[0]} onChange={(e) => update({ groups: draft.groups.map((g, k) => (k === 0 ? { ...g, totals: e.target.checked } : g)) })} /> Totals for each group
+            <Checkbox checked={draft.groups[0]?.totals ?? false} disabled={!draft.groups[0]} onChange={(e) => update({ groups: draft.groups.map((g, k) => (k === 0 ? { ...g, totals: e.target.checked } : g)) })} /> 每个分组合计
           </label>
           <label className="mutiny-sched-row">
-            <Checkbox checked={draft.grandTotals} onChange={(e) => update({ grandTotals: e.target.checked })} /> Grand totals at the bottom
+            <Checkbox checked={draft.grandTotals} onChange={(e) => update({ grandTotals: e.target.checked })} /> 底部总计
           </label>
-          <p className="mutiny-sched-help">Only columns ticked “Total” are added up, and only where adding makes sense for that kind of value.</p>
+          <p className="mutiny-sched-help">只有勾选了"合计"的列才做汇总，且仅在对该类值做加总有意义时。</p>
         </section>
 
         <section className="mutiny-sched-section" aria-labelledby={`${ids}-paper`}>
           <h3 id={`${ids}-paper`} tabIndex={-1} className="mutiny-sched-section-title">
-            Presentation and paper
+            呈现与图纸
           </h3>
           {hasExpand && expandCol ? (
             <div className="mutiny-sched-field">
@@ -526,15 +526,15 @@ export function ScheduleBuilder({ open, onOpenChange, catalog, formulaEngine, li
                   update({ columns: draft.columns.map((c) => (c.id === expandCol.id ? { ...expandCol, paper } : c)) });
                 }}
               >
-                <NativeSelectOption value="nested">Indented rows under each item</NativeSelectOption>
-                <NativeSelectOption value="summary">One summary value</NativeSelectOption>
-                <NativeSelectOption value="hidden">Not printed</NativeSelectOption>
+                <NativeSelectOption value="nested">每个构件下方缩进的行</NativeSelectOption>
+                <NativeSelectOption value="summary">一个汇总值</NativeSelectOption>
+                <NativeSelectOption value="hidden">不打印</NativeSelectOption>
               </NativeSelect>
             </div>
           ) : null}
           <div className="mutiny-sched-row">
             <div className="mutiny-sched-field">
-              <label htmlFor={`${ids}-text`}>Text height on paper (mm)</label>
+              <label htmlFor={`${ids}-text`}>图纸上的文字高度 (mm)</label>
               <Input
                 id={`${ids}-text`}
                 type="number"
@@ -547,8 +547,8 @@ export function ScheduleBuilder({ open, onOpenChange, catalog, formulaEngine, li
               />
             </div>
             <div className="mutiny-sched-field">
-              <label htmlFor={`${ids}-empty`}>Empty cells show</label>
-              <Input id={`${ids}-empty`} value={draft.display.emptyText} placeholder="(blank)" onChange={(e) => update({ display: { ...draft.display, emptyText: e.target.value } })} />
+              <label htmlFor={`${ids}-empty`}>空格显示为</label>
+              <Input id={`${ids}-empty`} value={draft.display.emptyText} placeholder="(空白)" onChange={(e) => update({ display: { ...draft.display, emptyText: e.target.value } })} />
             </div>
           </div>
         </section>

@@ -82,7 +82,7 @@ function ProposeFlow({ projectId, reference, set, onClose, onInspectObject }: { 
       .catch((err: unknown) => {
         if (controller.signal.aborted) return
         console.error('[ProposeChangesDialog] loading failed', err)
-        setPhase({ kind: 'load_failed', message: err instanceof Error ? err.message : "Couldn't read the agreement." })
+        setPhase({ kind: 'load_failed', message: err instanceof Error ? err.message : '无法读取协议。' })
       })
     return controller
   }, [ifcImport, projectId, reference.id])
@@ -108,7 +108,7 @@ function ProposeFlow({ projectId, reference, set, onClose, onInspectObject }: { 
         })
         .catch((err: unknown) => {
           console.error('[ProposeChangesDialog] checking progress failed', err)
-          if (!cancelled) setPollError(err instanceof Error ? err.message : "Couldn't check on the proposal.")
+          if (!cancelled) setPollError(err instanceof Error ? err.message : '无法查询提案进度。')
         })
         .finally(() => {
           if (!cancelled) setTick((t) => t + 1)
@@ -128,7 +128,7 @@ function ProposeFlow({ projectId, reference, set, onClose, onInspectObject }: { 
       setPhase({ kind: 'running', state, runId: started.runId, jobId: started.jobId, progress: null, stopping: false })
     } catch (err) {
       console.error('[ProposeChangesDialog] starting failed', err)
-      setStartError(err instanceof Error ? err.message : "The proposal couldn't be started.")
+      setStartError(err instanceof Error ? err.message : '提案无法启动。')
       setPhase({ kind: 'ready', state })
     }
   }
@@ -141,7 +141,7 @@ function ProposeFlow({ projectId, reference, set, onClose, onInspectObject }: { 
       await stopProposalFrom(ifcImport, projectId, reference.id, r.runId)
     } catch (err) {
       console.error('[ProposeChangesDialog] stopping failed', err)
-      setPollError(err instanceof Error ? err.message : "Couldn't stop it.")
+      setPollError(err instanceof Error ? err.message : '无法停止。')
       setPhase((p) => (p.kind === 'running' ? { ...p, stopping: false } : p))
     }
   }
@@ -156,7 +156,7 @@ function ProposeFlow({ projectId, reference, set, onClose, onInspectObject }: { 
       <>
         <DialogHeader>
           <DialogTitle>{PROPOSE_WORDS.title(reference.label)}</DialogTitle>
-          <DialogDescription>Reading the data-use agreement…</DialogDescription>
+          <DialogDescription>正在读取数据使用协议…</DialogDescription>
         </DialogHeader>
         <div className="flex justify-center py-6">
           <Spinner />
@@ -172,12 +172,12 @@ function ProposeFlow({ projectId, reference, set, onClose, onInspectObject }: { 
           <DialogTitle>{PROPOSE_WORDS.title(reference.label)}</DialogTitle>
         </DialogHeader>
         <Alert variant="destructive">
-          <AlertTitle>Couldn&apos;t open this</AlertTitle>
+          <AlertTitle>无法打开此内容</AlertTitle>
           <AlertDescription>{phase.message}</AlertDescription>
         </Alert>
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>
-            Close
+            关闭
           </Button>
           <Button
             onClick={() => {
@@ -186,7 +186,7 @@ function ProposeFlow({ projectId, reference, set, onClose, onInspectObject }: { 
             }}
           >
             <RefreshCw data-icon="inline-start" />
-            Try again
+            重试
           </Button>
         </DialogFooter>
       </>
@@ -204,7 +204,7 @@ function ProposeFlow({ projectId, reference, set, onClose, onInspectObject }: { 
 
   const alreadyAccepted = state.agreement.acceptedAt !== null
   const nameOk = name.trim().length > 0 && name.trim().length <= 70
-  const why = state.blocked ?? (!accepted ? 'Accept the data-use agreement first.' : !nameOk ? 'Name the branch (up to 70 characters).' : null)
+  const why = state.blocked ?? (!accepted ? '请先接受数据使用协议。' : !nameOk ? '请为分支命名（最多 70 个字符）。' : null)
   return (
     <>
       <DialogHeader>
@@ -213,7 +213,7 @@ function ProposeFlow({ projectId, reference, set, onClose, onInspectObject }: { 
       </DialogHeader>
       {state.blocked ? (
         <Alert>
-          <AlertTitle>Not available here</AlertTitle>
+          <AlertTitle>此处不可用</AlertTitle>
           <AlertDescription>{state.blocked}</AlertDescription>
         </Alert>
       ) : (
@@ -224,7 +224,7 @@ function ProposeFlow({ projectId, reference, set, onClose, onInspectObject }: { 
               {state.agreement.body}
             </ScrollArea>
             {alreadyAccepted ? (
-              <FieldDescription>You accepted this version on {new Date(state.agreement.acceptedAt ?? '').toLocaleDateString()}.</FieldDescription>
+              <FieldDescription>您于 {new Date(state.agreement.acceptedAt ?? '').toLocaleDateString()} 接受了此版本。</FieldDescription>
             ) : (
               <Field orientation="horizontal">
                 <Checkbox id="propose-accept" checked={accepted} onCheckedChange={(v) => setAccepted(v === true)} aria-label={PROPOSE_WORDS.agree} />
@@ -233,13 +233,13 @@ function ProposeFlow({ projectId, reference, set, onClose, onInspectObject }: { 
             )}
           </Field>
           <Field>
-            <FieldLabel htmlFor="propose-name">Branch name</FieldLabel>
+            <FieldLabel htmlFor="propose-name">分支名称</FieldLabel>
             <Input id="propose-name" value={name} maxLength={70} onChange={(e) => setName(e.target.value)} />
-            <FieldDescription>Only you edit it. Merging any of it into Main needs the approvals the project names for those disciplines.</FieldDescription>
+            <FieldDescription>仅您可以编辑。将其任何部分合并到 Main 需要项目为相应专业指定的审批。</FieldDescription>
           </Field>
           {startError && (
             <Alert variant="destructive">
-              <AlertTitle>It didn&apos;t start</AlertTitle>
+              <AlertTitle>未能启动</AlertTitle>
               <AlertDescription>{startError}</AlertDescription>
             </Alert>
           )}
@@ -247,7 +247,7 @@ function ProposeFlow({ projectId, reference, set, onClose, onInspectObject }: { 
       )}
       <DialogFooter>
         <Button variant="outline" onClick={onClose}>
-          Cancel
+          取消
         </Button>
         <Button disabled={why !== null || phase.kind === 'starting'} title={why ?? undefined} onClick={() => void start(state)} data-testid="propose-start">
           {phase.kind === 'starting' ? <Spinner data-icon="inline-start" /> : <GitBranch data-icon="inline-start" />}
@@ -287,27 +287,27 @@ function RunningView({
     <>
       <DialogHeader>
         <DialogTitle>{PROPOSE_WORDS.title(label)}</DialogTitle>
-        <DialogDescription>{describe || 'Linked model'}</DialogDescription>
+        <DialogDescription>{describe || '关联模型'}</DialogDescription>
       </DialogHeader>
       {inFlight && (
         <div className="flex flex-col gap-2" role="status" aria-live="polite">
           <p className="text-sm">{status === 'landing' && p ? PROPOSE_WORDS.landing(p.landed, p.total) : PROPOSE_WORDS.converting}</p>
           {status === 'landing' && p && p.total > 0 ? <Progress value={(p.landed / p.total) * 100} /> : <Spinner />}
-          <p className="text-muted-foreground text-xs">You can close this; it keeps going, and the branch shows in the Branch picker when it is ready.</p>
+          <p className="text-muted-foreground text-xs">您可以关闭此窗口；进程会继续，完成后分支会出现在分支选择器中。</p>
         </div>
       )}
       {pollError && (
         <Alert>
-          <AlertTitle>Couldn&apos;t check just now</AlertTitle>
-          <AlertDescription>{pollError} It tries again by itself.</AlertDescription>
+          <AlertTitle>暂时无法查询</AlertTitle>
+          <AlertDescription>{pollError} 它会自动重试。</AlertDescription>
         </Alert>
       )}
       {status === 'done' && <p className="text-sm font-medium">{PROPOSE_WORDS.done}</p>}
       {status === 'done' && p?.report && p.branchId && <ImportHandoff report={p.report} branchId={p.branchId} />}
       {(status === 'failed' || status === 'cancelled') && (
         <Alert variant={status === 'failed' ? 'destructive' : 'default'}>
-          <AlertTitle>{status === 'failed' ? "It didn't finish" : PROPOSE_WORDS.stopped}</AlertTitle>
-          <AlertDescription>{p?.error ?? 'Main didn\u2019t change.'}</AlertDescription>
+          <AlertTitle>{status === 'failed' ? '\u672a\u80fd\u5b8c\u6210' : PROPOSE_WORDS.stopped}</AlertTitle>
+          <AlertDescription>{p?.error ?? 'Main \u672a\u53d8\u66f4\u3002'}</AlertDescription>
         </Alert>
       )}
       {p?.report && <ImportReport report={p.report} focus={status === 'done' && p.branchId && onInspectObject ? { branchId: p.branchId, inspect: onInspectObject } : undefined} />}
@@ -315,7 +315,7 @@ function RunningView({
         {inFlight ? (
           <>
             <Button variant="outline" onClick={onClose}>
-              Close
+              关闭
             </Button>
             <Button variant="destructive" disabled={phase.stopping} onClick={onStop} data-testid="propose-stop">
               {phase.stopping && <Spinner data-icon="inline-start" />}
@@ -325,7 +325,7 @@ function RunningView({
         ) : status === 'done' && p?.branchId ? (
           <>
             <Button variant="outline" onClick={onClose}>
-              Close
+              关闭
             </Button>
             <Button onClick={() => p.branchId && onOpen(p.branchId)} data-testid="propose-open-branch">
               <GitBranch data-icon="inline-start" />
@@ -335,11 +335,11 @@ function RunningView({
         ) : (
           <>
             <Button variant="outline" onClick={onClose}>
-              Close
+              关闭
             </Button>
             <Button onClick={onAgain}>
               <RefreshCw data-icon="inline-start" />
-              Try again
+              重试
             </Button>
           </>
         )}
@@ -356,39 +356,39 @@ export function ImportReport({ report, focus }: { readonly report: ImportReportV
   return (
     <div className="flex flex-col gap-2 text-sm" data-testid="propose-report">
       <p>{report.summary}</p>
-      {report.levelsAdded.length > 0 && <p className="text-muted-foreground">New levels: {report.levelsAdded.join(', ')}.</p>}
+      {report.levelsAdded.length > 0 && <p className="text-muted-foreground">新增楼层：{report.levelsAdded.join('、')}。</p>}
       {left.length > 0 && (
         <ScrollArea className="max-h-40 rounded-md border p-2">
           <ul className="flex flex-col gap-1">
             {left.map((c) => (
               <li key={c.classId ?? c.label}>
                 <span className="font-medium">{c.label}</span>
-                {c.converted > 0 ? ` (${c.converted} converted)` : ''}: {c.linked.map((r) => `${r.count} stay linked because ${r.reason}`).join('; ')}.
+                {c.converted > 0 ? `（${c.converted} 个已转换）` : ''}：{c.linked.map((r) => `${r.count} 个因 ${r.reason} 保持链接`).join('；')}。
               </li>
             ))}
           </ul>
         </ScrollArea>
       )}
-      {report.notes.length > 0 && <p className="text-muted-foreground text-xs">{report.notes.slice(0, 5).join('. ')}{report.notes.length > 5 ? ` (and ${report.notes.length - 5} more)` : ''}.</p>}
+      {report.notes.length > 0 && <p className="text-muted-foreground text-xs">{report.notes.slice(0, 5).join('。')}{report.notes.length > 5 ? `（还有 ${report.notes.length - 5} 条）` : ''}。</p>}
       {report.pipeSlopeReview && (
-        <section aria-label="Source pipe slope criteria" className="flex flex-col gap-1">
-          <p className="font-medium">Source pipe slope criteria</p>
-          <p className="text-muted-foreground text-xs">Values declared by the linked file. A planned criterion does not confirm that it landed or meets a design requirement.</p>
+        <section aria-label="源管道坡度标准" className="flex flex-col gap-1">
+          <p className="font-medium">源管道坡度标准</p>
+          <p className="text-muted-foreground text-xs">关联文件声明的值。已计划的标准不证明其已落地或满足设计要求。</p>
           <ScrollArea className="max-h-40 rounded-md border p-2">
             <ul className="flex flex-col gap-2">
               {report.pipeSlopeReview.groups.map((group) => (
                 <li key={group.sourceGroupId}>
-                  <p>{group.name} — {group.status === 'planned' ? 'Included in the plan' : group.status === 'not_planned' ? 'Not included in the plan' : 'Not reviewed, destination rules apply'}</p>
+                  <p>{group.name} — {group.status === 'planned' ? '已纳入计划' : group.status === 'not_planned' ? '未纳入计划' : '未审查，适用目标规则'}</p>
                   <p className="text-muted-foreground break-all text-xs">IFC GlobalId {group.sourceGroupId}</p>
                   <ul className="text-muted-foreground text-xs">
-                    {group.bands.map((band, index) => <li key={index}>Through {band.maxNominalIn} in nominal size: {band.inPerFt} in/ft</li>)}
+                    {group.bands.map((band, index) => <li key={index}>公称尺寸至 {band.maxNominalIn}：{band.inPerFt} in/ft</li>)}
                   </ul>
                 </li>
               ))}
             </ul>
           </ScrollArea>
           {report.pipeSlopeReview.total > report.pipeSlopeReview.groups.length && (
-            <p className="text-muted-foreground text-xs">Showing {report.pipeSlopeReview.groups.length} of {report.pipeSlopeReview.total} file systems.</p>
+            <p className="text-muted-foreground text-xs">显示 {report.pipeSlopeReview.groups.length} / {report.pipeSlopeReview.total} 个文件系统。</p>
           )}
         </section>
       )}

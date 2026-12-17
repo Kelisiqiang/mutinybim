@@ -16,9 +16,9 @@ import { newElementId } from '../placement'
 import { AUDIENCE_LABEL, TYPE_LABEL } from './question-rows'
 
 const TYPE_HINT: Readonly<Record<QuestionType, string>> = {
-  question: 'Someone has to tell us. It stays open until answered.',
-  assumption: 'We go ahead on it now and ask them to confirm.',
-  field_verify: 'Someone checks it on site. It stays open until checked.',
+  question: '需要对方告知。答复前保持打开。',
+  assumption: '我们先行按此推进，并请对方确认。',
+  field_verify: '由现场人员核验。核验前保持打开。',
 }
 
 function isQuestionType(v: string): v is QuestionType {
@@ -46,7 +46,7 @@ export function AskQuestionDialog({ open, elementIds, aboutLabel, submit, onClos
   const [closeBy, setCloseBy] = useState('')
   const [refusal, setRefusal] = useState<string | null>(null)
 
-  const missing = text.trim() === '' ? 'Type the question first.' : elementIds.length === 0 ? 'Select what it is about on the plan first.' : null
+  const missing = text.trim() === '' ? '请先输入问题。' : elementIds.length === 0 ? '请先在图纸上选中问题所涉及的内容。' : null
 
   const reset = () => {
     setText('')
@@ -74,7 +74,7 @@ export function AskQuestionDialog({ open, elementIds, aboutLabel, submit, onClos
           },
         ],
       },
-      type === 'assumption' ? 'Add assumption' : 'Add question',
+      type === 'assumption' ? '添加假设' : '添加问题',
     )
     if (refused) {
       setRefusal(refused)
@@ -96,17 +96,17 @@ export function AskQuestionDialog({ open, elementIds, aboutLabel, submit, onClos
     >
       <DialogContent data-testid="questions-ask-dialog">
         <DialogHeader>
-          <DialogTitle>Ask about {aboutLabel || 'the selection'}</DialogTitle>
-          <DialogDescription>{askedBefore ? `A new question that links back to ${askedBefore.words}. It pins to the same things.` : 'It pins to what is selected and shows in Coordination › Questions.'}</DialogDescription>
+          <DialogTitle>关于 {aboutLabel || '当前选择'} 提问</DialogTitle>
+          <DialogDescription>{askedBefore ? `新建一个关联回 ${askedBefore.words} 的问题。固定到相同内容。` : '固定到当前选中的内容，并显示在「协调 › 问题」中。'}</DialogDescription>
         </DialogHeader>
         <FieldGroup>
           <Field>
-            <FieldLabel htmlFor="question-text">Question</FieldLabel>
-            <Textarea id="question-text" value={text} onChange={(e) => setText(e.target.value)} placeholder="Is there a beam here? Please confirm." maxLength={1000} data-testid="questions-ask-text" />
+            <FieldLabel htmlFor="question-text">问题</FieldLabel>
+            <Textarea id="question-text" value={text} onChange={(e) => setText(e.target.value)} placeholder="此处置梁吗？请确认。" maxLength={1000} data-testid="questions-ask-text" />
           </Field>
           <Field>
-            <FieldLabel>Kind</FieldLabel>
-            <ToggleGroup type="single" variant="outline" value={type} onValueChange={(v) => isQuestionType(v) && setType(v)} aria-label="Kind">
+            <FieldLabel>类型</FieldLabel>
+            <ToggleGroup type="single" variant="outline" value={type} onValueChange={(v) => isQuestionType(v) && setType(v)} aria-label="类型">
               {QUESTION_TYPES.map((t) => (
                 <ToggleGroupItem key={t} value={t} data-testid={`questions-ask-type-${t}`}>
                   {TYPE_LABEL[t]}
@@ -116,7 +116,7 @@ export function AskQuestionDialog({ open, elementIds, aboutLabel, submit, onClos
             <FieldDescription>{TYPE_HINT[type]}</FieldDescription>
           </Field>
           <Field>
-            <FieldLabel htmlFor="question-ask-of">For</FieldLabel>
+            <FieldLabel htmlFor="question-ask-of">提问对象</FieldLabel>
             <Select value={askOf} onValueChange={setAskOf}>
               <SelectTrigger id="question-ask-of" data-testid="questions-ask-of">
                 <SelectValue />
@@ -133,12 +133,12 @@ export function AskQuestionDialog({ open, elementIds, aboutLabel, submit, onClos
             </Select>
           </Field>
           <Field orientation="horizontal">
-            <Checkbox id="question-holds" checked={holds} onCheckedChange={(v) => setHolds(v === true)} disabled={type === 'assumption'} aria-label="Holds the issue" data-testid="questions-ask-holds" />
-            <FieldLabel htmlFor="question-holds">Holds the issue</FieldLabel>
-            <FieldDescription>{type === 'assumption' ? 'An assumption never holds an issue: the design goes ahead on it.' : 'Sheets showing this can’t be issued while it is open.'}</FieldDescription>
+            <Checkbox id="question-holds" checked={holds} onCheckedChange={(v) => setHolds(v === true)} disabled={type === 'assumption'} aria-label="阻塞出图" data-testid="questions-ask-holds" />
+            <FieldLabel htmlFor="question-holds">阻塞出图</FieldLabel>
+            <FieldDescription>{type === 'assumption' ? '假设不会阻塞出图：设计按此先行推进。' : '问题打开期间，展示该内容的图纸无法出图。'}</FieldDescription>
           </Field>
           <Field>
-            <FieldLabel htmlFor="question-close-by">Needed by (optional)</FieldLabel>
+            <FieldLabel htmlFor="question-close-by">需在此日期前解决（可选）</FieldLabel>
             <Input id="question-close-by" value={closeBy} onChange={(e) => setCloseBy(e.target.value)} placeholder="DD" maxLength={40} />
           </Field>
         </FieldGroup>
@@ -155,10 +155,10 @@ export function AskQuestionDialog({ open, elementIds, aboutLabel, submit, onClos
               onClose()
             }}
           >
-            Cancel
+            取消
           </Button>
           <Button onClick={save} disabled={missing !== null} title={missing ?? undefined} data-testid="questions-ask-save">
-            {type === 'assumption' ? 'Add assumption' : 'Add question'}
+            {type === 'assumption' ? '添加假设' : '添加问题'}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -1,185 +1,132 @@
-# Getting started
+# 入门
 
-MutinyBIM is a free, open-source building model you open in a browser. This
-page walks through the hosted app: making an account, your list of models,
-opening one in the editor, sharing it, and your settings.
+MutinyBIM 是一个免费的、在浏览器中打开的建筑模型。本页带你熟悉托管应用：创建账户、你的模型列表、在编辑器中打开一个模型、共享它，以及你的设置。
 
-The hosted app is at `https://app.mutinybim.com`. Anyone running their own
-copy uses their own address; everything below works the same there.
+托管应用位于 `https://app.mutinybim.com`。运行自己副本的人使用自己的地址；以下所有内容在那里同样适用。
 
-## Make an account or log in
+## 创建账户或登录
 
-On the home page, press **Create a free account** or **Log in**.
+在首页，按**创建免费账户**或**登录**。
 
-To make an account, fill in:
+要创建账户，请填写：
 
-- **Your name.** People editing with you see it.
-- **Email.**
-- **Password.** At least 8 characters.
+- **你的姓名。** 与你共同编辑的人会看到它。
+- **电子邮箱。**
+- **密码。** 至少 8 个字符。
 
-Tick the box to agree to the Terms of use and the Privacy notice, then press
-**Create account**.
+勾选同意使用条款和隐私声明的复选框，然后按**创建账户**。
 
-Some servers also offer a sign-in provider. If yours does, its button
-("Log in with …") sits above the email form, and you can use it instead of a
-password. If a server has closed sign-ups, the sign-up page says
-"Sign-ups are closed for now" and you can only log in to an existing account.
+有些服务器还提供第三方登录方式。如果你的服务器提供，其按钮（“通过…登录”）位于邮箱表单上方，你可以用它代替密码。如果某个服务器已关闭注册，注册页面会显示“注册目前关闭”，你只能登录已有账户。
 
-### If you forget your password
+### 如果忘记密码
 
-The app sends no email. **Forgot your password?** on the log-in page lists
-the two ways back in:
+应用不会发送邮件。登录页面上的**忘记密码？**列出了两种找回方式：
 
-- If you linked a sign-in provider to your account, log in with it, then set
-  a new password under **Settings → Password**. No old password is needed for
-  ten minutes after that sign-in.
-- Otherwise, ask whoever runs the server for a reset link. It works once,
-  for one hour. Setting a new password with it signs you out everywhere else.
+- 如果你的账户已关联某个第三方登录方式，请用该方式登录，然后在**设置 → 密码**下设置新密码。通过该方式登录后十分钟内无需旧密码。
+- 否则，请向运行服务器的人索取重置链接。该链接只可使用一次，有效一小时。用它设置新密码会在其他所有地方将你登出。
 
-## My models
+## 我的模型
 
-After you log in you land on **My models**. The bar at the top of every
-signed-in page has **My models**, **Connect an assistant**, **Settings**,
-**Approvals**, a theme switch (**Light**, **Dark**, **Auto**) and
-**Log out**.
+登录后你会进入**我的模型**。每个已登录页面顶部的栏包含**我的模型**、**连接助手**、**设置**、**审批**，一个主题切换（**浅色**、**深色**、**自动**）以及**登出**。
 
 <!-- screenshot: My models page with the Yours card and the New model form -->
 
-The page has these parts:
+该页面包含以下部分：
 
-- **Yours.** The models you own, each with when it last changed. The card
-  also shows how many you have and how many a free account can keep.
-- **Shared with you.** Models other people shared with you, with whose they
-  are and a **Can edit** or **View only** badge. Only the owner can share,
-  rename or delete these. This card shows only once something is shared
-  with you.
-- **New model.** A form to make another one.
+- **你的。** 你拥有的模型，各显示最后修改时间。卡片还显示你拥有多少个，以及免费账户可以保留多少个。
+- **共享给你的。** 其他人共享给你的模型，显示共享者以及**可编辑**或**仅查看**徽章。只有所有者能共享、重命名或删除这些模型。只有在有人与你共享后该卡片才会出现。
+- **新建模型。** 用于再建一个模型的表单。
 
-### Make a model
+### 创建模型
 
-Under **New model**, type a **Name**, then pick what to **Start from**:
+在**新建模型**下，键入**名称**，然后选择从什么**开始创建**：
 
-- **A blank model with one level.**
-- **The sample mechanical model (an air handler with ducts and diffusers).**
-  Use it to look around before you draw anything.
+- **带一个楼层的空白模型。**
+- **示例暖通模型（带风管和散流器的空气处理机组）。** 在动手绘制之前可先熟悉它。
 
-Press **Make the model**. When you reach the most models a free account can
-keep, the form is replaced by a note; delete one to make another.
+按**创建模型**。当免费账户可保留的模型数量达到上限时，表单会被一条提示替代；删除一个模型即可再建一个。
 
-### Rename or delete a model
+### 重命名或删除模型
 
-Each of your models has four buttons: **Open**, **Share**, **Rename** and
-**Delete**.
+你的每个模型都有四个按钮：**打开**、**共享**、**重命名**和**删除**。
 
-- **Rename** opens a small box with the current name. Change it and press
-  **Save**.
-- **Delete** asks first. People editing the model are disconnected and lose
-  access, and it can't be undone from here.
+- **重命名**打开一个小框，显示当前名称。修改后按**保存**。
+- **删除**会先询问。正在编辑该模型的人会被断开连接并失去访问权限，且无法从此处撤销。
 
-## Open a model
+## 打开模型
 
-Press **Open** (or the model's name). The model opens in the editor, on the
-plan view.
+按**打开**（或模型名称）。模型在编辑器中打开，位于平面图视图。
 
-The slim bar above the editor has:
+编辑器上方那条窄栏包含：
 
-- **← My models**, the way back to your list.
-- The model's name, and whose it is when it was shared with you.
-- A **View only** badge when the owner shared it with you to view. Edits are
-  refused.
-- The theme switch.
-- **Ask AI** (below).
-- **Connect an assistant**, which opens the page for connecting your own
-  assistant app.
+- **← 我的模型**，返回你的列表。
+- 模型名称；如果该模型是共享给你的，还会显示其所有者。
+- 所有者与你共享为仅查看时显示**仅查看**徽章。编辑请求会被拒绝。
+- 主题切换。
+- **Ask AI**（见下文）。
+- **连接助手**，用于连接你自己的助手应用。
 
-The theme you pick is kept in your account, so My models and the editor
-match.
+你所选择的主题保存在你的账户中，因此“我的模型”和编辑器保持一致。
 
-For what is inside the editor, see [A tour of the editor](editor-tour.md).
+编辑器内部的内容，见[编辑器导览](editor-tour.md)。
 
-## Share a model
+## 共享模型
 
-Only the owner can share. On My models, press **Share** beside the model.
+只有所有者可以共享。在“我的模型”中，按模型旁边的**共享**。
 
 <!-- screenshot: Share page with Who has it and Add someone -->
 
-The share page has two cards:
+共享页面有两个卡片：
 
-- **Who has it.** You, marked **Owner**, and each person you shared with.
-  Change what someone can do with the drop-down (**View only** or
-  **Can edit**) and press **Change**. **Remove** stops sharing with them
-  (it asks first, and they are disconnected at once).
-- **Add someone.** Type **Their account email**, pick what they **Can** do
-  (**Edit** or **View only**), and press **Share**.
+- **拥有者。** 你，标记为**所有者**，以及你共享给每个人。可用下拉框（**仅查看**或**可编辑**）更改某人的权限，按**更改**。**移除**停止与其共享（会先询问，并立即断开其连接）。
+- **添加成员。** 键入**对方账户邮箱**，选择允许其做什么（**编辑**或**仅查看**），然后按**共享**。
 
-What the two choices mean, in the app's words:
+两种选项的含义，用应用自己的话来说：
 
-- **Can edit** lets them change the model, make branches and save versions.
-- **View only** lets them look and nothing else.
+- **可编辑**允许他们修改模型、创建分支和保存版本。
+- **仅查看**允许他们查看，别无其他。
 
-The person needs a MutinyBIM account on the same server. The app sends no
-email, so tell them yourself. They find the model under **Shared with you**
-on their My models page. People editing the same model see each other's
-changes live.
+对方需要在同一服务器上拥有 MutinyBIM 账户。应用不发送邮件，因此请由你亲自告知。他们会在自己“我的模型”页面的**共享给我的**下找到该模型。编辑同一模型的人能实时看到彼此的修改。
 
-## Settings
+## 设置
 
-**Settings** in the top bar has three cards.
+顶部栏中的**设置**有三张卡片。
 
-### Your account
+### 你的账户
 
-Your email, and your **Name**. Change the name and press **Save name**.
+你的邮箱和**姓名**。修改姓名后按**保存姓名**。
 
-If the server offers sign-in providers, **Ways to log in** lists each one as
-**Linked** or **Not linked**, with **Link it** to link one.
+如果服务器提供登录方式，**登录方式**会把每一种显示为**已关联**或**未关联**，并提供**关联**按钮。
 
-### Password
+### 密码
 
-Type your **Current password** and a **New password** (at least 8
-characters), then press **Change password**. Changing it signs you out on
-every other device.
+键入**当前密码**和**新密码**（至少 8 个字符），然后按**更改密码**。更改后你会在其他所有设备上登出。
 
-If you only ever signed in through a linked provider, this card says so and
-the button reads **Set password**, so you can also log in with your email.
+如果你只通过已关联的登录方式登录过，此卡片会说明这一点，且按钮显示为**设置密码**，以便你也可以用邮箱登录。
 
-### Your AI
+### 你的 AI
 
-The app pays for no AI. To use the **Ask AI** button in the editor, paste a
-key from your own AI provider here.
+应用不为 AI 付费。要使用编辑器中的**Ask AI**按钮，请在此粘贴你自己的 AI 提供商的密钥。
 
-1. Pick a **Provider**: Anthropic (Claude), OpenAI (ChatGPT models), xAI
-   (Grok), or another provider with an OpenAI-style address. For the last
-   one, also fill in its **Address** (it ends in `/v1`).
-2. Leave **Model** blank for the provider's usual one, or type a model name.
-3. Paste your **API key**.
-4. Press **Save in this browser**. **Test the key** checks it.
-   **Forget the key** removes it.
+1. 选择**提供商**：Anthropic (Claude)、OpenAI (ChatGPT 模型)、xAI (Grok)，或其他拥有 OpenAI 风格地址的提供商。对于最后一种，还需填写其**地址**（以 `/v1` 结尾）。
+2. **模型**留空使用提供商的默认模型，或输入一个模型名称。
+3. 粘贴你的**API 密钥**。
+4. 按**保存到此浏览器**。**测试密钥**会检查其有效性。**忘记密钥**会将其移除。
 
-The key is kept only in this browser. It is never sent to the server, never
-saved in your account and never in the server's logs. Your browser sends
-your questions straight to your provider, and the provider bills you.
-Because the key lives in the browser, you add it again on each computer or
-browser you use.
+密钥仅保存在此浏览器中。它不会被发送到服务器，不会保存在你的账户中，也不会出现在服务器日志中。你的浏览器会把你的问题直接发送给你的提供商，由提供商向你计费。由于密钥保存在浏览器中，你需要在使用的每台电脑或浏览器上重新添加。
 
 ## Ask AI
 
-In the editor, press **Ask AI** in the bar above the model. A panel opens.
+在编辑器中，按模型上方栏中的**Ask AI**。会打开一个面板。
 
 <!-- screenshot: the Ask AI panel open over the editor -->
 
-- With no key saved in this browser, the panel tells you to add one in
-  **Settings → Your AI**, or to connect your assistant app instead.
-- With a key, type a question and press **Ask** (or Ctrl+Enter, or
-  Cmd+Enter on a Mac). **Stop** cancels a question that is still waiting.
-  **Close** or Esc closes the panel.
+- 当此浏览器中未保存密钥时，面板会提示你在**设置 → 你的 AI**中添加一个，或改为连接你的助手应用。
+- 当保存了密钥时，键入问题并按**提问**（或 Ctrl+Enter，Mac 上为 Cmd+Enter）。**停止**可取消仍在等待的问题。**关闭**或 Esc 关闭面板。
 
-Ask AI sees a summary of the model (how many elements of each kind, the
-levels and the number of connections), not the drawing. It answers
-questions; it does not change the model. To let an assistant read and
-change the model, connect it: see
-[Connect Claude or another assistant](connect-claude.md).
+Ask AI 看到的是模型的摘要（各类构件的数量、楼层和连接数量），而不是图纸本身。它回答问题；不会修改模型。要让助手读取并修改模型，请连接它：见[连接 Claude 或其他助手](connect-claude.md)。
 
-## Next
+## 下一步
 
-- [A tour of the editor](editor-tour.md)
-- [Connect Claude or another assistant](connect-claude.md)
+- [编辑器导览](editor-tour.md)
+- [连接 Claude 或其他助手](connect-claude.md)

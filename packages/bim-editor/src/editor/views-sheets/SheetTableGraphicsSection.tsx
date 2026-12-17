@@ -45,33 +45,33 @@ export interface SheetTableGraphicsSectionProps {
 }
 
 const BORDER_LABELS: Readonly<Record<SheetTableBorder, string>> = {
-  box: 'Full box',
-  header_only: 'Header only',
-  none: 'None',
+  box: '全边框',
+  header_only: '仅表头',
+  none: '无',
 }
 
 const DIVIDER_LABELS: Readonly<Record<SheetTableDivider, string>> = {
-  hairline: 'Hairline',
-  solid: 'Solid',
-  none: 'None',
+  hairline: '细线',
+  solid: '实线',
+  none: '无',
 }
 
 const HEADER_FILL_LABELS: Readonly<Record<SheetTableHeaderFill, string>> = {
-  none: 'None',
-  light: 'Light',
-  solid: 'Solid',
+  none: '无',
+  light: '浅色',
+  solid: '实色',
 }
 
 const TITLE_ALIGN_LABELS: Readonly<Record<SheetTableTitleAlign, string>> = {
-  left: 'Left',
-  center: 'Center',
+  left: '左对齐',
+  center: '居中',
 }
 
 const KEYNOTE_BADGE_LABELS: Readonly<Record<KeynoteBadgeShape, string>> = {
-  box: 'Box',
-  hex: 'Hexagon',
-  circle: 'Circle',
-  plain: 'Plain',
+  box: '矩形',
+  hex: '六边形',
+  circle: '圆形',
+  plain: '无',
 }
 
 function parseClampedNumber(raw: string, min: number, max: number): number | undefined | null {
@@ -125,11 +125,11 @@ export function SheetTableGraphicsSection({
 
   return (
     <div className="flex flex-col gap-2 rounded-md border p-2.5 text-xs" data-testid="sheet-table-graphics-section">
-      <span className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">Graphics</span>
+      <span className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">图形</span>
 
       <div className="flex items-center justify-between gap-2">
         <Label htmlFor={`${uid}-border`} className="text-xs font-normal text-muted-foreground">
-          Border
+          边框
         </Label>
         <Select
           disabled={!canEdit}
@@ -153,7 +153,7 @@ export function SheetTableGraphicsSection({
 
       <div className="flex items-center justify-between gap-2">
         <Label htmlFor={`${uid}-row-divider`} className="text-xs font-normal text-muted-foreground">
-          Row dividers
+          行分隔线
         </Label>
         <Select
           disabled={!canEdit}
@@ -182,7 +182,7 @@ export function SheetTableGraphicsSection({
 
       <div className="flex items-center justify-between gap-2">
         <Label htmlFor={`${uid}-col-divider`} className="text-xs font-normal text-muted-foreground">
-          Column dividers
+          列分隔线
         </Label>
         <Select
           disabled={!canEdit}
@@ -211,7 +211,7 @@ export function SheetTableGraphicsSection({
 
       <div className="flex items-center justify-between gap-2">
         <Label htmlFor={`${uid}-header-fill`} className="text-xs font-normal text-muted-foreground">
-          Header fill
+          表头填充
         </Label>
         <Select
           disabled={!canEdit}
@@ -240,7 +240,7 @@ export function SheetTableGraphicsSection({
 
       <div className="flex items-center justify-between gap-2">
         <Label htmlFor={`${uid}-title-align`} className="text-xs font-normal text-muted-foreground">
-          Title align
+          标题对齐
         </Label>
         <Select
           disabled={!canEdit}
@@ -270,7 +270,7 @@ export function SheetTableGraphicsSection({
       {showColumns && (
         <div className="flex items-center justify-between gap-2">
           <Label htmlFor={`${uid}-columns`} className="text-xs font-normal text-muted-foreground">
-            Columns
+            列数
           </Label>
           <Select
             disabled={!canEdit}
@@ -282,8 +282,8 @@ export function SheetTableGraphicsSection({
             </SelectTrigger>
             <SelectContent className={CLOSES_AT_ONCE}>
               <SelectGroup>
-                <SelectItem value="1">1 column</SelectItem>
-                <SelectItem value="2">2 columns</SelectItem>
+                <SelectItem value="1">1 列</SelectItem>
+                <SelectItem value="2">2 列</SelectItem>
               </SelectGroup>
             </SelectContent>
           </Select>
@@ -294,20 +294,20 @@ export function SheetTableGraphicsSection({
         <Checkbox
           id={`${uid}-zebra`}
           data-testid="table-graphics-zebra"
-          aria-label="Zebra stripe"
+          aria-label="斑马纹"
           disabled={!canEdit}
           checked={zebraStripe}
           onCheckedChange={(checked) => update({ zebraStripe: checked === true }, 'toggle table zebra striping')}
         />
         <Label htmlFor={`${uid}-zebra`} className="cursor-pointer text-xs font-normal">
-          Zebra stripe
+          斑马纹
         </Label>
       </div>
 
       <div className="grid grid-cols-3 gap-1.5 pt-0.5">
         <div className="flex flex-col gap-1">
           <Label htmlFor={`${uid}-text-size`} className="text-[11px] font-normal text-muted-foreground">
-            Text (mm)
+            文字 (mm)
           </Label>
           <Input
             key={`ts-${graphics?.textSizeMm ?? ''}`}
@@ -318,7 +318,7 @@ export function SheetTableGraphicsSection({
             max={6}
             step={0.1}
             disabled={!canEdit}
-            placeholder={defaults?.textSizeMm !== undefined ? String(defaults.textSizeMm) : 'Auto'}
+            placeholder={defaults?.textSizeMm !== undefined ? String(defaults.textSizeMm) : '自动'}
             defaultValue={graphics?.textSizeMm !== undefined ? String(graphics.textSizeMm) : ''}
             onBlur={(e) => commitNumber('textSizeMm', e.target.value, 1.2, 6, 'set table text size')}
             onKeyDown={(e) => {
@@ -329,7 +329,7 @@ export function SheetTableGraphicsSection({
         </div>
         <div className="flex flex-col gap-1">
           <Label htmlFor={`${uid}-max-width`} className="text-[11px] font-normal text-muted-foreground">
-            Max W (mm)
+            最大宽 (mm)
           </Label>
           <Input
             key={`mw-${graphics?.maxWidthMm ?? ''}`}
@@ -340,7 +340,7 @@ export function SheetTableGraphicsSection({
             max={900}
             step={5}
             disabled={!canEdit}
-            placeholder={defaults?.maxWidthMm !== undefined ? String(defaults.maxWidthMm) : 'Auto'}
+            placeholder={defaults?.maxWidthMm !== undefined ? String(defaults.maxWidthMm) : '自动'}
             defaultValue={graphics?.maxWidthMm !== undefined ? String(graphics.maxWidthMm) : ''}
             onBlur={(e) => commitNumber('maxWidthMm', e.target.value, 40, 900, 'set table max width')}
             onKeyDown={(e) => {
@@ -351,7 +351,7 @@ export function SheetTableGraphicsSection({
         </div>
         <div className="flex flex-col gap-1">
           <Label htmlFor={`${uid}-cell-padding`} className="text-[11px] font-normal text-muted-foreground">
-            Pad (mm)
+            内边距 (mm)
           </Label>
           <Input
             key={`cp-${graphics?.cellPaddingMm ?? ''}`}
@@ -362,7 +362,7 @@ export function SheetTableGraphicsSection({
             max={6}
             step={0.2}
             disabled={!canEdit}
-            placeholder={defaults?.cellPaddingMm !== undefined ? String(defaults.cellPaddingMm) : 'Auto'}
+            placeholder={defaults?.cellPaddingMm !== undefined ? String(defaults.cellPaddingMm) : '自动'}
             defaultValue={graphics?.cellPaddingMm !== undefined ? String(graphics.cellPaddingMm) : ''}
             onBlur={(e) => commitNumber('cellPaddingMm', e.target.value, 0.4, 6, 'set table cell padding')}
             onKeyDown={(e) => {
@@ -377,7 +377,7 @@ export function SheetTableGraphicsSection({
         <div className="flex flex-col gap-2 border-t pt-2">
           <div className="flex items-center justify-between gap-2">
             <Label htmlFor={`${uid}-key-badge`} className="text-xs font-normal text-muted-foreground">
-              Key badge
+              键标记
             </Label>
             <Select
               disabled={!canEdit}
@@ -407,7 +407,7 @@ export function SheetTableGraphicsSection({
             <Checkbox
               id={`${uid}-show-column-headers`}
               data-testid="table-graphics-show-column-headers"
-              aria-label="Show column headers"
+              aria-label="显示列标题"
               disabled={!canEdit}
               checked={keynoteOptions.showColumnHeaders !== false}
               onCheckedChange={(checked) =>
@@ -415,14 +415,14 @@ export function SheetTableGraphicsSection({
               }
             />
             <Label htmlFor={`${uid}-show-column-headers`} className="cursor-pointer text-xs font-normal">
-              Show column headers
+              显示列标题
             </Label>
           </div>
           <div className="flex items-center gap-2">
             <Checkbox
               id={`${uid}-show-groups`}
               data-testid="table-graphics-show-groups"
-              aria-label="Show group headers"
+              aria-label="显示分组标题"
               disabled={!canEdit}
               checked={keynoteOptions.showGroups !== false}
               onCheckedChange={(checked) =>
@@ -430,7 +430,7 @@ export function SheetTableGraphicsSection({
               }
             />
             <Label htmlFor={`${uid}-show-groups`} className="cursor-pointer text-xs font-normal">
-              Show group headers
+              显示分组标题
             </Label>
           </div>
         </div>

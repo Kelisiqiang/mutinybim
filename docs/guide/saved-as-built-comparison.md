@@ -1,11 +1,6 @@
-# Compare two named saved wall revisions
+# 比较两个具名保存的墙体版本
 
-Use the native sync client's `readSavedWallComparison` to make a bounded,
-read-only receipt of one model's authored wall centrelines. The caller picks the
-reference and observed saved-version IDs and the wall IDs. The helper resolves
-those names through the same `version_list` used by Versions and asks the
-authorized model server for `state_at` on those exact revisions. It never uses
-the local draft or the live head's wall or site geometry for the comparison.
+使用原生同步客户端的 `readSavedWallComparison`，对某个模型的已绘制（authored）墙体中心线生成一份有界、只读的收据。调用方选择参考（reference）与观察（observed）的保存版本 ID 以及墙体 ID。该辅助函数通过 Versions 所使用的同一个 `version_list` 解析这些名称，并向获得授权的模型服务器请求这些精确 revision 上的 `state_at`。它从不使用本地草稿（draft）或实时头（live head）的墙体或场地几何来进行比较。
 
 ```ts
 import { readSavedWallComparison } from "@permitzip/bim-sync";
@@ -21,22 +16,8 @@ const receipt = await readSavedWallComparison(connectedClient, {
 const reviewJson = JSON.stringify(receipt, null, 2);
 ```
 
-The JSON names both saved version IDs and revision numbers, their shared site
-basis, and field values and differences as typed lengths in canonical SI.
-For a matched wall, it compares the stored start and end separately, plus the
-plan centreline length. The supplied tolerance is inclusive and applies to
-these three magnitudes only. It is not a construction or acceptance standard.
+JSON 会同时给出两个保存版本 ID 与其 revision 编号、它们共用的场地基准（site basis），以及字段值与差异，并全部以规范化 SI 中的类型化长度表示。对于匹配的墙体，它分别比较存储的起点与终点，再加上平面中心线长度。所提供的容差（tolerance）是包含的（inclusive），且只适用于这三个量。它不是施工或验收标准。
 
-A wall is reference-only or observed-only only when the server explicitly
-returns absence at the other saved revision. An omitted or unreadable record is
-not absence, and a mismatched record ID, changed kind, or inconsistent record
-version is not a match. Walls in the same location but with different IDs
-remain two separate evidence rows. Matching IDs do not certify physical
-identity or prove that an ID was never reused between the saved revisions.
+只有当服务器在另一份保存 revision 中明确返回缺失时，墙体才被视为仅参考（reference-only）或仅观察（observed-only）。被省略或无法读取的记录不算缺失；记录 ID 不匹配、类型改变或记录版本不一致都不算匹配。位于同一位置但 ID 不同的墙体仍是两条独立的证据行。ID 匹配并不证明物理同一性，也不证明该 ID 在两次保存 revision 之间从未被复用。
 
-Use two different registered revisions of the same model with matching authored
-site origins, orientation, named projected CRS and horizontal and vertical
-datums, projected units and grid scale. If either saved basis is missing or
-differs, review stops. This workflow does not align surveys, reproject, compare
-other models, measure IFC meshes, or certify field conditions. It compares only
-the native wall IDs supplied and writes no model or file changes.
+请使用同一模型的两个不同的已注册 revision，且它们具有一致的自绘场地原点、朝向、具名投影 CRS、水平与垂直基准、投影单位与网格比例。如果任一保存基准缺失或有差异，审查即停止。本工作流不对测量数据做对齐、不重新投影、不比较其他模型、不测量 IFC 网格，也不证明现场条件。它只比较所提供的原生墙体 ID，不写入任何模型或文件变更。

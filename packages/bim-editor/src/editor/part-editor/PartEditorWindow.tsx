@@ -264,27 +264,27 @@ export default function PartEditorWindow({ initial, projectDefinition, canEdit, 
       return 0
     }
   }, [draft])
-  const reportNote = connectorProblems === 0 ? '' : ` ${connectorProblems === 1 ? '1 connector problem goes' : `${connectorProblems} connector problems go`} with it (Connectors › Check connectors).`
+  const reportNote = connectorProblems === 0 ? '' : ` ${connectorProblems === 1 ? '1 个连接件问题随之' : `${connectorProblems} 个连接件问题随之`}（连接件 › 检查连接件）。`
   const sizeCount = Math.max(1, model?.types.length ?? 1)
   const sizesText = `${sizeCount} size${sizeCount === 1 ? '' : 's'}`
   const save = () => {
     const issue = allIssues[0]
     if (issue) {
-      setSaveMessage({ ok: false, text: `Not saved: ${issue.message}` })
+      setSaveMessage({ ok: false, text: `未保存：${issue.message}` })
       return
     }
     const refused = onSave(draftDefinition(draft), saved ? draftDefinition(saved) : null)
     if (refused) setSaveMessage({ ok: false, text: refused })
     else {
       setSaved(draft)
-      setSaveMessage({ ok: true, text: placesAt ? `Saved to the project library (${sizesText}) and placed at ${placesAt}. Undo removes both.${reportNote}` : `Saved to the project library (${sizesText}). Placed parts update.${reportNote}` })
+      setSaveMessage({ ok: true, text: placesAt ? `已保存到项目库（${sizesText}），并放置在${placesAt}。撤销将同时移除两者。${reportNote}` : `已保存到项目库（${sizesText}）。已放置的部件会收到更新。${reportNote}` })
     }
   }
   const [publishing, setPublishing] = useState(false)
   const openPublish = () => {
     const issue = allIssues[0]
     if (issue) {
-      setSaveMessage({ ok: false, text: `Not published: ${issue.message}` })
+      setSaveMessage({ ok: false, text: `未发布：${issue.message}` })
       return
     }
     setSaveMessage(null)
@@ -292,10 +292,10 @@ export default function PartEditorWindow({ initial, projectDefinition, canEdit, 
   }
   const requestClose = () => (dirty && canEdit ? setConfirmClose(true) : onClose())
 
-  const saveBlocked = !canEdit ? 'You can view this part but not change the project library' : allIssues[0] ? `Fix first: ${allIssues[0].message}` : !dirty ? 'No unsaved changes' : null
-  const firmBlocked = !firmLibrary ? null : !firmLibrary.canWrite ? (firmLibrary.reason ?? 'You can’t add parts to the firm library') : allIssues[0] ? `Fix first: ${allIssues[0].message}` : publishing ? 'Publishing…' : null
+  const saveBlocked = !canEdit ? '您可以查看此部件，但不能修改项目库' : allIssues[0] ? `请先修复：${allIssues[0].message}` : !dirty ? '没有未保存的更改' : null
+  const firmBlocked = !firmLibrary ? null : !firmLibrary.canWrite ? (firmLibrary.reason ?? '您不能向企业库添加部件') : allIssues[0] ? `请先修复：${allIssues[0].message}` : publishing ? '正在发布…' : null
   const noFeatures = (model?.features.length ?? 0) === 0
-  const drawBlocked = activeSketch ? null : 'Choose Sketch on plane first'
+  const drawBlocked = activeSketch ? null : '请先选择参考面绘制草图'
   const sketchesWithProfile = model?.sketches.filter((s) => s.entities.some((e) => e.kind !== 'line' || !e.construction)) ?? []
 
   return (
@@ -306,15 +306,15 @@ export default function PartEditorWindow({ initial, projectDefinition, canEdit, 
           setTool('select')
         }
       }}>
-        <DialogTitle className="sr-only">Part editor</DialogTitle>
-        <DialogDescription className="sr-only">Draw, size and connect a part, then save it to the project library.</DialogDescription>
+        <DialogTitle className="sr-only">部件编辑器</DialogTitle>
+        <DialogDescription className="sr-only">绘制、定义尺寸并连接部件，然后保存到项目库。</DialogDescription>
         <header className="flex flex-wrap items-end gap-3 border-b p-3 pr-12">
           <Field className="w-64">
-            <FieldLabel htmlFor="pe-name">Part name</FieldLabel>
+            <FieldLabel htmlFor="pe-name">部件名称</FieldLabel>
             <Input id="pe-name" value={draft.groupName} disabled={!canEdit} onChange={(e) => edit((d) => ({ ...d, groupName: e.target.value }))} />
           </Field>
           <Field className="w-56">
-            <FieldLabel htmlFor="pe-category">Category</FieldLabel>
+            <FieldLabel htmlFor="pe-category">类别</FieldLabel>
             <Select value={draft.definition.category} onValueChange={(v) => edit((d) => ({ ...d, definition: { ...d.definition, category: v as PartCategory } }))} disabled={!canEdit}>
               <SelectTrigger id="pe-category" size="sm">
                 <SelectValue />
@@ -331,7 +331,7 @@ export default function PartEditorWindow({ initial, projectDefinition, canEdit, 
             </Select>
           </Field>
           <Field className="w-48">
-            <FieldLabel htmlFor="pe-size">Size shown</FieldLabel>
+            <FieldLabel htmlFor="pe-size">显示的尺寸</FieldLabel>
             <Select value={draft.typeName} onValueChange={(v) => show({ ...current.current, typeName: v })}>
               <SelectTrigger id="pe-size" size="sm" data-testid="pe-size">
                 <SelectValue />
@@ -348,10 +348,10 @@ export default function PartEditorWindow({ initial, projectDefinition, canEdit, 
             </Select>
           </Field>
           <div className="ml-auto flex items-center gap-2">
-            <Button variant="ghost" size="icon-sm" aria-label="Undo" disabled={past.length === 0} onClick={undo}>
+            <Button variant="ghost" size="icon-sm" aria-label="撤销" disabled={past.length === 0} onClick={undo}>
               <Undo2 />
             </Button>
-            <Button variant="ghost" size="icon-sm" aria-label="Redo" disabled={future.length === 0} onClick={redo}>
+            <Button variant="ghost" size="icon-sm" aria-label="重做" disabled={future.length === 0} onClick={redo}>
               <Redo2 />
             </Button>
             <Tooltip>
@@ -359,7 +359,7 @@ export default function PartEditorWindow({ initial, projectDefinition, canEdit, 
                 <span>
                   <Button onClick={save} disabled={saveBlocked !== null} data-testid="pe-save">
                     <Save data-icon="inline-start" />
-                    Save to project library
+                    保存到项目库
                   </Button>
                 </span>
               </TooltipTrigger>
@@ -371,21 +371,21 @@ export default function PartEditorWindow({ initial, projectDefinition, canEdit, 
                   <span>
                     <Button variant="outline" onClick={openPublish} disabled={firmBlocked !== null} data-testid="pe-save-firm">
                       <Library data-icon="inline-start" />
-                      Publish…
+                      发布…
                     </Button>
                   </span>
                 </TooltipTrigger>
-                <TooltipContent>{firmBlocked ?? 'Publish a new revision to the firm library: every project can place it, and placed copies are offered the update'}</TooltipContent>
+                <TooltipContent>{firmBlocked ?? '发布新版本到企业库：每个项目都可放置它，已放置的副本会收到更新'}</TooltipContent>
               </Tooltip>
             )}
             <Button variant="outline" onClick={requestClose}>
               <X data-icon="inline-start" />
-              Close
+              关闭
             </Button>
           </div>
           {placesAt && (
             <p className="basis-full text-sm text-muted-foreground" data-testid="pe-places-at">
-              Model in place: Save adds this part to the project and places it at {placesAt}. Publish… also makes it a reusable part in the firm library.
+              就地建模：保存会将此部件加入项目并放置在{placesAt}。发布…还会让它成为企业库中可复用的部件。
             </p>
           )}
         </header>
@@ -395,7 +395,7 @@ export default function PartEditorWindow({ initial, projectDefinition, canEdit, 
             onOpenChange={setPublishing}
             definition={draftDefinition(draft)}
             baseRevision={baseRevision}
-            partName={draft.groupName || 'this part'}
+            partName={draft.groupName || '此部件'}
             sizesText={sizesText}
             alsoSaveForPlacePart={firmLibrary.save}
             onDone={(m) => {
@@ -407,23 +407,23 @@ export default function PartEditorWindow({ initial, projectDefinition, canEdit, 
 
         <Tabs value={panel} onValueChange={(v) => setPanel(v as Panel)} className="gap-0 border-b px-3 pt-2">
           <TabsList>
-            <TabsTrigger value="create">Create</TabsTrigger>
-            <TabsTrigger value="parameters">Parameters</TabsTrigger>
-            <TabsTrigger value="connectors">Connectors</TabsTrigger>
-            <TabsTrigger value="clearances">Clearances</TabsTrigger>
-            <TabsTrigger value="test">Test sizes</TabsTrigger>
+            <TabsTrigger value="create">创建</TabsTrigger>
+            <TabsTrigger value="parameters">参数</TabsTrigger>
+            <TabsTrigger value="connectors">连接件</TabsTrigger>
+            <TabsTrigger value="clearances">净空</TabsTrigger>
+            <TabsTrigger value="test">测试尺寸</TabsTrigger>
           </TabsList>
           <TabsContent value="create" className="flex flex-wrap items-center gap-2 py-2">
-            <Button size="sm" variant="outline" disabled={!canEdit || !noFeatures} title={noFeatures ? 'A box on the Base plane, locked to Front, Back, Left and Right, as tall as Height' : 'Only for a part with nothing drawn yet'} onClick={startBox} data-testid="pe-start-box">
+            <Button size="sm" variant="outline" disabled={!canEdit || !noFeatures} title={noFeatures ? '在底面上以方盒开始，锁定前后左右四个面，高度等于 Height 参数' : '只对尚未绘制任何内容的部件可用'} onClick={startBox} data-testid="pe-start-box">
               <Box data-icon="inline-start" />
-              Start with a box
+              从方盒开始
             </Button>
             <NewPlane params={params} disabled={!canEdit} onAdd={(name, axis, offset) => edit((d) => addReferencePlane(d, name, axis, offset).draft)} />
             <Separator orientation="vertical" className="h-6" />
             <Select value="" onValueChange={startSketch} disabled={!canEdit}>
-              <SelectTrigger size="sm" className="w-48" aria-label="Sketch on plane" data-testid="pe-sketch-on">
+              <SelectTrigger size="sm" className="w-48" aria-label="在参考面上绘制草图" data-testid="pe-sketch-on">
                 <PenLine data-icon="inline-start" />
-                <SelectValue placeholder="Sketch on plane…" />
+                <SelectValue placeholder="选择参考面绘制草图…" />
               </SelectTrigger>
               <SelectContent>
                 <SelectGroup>
@@ -435,30 +435,30 @@ export default function PartEditorWindow({ initial, projectDefinition, canEdit, 
                 </SelectGroup>
               </SelectContent>
             </Select>
-            <ToggleGroup type="single" variant="outline" size="sm" value={tool} onValueChange={(v) => v && setTool(v as DrawTool)} disabled={!!drawBlocked || !canEdit} aria-label="Drawing tool">
-              <ToggleGroupItem value="rectangle" aria-label="Rectangle" title={drawBlocked ?? 'Rectangle: drag; corners near a reference plane lock to it'} data-testid="pe-tool-rectangle">
+            <ToggleGroup type="single" variant="outline" size="sm" value={tool} onValueChange={(v) => v && setTool(v as DrawTool)} disabled={!!drawBlocked || !canEdit} aria-label="绘图工具">
+              <ToggleGroupItem value="rectangle" aria-label="矩形" title={drawBlocked ?? '矩形：拖拽绘制；靠近参考面的角会自动锁定'} data-testid="pe-tool-rectangle">
                 <Square />
               </ToggleGroupItem>
-              <ToggleGroupItem value="circle" aria-label="Circle" title={drawBlocked ?? 'Circle: drag from the centre'}>
+              <ToggleGroupItem value="circle" aria-label="圆" title={drawBlocked ?? '圆：从圆心开始拖拽'}>
                 <Circle />
               </ToggleGroupItem>
-              <ToggleGroupItem value="polyline" aria-label="Polyline" title={drawBlocked ?? 'Polyline: click points, click the first to close'}>
+              <ToggleGroupItem value="polyline" aria-label="多段线" title={drawBlocked ?? '多段线：点击各点，点击起点闭合'}>
                 <Spline />
               </ToggleGroupItem>
-              <ToggleGroupItem value="axis" aria-label="Axis line" title={drawBlocked ?? 'Axis line for a revolve'}>
+              <ToggleGroupItem value="axis" aria-label="轴线" title={drawBlocked ?? '用于旋转成型的轴线'}>
                 <Slash />
               </ToggleGroupItem>
             </ToggleGroup>
             <Separator orientation="vertical" className="h-6" />
-            <ToggleGroup type="single" variant="outline" size="sm" value={operation} onValueChange={(v) => v && setOperation(v as 'join' | 'cut')} aria-label="Solid or void">
-              <ToggleGroupItem value="join">Solid</ToggleGroupItem>
-              <ToggleGroupItem value="cut">Void</ToggleGroupItem>
+            <ToggleGroup type="single" variant="outline" size="sm" value={operation} onValueChange={(v) => v && setOperation(v as 'join' | 'cut')} aria-label="实体或空心">
+              <ToggleGroupItem value="join">实体</ToggleGroupItem>
+              <ToggleGroupItem value="cut">空心</ToggleGroupItem>
             </ToggleGroup>
             <Button
               size="sm"
               variant="outline"
               disabled={!canEdit || !activeSketchRow}
-              title={activeSketchRow ? undefined : 'Draw a closed shape in a sketch first'}
+              title={activeSketchRow ? undefined : '先绘制一个封闭的草图形状'}
               data-testid="pe-extrude"
               onClick={() => {
                 if (!activeSketchRow) return
@@ -471,13 +471,13 @@ export default function PartEditorWindow({ initial, projectDefinition, canEdit, 
               }}
             >
               <Box data-icon="inline-start" />
-              Extrude
+              拉伸
             </Button>
             <Button
               size="sm"
               variant="outline"
               disabled={!canEdit || !activeSketchRow?.entities.some((e) => e.kind === 'line' && e.construction)}
-              title="Draw an axis line in the sketch first"
+              title="先在草图中绘制轴线"
               onClick={() => {
                 const axis = activeSketchRow?.entities.find((e) => e.kind === 'line' && e.construction)
                 if (!activeSketchRow || !axis) return
@@ -490,26 +490,26 @@ export default function PartEditorWindow({ initial, projectDefinition, canEdit, 
               }}
             >
               <RotateCw data-icon="inline-start" />
-              Revolve
+              旋转
             </Button>
           </TabsContent>
           <TabsContent value="parameters" className="py-2 text-xs text-muted-foreground">
-            A parameter is a size or value you can change per size row: Length, Width, Height, a curb height, the airflow. The table on the right has one row per size. Click a dimension in Plan, Front or Side to link it to a parameter; then changing the parameter moves those planes and everything locked to them.
+            参数是每个尺寸行中可更改的尺寸或数值：长度、宽度、高度、路缘高度、风量。右侧表格每个尺寸一行。在平面、正面或侧面点击一个尺寸将其关联到参数；改参数时，这些面和锁定在其上的所有内容都会移动。
           </TabsContent>
           <TabsContent value="connectors" className="py-2 text-xs text-muted-foreground">
-            Add duct, pipe and power connections on a face of the part; their positions and sizes can follow parameters.
+            在部件的面上添加风管、管道和电力连接；它们的位置和尺寸可以跟随参数。
           </TabsContent>
           <TabsContent value="clearances" className="py-2 text-xs text-muted-foreground">
-            Space every placed part of this type keeps clear: service access, combustibles, economizer access, working space. Drawn dashed in plans, never solid; coordination flags anything inside one.
+            此类型每个已放置构件必须保持净空的空间：操作空间、可燃物间距、经济器检修空间、工作空间。在平面图中以虚线绘制，永不实体；协调会标记落在其中的任何内容。
           </TabsContent>
           <TabsContent value="test" className="py-2 text-xs text-muted-foreground">
-            Every size is built and checked. Pick one to see it in the views.
+            每个尺寸都会被构建并检查。点选一个在视图中查看。
           </TabsContent>
         </Tabs>
 
         <div className="flex min-h-0 flex-1">
-          <aside className="flex w-60 shrink-0 flex-col gap-2 overflow-y-auto border-r p-3" aria-label="Part contents">
-            <span className="text-xs font-medium text-muted-foreground">Features</span>
+          <aside className="flex w-60 shrink-0 flex-col gap-2 overflow-y-auto border-r p-3" aria-label="部件内容">
+            <span className="text-xs font-medium text-muted-foreground">特征</span>
             <ItemGroup className="gap-1">
               {model?.features.map((f) => (
                 <Item key={f.id} size="sm" variant={selected === f.id ? 'outline' : 'default'} asChild>
@@ -517,16 +517,16 @@ export default function PartEditorWindow({ initial, projectDefinition, canEdit, 
                     <ItemContent>
                       <ItemTitle className="text-xs">{f.name}</ItemTitle>
                       <ItemDescription className="text-xs">
-                        {f.kind === 'extrude' ? 'Extrusion' : 'Revolve'} · {f.operation === 'join' ? 'solid' : f.operation === 'cut' ? 'void' : 'intersect'} · from {model.sketches.find((s) => s.id === f.sketch)?.name ?? f.sketch}. Click to change or delete.
+                        {f.kind === 'extrude' ? '拉伸' : '旋转'} · {f.operation === 'join' ? '实体' : f.operation === 'cut' ? '空心' : '相交'} · 来自{model.sketches.find((s) => s.id === f.sketch)?.name ?? f.sketch}。点击以更改或删除。
                       </ItemDescription>
                     </ItemContent>
                   </Button>
                 </Item>
               ))}
             </ItemGroup>
-            {noFeatures && <p className="text-xs text-muted-foreground">Nothing yet. Start with a box, or choose Sketch on plane, draw a closed shape, then Extrude.</p>}
+            {noFeatures && <p className="text-xs text-muted-foreground">暂无内容。从方盒开始，或在参考面上绘制草图、画一个封闭形状，再拉伸。</p>}
             <Separator />
-            <span className="text-xs font-medium text-muted-foreground">Sketches</span>
+            <span className="text-xs font-medium text-muted-foreground">草图</span>
             <ItemGroup className="gap-1">
               {model?.sketches.map((s) => (
                 <Item key={s.id} size="sm" variant={activeSketch === s.id ? 'outline' : 'default'} asChild>
@@ -549,7 +549,7 @@ export default function PartEditorWindow({ initial, projectDefinition, canEdit, 
               ))}
             </ItemGroup>
             <Separator />
-            <span className="text-xs font-medium text-muted-foreground">Reference planes</span>
+            <span className="text-xs font-medium text-muted-foreground">参考面</span>
             <ItemGroup className="gap-1">
               {planes.map((p) => (
                 <Item key={p.id} size="sm" variant={selected === p.id ? 'outline' : 'default'} asChild>
@@ -565,31 +565,31 @@ export default function PartEditorWindow({ initial, projectDefinition, canEdit, 
 
           <main className="flex min-w-0 flex-1 flex-col">
             <div className="flex items-center gap-2 border-b px-3 py-1.5">
-              <ToggleGroup type="single" size="sm" value={view} onValueChange={(v) => v && setView(v as EditorView)} aria-label="View">
-                <ToggleGroupItem value="plan" data-testid="pe-view-plan">Plan</ToggleGroupItem>
-                <ToggleGroupItem value="front" data-testid="pe-view-front">Front</ToggleGroupItem>
-                <ToggleGroupItem value="side" data-testid="pe-view-side">Side</ToggleGroupItem>
-                <ToggleGroupItem value="3d" data-testid="pe-view-3d">3D</ToggleGroupItem>
+              <ToggleGroup type="single" size="sm" value={view} onValueChange={(v) => v && setView(v as EditorView)} aria-label="视图">
+                <ToggleGroupItem value="plan" data-testid="pe-view-plan">平面</ToggleGroupItem>
+                <ToggleGroupItem value="front" data-testid="pe-view-front">正面</ToggleGroupItem>
+                <ToggleGroupItem value="side" data-testid="pe-view-side">侧面</ToggleGroupItem>
+                <ToggleGroupItem value="3d" data-testid="pe-view-3d">三维</ToggleGroupItem>
               </ToggleGroup>
               {activeSketchRow && (
                 <Badge variant="outline" className="ml-2">
-                  Drawing on {activePlane?.name ?? activeSketchRow.plane} ({AXIS_VIEW[activePlane?.axis ?? 'z']} view)
+                  正在{activePlane?.name ?? activeSketchRow.plane}上绘制（{AXIS_VIEW[activePlane?.axis ?? 'z']}视图）
                 </Badge>
               )}
               {activeSketchRow && (
                 <Button size="sm" variant="ghost" onClick={() => { setActiveSketch(null); setTool('select') }}>
-                  Finish sketch
+                  完成草图
                 </Button>
               )}
               <Button size="sm" variant="ghost" className="ml-auto" onClick={() => setFitKey((k) => k + 1)} data-testid="pe-fit">
                 <Maximize data-icon="inline-start" />
-                Fit
+                适应窗口
               </Button>
             </div>
             <div className="relative min-h-0 flex-1 bg-muted/30">
               {engine.status === 'loading' && (
                 <div className="absolute inset-0 flex items-center justify-center gap-2 text-sm text-muted-foreground">
-                  <Spinner /> Loading the geometry engine…
+                  <Spinner /> 正在加载几何引擎…
                 </div>
               )}
               {engine.status === 'failed' && (
@@ -598,8 +598,8 @@ export default function PartEditorWindow({ initial, projectDefinition, canEdit, 
                     <EmptyMedia variant="icon">
                       <Layers />
                     </EmptyMedia>
-                    <EmptyTitle>The geometry engine didn&apos;t load</EmptyTitle>
-                    <EmptyDescription>{engine.message}. Reload the page to try again; your unsaved part is lost on reload.</EmptyDescription>
+                    <EmptyTitle>几何引擎未能加载</EmptyTitle>
+                    <EmptyDescription>{engine.message}。重新加载页面再试；未保存的部件会丢失。</EmptyDescription>
                   </EmptyHeader>
                 </Empty>
               )}
@@ -629,19 +629,19 @@ export default function PartEditorWindow({ initial, projectDefinition, canEdit, 
               {engine.status === 'ready' && view === '3d' && noFeatures && (
                 <Item variant="outline" className="absolute top-3 left-3 max-w-md flex-col items-start gap-2 bg-background/95 shadow-sm" data-testid="pe-start-card">
                   <ItemContent>
-                    <ItemTitle>An empty part</ItemTitle>
+                    <ItemTitle>一个空白的部件</ItemTitle>
                     <ItemDescription className="line-clamp-none">
-                      The dashed sheets are its reference planes: Front, Back, Left, Right and Top sit on the Length, Width and Height parameters; Base is where it is inserted. Start with a box between them, or sketch your own shape on any plane.
+                      虚线面就是它的参考面：前、后、左、右和顶面位于长度、宽度和高度参数上；底面是插入处。在它们之间从方盒开始，或在任何面上绘制自己的形状。
                     </ItemDescription>
                   </ItemContent>
                   <ItemActions>
                     <Button size="sm" onClick={startBox} disabled={!canEdit} data-testid="pe-start-box-card">
                       <Box data-icon="inline-start" />
-                      Start with a box
+                      从方盒开始
                     </Button>
                     <Button size="sm" variant="outline" disabled={!canEdit} onClick={() => startSketch('base')}>
                       <PenLine data-icon="inline-start" />
-                      Sketch on Base
+                      在底面上绘制草图
                     </Button>
                   </ItemActions>
                 </Item>
@@ -652,27 +652,27 @@ export default function PartEditorWindow({ initial, projectDefinition, canEdit, 
                     <EmptyMedia variant="icon">
                       <Box />
                     </EmptyMedia>
-                    <EmptyTitle>This size can’t be built yet</EmptyTitle>
-                    <EmptyDescription>{geometry.error ?? sizeIssues[0]?.message ?? 'Fix the problem shown below, or pick another size.'}</EmptyDescription>
+                    <EmptyTitle>此尺寸暂无法构建</EmptyTitle>
+                    <EmptyDescription>{geometry.error ?? sizeIssues[0]?.message ?? '修复下方所示的问题，或选择其他尺寸。'}</EmptyDescription>
                   </EmptyHeader>
                 </Empty>
               )}
             </div>
             <footer className="flex flex-wrap items-center gap-3 border-t px-3 py-1.5 text-xs" role="status" data-testid="pe-status">
               {sizeIssues.length > 0 ? (
-                <span className="text-danger-600">{sizeIssues.length} problem{sizeIssues.length === 1 ? '' : 's'} in {draft.typeName}: {sizeIssues[0]?.message}</span>
+                <span className="text-danger-600">{draft.typeName} 有 {sizeIssues.length} 个问题：{sizeIssues[0]?.message}</span>
               ) : allIssues.length > 0 ? (
-                <span className="text-warning-700">Another size has a problem: {allIssues[0]?.message}</span>
+                <span className="text-warning-700">其他尺寸有问题：{allIssues[0]?.message}</span>
               ) : (
-                <span className="text-success-700">Every size builds</span>
+                <span className="text-success-700">所有尺寸均可构建</span>
               )}
               {resolved?.notes[0] && <span className="text-muted-foreground">{resolved.notes[0]}</span>}
               {saveMessage && <span className={saveMessage.ok ? 'text-success-700' : 'text-danger-600'} role={saveMessage.ok ? undefined : 'alert'}>{saveMessage.text}</span>}
-              {!saveMessage && dirty && canEdit && <span className="text-muted-foreground">Unsaved changes</span>}
+              {!saveMessage && dirty && canEdit && <span className="text-muted-foreground">有未保存的更改</span>}
             </footer>
           </main>
 
-          <aside className="flex w-80 shrink-0 flex-col gap-3 overflow-y-auto border-l p-3" aria-label="Properties">
+          <aside className="flex w-80 shrink-0 flex-col gap-3 overflow-y-auto border-l p-3" aria-label="属性">
             {panel === 'create' && selectedDim !== null && (
               <DimensionProperties key={`${selectedDim}-${draft.typeName}`} dim={viewDims.find((d) => d.id === selectedDim) ?? null} draft={draft} canEdit={canEdit} edit={edit} onGone={() => setSelected(null)} />
             )}
@@ -687,12 +687,12 @@ export default function PartEditorWindow({ initial, projectDefinition, canEdit, 
         <AlertDialog open={confirmClose} onOpenChange={setConfirmClose}>
           <AlertDialogContent>
             <AlertDialogHeader>
-              <AlertDialogTitle>Close without saving?</AlertDialogTitle>
-              <AlertDialogDescription>Your changes to {draft.groupName} aren’t in the project library yet. Closing throws them away.</AlertDialogDescription>
+              <AlertDialogTitle>不保存就关闭？</AlertDialogTitle>
+              <AlertDialogDescription>你对{draft.groupName}的更改尚未进入项目库。关闭将丢弃它们。</AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
-              <AlertDialogCancel>Keep editing</AlertDialogCancel>
-              <AlertDialogAction onClick={onClose}>Close and discard</AlertDialogAction>
+              <AlertDialogCancel>继续编辑</AlertDialogCancel>
+              <AlertDialogAction onClick={onClose}>关闭并丢弃</AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
@@ -703,10 +703,10 @@ export default function PartEditorWindow({ initial, projectDefinition, canEdit, 
 
 function sketchState(resolved: ResolvedPartModel | null, id: string): string {
   const rs = resolved?.sketches.get(id)
-  if (!rs) return 'Has a problem'
-  if (rs.sketch.entities.length === 0) return 'Empty: draw a shape'
-  if (rs.solution.status === 'failed') return 'Constraints disagree'
-  return rs.solution.freeDirections === 0 ? 'Fully defined' : `${rs.solution.freeDirections} directions free`
+  if (!rs) return '有问题'
+  if (rs.sketch.entities.length === 0) return '空白：请绘制形状'
+  if (rs.solution.status === 'failed') return '约束冲突'
+  return rs.solution.freeDirections === 0 ? '已完全定义' : `${rs.solution.freeDirections} 个方向自由`
 }
 
 function NewPlane({ params, disabled, onAdd }: { params: readonly ParamDef[]; disabled: boolean; onAdd: (name: string, axis: 'x' | 'y' | 'z', offset: Dim) => void }) {
@@ -718,38 +718,38 @@ function NewPlane({ params, disabled, onAdd }: { params: readonly ParamDef[]; di
     return (
       <Button size="sm" variant="outline" disabled={disabled} onClick={() => setOpen(true)} data-testid="pe-new-plane">
         <Plus data-icon="inline-start" />
-        Reference plane
+        参考面
       </Button>
     )
   return (
     <div className="flex items-end gap-2 rounded-md border p-2">
       <Field className="w-36">
-        <FieldLabel htmlFor="pe-plane-name">Name</FieldLabel>
-        <Input id="pe-plane-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Curb top" />
+        <FieldLabel htmlFor="pe-plane-name">名称</FieldLabel>
+        <Input id="pe-plane-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="例如：路缘顶面" />
       </Field>
       <Field className="w-36">
-        <FieldLabel htmlFor="pe-plane-axis">Square to</FieldLabel>
+        <FieldLabel htmlFor="pe-plane-axis">垂直方向</FieldLabel>
         <Select value={axis} onValueChange={(v) => setAxis(v as 'x' | 'y' | 'z')}>
           <SelectTrigger id="pe-plane-axis" size="sm">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
             <SelectGroup>
-              <SelectItem value="x">Front–back (x)</SelectItem>
-              <SelectItem value="y">Left–right (y)</SelectItem>
-              <SelectItem value="z">Up (a level, z)</SelectItem>
+              <SelectItem value="x">前后（x）</SelectItem>
+              <SelectItem value="y">左右（y）</SelectItem>
+              <SelectItem value="z">上下（楼层，z）</SelectItem>
             </SelectGroup>
           </SelectContent>
         </Select>
       </Field>
       <div className="w-48">
-        <DimField id="pe-plane-offset" label="Offset" value={offset} params={params} onChange={setOffset} />
+        <DimField id="pe-plane-offset" label="偏移量" value={offset} params={params} onChange={setOffset} />
       </div>
-      <Button size="sm" disabled={name.trim() === ''} title={name.trim() === '' ? 'Give the plane a name' : undefined} onClick={() => { onAdd(name.trim(), axis, offset); setOpen(false); setName('') }}>
-        Add
+      <Button size="sm" disabled={name.trim() === ''} title={name.trim() === '' ? '为参考面命名' : undefined} onClick={() => { onAdd(name.trim(), axis, offset); setOpen(false); setName('') }}>
+        添加
       </Button>
       <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>
-        Cancel
+        取消
       </Button>
     </div>
   )
@@ -771,39 +771,39 @@ function FeatureProperties({ draft, selected, params, canEdit, edit, onRemoved, 
       <FieldGroup className="gap-3">
         <span className="text-sm font-medium">{feature.name}</span>
         <Field>
-          <FieldLabel htmlFor="pe-f-name">Name</FieldLabel>
+          <FieldLabel htmlFor="pe-f-name">名称</FieldLabel>
           <Input id="pe-f-name" value={feature.name} disabled={!canEdit} onChange={(e) => edit((d) => updateFeature(d, feature.id, (f) => ({ ...f, name: e.target.value || f.name })))} />
         </Field>
         <Field>
-          <FieldLabel>Makes</FieldLabel>
+          <FieldLabel>生成</FieldLabel>
           <ToggleGroup type="single" variant="outline" size="sm" value={feature.operation} onValueChange={(v) => v && edit((d) => updateFeature(d, feature.id, (f) => ({ ...f, operation: v as typeof f.operation })))} disabled={!canEdit}>
-            <ToggleGroupItem value="join">Solid</ToggleGroupItem>
-            <ToggleGroupItem value="cut">Void</ToggleGroupItem>
-            <ToggleGroupItem value="intersect">Overlap only</ToggleGroupItem>
+            <ToggleGroupItem value="join">实体</ToggleGroupItem>
+            <ToggleGroupItem value="cut">空心</ToggleGroupItem>
+            <ToggleGroupItem value="intersect">仅相交</ToggleGroupItem>
           </ToggleGroup>
         </Field>
         {feature.kind === 'extrude' ? (
           <>
-            <DimField id="pe-f-start" label="Starts at (along the sketch's normal)" value={feature.start} params={params} disabled={!canEdit} onChange={(dim) => edit((d) => updateFeature(d, feature.id, (f) => (f.kind === 'extrude' ? { ...f, start: dim } : f)))} />
-            <DimField id="pe-f-end" label="Ends at" value={feature.end} params={params} disabled={!canEdit} onChange={(dim) => edit((d) => updateFeature(d, feature.id, (f) => (f.kind === 'extrude' ? { ...f, end: dim } : f)))} />
+            <DimField id="pe-f-start" label="起点（沿草图法线）" value={feature.start} params={params} disabled={!canEdit} onChange={(dim) => edit((d) => updateFeature(d, feature.id, (f) => (f.kind === 'extrude' ? { ...f, start: dim } : f)))} />
+            <DimField id="pe-f-end" label="终点" value={feature.end} params={params} disabled={!canEdit} onChange={(dim) => edit((d) => updateFeature(d, feature.id, (f) => (f.kind === 'extrude' ? { ...f, end: dim } : f)))} />
           </>
         ) : (
           <>
-            <DimField id="pe-f-a0" label="From angle" unit="deg" value={feature.startAngle} params={params} disabled={!canEdit} onChange={(dim) => edit((d) => updateFeature(d, feature.id, (f) => (f.kind === 'revolve' ? { ...f, startAngle: dim } : f)))} />
-            <DimField id="pe-f-a1" label="To angle" unit="deg" value={feature.endAngle} params={params} disabled={!canEdit} onChange={(dim) => edit((d) => updateFeature(d, feature.id, (f) => (f.kind === 'revolve' ? { ...f, endAngle: dim } : f)))} />
+            <DimField id="pe-f-a0" label="起始角度" unit="deg" value={feature.startAngle} params={params} disabled={!canEdit} onChange={(dim) => edit((d) => updateFeature(d, feature.id, (f) => (f.kind === 'revolve' ? { ...f, startAngle: dim } : f)))} />
+            <DimField id="pe-f-a1" label="终止角度" unit="deg" value={feature.endAngle} params={params} disabled={!canEdit} onChange={(dim) => edit((d) => updateFeature(d, feature.id, (f) => (f.kind === 'revolve' ? { ...f, endAngle: dim } : f)))} />
           </>
         )}
         <Field>
-          <FieldLabel>Shows at detail</FieldLabel>
+          <FieldLabel>细节显示</FieldLabel>
           <ToggleGroup type="multiple" variant="outline" size="sm" value={feature.visibility ?? ['coarse', 'medium', 'fine']} onValueChange={(v) => v.length > 0 && edit((d) => updateFeature(d, feature.id, (f) => ({ ...f, visibility: v.length === 3 ? undefined : (v as Array<'coarse' | 'medium' | 'fine'>) })))} disabled={!canEdit}>
-            <ToggleGroupItem value="coarse">Coarse</ToggleGroupItem>
-            <ToggleGroupItem value="medium">Medium</ToggleGroupItem>
-            <ToggleGroupItem value="fine">Fine</ToggleGroupItem>
+            <ToggleGroupItem value="coarse">粗略</ToggleGroupItem>
+            <ToggleGroupItem value="medium">中等</ToggleGroupItem>
+            <ToggleGroupItem value="fine">精细</ToggleGroupItem>
           </ToggleGroup>
         </Field>
         <Button variant="outline" size="sm" disabled={!canEdit} onClick={() => { edit((d) => removeFeature(d, feature.id)); onRemoved() }}>
           <Trash2 data-icon="inline-start" />
-          Delete feature
+          删除特征
         </Button>
       </FieldGroup>
     )
@@ -812,8 +812,8 @@ function FeatureProperties({ draft, selected, params, canEdit, edit, onRemoved, 
     return (
       <FieldGroup className="gap-3">
         <span className="text-sm font-medium">{plane.name}</span>
-        <DimField id="pe-p-offset" label="Offset from the insertion point" value={plane.offset} params={params} disabled={!canEdit} onChange={(dim) => edit((d) => updateReferencePlane(d, plane.id, { offset: dim }))} />
-        <FieldDescription>Sketch corners locked to this plane follow it when the offset or its parameter changes.</FieldDescription>
+        <DimField id="pe-p-offset" label="相对插入点的偏移" value={plane.offset} params={params} disabled={!canEdit} onChange={(dim) => edit((d) => updateReferencePlane(d, plane.id, { offset: dim }))} />
+        <FieldDescription>锁定在此面的草图角点会跟随它移动，当偏移或其参数变化时。</FieldDescription>
       </FieldGroup>
     )
   }
@@ -821,10 +821,10 @@ function FeatureProperties({ draft, selected, params, canEdit, edit, onRemoved, 
     return (
       <FieldGroup className="gap-3">
         <span className="text-sm font-medium">{sketch.name}</span>
-        <FieldDescription>{sketch.entities.length} shape{sketch.entities.length === 1 ? '' : 's'}, {sketch.constraints.length} constraint{sketch.constraints.length === 1 ? '' : 's'}. {sketchesWithProfile.includes(sketch.id) ? 'Extrude or Revolve it from the Create tab.' : 'Draw a closed shape.'}</FieldDescription>
+        <FieldDescription>{sketch.entities.length} 个形状，{sketch.constraints.length} 个约束。{sketchesWithProfile.includes(sketch.id) ? '从「创建」选项卡使用拉伸或旋转。' : '绘制一个封闭形状。'}</FieldDescription>
         <Button variant="outline" size="sm" disabled={!canEdit} onClick={() => { edit((d) => removeSketch(d, sketch.id)); onRemoved() }}>
           <Trash2 data-icon="inline-start" />
-          Delete sketch and its features
+          删除草图及其特征
         </Button>
       </FieldGroup>
     )
@@ -835,8 +835,8 @@ function FeatureProperties({ draft, selected, params, canEdit, edit, onRemoved, 
         <EmptyMedia variant="icon">
           <Eye />
         </EmptyMedia>
-        <EmptyTitle>Nothing selected</EmptyTitle>
-        <EmptyDescription>Pick a feature, sketch or reference plane on the left to change it.</EmptyDescription>
+        <EmptyTitle>未选择任何内容</EmptyTitle>
+        <EmptyDescription>在左侧选择一个特征、草图或参考面来更改它。</EmptyDescription>
       </EmptyHeader>
     </Empty>
   )
@@ -869,11 +869,11 @@ function DimensionProperties({ dim, draft, canEdit, edit, onGone }: PanelProps &
           <EmptyMedia variant="icon">
             <Ruler />
           </EmptyMedia>
-          <EmptyTitle>That dimension isn’t in this view</EmptyTitle>
-          <EmptyDescription>Its planes changed or you switched views. Click a dimension in this view.</EmptyDescription>
+          <EmptyTitle>该尺寸不在当前视图中</EmptyTitle>
+          <EmptyDescription>它的面已改变或你切换了视图。在本视图中点击一个尺寸。</EmptyDescription>
         </EmptyHeader>
         <Button size="sm" variant="outline" onClick={onGone}>
-          Done
+          完成
         </Button>
       </Empty>
     )
@@ -882,7 +882,7 @@ function DimensionProperties({ dim, draft, canEdit, edit, onGone }: PanelProps &
   const commitLength = () => {
     const n = Number(text)
     if (!Number.isFinite(n) || n <= 0) {
-      setError('Give a length in inches greater than zero')
+      setError('请输入大于零的英寸长度')
       return
     }
     setError(null)
@@ -901,8 +901,8 @@ function DimensionProperties({ dim, draft, canEdit, edit, onGone }: PanelProps &
   }
   const createAndLink = () => {
     const key = paramKey(newName)
-    if (!key) return setError('Start with a letter; letters, digits and spaces only')
-    if ([...draft.definition.typeParams, ...draft.definition.instanceParams].some((p) => p.name === key)) return setError(`There is already a parameter ${key}; pick it from the list`)
+    if (!key) return setError('以字母开头，只能包含字母、数字和空格')
+    if ([...draft.definition.typeParams, ...draft.definition.instanceParams].some((p) => p.name === key)) return setError(`参数 ${key} 已存在，请从列表中选择`)
     const length = Math.round(dimLength(dim) * 1000) / 1000
     edit((d) => bindDimension(addParameter(d, { name: key, label: newName.trim(), kind: 'length', unit: 'mm', min: 0 }, length), dim, key))
     setCreating(false)
@@ -910,16 +910,16 @@ function DimensionProperties({ dim, draft, canEdit, edit, onGone }: PanelProps &
   }
   return (
     <FieldGroup className="gap-3" data-testid="pe-dim-properties">
-      <span className="text-sm font-medium">Dimension: {dim.names}</span>
+      <span className="text-sm font-medium">尺寸：{dim.names}</span>
       <FieldDescription>
         {dim.formula
-          ? `A formula places this plane (${dim.formula}). Change the formula on the plane itself.`
+          ? `一个公式定位这个面（${dim.formula}）。请在面上修改公式。`
           : label
-            ? `Follows ${label}. Changing the length here changes ${label} for ${draft.typeName}; the planes and everything locked to them move.`
-            : 'A fixed distance. Link it to a parameter to make it change per size.'}
+            ? `跟随${label}。在此处修改长度会更改${draft.typeName}的${label}；这些面及其上锁定的所有内容都会移动。`
+            : '一个固定距离。将其关联到参数以按尺寸更改。'}
       </FieldDescription>
       <Field data-invalid={error ? true : undefined}>
-        <FieldLabel htmlFor="pe-dim-length">Length (inches){label ? ` · ${label} for ${draft.typeName}` : ''}</FieldLabel>
+        <FieldLabel htmlFor="pe-dim-length">长度（英寸）{label ? ` · ${draft.typeName} 的 ${label}` : ''}</FieldLabel>
         <Input
           id="pe-dim-length"
           value={text}
@@ -933,33 +933,33 @@ function DimensionProperties({ dim, draft, canEdit, edit, onGone }: PanelProps &
         />
       </Field>
       <Field>
-        <FieldLabel htmlFor="pe-dim-param">Linked to parameter</FieldLabel>
+        <FieldLabel htmlFor="pe-dim-param">关联到参数</FieldLabel>
         <Select value={creating ? NEW_PARAM : (dim.param ?? NO_PARAM)} onValueChange={link} disabled={!canEdit || dim.formula !== null}>
           <SelectTrigger id="pe-dim-param" size="sm" data-testid="pe-dim-param">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
             <SelectGroup>
-              <SelectItem value={NO_PARAM}>Nothing (a fixed distance)</SelectItem>
+              <SelectItem value={NO_PARAM}>无（固定距离）</SelectItem>
               {lengthParams.map((p) => (
                 <SelectItem key={p.name} value={p.name}>
                   {p.label}
                 </SelectItem>
               ))}
-              <SelectItem value={NEW_PARAM}>New parameter…</SelectItem>
+              <SelectItem value={NEW_PARAM}>新参数…</SelectItem>
             </SelectGroup>
           </SelectContent>
         </Select>
-        <FieldDescription>A parameter is a size you can change per size row (Parameters tab). Linking makes this distance follow it.</FieldDescription>
+        <FieldDescription>参数是每个尺寸行中可更改的尺寸（「参数」选项卡）。关联会让此距离跟随它。</FieldDescription>
       </Field>
       {creating && (
         <div className="flex items-end gap-2">
           <Field className="flex-1">
-            <FieldLabel htmlFor="pe-dim-new-param">New parameter name</FieldLabel>
-            <Input id="pe-dim-new-param" value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="e.g. Curb height" />
+            <FieldLabel htmlFor="pe-dim-new-param">新参数名称</FieldLabel>
+            <Input id="pe-dim-new-param" value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="例如：路缘高度" />
           </Field>
-          <Button size="sm" disabled={newName.trim() === ''} title={newName.trim() === '' ? 'Name the parameter' : undefined} onClick={createAndLink} data-testid="pe-dim-new-param-add">
-            Add and link
+          <Button size="sm" disabled={newName.trim() === ''} title={newName.trim() === '' ? '为参数命名' : undefined} onClick={createAndLink} data-testid="pe-dim-new-param-add">
+            添加并关联
           </Button>
         </div>
       )}
@@ -982,8 +982,8 @@ function ParametersPanel({ draft, canEdit, edit, setShown }: PanelProps & { setS
   const params = draft.definition.typeParams
   const add = () => {
     const key = name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '')
-    if (!/^[a-z][a-z0-9_]{0,47}$/.test(key)) return setError('Start with a letter; letters, digits and spaces only')
-    if ([...params, ...draft.definition.instanceParams].some((p) => p.name === key)) return setError(`There is already a parameter ${key}`)
+    if (!/^[a-z][a-z0-9_]{0,47}$/.test(key)) return setError('以字母开头，只能包含字母、数字和空格')
+    if ([...params, ...draft.definition.instanceParams].some((p) => p.name === key)) return setError(`参数 ${key} 已存在`)
     const n = Number(value)
     const v = kind === 'text' || kind === 'material' ? value : kind === 'boolean' ? value === 'yes' : Number.isFinite(n) ? (kind === 'length' ? n * MM_PER_IN : n) : undefined
     edit((d) => addParameter(d, { name: key, label: name.trim(), kind, ...(kind === 'length' ? { unit: 'mm' as const } : {}) }, v))
@@ -998,14 +998,14 @@ function ParametersPanel({ draft, canEdit, edit, setShown }: PanelProps & { setS
   }
   return (
     <FieldGroup className="gap-3">
-      <span className="text-sm font-medium">Parameters and sizes</span>
+      <span className="text-sm font-medium">参数与尺寸</span>
       <Table>
-        <TableCaption className="sr-only">Values of every parameter for every size (lengths in inches)</TableCaption>
+        <TableCaption className="sr-only">每个尺寸下每个参数的值（长度为英寸）</TableCaption>
         <TableHeader>
           <TableRow>
-            <TableHead>Size</TableHead>
+            <TableHead>尺寸</TableHead>
             {params.map((p) => (
-              <TableHead key={p.name}>{p.label}{p.kind === 'length' ? ' (in)' : ''}</TableHead>
+              <TableHead key={p.name}>{p.label}{p.kind === 'length' ? '（英寸）' : ''}</TableHead>
             ))}
           </TableRow>
         </TableHeader>
@@ -1013,7 +1013,7 @@ function ParametersPanel({ draft, canEdit, edit, setShown }: PanelProps & { setS
           {rows.map((row) => (
             <TableRow key={row.name}>
               <TableCell>
-                <Input aria-label={`Size name ${row.name}`} className="h-7 w-24" defaultValue={row.name} disabled={!canEdit} onBlur={(e) => e.target.value.trim() && e.target.value !== row.name && edit((d) => renameType(d, row.name, e.target.value.trim()))} />
+                <Input aria-label={`尺寸名称 ${row.name}`} className="h-7 w-24" defaultValue={row.name} disabled={!canEdit} onBlur={(e) => e.target.value.trim() && e.target.value !== row.name && edit((d) => renameType(d, row.name, e.target.value.trim()))} />
               </TableCell>
               {params.map((p) => (
                 <TableCell key={p.name}>
@@ -1021,7 +1021,7 @@ function ParametersPanel({ draft, canEdit, edit, setShown }: PanelProps & { setS
                     <span className="text-xs text-muted-foreground" title={p.formula}>= {p.formula}</span>
                   ) : (
                     <Input
-                      aria-label={`${p.label} for ${row.name}`}
+                      aria-label={`${p.label}（${row.name}）`}
                       data-testid={`pe-cell-${row.name}-${p.name}`}
                       className="h-7 w-20"
                       defaultValue={cell(row, p)}
@@ -1047,51 +1047,51 @@ function ParametersPanel({ draft, canEdit, edit, setShown }: PanelProps & { setS
         <Button size="sm" variant="outline" disabled={!canEdit} data-testid="pe-add-size" onClick={() => {
           const base = draft.typeName
           let n = rows.length + 1
-          while (rows.some((r) => r.name === `Size ${n}`)) n++
-          edit((d) => addType(d, `Size ${n}`, base))
+          while (rows.some((r) => r.name === `尺寸 ${n}`)) n++
+          edit((d) => addType(d, `尺寸 ${n}`, base))
         }}>
           <Plus data-icon="inline-start" />
-          Add size (copy of {draft.typeName})
+          添加尺寸（{draft.typeName} 的副本）
         </Button>
-        <Button size="sm" variant="ghost" disabled={!canEdit || rows.length <= 1} title={rows.length <= 1 ? 'A part keeps at least one size' : undefined} onClick={() => edit((d) => removeType(d, d.typeName))}>
+        <Button size="sm" variant="ghost" disabled={!canEdit || rows.length <= 1} title={rows.length <= 1 ? '部件至少保留一个尺寸' : undefined} onClick={() => edit((d) => removeType(d, d.typeName))}>
           <Trash2 data-icon="inline-start" />
-          Remove {draft.typeName}
+          移除 {draft.typeName}
         </Button>
       </div>
       <Separator />
-      <span className="text-xs font-medium">Add a parameter</span>
+      <span className="text-xs font-medium">添加参数</span>
       <FieldGroup className="grid grid-cols-2 gap-2">
         <Field>
-          <FieldLabel htmlFor="pe-param-name">Name</FieldLabel>
-          <Input id="pe-param-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Curb height" />
+          <FieldLabel htmlFor="pe-param-name">名称</FieldLabel>
+          <Input id="pe-param-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="例如：路缘高度" />
         </Field>
         <Field>
-          <FieldLabel htmlFor="pe-param-kind">Kind</FieldLabel>
+          <FieldLabel htmlFor="pe-param-kind">类型</FieldLabel>
           <Select value={kind} onValueChange={(v) => setKind(v as ParamDef['kind'])}>
             <SelectTrigger id="pe-param-kind" size="sm">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
               <SelectGroup>
-                <SelectItem value="length">Length</SelectItem>
-                <SelectItem value="angle">Angle</SelectItem>
-                <SelectItem value="number">Number</SelectItem>
-                <SelectItem value="boolean">Yes / no</SelectItem>
-                <SelectItem value="text">Text</SelectItem>
-                <SelectItem value="material">Material</SelectItem>
+                <SelectItem value="length">长度</SelectItem>
+                <SelectItem value="angle">角度</SelectItem>
+                <SelectItem value="number">数值</SelectItem>
+                <SelectItem value="boolean">是 / 否</SelectItem>
+                <SelectItem value="text">文本</SelectItem>
+                <SelectItem value="material">材料</SelectItem>
               </SelectGroup>
             </SelectContent>
           </Select>
         </Field>
         <Field className="col-span-2">
-          <FieldLabel htmlFor="pe-param-value">Value for every size{kind === 'length' ? ' (inches)' : ''}</FieldLabel>
+          <FieldLabel htmlFor="pe-param-value">每个尺寸的值{kind === 'length' ? '（英寸）' : ''}</FieldLabel>
           <Input id="pe-param-value" value={value} onChange={(e) => setValue(e.target.value)} />
           {error && <FieldDescription className="text-danger-600" role="alert">{error}</FieldDescription>}
         </Field>
       </FieldGroup>
       <Button size="sm" disabled={!canEdit || name.trim() === ''} onClick={add}>
         <Plus data-icon="inline-start" />
-        Add parameter
+        添加参数
       </Button>
     </FieldGroup>
   )
@@ -1110,7 +1110,7 @@ function ConnectorsPanel({ draft, params, canEdit, edit }: PanelProps & { params
     const half = (n: string, sign: number): Dim => (has(n) ? { param: n, scale: 0.5 * sign } : 0)
     const position: [Dim, Dim, Dim] =
       face === 'top' ? [0, 0, has('height') ? { param: 'height' } : 0] : face === 'bottom' ? [0, 0, 0] : face === 'front' ? [half('length', 1), 0, has('height') ? { param: 'height', scale: 0.5 } : 0] : face === 'back' ? [half('length', -1), 0, has('height') ? { param: 'height', scale: 0.5 } : 0] : face === 'left' ? [0, half('width', 1), has('height') ? { param: 'height', scale: 0.5 } : 0] : [0, half('width', -1), has('height') ? { param: 'height', scale: 0.5 } : 0]
-    const label = domain === 'electrical' ? 'Power' : system.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase())
+    const label = domain === 'electrical' ? '电力' : system.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase())
     edit((d) =>
       addConnector(d, {
         label,
@@ -1129,16 +1129,16 @@ function ConnectorsPanel({ draft, params, canEdit, edit }: PanelProps & { params
   return (
     <FieldGroup className="gap-3">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-sm font-medium">Connectors</span>
-        <Button size="sm" variant="outline" disabled={draft.definition.connectors.length === 0} title={draft.definition.connectors.length === 0 ? 'Add a connector first' : undefined} onClick={() => setChecking(true)} data-testid="pe-check-connectors">
+        <span className="text-sm font-medium">连接件</span>
+        <Button size="sm" variant="outline" disabled={draft.definition.connectors.length === 0} title={draft.definition.connectors.length === 0 ? '先添加连接件' : undefined} onClick={() => setChecking(true)} data-testid="pe-check-connectors">
           <ListChecks data-icon="inline-start" />
-          Check connectors
+          检查连接件
         </Button>
       </div>
       <Dialog open={checking} onOpenChange={setChecking}>
         <DialogContent>
-          <DialogTitle>Check connectors</DialogTitle>
-          <DialogDescription>Size, direction, system and end type of every connector on {draft.definition.typeName}, before you save it.</DialogDescription>
+          <DialogTitle>检查连接件</DialogTitle>
+          <DialogDescription>在保存之前，确认{draft.definition.typeName}上每个连接件的尺寸、方向、系统和端部类型。</DialogDescription>
           {report ? <ConnectorReport report={report} /> : null}
         </DialogContent>
       </Dialog>
@@ -1151,40 +1151,40 @@ function ConnectorsPanel({ draft, params, canEdit, edit }: PanelProps & { params
                 <ItemDescription className="text-xs">{c.domain} · {c.systemKind.replace(/_/g, ' ')}</ItemDescription>
               </ItemContent>
               <ItemActions>
-                <Button variant="ghost" size="icon-sm" aria-label={`Remove ${c.label}`} disabled={!canEdit} onClick={() => edit((d) => removeConnector(d, c.id))}>
+                <Button variant="ghost" size="icon-sm" aria-label={`删除「${c.label}」`} disabled={!canEdit} onClick={() => edit((d) => removeConnector(d, c.id))}>
                   <Trash2 />
                 </Button>
               </ItemActions>
             </div>
             <div className="grid grid-cols-3 gap-1">
               {(['x', 'y', 'z'] as const).map((axis, i) => (
-                <DimField key={axis} id={`pe-c-${c.id}-${axis}`} label={['Forward', 'Left', 'Up'][i] ?? axis} value={c.position[i] ?? 0} params={params} disabled={!canEdit} onChange={(dim) => edit((d) => updateConnector(d, c.id, { position: [i === 0 ? dim : c.position[0], i === 1 ? dim : c.position[1], i === 2 ? dim : c.position[2]] }))} />
+                <DimField key={axis} id={`pe-c-${c.id}-${axis}`} label={['向前', '向左', '向上'][i] ?? axis} value={c.position[i] ?? 0} params={params} disabled={!canEdit} onChange={(dim) => edit((d) => updateConnector(d, c.id, { position: [i === 0 ? dim : c.position[0], i === 1 ? dim : c.position[1], i === 2 ? dim : c.position[2]] }))} />
               ))}
             </div>
             {c.shape === 'rect' && (
               <div className="grid grid-cols-2 gap-1">
-                <DimField id={`pe-c-${c.id}-w`} label="Width" value={c.width ?? 0} params={params} disabled={!canEdit} onChange={(dim) => edit((d) => updateConnector(d, c.id, { width: dim }))} />
-                <DimField id={`pe-c-${c.id}-h`} label="Height" value={c.height ?? 0} params={params} disabled={!canEdit} onChange={(dim) => edit((d) => updateConnector(d, c.id, { height: dim }))} />
+                <DimField id={`pe-c-${c.id}-w`} label="宽度" value={c.width ?? 0} params={params} disabled={!canEdit} onChange={(dim) => edit((d) => updateConnector(d, c.id, { width: dim }))} />
+                <DimField id={`pe-c-${c.id}-h`} label="高度" value={c.height ?? 0} params={params} disabled={!canEdit} onChange={(dim) => edit((d) => updateConnector(d, c.id, { height: dim }))} />
               </div>
             )}
-            {c.shape === 'round' && <DimField id={`pe-c-${c.id}-d`} label="Diameter" value={c.diameter ?? 0} params={params} disabled={!canEdit} onChange={(dim) => edit((d) => updateConnector(d, c.id, { diameter: dim }))} />}
+            {c.shape === 'round' && <DimField id={`pe-c-${c.id}-d`} label="直径" value={c.diameter ?? 0} params={params} disabled={!canEdit} onChange={(dim) => edit((d) => updateConnector(d, c.id, { diameter: dim }))} />}
             {c.domain === 'electrical' && <ElectricalConnectorFields connector={c} params={params} disabled={!canEdit} onChange={(patch) => edit((d) => updateConnector(d, c.id, patch))} />}
             {(endTypes.declaresDomain(c.domain) || c.endType !== undefined) && (
               <Field>
-                <FieldLabel htmlFor={`pe-c-${c.id}-end`}>End type</FieldLabel>
+                <FieldLabel htmlFor={`pe-c-${c.id}-end`}>端部类型</FieldLabel>
                 <Select value={c.endType ?? NO_END_TYPE} disabled={!canEdit} onValueChange={(v) => edit((d) => setConnectorEndType(d, c.id, v === NO_END_TYPE ? null : v))}>
                   <SelectTrigger id={`pe-c-${c.id}-end`} size="sm" data-testid={`pe-c-${c.id}-end`}>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectGroup>
-                      <SelectItem value={NO_END_TYPE}>Not set</SelectItem>
+                      <SelectItem value={NO_END_TYPE}>未设置</SelectItem>
                       {endTypes.forDomain(c.domain).map((row) => (
                         <SelectItem key={row.id} value={row.id}>
                           {row.label}
                         </SelectItem>
                       ))}
-                      {c.endType !== undefined && !endTypes.row(c.endType) ? <SelectItem value={c.endType}>{c.endType} (no add-on here declares it)</SelectItem> : null}
+                      {c.endType !== undefined && !endTypes.row(c.endType) ? <SelectItem value={c.endType}>{c.endType}（此处的插件未声明它）</SelectItem> : null}
                     </SelectGroup>
                   </SelectContent>
                 </Select>
@@ -1193,26 +1193,26 @@ function ConnectorsPanel({ draft, params, canEdit, edit }: PanelProps & { params
           </Item>
         ))}
       </ItemGroup>
-      {draft.definition.connectors.length === 0 && <p className="text-xs text-muted-foreground">No connections yet. Ducts, pipes and power route to these.</p>}
+      {draft.definition.connectors.length === 0 && <p className="text-xs text-muted-foreground">暂无连接。风管、管道和电力将通往这些连接。</p>}
       <Separator />
       <FieldGroup className="grid grid-cols-2 gap-2">
         <Field>
-          <FieldLabel htmlFor="pe-c-domain">Kind</FieldLabel>
+          <FieldLabel htmlFor="pe-c-domain">类型</FieldLabel>
           <Select value={domain} onValueChange={(v) => setDomain(v as typeof domain)}>
             <SelectTrigger id="pe-c-domain" size="sm">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
               <SelectGroup>
-                <SelectItem value="duct">Duct</SelectItem>
-                <SelectItem value="pipe">Pipe</SelectItem>
-                <SelectItem value="electrical">Power</SelectItem>
+                <SelectItem value="duct">风管</SelectItem>
+                <SelectItem value="pipe">管道</SelectItem>
+                <SelectItem value="electrical">电力</SelectItem>
               </SelectGroup>
             </SelectContent>
           </Select>
         </Field>
         <Field>
-          <FieldLabel htmlFor="pe-c-face">On face</FieldLabel>
+          <FieldLabel htmlFor="pe-c-face">所在面</FieldLabel>
           <Select value={face} onValueChange={(v) => setFace(v as Face)}>
             <SelectTrigger id="pe-c-face" size="sm">
               <SelectValue />
@@ -1221,7 +1221,7 @@ function ConnectorsPanel({ draft, params, canEdit, edit }: PanelProps & { params
               <SelectGroup>
                 {(['top', 'bottom', 'front', 'back', 'left', 'right'] as const).map((f) => (
                   <SelectItem key={f} value={f}>
-                    {f[0]?.toUpperCase()}{f.slice(1)}
+                    {{ top: '顶面', bottom: '底面', front: '前面', back: '后面', left: '左侧', right: '右侧' }[f]}
                   </SelectItem>
                 ))}
               </SelectGroup>
@@ -1230,7 +1230,7 @@ function ConnectorsPanel({ draft, params, canEdit, edit }: PanelProps & { params
         </Field>
         {domain !== 'electrical' && (
           <Field className="col-span-2">
-            <FieldLabel htmlFor="pe-c-system">System</FieldLabel>
+            <FieldLabel htmlFor="pe-c-system">系统</FieldLabel>
             <Select value={system} onValueChange={(v) => setSystem(v as SystemKind)}>
               <SelectTrigger id="pe-c-system" size="sm">
                 <SelectValue />
@@ -1250,7 +1250,7 @@ function ConnectorsPanel({ draft, params, canEdit, edit }: PanelProps & { params
       </FieldGroup>
       <Button size="sm" disabled={!canEdit} onClick={add} data-testid="pe-add-connector">
         <Cable data-icon="inline-start" />
-        Add connector
+        添加连接件
       </Button>
     </FieldGroup>
   )
@@ -1284,7 +1284,7 @@ function TestPanel({ draft, engineReady, onShow }: { draft: Draft; engineReady: 
   )
   return (
     <FieldGroup className="gap-3">
-      <span className="text-sm font-medium">Test sizes</span>
+      <span className="text-sm font-medium">测试尺寸</span>
       <ItemGroup className="gap-1">
         {results.map((r) => (
           <Item key={r.name} size="sm" variant={r.name === draft.typeName ? 'outline' : 'default'} asChild>
@@ -1294,7 +1294,7 @@ function TestPanel({ draft, engineReady, onShow }: { draft: Draft; engineReady: 
                   <FlaskConical data-icon="inline-start" />
                   {r.name}
                 </ItemTitle>
-                <ItemDescription className={r.problem ? 'text-xs text-danger-600' : 'text-xs'}>{r.problem ?? `Builds · ${r.size} in · ${r.triangles} triangles`}</ItemDescription>
+                <ItemDescription className={r.problem ? 'text-xs text-danger-600' : 'text-xs'}>{r.problem ?? `可构建 · ${r.size} 英寸 · ${r.triangles} 个三角形`}</ItemDescription>
               </ItemContent>
             </Button>
           </Item>

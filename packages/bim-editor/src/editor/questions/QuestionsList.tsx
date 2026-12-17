@@ -107,7 +107,7 @@ export function QuestionsList({ model, error, onRetry, projectName, canEdit, blo
     const previousOwner = event === 'took_over' ? ownerOf(question) : undefined
     postQuestionNoticeFrom(questions, { projectId: notices.projectId, modelId: notices.modelId, question, event, excerpt, actorUserId: me.subject, hostProviderIds: hostProviderIds(hostIdentity), ...(previousOwner ? { previousOwner } : {}) }).catch((err: unknown) => {
       console.error('[QuestionsList] telling the asker failed (the act is saved)', err)
-      setNotice(`Saved, but the asker wasn't told: ${err instanceof Error ? err.message : 'try again later'}.`)
+      setNotice(`已保存，但提问者未收到通知：${err instanceof Error ? err.message : '请稍后重试'}。`)
     })
   }
 
@@ -134,7 +134,7 @@ export function QuestionsList({ model, error, onRetry, projectName, canEdit, blo
     }
     const failed = (what: string) => (err: unknown) => {
       console.error(`[QuestionsList] ${what} failed (the forward is saved)`, err)
-      setNotice(`Forwarded, but ${what}: ${err instanceof Error ? err.message : 'try again later'}.`)
+      setNotice(`已转发，但${what}：${err instanceof Error ? err.message : '请稍后重试'}。`)
     }
     if (newUser) postQuestionNoticeFrom(questions, { projectId: notices.projectId, modelId: notices.modelId, question: after, event: 'forwarded_to_you', excerpt: '', actorUserId: me.subject, hostProviderIds: hostProviderIds(hostIdentity) }).catch(failed(`${label} wasn't told`))
     postQuestionNoticeFrom(questions, { projectId: notices.projectId, modelId: notices.modelId, question: after, event: 'forwarded', excerpt: `Now asked of ${label}`, actorUserId: me.subject, hostProviderIds: hostProviderIds(hostIdentity) }).catch(failed('the others weren’t told'))
@@ -148,7 +148,7 @@ export function QuestionsList({ model, error, onRetry, projectName, canEdit, blo
     if (target.kind === 'outside' && target.email)
       shares.push(
         postThreadReaderFrom(questions, notices.projectId, { modelId: notices.modelId, questionId, reason: 'forwarded_outside', thread, readerEmail: target.email })
-          .then((r) => setNotice(`Forwarded to ${target.company}. ${r.name} can read this conversation, read-only, once signed in as a guest.`))
+          .then((r) => setNotice(`已转发至 ${target.company}。${r.name} 以访客身份登录后可只读查看此对话。`))
           .catch(failed(`it couldn't be shared with ${target.email}`)),
       )
     if (shares.length > 0) void Promise.all(shares).then(() => setReadersVersion((v) => v + 1))
@@ -160,19 +160,19 @@ export function QuestionsList({ model, error, onRetry, projectName, canEdit, blo
   }
 
   const editReason = canEdit ? null : blockedReason
-  const askReason = editReason ?? (selection.length === 0 ? 'Select what the question is about on the plan first.' : null)
+  const askReason = editReason ?? (selection.length === 0 ? '请先在图纸上选中问题所涉及的内容。' : null)
 
   if (error)
     return (
-      <section className="flex flex-col gap-2" aria-label="Questions" data-testid="questions-list">
+      <section className="flex flex-col gap-2" aria-label="问题" data-testid="questions-list">
         <Alert variant="destructive" data-testid="questions-error">
-          <AlertTitle>The questions didn’t load</AlertTitle>
+          <AlertTitle>问题加载失败</AlertTitle>
           <AlertDescription className="flex flex-col items-start gap-2">
             <span>{error}</span>
             {onRetry ? (
               <Button size="sm" variant="outline" onClick={onRetry}>
                 <RefreshCw data-icon="inline-start" />
-                Try again
+                重试
               </Button>
             ) : null}
           </AlertDescription>
@@ -181,37 +181,37 @@ export function QuestionsList({ model, error, onRetry, projectName, canEdit, blo
     )
   if (!model)
     return (
-      <section className="flex flex-col gap-2" aria-label="Questions" aria-busy="true" data-testid="questions-list">
-        <span className="sr-only">Loading the questions</span>
+      <section className="flex flex-col gap-2" aria-label="问题" aria-busy="true" data-testid="questions-list">
+        <span className="sr-only">正在加载问题</span>
         <Skeleton className="h-8" />
         <Skeleton className="h-8" />
       </section>
     )
 
   return (
-    <section className="flex min-w-0 flex-col gap-2" aria-label="Questions" data-testid="questions-list">
+    <section className="flex min-w-0 flex-col gap-2" aria-label="问题" data-testid="questions-list">
       <h3 className="flex items-center gap-2 text-sm font-medium">
-        <CircleHelp className="size-4" /> Questions
+        <CircleHelp className="size-4" /> 问题
         <Badge variant={openCount > 0 ? 'default' : 'outline'} data-testid="questions-open-count">
-          {openCount} open
+          {openCount} 待答复
         </Badge>
       </h3>
       <div className="flex flex-wrap items-center gap-2">
         <Button size="sm" onClick={() => setAsking(true)} disabled={askReason !== null} title={askReason ?? `Ask about ${selectionLabel}`} data-testid="questions-ask">
           <MessageSquarePlus data-icon="inline-start" />
-          Ask about selection
+          就当前选择提问
         </Button>
-        <ToggleGroup type="single" size="sm" variant="outline" value={filter} onValueChange={(v) => (v === 'open' || v === 'all') && setFilter(v)} aria-label="Show">
+        <ToggleGroup type="single" size="sm" variant="outline" value={filter} onValueChange={(v) => (v === 'open' || v === 'all') && setFilter(v)} aria-label="显示">
           <ToggleGroupItem value="open" data-testid="questions-filter-open">
-            Open
+            待答复
           </ToggleGroupItem>
           <ToggleGroupItem value="all" data-testid="questions-filter-all">
-            All
+            全部
           </ToggleGroupItem>
         </ToggleGroup>
         <Button size="sm" variant="outline" className="ml-auto" onClick={() => setEmailing(true)} data-testid="questions-email">
           <Mail data-icon="inline-start" />
-          Draft email
+          起草邮件
         </Button>
       </div>
       {editReason ? <p className="text-xs text-muted-foreground">{editReason}</p> : null}
@@ -227,8 +227,8 @@ export function QuestionsList({ model, error, onRetry, projectName, canEdit, blo
             <EmptyMedia variant="icon">
               <CircleHelp />
             </EmptyMedia>
-            <EmptyTitle>{filter === 'open' ? 'No open questions' : 'No questions yet'}</EmptyTitle>
-            <EmptyDescription>Select something on the plan, then Ask about selection. Questions marked to hold the issue stop the sheets that show them from going out until answered.</EmptyDescription>
+            <EmptyTitle>{filter === 'open' ? '暂无待答复问题' : '暂无问题'}</EmptyTitle>
+            <EmptyDescription>选中图纸内容后点击「就当前选择提问」。标记为阻塞出图的问题会阻止引用它们的图纸出图，直至获得答复。</EmptyDescription>
           </EmptyHeader>
         </Empty>
       ) : (
@@ -242,30 +242,30 @@ export function QuestionsList({ model, error, onRetry, projectName, canEdit, blo
                     <ItemTitle className="flex flex-wrap items-center gap-2">
                       <span className="font-mono">{r.number}</span>
                       <Badge variant={STATUS_VARIANT[r.status]}>{r.type === 'question' ? r.statusLabel : `${r.typeLabel}: ${r.statusLabel.toLowerCase()}`}</Badge>
-                      {r.blocksIssue && r.status === 'open' ? <Badge variant="destructive">Holds the issue</Badge> : null}
+                      {r.blocksIssue && r.status === 'open' ? <Badge variant="destructive">阻塞出图</Badge> : null}
                     </ItemTitle>
                     <ItemDescription className="line-clamp-none text-foreground">{r.text}</ItemDescription>
                     <ItemDescription>
-                      For {r.askOfLabel}
+                      提问对象：{r.askOfLabel}
                       {r.about ? ` · ${r.about}` : ''}
-                      {r.closeBy ? ` · needed by ${r.closeBy}` : ''}
+                      {r.closeBy ? ` · 截止 ${r.closeBy}` : ''}
                     </ItemDescription>
-                    {r.answer ? <ItemDescription>{r.status === 'assumed' ? 'Going ahead on: ' : 'Answer: '}{r.answer}</ItemDescription> : null}
-                    {r.modelAnswer ? <ItemDescription data-testid="questions-model-answer">The model already says: {r.modelAnswer}. It is left out of the email.</ItemDescription> : null}
-                    {r.anchorGone ? <ItemDescription className="text-danger-600">What it was pinned to was deleted.</ItemDescription> : null}
-                    {r.staleWords ? <ItemDescription className="text-warning-700" data-testid="questions-stale">{r.staleWords}. Nothing was reopened.</ItemDescription> : null}
+                    {r.answer ? <ItemDescription>{r.status === 'assumed' ? '按此推进：' : '答复：'}{r.answer}</ItemDescription> : null}
+                    {r.modelAnswer ? <ItemDescription data-testid="questions-model-answer">模型已作答：{r.modelAnswer}。邮件中已略去。</ItemDescription> : null}
+                    {r.anchorGone ? <ItemDescription className="text-danger-600">其固定的内容已被删除。</ItemDescription> : null}
+                    {r.staleWords ? <ItemDescription className="text-warning-700" data-testid="questions-stale">{r.staleWords}。未重新打开。</ItemDescription> : null}
                   </ItemContent>
                   <ItemActions>
-                    <Button variant="ghost" size="icon-sm" aria-label={expanded ? `Hide actions for ${r.number}` : `Actions for ${r.number}`} aria-expanded={expanded} onClick={() => setOpenRow(expanded ? null : r.id)} data-testid="questions-row-toggle">
+                    <Button variant="ghost" size="icon-sm" aria-label={expanded ? `隐藏 ${r.number} 的操作` : `${r.number} 的操作`} aria-expanded={expanded} onClick={() => setOpenRow(expanded ? null : r.id)} data-testid="questions-row-toggle">
                       {expanded ? <ChevronUp /> : <ChevronDown />}
                     </Button>
                   </ItemActions>
                   {expanded ? (
                     <div className="flex w-full flex-wrap gap-2" data-testid="questions-row-actions">
-                      <Button size="sm" variant="outline" onClick={() => onSelect(r.elementIds)} disabled={r.elementIds.length === 0 || r.anchorGone} title={r.elementIds.length === 0 ? 'It is pinned to a spot, not to elements.' : r.anchorGone ? 'What it was pinned to was deleted.' : 'Select what it is about on the plan'}>
-                        Show on plan
+                      <Button size="sm" variant="outline" onClick={() => onSelect(r.elementIds)} disabled={r.elementIds.length === 0 || r.anchorGone} title={r.elementIds.length === 0 ? '固定在地点而非构件上。' : r.anchorGone ? '其固定的内容已被删除。' : '在图纸上选中其涉及的内容'}>
+                        在图纸上显示
                       </Button>
-                      <Button size="sm" variant="ghost" className="ml-auto" aria-label={`Delete ${r.number}`} onClick={() => setDeleting(r)} disabled={editReason !== null} title={editReason ?? undefined} data-testid="questions-delete">
+                      <Button size="sm" variant="ghost" className="ml-auto" aria-label={`删除 ${r.number}`} onClick={() => setDeleting(r)} disabled={editReason !== null} title={editReason ?? undefined} data-testid="questions-delete">
                         <Trash2 />
                       </Button>
                       <QuestionThread
@@ -297,11 +297,11 @@ export function QuestionsList({ model, error, onRetry, projectName, canEdit, blo
       <AlertDialog open={deleting !== null} onOpenChange={(next) => !next && setDeleting(null)}>
         <AlertDialogContent data-testid="questions-delete-confirm">
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete {deleting?.number}?</AlertDialogTitle>
-            <AlertDialogDescription>It comes off the plan and out of the history. Withdraw keeps the history instead. Undo puts it back.</AlertDialogDescription>
+            <AlertDialogTitle>删除 {deleting?.number}？</AlertDialogTitle>
+            <AlertDialogDescription>将从图纸和记录中移除。撤回可保留记录。撤销可恢复。</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>取消</AlertDialogCancel>
             <AlertDialogAction
               onClick={() => {
                 if (deleting) send({ type: 'delete_questions', questionIds: [deleting.id] }, 'Delete question')
@@ -309,7 +309,7 @@ export function QuestionsList({ model, error, onRetry, projectName, canEdit, blo
               }}
               data-testid="questions-delete-confirm-action"
             >
-              Delete
+              删除
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

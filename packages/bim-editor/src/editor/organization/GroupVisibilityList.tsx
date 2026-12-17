@@ -37,9 +37,9 @@ export function GroupVisibilityList({ model, visibility, onChange, blockedReason
                 {g.entry.locked && (
                   <Tooltip>
                     <TooltipTrigger asChild>
-                      <Lock className="size-3 shrink-0 text-muted-foreground" aria-label="Locked" />
+                      <Lock className="size-3 shrink-0 text-muted-foreground" aria-label="已锁定" />
                     </TooltipTrigger>
-                    <TooltipContent>Locked: its elements can&apos;t be changed until someone unlocks it</TooltipContent>
+                    <TooltipContent>已锁定：在有人解锁之前，其构件无法更改</TooltipContent>
                   </Tooltip>
                 )}
               </FieldLabel>
@@ -50,7 +50,7 @@ export function GroupVisibilityList({ model, visibility, onChange, blockedReason
               className="shrink-0 gap-0.5"
               value={value}
               disabled={blockedReason !== null}
-              aria-label={`How ${g.entry.name} shows in ${scope}`}
+              aria-label={`${g.entry.name} 在${scope}中的显示方式`}
               onValueChange={(v) => {
                 const next = GROUP_VISIBILITIES.find((x) => x === v)
                 if (next && next !== value) onChange(g.id, next)
@@ -71,7 +71,7 @@ export function GroupVisibilityList({ model, visibility, onChange, blockedReason
                         <Icon />
                       </ToggleGroupItem>
                     </TooltipTrigger>
-                    <TooltipContent>{blockedReason ?? `${GROUP_VISIBILITY_LABEL[v]} ${g.entry.name} in ${scope}`}</TooltipContent>
+                    <TooltipContent>{blockedReason ?? `${GROUP_VISIBILITY_LABEL[v]}：${g.entry.name}（${scope}）`}</TooltipContent>
                   </Tooltip>
                 )
               })}

@@ -57,7 +57,7 @@ interface Props {
   readonly onWalkToggle?: () => void
 }
 
-export const PROJECTION_LABEL: Record<Projection, string> = { perspective: 'Perspective', orthographic: 'Orthographic' }
+export const PROJECTION_LABEL: Record<Projection, string> = { perspective: '透视图', orthographic: '正交图' }
 export const otherProjection = (p: Projection): Projection => (p === 'orthographic' ? 'perspective' : 'orthographic')
 
 /**
@@ -126,20 +126,20 @@ export function OrientationControls({ viewer, rightInset, canCreateViews, blocke
       data-walking={anyWalking ? 'true' : 'false'}
     >
       <OrientationBall viewer={viewer} />
-      <div className="flex items-center gap-1 rounded-md border bg-background/95 p-0.5 shadow-sm" role="toolbar" aria-label="View orientation">
+      <div className="flex items-center gap-1 rounded-md border bg-background/95 p-0.5 shadow-sm" role="toolbar" aria-label="视图方向">
         {onCameraTools && <Tooltip>
           <TooltipTrigger asChild>
-            <Button variant={cameraToolsOpen ? 'secondary' : 'ghost'} size="icon-sm" aria-label="Camera tools" aria-expanded={cameraToolsOpen} onClick={onCameraTools}><Camera /></Button>
+            <Button variant={cameraToolsOpen ? 'secondary' : 'ghost'} size="icon-sm" aria-label="相机工具" aria-expanded={cameraToolsOpen} onClick={onCameraTools}><Camera /></Button>
           </TooltipTrigger>
-          <TooltipContent>Camera tools</TooltipContent>
+          <TooltipContent>相机工具</TooltipContent>
         </Tooltip>}
         <Tooltip>
           <TooltipTrigger asChild>
-            <Button variant="ghost" size="icon-sm" aria-label="Home view" data-testid="orientation-home" onClick={() => void viewer.frame().catch((err: unknown) => console.error('[OrientationControls] home failed', err))}>
+            <Button variant="ghost" size="icon-sm" aria-label="主视图" data-testid="orientation-home" onClick={() => void viewer.frame().catch((err: unknown) => console.error('[OrientationControls] home failed', err))}>
               <Home />
             </Button>
           </TooltipTrigger>
-          <TooltipContent>Home: everything in view from the south-east (F)</TooltipContent>
+          <TooltipContent>主视图：从东南方向看全模型（F）</TooltipContent>
         </Tooltip>
         <Tooltip>
           <TooltipTrigger asChild>
@@ -149,7 +149,7 @@ export function OrientationControls({ viewer, rightInset, canCreateViews, blocke
                 size="sm"
                 className="h-7 gap-1 px-2 text-[11px] font-medium"
                 disabled={!onWalkToggle && projection === 'orthographic'}
-                aria-label="Walk the model"
+                aria-label="巡视模型"
                 aria-pressed={anyWalking || walkDropActive}
                 data-testid="orientation-walk"
                 onClick={(e) => {
@@ -166,18 +166,18 @@ export function OrientationControls({ viewer, rightInset, canCreateViews, blocke
                 }}
               >
                 <Footprints className="size-3.5" />
-                <span>{walkDropActive ? 'Drop…' : anyWalking ? 'Exit' : 'Walk'}</span>
+                <span>{walkDropActive ? '落点…' : anyWalking ? '退出' : '巡视'}</span>
               </Button>
             </span>
           </TooltipTrigger>
           <TooltipContent>
             {!onWalkToggle && projection === 'orthographic'
-              ? `Walk mode needs perspective projection. Switch to perspective (${PROJECTION_SHORTCUT}) to walk.`
+              ? `巡视模式需要透视投影。请切换到透视（${PROJECTION_SHORTCUT}）后巡视。`
               : walkDropActive
-                ? 'Click any floor or room to drop in at eye level (Esc cancels)'
+                ? '点击任意楼层或房间，以视线高度进入（Esc 取消）'
                 : anyWalking
-                  ? 'First-person Walk active: WASD move, click viewport to look around, Shift sprint, Esc stops.'
-                  : 'Walk in first person: drops you onto any floor or room at eye level with WASD + mouse look, stairs & wall collision'}
+                  ? '第一人称巡视已启用：WASD 移动，点击视口环顾，Shift 奔跑，Esc 停止。'
+                  : '第一人称巡视：将你以视线高度带到任意楼层或房间，支持 WASD + 鼠标环顾、楼梯与墙体碰撞'}
           </TooltipContent>
         </Tooltip>
         <Tooltip>
@@ -186,15 +186,15 @@ export function OrientationControls({ viewer, rightInset, canCreateViews, blocke
               variant="ghost"
               size="sm"
               className="h-7 px-1.5 text-[11px] font-medium"
-              aria-label={`${PROJECTION_LABEL[projection]} projection. Switch to ${PROJECTION_LABEL[otherProjection(projection)].toLowerCase()}`}
+              aria-label={`${PROJECTION_LABEL[projection]}。切换到${PROJECTION_LABEL[otherProjection(projection)]}`}
               data-testid="orientation-projection-toggle"
               onClick={() => onProjectionChange(otherProjection(projection))}
             >
-              {projection === 'orthographic' ? 'Ortho' : 'Persp'}
+              {projection === 'orthographic' ? '正交' : '透视'}
             </Button>
           </TooltipTrigger>
           <TooltipContent>
-            {PROJECTION_LABEL[projection]}. Switch to {PROJECTION_LABEL[otherProjection(projection)].toLowerCase()} ({PROJECTION_SHORTCUT})
+            {PROJECTION_LABEL[projection]}。切换到{PROJECTION_LABEL[otherProjection(projection)]}（{PROJECTION_SHORTCUT}）
           </TooltipContent>
         </Tooltip>
         <Tooltip>
@@ -202,7 +202,7 @@ export function OrientationControls({ viewer, rightInset, canCreateViews, blocke
             <span
               role="img"
               tabIndex={0}
-              aria-label={`Compass. True north is ${trueNorthDeg}° clockwise from plan north.`}
+              aria-label={`罗盘。真北相对图纸北顺时针 ${trueNorthDeg}°。`}
               data-testid="compass-dial"
               data-true-north={trueNorthDeg}
               className="relative flex size-7 items-center justify-center rounded-full border border-muted-foreground/40 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
@@ -213,7 +213,7 @@ export function OrientationControls({ viewer, rightInset, canCreateViews, blocke
               </span>
             </span>
           </TooltipTrigger>
-          <TooltipContent>True north is {trueNorthDeg}° clockwise from plan north. Set it under Manage › True north.</TooltipContent>
+          <TooltipContent>真北相对图纸北顺时针 {trueNorthDeg}°。请在「管理 › 真北」中设置。</TooltipContent>
         </Tooltip>
         <DropdownMenu onOpenChange={(open) => {
           if (!open) return
@@ -221,14 +221,14 @@ export function OrientationControls({ viewer, rightInset, canCreateViews, blocke
           if (camera) setFovDeg(camera.fovDeg)
         }}>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon-sm" aria-label="Orientation options">
+            <Button variant="ghost" size="icon-sm" aria-label="视图方向选项">
               <ChevronDown />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-72 max-h-[75vh] overflow-y-auto">
             {saved3dViews && saved3dViews.length > 0 && onOpen3dView && (
               <>
-                <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">3D walkthroughs &amp; views</DropdownMenuLabel>
+                <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">3D 漫游与视图</DropdownMenuLabel>
                 <DropdownMenuGroup>
                   {saved3dViews.map((v) => (
                     <DropdownMenuItem key={v.id} onSelect={() => onOpen3dView(v.id)} data-testid={`orientation-3d-view-${v.id}`}>
@@ -239,7 +239,7 @@ export function OrientationControls({ viewer, rightInset, canCreateViews, blocke
                 <DropdownMenuSeparator />
               </>
             )}
-            <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">Projection</DropdownMenuLabel>
+            <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">投影</DropdownMenuLabel>
             <DropdownMenuRadioGroup
               value={projection}
               onValueChange={(v) => {
@@ -265,9 +265,9 @@ export function OrientationControls({ viewer, rightInset, canCreateViews, blocke
               <div className={cn('flex items-center justify-between gap-2 pb-1.5', projection === 'orthographic' && 'opacity-60')}>
                 <span
                   className="text-xs font-normal text-muted-foreground"
-                  title="The perspective camera's lens angle. An orthographic view is not affected until you switch back to perspective."
+                  title="透视相机的镜头角度。正交视图不受影响，直到切换回透视模式。"
                 >
-                  Field of view
+                  视场角
                 </span>
                 <span className="font-mono text-xs text-muted-foreground">{Math.round(fovDeg)}&deg;</span>
               </div>
@@ -277,7 +277,7 @@ export function OrientationControls({ viewer, rightInset, canCreateViews, blocke
                 max={120}
                 step={1}
                 disabled={projection === 'orthographic'}
-                aria-label="Field of view in degrees"
+                aria-label="视场角（度数）"
                 onValueChange={(values) => {
                   const next = values[0]
                   if (next === undefined) return
@@ -295,11 +295,11 @@ export function OrientationControls({ viewer, rightInset, canCreateViews, blocke
             <DropdownMenuGroup>
               <DropdownMenuItem disabled={!canCreateViews || !onTop} onSelect={onCreatePlan}>
                 <LayoutTemplate data-icon="inline-start" />
-                {canCreateViews ? (onTop ? 'Create plan view from here' : 'Create plan view from here (turn to Top first)') : blockedReason}
+                {canCreateViews ? (onTop ? '从此处创建平面图' : '请先切换到 Top，再从此处创建平面图') : blockedReason}
               </DropdownMenuItem>
               <DropdownMenuItem disabled={!canCreateViews || !side} onSelect={() => side && onCreateElevation(side)}>
                 <Scan data-icon="inline-start" />
-                {canCreateViews ? (side ? `Create ${side} elevation from here` : 'Create elevation from here (turn to a side first)') : blockedReason}
+                {canCreateViews ? (side ? `从此处创建${side}立面图` : '请先切换到某一侧，再从此处创建立面图') : blockedReason}
               </DropdownMenuItem>
             </DropdownMenuGroup>
           </DropdownMenuContent>
@@ -315,7 +315,7 @@ export function OrientationControls({ viewer, rightInset, canCreateViews, blocke
           }}
         >
           <div className="flex items-center justify-between gap-2 pb-1">
-            <span className="text-xs font-normal text-muted-foreground">Walk speed</span>
+            <span className="text-xs font-normal text-muted-foreground">巡视速度</span>
             <span className="font-mono text-xs text-muted-foreground">{Math.round(speed * 100)}%</span>
           </div>
           <Slider
@@ -323,7 +323,7 @@ export function OrientationControls({ viewer, rightInset, canCreateViews, blocke
             min={-1}
             max={1}
             step={0.05}
-            aria-label="Walk speed"
+            aria-label="巡视速度"
             onValueChange={(values) => {
               const next = values[0]
               if (next === undefined) return
@@ -345,11 +345,11 @@ export function OrientationControls({ viewer, rightInset, canCreateViews, blocke
                 onClick={() => (onTop ? onCreatePlan() : side && onCreateElevation(side))}
               >
                 {onTop ? <LayoutTemplate data-icon="inline-start" /> : <Scan data-icon="inline-start" />}
-                {onTop ? 'Plan view from here' : `${side ? side.charAt(0).toUpperCase() + side.slice(1) : ''} elevation from here`}
+                {onTop ? '从此处创建平面图' : `${side ? side.charAt(0).toUpperCase() + side.slice(1) : ''}立面图`}
               </Button>
             </span>
           </TooltipTrigger>
-          <TooltipContent>{canCreateViews ? (onTop ? 'Save a floor plan view for a level' : 'Save this side as an elevation view (a section just outside the model)') : blockedReason}</TooltipContent>
+          <TooltipContent>{canCreateViews ? (onTop ? '为此楼层保存一个平面图视图' : '将此侧保存为立面视图（模型外的剖面）') : blockedReason}</TooltipContent>
         </Tooltip>
       )}
     </div>

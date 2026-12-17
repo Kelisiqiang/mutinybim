@@ -33,7 +33,7 @@ export function ConnectionTypePicker({ model, ids, submit, editBlocked, onManage
   const choose = (v: string) => {
     if (v === MIXED) return
     for (const id of ids) {
-      const refusal = submit({ type: 'set_parameters', id, scope: 'instance', values: { connection_type: v === NONE ? '' : v } }, v === NONE ? 'clear the connection type' : `use connection type ${v}`)
+      const refusal = submit({ type: 'set_parameters', id, scope: 'instance', values: { connection_type: v === NONE ? '' : v } }, v === NONE ? '清除连接类型' : `使用连接类型 ${v}`)
       if (refusal) return setError(refusal)
     }
     setError(null)
@@ -41,7 +41,7 @@ export function ConnectionTypePicker({ model, ids, submit, editBlocked, onManage
   return (
     <Field>
       <FieldLabel htmlFor="bm-connection-type" className="text-xs">
-        Connection type
+        连接类型
       </FieldLabel>
       <div className="flex gap-1">
         <Select value={current} onValueChange={choose} disabled={editBlocked !== null}>
@@ -50,9 +50,9 @@ export function ConnectionTypePicker({ model, ids, submit, editBlocked, onManage
           </SelectTrigger>
           <SelectContent>
             <SelectGroup>
-              <SelectItem value={NONE}>None (the part&apos;s own values)</SelectItem>
-              {current === MIXED && <SelectItem value={MIXED}>Different on each</SelectItem>}
-              {current !== NONE && current !== MIXED && !known && <SelectItem value={current}>{current} (not in the project&apos;s types)</SelectItem>}
+              <SelectItem value={NONE}>无（使用构件自身数值）</SelectItem>
+              {current === MIXED && <SelectItem value={MIXED}>每项各不相同</SelectItem>}
+              {current !== NONE && current !== MIXED && !known && <SelectItem value={current}>{current}（不在项目类型中）</SelectItem>}
               {records.map((r) => (
                 <SelectItem key={r.entry.designator} value={r.entry.designator}>
                   {r.entry.designator} · {r.entry.description || connectionTypeSummary(r.entry)}
@@ -61,11 +61,11 @@ export function ConnectionTypePicker({ model, ids, submit, editBlocked, onManage
             </SelectGroup>
           </SelectContent>
         </Select>
-        <Button variant="ghost" size="icon-sm" aria-label="Manage connection types" onClick={onManage}>
+        <Button variant="ghost" size="icon-sm" aria-label="管理连接类型" onClick={onManage}>
           <Settings2 />
         </Button>
       </div>
-      {known && <FieldDescription className="text-xs">{connectionTypeSummary(known.entry)}, {known.entry.loadClass}</FieldDescription>}
+      {known && <FieldDescription className="text-xs">{connectionTypeSummary(known.entry)}，{known.entry.loadClass}</FieldDescription>}
       {error && (
         <FieldDescription className="text-xs text-danger-600" role="alert">
           {error}

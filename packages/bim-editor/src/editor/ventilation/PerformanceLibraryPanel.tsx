@@ -42,31 +42,31 @@ const CURVE_KINDS: readonly PerformanceCurve['kind'][] = [
 ]
 
 const CURVE_KIND_LABELS: Readonly<Record<PerformanceCurve['kind'], string>> = {
-  table_lookup: '1D Lookup Table',
-  table_lookup_nd: 'N-D Lookup Table',
-  quadratic: 'Quadratic (c0 + c1·x + c2·x²)',
-  cubic: 'Cubic (c0 + c1·x + c2·x² + c3·x³)',
-  biquadratic: 'Biquadratic (2-variable)',
+  table_lookup: '一维查算表',
+  table_lookup_nd: '多维查算表',
+  quadratic: '二次曲线 (c0 + c1·x + c2·x²)',
+  cubic: '三次曲线 (c0 + c1·x + c2·x² + c3·x³)',
+  biquadratic: '双二次曲线（双变量）',
 }
 
 const VALUE_TYPE_LABELS: Readonly<Record<ScheduleValueType, string>> = {
-  fraction: 'Fraction (0–1)',
-  temperature: 'Temperature',
-  on_off: 'On / Off (0 or 1)',
-  control_type: 'Control Type',
-  activity_level: 'Activity Level',
-  number: 'Number',
+  fraction: '分数（0–1）',
+  temperature: '温度',
+  on_off: '开 / 关（0 或 1）',
+  control_type: '控制类型',
+  activity_level: '活动等级',
+  number: '数值',
 }
 
 const DAY_TYPE_LABELS: Readonly<Record<ScheduleDayType, string>> = {
-  weekday: 'Weekday',
-  saturday: 'Saturday',
-  sunday: 'Sunday',
-  holiday: 'Holiday',
-  summer_design_day: 'Summer DD',
-  winter_design_day: 'Winter DD',
-  all_days: 'All days',
-  all_other_days: 'All other days',
+  weekday: '工作日',
+  saturday: '星期六',
+  sunday: '星期日',
+  holiday: '节假日',
+  summer_design_day: '夏季设计日',
+  winter_design_day: '冬季设计日',
+  all_days: '所有日子',
+  all_other_days: '其余日子',
 }
 
 const OFFICE_HOURLY: readonly number[] = [
@@ -75,7 +75,7 @@ const OFFICE_HOURLY: readonly number[] = [
 ]
 
 /** Create a starter 24-hour schedule grid for authoring a new operating schedule. */
-export function createDefaultScheduleGrid(id = 'office-occupancy', name = 'Office Occupancy'): ScheduleGrid {
+export function createDefaultScheduleGrid(id = 'office-occupancy', name = '办公占用'): ScheduleGrid {
   return {
     id,
     name,
@@ -168,8 +168,8 @@ export function createDefaultCurveGrid(kind: PerformanceCurve['kind']): Performa
 export function buildUpsertScheduleCommand(
   grid: ScheduleGrid,
 ): { readonly ok: true; readonly command: Command } | { readonly ok: false; readonly issues: readonly string[] } {
-  if (!grid.id.trim()) return { ok: false, issues: ['Schedule ID is required.'] }
-  if (!grid.name.trim()) return { ok: false, issues: ['Schedule name is required.'] }
+  if (!grid.id.trim()) return { ok: false, issues: ['必须填写日程 ID。'] }
+  if (!grid.name.trim()) return { ok: false, issues: ['必须填写日程名称。'] }
   const res = gridToOperatingSchedule(grid)
   if (!res.ok) return { ok: false, issues: res.issues }
   return { ok: true, command: { type: 'upsert_operating_schedule', schedule: res.schedule } }
@@ -187,7 +187,7 @@ export function buildUpsertCurveCommand(
   grid: PerformanceCurveGrid,
 ): { readonly ok: true; readonly command: Command } | { readonly ok: false; readonly issues: readonly string[] } {
   const trimmedKey = key.trim()
-  if (!trimmedKey) return { ok: false, issues: ['Curve key is required.'] }
+  if (!trimmedKey) return { ok: false, issues: ['必须填写曲线标识。'] }
   const res = gridToPerformanceCurve(grid)
   if (!res.ok) return { ok: false, issues: res.issues }
   const trimmedName = name.trim()
@@ -323,7 +323,7 @@ function ScheduleSparkline({ hourly, minVal, maxVal }: { readonly hourly: readon
     <svg
       viewBox={`0 0 ${w} ${h}`}
       role="img"
-      aria-label="24-hour operating schedule profile"
+      aria-label="24 小时运行日程曲线"
       className="h-auto w-full rounded-md border border-border bg-muted/30"
       data-testid="schedule-sparkline"
     >
@@ -355,7 +355,7 @@ function CurveSparkline({ curve }: { readonly curve: PerformanceCurve | null }) 
         className="flex h-20 items-center justify-center rounded-md border border-border bg-muted/30 text-[11px] text-muted-foreground"
         data-testid="curve-sparkline"
       >
-        Enter valid curve points or coefficients to preview.
+        请输入有效的曲线点或系数以预览。
       </div>
     )
   }
@@ -381,7 +381,7 @@ function CurveSparkline({ curve }: { readonly curve: PerformanceCurve | null }) 
     <svg
       viewBox={`0 0 ${w} ${h}`}
       role="img"
-      aria-label="Performance curve sparkline preview"
+      aria-label="性能曲线缩略图预览"
       className="h-auto w-full rounded-md border border-border bg-muted/30"
       data-testid="curve-sparkline"
     >
@@ -571,7 +571,7 @@ export function PerformanceLibraryPanel({
         setActionStatus(successMessage)
       }
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Command failed.')
+      setActionError(err instanceof Error ? err.message : '命令执行失败。')
     }
   }
 
@@ -591,7 +591,7 @@ export function PerformanceLibraryPanel({
     const idx = schedules.length + 1
     scheduleHydratedRef.current = true
     setSelectedScheduleKey(null)
-    setScheduleGrid(createDefaultScheduleGrid(`schedule-${idx}`, `Custom Schedule ${idx}`))
+    setScheduleGrid(createDefaultScheduleGrid(`schedule-${idx}`, `自定义日程 ${idx}`))
     setActiveRuleIdx(0)
     setHourDrafts({})
     setActionError(null)
@@ -616,7 +616,7 @@ export function PerformanceLibraryPanel({
     curveHydratedRef.current = true
     setSelectedCurveKey(null)
     setCurveKeyInput(`curve-${idx}`)
-    setCurveNameInput(`Custom Curve ${idx}`)
+    setCurveNameInput(`自定义曲线 ${idx}`)
     setCurveGrid(createDefaultCurveGrid(kind))
     setCurveDrafts({})
     setActionError(null)
@@ -677,17 +677,17 @@ export function PerformanceLibraryPanel({
   if (!model) {
     return (
       <p className="text-xs text-muted-foreground" data-testid="performance-library-panel">
-        Loading performance library…
+        正在加载性能库…
       </p>
     )
   }
 
   return (
-    <section className="flex flex-col gap-2.5" aria-label="Curves and Operating Schedules" data-testid="performance-library-panel">
+    <section className="flex flex-col gap-2.5" aria-label="曲线与运行日程" data-testid="performance-library-panel">
       {actionError ? (
         <Alert variant="destructive" data-testid="performance-action-error">
           <CircleAlert />
-          <AlertTitle className="text-xs">Could not save</AlertTitle>
+          <AlertTitle className="text-xs">无法保存</AlertTitle>
           <AlertDescription className="text-xs">{actionError}</AlertDescription>
         </Alert>
       ) : null}
@@ -698,15 +698,15 @@ export function PerformanceLibraryPanel({
       ) : null}
 
       <Tabs defaultValue="schedules" className="flex flex-col gap-2">
-        <TabsList className="w-full" aria-label="Performance library tabs">
+        <TabsList className="w-full" aria-label="性能库标签">
           <TabsTrigger value="schedules" className="text-xs" data-testid="perf-tab-schedules">
-            Schedules ({schedules.length})
+            日程 ({schedules.length})
           </TabsTrigger>
           <TabsTrigger value="curves" className="text-xs" data-testid="perf-tab-curves">
-            Curves ({curves.length})
+            曲线 ({curves.length})
           </TabsTrigger>
           <TabsTrigger value="cutsheet" className="text-xs" data-testid="perf-tab-cutsheet">
-            Cut-Sheet
+            样本单
           </TabsTrigger>
         </TabsList>
 
@@ -735,7 +735,7 @@ export function PerformanceLibraryPanel({
               data-testid="perf-new-schedule-btn"
             >
               <Plus data-icon="inline-start" className="h-3.5 w-3.5" />
-              New schedule
+              新建日程
             </Button>
           </div>
 
@@ -743,7 +743,7 @@ export function PerformanceLibraryPanel({
             <CardHeader className="pb-1">
               <div className="flex items-center justify-between gap-2">
                 <CardTitle className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  24-Hour Schedule Editor
+                  24 小时日程编辑器
                 </CardTitle>
                 <Badge variant="outline" className="text-[10px]">
                   {VALUE_TYPE_LABELS[scheduleGrid.valueType]}
@@ -775,7 +775,7 @@ export function PerformanceLibraryPanel({
                 </Field>
                 <Field>
                   <FieldLabel htmlFor="perf-sched-name" className="text-xs">
-                    Name
+                    名称
                   </FieldLabel>
                   <Input
                     id="perf-sched-name"
@@ -788,7 +788,7 @@ export function PerformanceLibraryPanel({
                 </Field>
                 <Field>
                   <FieldLabel htmlFor="perf-sched-vtype" className="text-xs">
-                    Value type
+                    数值类型
                   </FieldLabel>
                   <Select
                     value={scheduleGrid.valueType}
@@ -814,11 +814,11 @@ export function PerformanceLibraryPanel({
                 </Field>
                 <Field>
                   <FieldLabel htmlFor="perf-sched-unit" className="text-xs">
-                    Unit (optional)
+                    单位（可选）
                   </FieldLabel>
                   <Input
                     id="perf-sched-unit"
-                    placeholder="e.g. C, fraction"
+                    placeholder="如 C、分数"
                     value={scheduleGrid.unit ?? ''}
                     disabled={!editable}
                     onChange={(e) => setScheduleGrid((g) => ({ ...g, unit: e.target.value }))}
@@ -841,7 +841,7 @@ export function PerformanceLibraryPanel({
                       setHourDrafts({})
                     }}
                   >
-                    Rule {idx + 1} ({r.dayTypes.map((d) => DAY_TYPE_LABELS[d]).join(', ')})
+                    规则 {idx + 1}（{r.dayTypes.map((d) => DAY_TYPE_LABELS[d]).join('、')}）
                   </Button>
                 ))}
                 <Button
@@ -869,7 +869,7 @@ export function PerformanceLibraryPanel({
                     setHourDrafts({})
                   }}
                 >
-                  + Rule
+                  + 规则
                 </Button>
               </div>
 
@@ -901,7 +901,7 @@ export function PerformanceLibraryPanel({
 
                   {/* Quick fill actions */}
                   <div className="flex flex-wrap items-center gap-1">
-                    <span className="text-[10px] text-muted-foreground">Quick fill:</span>
+                    <span className="text-[10px] text-muted-foreground">快速填充：</span>
                     <Button
                       type="button"
                       size="sm"
@@ -913,7 +913,7 @@ export function PerformanceLibraryPanel({
                         setHourDrafts({})
                       }}
                     >
-                      Office 8–18
+                      办公 8–18
                     </Button>
                     <Button
                       type="button"
@@ -926,7 +926,7 @@ export function PerformanceLibraryPanel({
                         setHourDrafts({})
                       }}
                     >
-                      All 1.0
+                      全部 1.0
                     </Button>
                     <Button
                       type="button"
@@ -939,7 +939,7 @@ export function PerformanceLibraryPanel({
                         setHourDrafts({})
                       }}
                     >
-                      All 0.0
+                      全部 0.0
                     </Button>
                   </div>
 
@@ -961,7 +961,7 @@ export function PerformanceLibraryPanel({
                             onChange={(e) => changeHourDraft(hr, e.target.value)}
                             onBlur={() => commitHourDraft(hr)}
                             className="h-6 px-1 text-[11px] tabular-nums"
-                            aria-label={`Hour ${hr} value`}
+                            aria-label={`第 ${hr} 小时的数值`}
                             data-testid={`schedule-hour-${hr}`}
                           />
                         </label>
@@ -991,8 +991,8 @@ export function PerformanceLibraryPanel({
                     if (scheduleValidation.ok) {
                       void dispatchCommand(
                         scheduleValidation.command,
-                        `save operating schedule ${scheduleGrid.name}`,
-                        `Saved schedule "${scheduleGrid.name}".`,
+                        `保存运行日程 ${scheduleGrid.name}`,
+                        `已保存日程"${scheduleGrid.name}"。`,
                       )
                       setSelectedScheduleKey(scheduleGrid.id.trim())
                     }
@@ -1013,15 +1013,15 @@ export function PerformanceLibraryPanel({
                       const key = selectedScheduleKey
                       void dispatchCommand(
                         buildDeleteScheduleCommand(key),
-                        `delete operating schedule ${key}`,
-                        `Deleted schedule "${key}".`,
+                        `删除运行日程 ${key}`,
+                        `已删除日程"${key}"。`,
                       )
                       setSelectedScheduleKey(null)
                     }}
                     data-testid="perf-delete-schedule-btn"
                   >
                     <Trash2 data-icon="inline-start" className="h-3.5 w-3.5" />
-                    Delete
+                    删除
                   </Button>
                 ) : null}
               </div>
@@ -1054,7 +1054,7 @@ export function PerformanceLibraryPanel({
               data-testid="perf-new-curve-btn"
             >
               <Plus data-icon="inline-start" className="h-3.5 w-3.5" />
-              New curve
+              新建曲线
             </Button>
           </div>
 
@@ -1063,7 +1063,7 @@ export function PerformanceLibraryPanel({
               <div className="flex items-center justify-between gap-2">
                 <CardTitle className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                   <SlidersHorizontal className="h-3.5 w-3.5" />
-                  Performance Curve Editor
+                  性能曲线编辑器
                 </CardTitle>
                 <Badge variant="outline" className="text-[10px]">
                   {curveGrid.kind}
@@ -1076,7 +1076,7 @@ export function PerformanceLibraryPanel({
               <div className="grid grid-cols-2 gap-2">
                 <Field>
                   <FieldLabel htmlFor="perf-curve-key" className="text-xs">
-                    Curve key
+                    曲线标识
                   </FieldLabel>
                   <Input
                     id="perf-curve-key"
@@ -1089,7 +1089,7 @@ export function PerformanceLibraryPanel({
                 </Field>
                 <Field>
                   <FieldLabel htmlFor="perf-curve-name" className="text-xs">
-                    Display name
+                    显示名称
                   </FieldLabel>
                   <Input
                     id="perf-curve-name"
@@ -1104,7 +1104,7 @@ export function PerformanceLibraryPanel({
 
               <Field>
                 <FieldLabel htmlFor="perf-curve-kind" className="text-xs">
-                  Curve representation
+                  曲线表示方式
                 </FieldLabel>
                 <Select
                   value={curveGrid.kind}
@@ -1137,7 +1137,7 @@ export function PerformanceLibraryPanel({
                 <div className="flex flex-col gap-2">
                   <div className="grid grid-cols-2 gap-2">
                     <Field>
-                      <FieldLabel className="text-xs">Independent var (X)</FieldLabel>
+                      <FieldLabel className="text-xs">自变量（X）</FieldLabel>
                       <Input
                         value={curveGrid.independentVar}
                         disabled={!editable}
@@ -1146,7 +1146,7 @@ export function PerformanceLibraryPanel({
                       />
                     </Field>
                     <Field>
-                      <FieldLabel className="text-xs">Dependent var (Y)</FieldLabel>
+                      <FieldLabel className="text-xs">因变量（Y）</FieldLabel>
                       <Input
                         value={curveGrid.dependentVar}
                         disabled={!editable}
@@ -1159,8 +1159,8 @@ export function PerformanceLibraryPanel({
                     <Table>
                       <TableHeader>
                         <TableRow>
-                          <TableHead className="h-6 px-2 text-[10px]">X ({curveGrid.independentVar})</TableHead>
-                          <TableHead className="h-6 px-2 text-[10px]">Y ({curveGrid.dependentVar})</TableHead>
+                          <TableHead className="h-6 px-2 text-[10px]">X（{curveGrid.independentVar}）</TableHead>
+                          <TableHead className="h-6 px-2 text-[10px]">Y（{curveGrid.dependentVar}）</TableHead>
                           <TableHead className="h-6 w-10 px-1 text-[10px]" />
                         </TableRow>
                       </TableHeader>
@@ -1248,7 +1248,7 @@ export function PerformanceLibraryPanel({
                                   size="icon-sm"
                                   variant="ghost"
                                   disabled={!editable || curveGrid.rows.length <= 1}
-                                  aria-label={`Remove row ${idx + 1}`}
+                                  aria-label={`删除第 ${idx + 1} 行`}
                                   onClick={() => {
                                     setCurveGrid({
                                       ...curveGrid,
@@ -1282,7 +1282,7 @@ export function PerformanceLibraryPanel({
                     data-testid="perf-curve-add-row"
                   >
                     <Plus data-icon="inline-start" className="h-3 w-3" />
-                    Add point
+                    添加点
                   </Button>
                 </div>
               ) : null}
@@ -1358,7 +1358,7 @@ export function PerformanceLibraryPanel({
                     return (
                       <Field key={aIdx}>
                         <FieldLabel className="text-xs">
-                          Axis {aIdx + 1}: {ax.variable} (comma-separated)
+                          轴 {aIdx + 1}：{ax.variable}（英文逗号分隔）
                         </FieldLabel>
                         <Input
                           value={curveDrafts[axisKey] ?? ax.values.join(', ')}
@@ -1406,7 +1406,7 @@ export function PerformanceLibraryPanel({
                     )
                   })}
                   <Field>
-                    <FieldLabel className="text-xs">Row-major values ({curveGrid.values.length})</FieldLabel>
+                    <FieldLabel className="text-xs">按行排列的值（{curveGrid.values.length}）</FieldLabel>
                     <Input
                       value={curveDrafts['nd-values'] ?? curveGrid.values.join(', ')}
                       disabled={!editable}
@@ -1455,8 +1455,8 @@ export function PerformanceLibraryPanel({
                     if (curveValidation.ok) {
                       void dispatchCommand(
                         curveValidation.command,
-                        `save performance curve ${curveKeyInput}`,
-                        `Saved curve "${curveKeyInput}".`,
+                        `保存性能曲线 ${curveKeyInput}`,
+                        `已保存曲线"${curveKeyInput}"。`,
                       )
                       setSelectedCurveKey(curveKeyInput.trim())
                     }
@@ -1477,15 +1477,15 @@ export function PerformanceLibraryPanel({
                       const key = selectedCurveKey
                       void dispatchCommand(
                         buildDeleteCurveCommand(key),
-                        `delete performance curve ${key}`,
-                        `Deleted curve "${key}".`,
+                        `删除性能曲线 ${key}`,
+                        `已删除曲线"${key}"。`,
                       )
                       setSelectedCurveKey(null)
                     }}
                     data-testid="perf-delete-curve-btn"
                   >
                     <Trash2 data-icon="inline-start" className="h-3.5 w-3.5" />
-                    Delete
+                    删除
                   </Button>
                 ) : null}
               </div>
@@ -1496,19 +1496,19 @@ export function PerformanceLibraryPanel({
         {/* CUT-SHEET VERIFICATION TAB */}
         <TabsContent value="cutsheet" className="flex flex-col gap-2" data-testid="perf-cutsheet-content">
           {partTypes.length === 0 ? (
-            <p className="text-xs text-muted-foreground">No equipment part types loaded in this model.</p>
+            <p className="text-xs text-muted-foreground">此模型中未加载任何设备部件类型。</p>
           ) : (
             <Card size="sm">
               <CardHeader className="pb-1">
                 <CardTitle className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                   <Activity className="h-3.5 w-3.5" />
-                  Equipment Cut-Sheet Verifier
+                  设备样本单核对器
                 </CardTitle>
               </CardHeader>
               <CardContent className="flex flex-col gap-2">
                 <Select value={effectivePartTypeId} onValueChange={setSelectedPartTypeId}>
                   <SelectTrigger size="sm" className="h-7 text-xs" data-testid="perf-cutsheet-select">
-                    <SelectValue placeholder="Choose equipment type…" />
+                    <SelectValue placeholder="选择设备类型…" />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectGroup>
@@ -1530,10 +1530,10 @@ export function PerformanceLibraryPanel({
                       >
                         {cutSheetReport.ok ? (
                           <span className="inline-flex items-center gap-1">
-                            <CheckCircle2 className="h-3 w-3" /> Verified ({cutSheetReport.curvesEvaluated})
+                            <CheckCircle2 className="h-3 w-3" /> 已核对（{cutSheetReport.curvesEvaluated} 条曲线）
                           </span>
                         ) : (
-                          `Issues (${cutSheetReport.issues.length})`
+                          `问题（${cutSheetReport.issues.length} 项）`
                         )}
                       </Badge>
                     </div>

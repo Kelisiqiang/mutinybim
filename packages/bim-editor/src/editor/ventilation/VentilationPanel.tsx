@@ -78,8 +78,8 @@ export function VentilationPanel(props: VentilationPanelProps) {
   const header = (
     <header className="flex items-center gap-2">
       <Fan className="size-4 text-muted-foreground" aria-hidden />
-      <h2 className="text-sm font-semibold">Ventilation{view && !view.empty ? `: ${view.rows.length} spaces` : ''}</h2>
-      <Button variant="ghost" size="icon-sm" className="ml-auto" aria-label="Close Ventilation" onClick={onClose}>
+      <h2 className="text-sm font-semibold">通风{view && !view.empty ? `：${view.rows.length} 个空间` : ''}</h2>
+      <Button variant="ghost" size="icon-sm" className="ml-auto" aria-label="关闭通风" onClick={onClose}>
         <X />
       </Button>
     </header>
@@ -87,15 +87,15 @@ export function VentilationPanel(props: VentilationPanelProps) {
 
   if (error) {
     return (
-      <section className="flex flex-col gap-3" aria-label="Ventilation" onKeyDown={onKeyDown}>
+      <section className="flex flex-col gap-3" aria-label="通风" onKeyDown={onKeyDown}>
         {header}
         <Alert variant="destructive">
-          <AlertTitle>The model didn’t load</AlertTitle>
+          <AlertTitle>模型未能加载</AlertTitle>
           <AlertDescription>
             {error}
             {onRetry && (
               <Button variant="outline" size="sm" className="mt-2" onClick={onRetry}>
-                Try again
+                重试
               </Button>
             )}
           </AlertDescription>
@@ -106,9 +106,9 @@ export function VentilationPanel(props: VentilationPanelProps) {
 
   if (!model) {
     return (
-      <section className="flex flex-col gap-3" aria-label="Ventilation" aria-busy="true">
+      <section className="flex flex-col gap-3" aria-label="通风" aria-busy="true">
         {header}
-        <p className="text-xs text-muted-foreground">Loading the model…</p>
+        <p className="text-xs text-muted-foreground">正在加载模型…</p>
         <Skeleton className="h-6 w-full" />
         <Skeleton className="h-24 w-full" />
       </section>
@@ -116,44 +116,44 @@ export function VentilationPanel(props: VentilationPanelProps) {
   }
 
   return (
-    <section className="flex flex-col gap-3" aria-label="Ventilation" onKeyDown={onKeyDown}>
+    <section className="flex flex-col gap-3" aria-label="通风" onKeyDown={onKeyDown}>
       {header}
 
       <div className="flex flex-col gap-2">
         <Select value={scopeChoice} onValueChange={(v) => setScopeChoice(v === 'level' ? 'level' : 'model')}>
-          <SelectTrigger size="sm" aria-label="Which spaces">
+          <SelectTrigger size="sm" aria-label="选择哪些空间">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="level" disabled={!levelId}>
-              {levelId ? `This level${levelName ? ` (${levelName})` : ''}` : 'This level: open a floor plan first'}
+              {levelId ? `本楼层${levelName ? `（${levelName}）` : ''}` : '本楼层：先打开一张楼层平面图'}
             </SelectItem>
-            <SelectItem value="model">Whole model</SelectItem>
+            <SelectItem value="model">整个模型</SelectItem>
           </SelectContent>
         </Select>
         <div className="flex items-center gap-2">
-          <span className="text-xs text-muted-foreground">Governing</span>
-          <ToggleGroup type="single" size="sm" variant="outline" value={governing.standard} onValueChange={(v) => v && setAsked(v === 'ashrae_62_1' ? 'ashrae_62_1' : 'imc')} aria-label="Governing standard">
+          <span className="text-xs text-muted-foreground">适用规范</span>
+          <ToggleGroup type="single" size="sm" variant="outline" value={governing.standard} onValueChange={(v) => v && setAsked(v === 'ashrae_62_1' ? 'ashrae_62_1' : 'imc')} aria-label="适用规范">
             <ToggleGroupItem value="imc">IMC</ToggleGroupItem>
             <ToggleGroupItem value="ashrae_62_1">ASHRAE 62.1</ToggleGroupItem>
           </ToggleGroup>
-          <Button variant="ghost" size="sm" className="ml-auto" onClick={() => setFullOpen(true)} disabled={!view || view.rows.length === 0} title={!view || view.rows.length === 0 ? 'There are no spaces to show yet.' : 'Every column, both standards'}>
+          <Button variant="ghost" size="sm" className="ml-auto" onClick={() => setFullOpen(true)} disabled={!view || view.rows.length === 0} title={!view || view.rows.length === 0 ? '暂无可显示的空间。' : '所有列，两种规范'}>
             <Maximize2 />
-            Full table
+            完整表格
           </Button>
         </div>
         <p className="text-xs text-muted-foreground" data-testid="ventilation-governing">
           {governing.text}
-          {governing.from === 'asked' && adopted.standard !== governing.standard ? ` The adopted code is ${VENTILATION_STANDARDS[adopted.standard].label}; this switch is for this view only.` : ''}
+          {governing.from === 'asked' && adopted.standard !== governing.standard ? ` 采用的规范是 ${VENTILATION_STANDARDS[adopted.standard].label}；此切换仅对当前视图生效。` : ''}
         </p>
       </div>
 
-      {scope === null && <p className="text-xs text-muted-foreground">Open a floor plan to list the spaces on its level, or choose Whole model.</p>}
+      {scope === null && <p className="text-xs text-muted-foreground">打开一张楼层平面图以列出该楼层的空间，或选择“整个模型”。</p>}
 
       {computed && 'failure' in computed && (
         <Alert variant="destructive">
-          <AlertTitle>The ventilation table couldn’t be worked out</AlertTitle>
-          <AlertDescription>{computed.failure}. Try another level, or reload the page; if it keeps happening, tell the team which model this is.</AlertDescription>
+          <AlertTitle>通风表格无法计算</AlertTitle>
+          <AlertDescription>{computed.failure}。请尝试其他楼层，或重新加载页面；如问题持续，请告知团队这是哪个模型。</AlertDescription>
         </Alert>
       )}
 
@@ -163,13 +163,13 @@ export function VentilationPanel(props: VentilationPanelProps) {
             <EmptyMedia variant="icon">
               <Fan />
             </EmptyMedia>
-            <EmptyTitle>No outdoor air to show</EmptyTitle>
+            <EmptyTitle>暂无可显示的新风数据</EmptyTitle>
             <EmptyDescription>{view.empty}</EmptyDescription>
           </EmptyHeader>
           {onOpenSpaces && (
             <EmptyContent>
               <Button variant="outline" size="sm" onClick={onOpenSpaces}>
-                Open Spaces
+                打开空间
               </Button>
             </EmptyContent>
           )}
@@ -180,12 +180,12 @@ export function VentilationPanel(props: VentilationPanelProps) {
         <>
           <Table>
             <TableCaption>
-              Total outdoor air: <span data-testid="ventilation-total">{view.total}</span>
+              新风总量：<span data-testid="ventilation-total">{view.total}</span>
             </TableCaption>
             <TableHeader>
               <TableRow>
-                <TableHead>Space</TableHead>
-                <TableHead className="text-right">People</TableHead>
+                <TableHead>空间</TableHead>
+                <TableHead className="text-right">人数</TableHead>
                 <TableHead className="text-right">Voz</TableHead>
               </TableRow>
             </TableHeader>
@@ -199,7 +199,7 @@ export function VentilationPanel(props: VentilationPanelProps) {
                     <span className="block truncate text-xs text-muted-foreground">{r.use}</span>
                   </TableCell>
                   <TableCell className="text-right tabular-nums">{r.people}</TableCell>
-                  <TableCell className="text-right tabular-nums">{r.problem && r.voz === '—' ? <Badge variant="outline">can’t calculate</Badge> : r.voz}</TableCell>
+                  <TableCell className="text-right tabular-nums">{r.problem && r.voz === '—' ? <Badge variant="outline">无法计算</Badge> : r.voz}</TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -209,7 +209,7 @@ export function VentilationPanel(props: VentilationPanelProps) {
 
           {view.zones.length > 0 && (
             <div className="flex flex-col gap-2">
-              <h3 className="text-xs font-semibold">Zones</h3>
+              <h3 className="text-xs font-semibold">分区</h3>
               {view.zones.map((z) => (
                 <div key={z.zoneId} className="rounded-md border p-2 text-xs" data-testid={`ventilation-zone-${z.zoneId}`}>
                   <div className="flex items-center gap-2">
@@ -218,9 +218,9 @@ export function VentilationPanel(props: VentilationPanelProps) {
                   </div>
                   {z.problem && <p className="text-destructive">{z.problem}</p>}
                   <p className="text-muted-foreground">
-                    {z.unit ? `${z.unit} outdoor air: ${z.unitOa}` : 'No serving unit'}
-                    {z.verdict === 'meets' && <Badge variant="secondary" className="ml-1">enough</Badge>}
-                    {z.verdict === 'short' && <Badge variant="destructive" className="ml-1">short</Badge>}
+                    {z.unit ? `${z.unit} 新风量：${z.unitOa}` : '无服务单元'}
+                    {z.verdict === 'meets' && <Badge variant="secondary" className="ml-1">充足</Badge>}
+                    {z.verdict === 'short' && <Badge variant="destructive" className="ml-1">不足</Badge>}
                   </p>
                   <p className="text-muted-foreground">{z.note}</p>
                 </div>
@@ -236,7 +236,7 @@ export function VentilationPanel(props: VentilationPanelProps) {
       <Dialog open={fullOpen} onOpenChange={setFullOpen}>
         <DialogContent className="max-h-[85vh] max-w-6xl overflow-auto">
           <DialogHeader>
-            <DialogTitle>Ventilation table</DialogTitle>
+            <DialogTitle>通风表格</DialogTitle>
             <DialogDescription>{governing.text}</DialogDescription>
           </DialogHeader>
           {view && <FullTable view={view} />}
@@ -253,16 +253,16 @@ function SpaceDetail({ row, onSelectSpace }: { readonly row: VentilationRow; rea
         <span className="font-medium">{row.label}</span>
         {onSelectSpace && (
           <Button variant="link" size="xs" className="ml-auto" onClick={() => onSelectSpace(row.spaceId)}>
-            Show on plan
+            在图纸上显示
           </Button>
         )}
       </div>
       {row.problem && <p className={row.voz === '—' ? 'text-destructive' : 'text-muted-foreground'}>{row.problem}</p>}
       {row.arithmetic && <p className="tabular-nums">{row.arithmetic}</p>}
       <dl className="grid grid-cols-2 gap-x-2 tabular-nums">
-        <dt className="text-muted-foreground">Area</dt>
+        <dt className="text-muted-foreground">面积</dt>
         <dd>{row.area}</dd>
-        <dt className="text-muted-foreground">People</dt>
+        <dt className="text-muted-foreground">人数</dt>
         <dd>
           {row.people} {row.peopleFrom}
         </dd>
@@ -274,13 +274,13 @@ function SpaceDetail({ row, onSelectSpace }: { readonly row: VentilationRow; rea
         <dd>
           {row.vbz} / {row.ez}
         </dd>
-        <dt className="text-muted-foreground">Exhaust</dt>
+        <dt className="text-muted-foreground">排风</dt>
         <dd>{row.exhaust}</dd>
         {row.byStandard.map((s) => (
           <FragmentPair key={s.id} label={`${s.label}${s.governing ? ' (governing)' : ''}`} value={s.voz} />
         ))}
       </dl>
-      {row.exhaustNote && <p className="text-muted-foreground">Exhaust: {row.exhaustNote}</p>}
+      {row.exhaustNote && <p className="text-muted-foreground">排风：{row.exhaustNote}</p>}
       {row.cites.length > 0 && <p className="text-muted-foreground">{row.cites.join(' · ')}</p>}
     </div>
   )
@@ -300,20 +300,20 @@ function FullTable({ view }: { readonly view: VentilationView }) {
   return (
     <Table>
       <TableCaption>
-        Total outdoor air {view.total}. Rates from the space-use library (IMC 2021 Table 403.3.1.1, ASHRAE 62.1-2019 Table 6-1), not yet checked against a code library record.
+        新风总量 {view.total}。数值来自空间用途库（IMC 2021 表 403.3.1.1、ASHRAE 62.1-2019 表 6-1），尚未对照规范库记录核验。
       </TableCaption>
       <TableHeader>
         <TableRow>
-          <TableHead>Space</TableHead>
-          <TableHead>Use</TableHead>
-          <TableHead className="text-right">People</TableHead>
-          <TableHead className="text-right">Area</TableHead>
+          <TableHead>空间</TableHead>
+          <TableHead>用途</TableHead>
+          <TableHead className="text-right">人数</TableHead>
+          <TableHead className="text-right">面积</TableHead>
           <TableHead className="text-right">Rp</TableHead>
           <TableHead className="text-right">Ra</TableHead>
           <TableHead className="text-right">Vbz</TableHead>
           <TableHead className="text-right">Ez</TableHead>
           <TableHead className="text-right">Voz</TableHead>
-          <TableHead className="text-right">Exhaust</TableHead>
+          <TableHead className="text-right">排风</TableHead>
           {standards.map((s) => (
             <TableHead key={s.id} className="text-right">
               {s.label}

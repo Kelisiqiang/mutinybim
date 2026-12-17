@@ -105,7 +105,7 @@ function formatEditableText(column: RowSetColumn, value: CellValue, varying: boo
 function formatDisplayText(column: RowSetColumn, value: CellValue, varying: boolean, units: ScheduleUnits): string {
   if (varying) return SCHEDULE_VARIES_TEXT
   if (value === null || value === '') return '—'
-  if (column.valueType === 'boolean' && typeof value === 'boolean') return value ? 'Yes' : 'No'
+  if (column.valueType === 'boolean' && typeof value === 'boolean') return value ? '是' : '否'
   if (column.valueType === 'quantity' && typeof value === 'number') {
     if (!column.quantityKind) return String(value)
     const display = columnDisplayOf(units, column)
@@ -130,26 +130,26 @@ function parseTypedCellText(
       return parsed.ok ? { ok: true, value: parsed.si } : { ok: false, reason: parsed.message }
     }
     const num = Number(trimmed)
-    return Number.isFinite(num) ? { ok: true, value: num } : { ok: false, reason: `"${column.heading}" takes a number.` }
+    return Number.isFinite(num) ? { ok: true, value: num } : { ok: false, reason: `“${column.heading}” 需要输入数字。` }
   }
   if (column.valueType === 'boolean') {
     const lower = trimmed.toLowerCase()
     if (lower === 'true' || lower === 'yes' || lower === '1') return { ok: true, value: true }
     if (lower === 'false' || lower === 'no' || lower === '0') return { ok: true, value: false }
-    return { ok: false, reason: `"${column.heading}" is Yes or No.` }
+    return { ok: false, reason: `“${column.heading}” 应为是或否。` }
   }
   if (column.valueType === 'choice' && column.choices && column.choices.length > 0 && !column.choices.includes(trimmed)) {
-    return { ok: false, reason: `"${column.heading}" must be one of: ${column.choices.join(', ')}.` }
+    return { ok: false, reason: `“${column.heading}” 取值必须为以下之一：${column.choices.join('、')}。` }
   }
   return { ok: true, value: draftText }
 }
 
 function defaultReadOnlyReason(column: RowSetColumn): string {
   if (column.lockedReason) return column.lockedReason
-  if (column.kind === 'formula') return `"${column.heading}" is a formula column and cannot be edited directly.`
-  if (column.kind === 'aggregate') return `"${column.heading}" is a computed aggregate column and cannot be edited directly.`
-  if (column.kind === 'expand') return `"${column.heading}" lists related items. Open the full schedule to inspect them.`
-  return `"${column.heading}" is read-only and cannot be edited directly.`
+  if (column.kind === 'formula') return `“${column.heading}” 是公式列，无法直接编辑。`
+  if (column.kind === 'aggregate') return `“${column.heading}” 是计算汇总列，无法直接编辑。`
+  if (column.kind === 'expand') return `“${column.heading}” 列出相关条目。打开完整明细表查看。`
+  return `“${column.heading}” 为只读，无法直接编辑。`
 }
 
 /**
@@ -484,8 +484,8 @@ export function SheetScheduleInlineEditor({
 
   const effectiveReadOnly = !canEdit || !cell?.editable
   const readOnlyMessage = !canEdit
-    ? blockedReason || 'This model is read-only.'
-    : (cell?.readOnlyReason ?? 'This cell is read-only.')
+    ? blockedReason || '此模型为只读。'
+    : (cell?.readOnlyReason ?? '此单元格为只读。')
 
   const unitSuffix = useMemo(() => {
     if (!cell || cell.column.valueType !== 'quantity' || !cell.column.quantityKind) return ''
@@ -494,7 +494,7 @@ export function SheetScheduleInlineEditor({
 
   const scopeBadge = useMemo(() => {
     if (!cell || effectiveReadOnly) return null
-    if (cell.column.writer?.scope === 'type') return 'Type parameter'
+    if (cell.column.writer?.scope === 'type') return '类型参数'
     return null
   }, [cell, effectiveReadOnly])
 
@@ -517,7 +517,7 @@ export function SheetScheduleInlineEditor({
         edits: [{ rowKey: cell.rowKey, columnId: cell.columnId, value: parsed.value }],
       })
       if (!planned.command) {
-        setError(planned.refusals[0]?.reason ?? 'This cell could not be changed.')
+        setError(planned.refusals[0]?.reason ?? '无法更改此单元格。')
         setPendingConfirm(null)
         return false
       }
@@ -532,13 +532,13 @@ export function SheetScheduleInlineEditor({
           rowKey: cell.rowKey,
           columnId: cell.columnId,
           command: planned.command,
-          label: `Edit ${grid.viewName} (${cell.heading})`,
+          label: `编辑 ${grid.viewName}（${cell.heading}）`,
           typeScope: planned.typeScope,
           groupedRows: groupedImpacts,
         })
         return false
       }
-      const refusal = onSubmitCommand(planned.command, `Edit ${grid.viewName} (${cell.heading})`)
+      const refusal = onSubmitCommand(planned.command, `编辑 ${grid.viewName}（${cell.heading}）`)
       if (refusal) {
         setError(refusal)
         setPendingConfirm(null)
@@ -671,7 +671,7 @@ export function SheetScheduleInlineEditor({
     <div
       ref={cardRef}
       role="dialog"
-      aria-label={`Edit ${cell.heading} in ${grid.viewName}`}
+      aria-label={`在 ${grid.viewName} 中编辑 ${cell.heading}`}
       data-testid="sheet-schedule-inline-editor"
       data-cell-row={cell.rowIndex}
       data-cell-col={cell.colIndex}
@@ -700,7 +700,7 @@ export function SheetScheduleInlineEditor({
           {effectiveReadOnly ? (
             <Badge variant="secondary" className="px-1.5 py-0 text-[10px]" data-testid="sheet-schedule-readonly-badge">
               <Lock className="size-2.5" aria-hidden />
-              Read-only
+              只读
             </Badge>
           ) : null}
         </div>
@@ -708,7 +708,7 @@ export function SheetScheduleInlineEditor({
           type="button"
           variant="ghost"
           size="icon-sm"
-          aria-label="Close inline cell editor"
+          aria-label="关闭内联单元格编辑器"
           data-testid="sheet-schedule-close"
           onPointerDown={() => {
             skipBlurCommitRef.current = true
@@ -752,8 +752,8 @@ export function SheetScheduleInlineEditor({
             <option value="">—</option>
             {cell.column.valueType === 'boolean' ? (
               <>
-                <option value="true">Yes</option>
-                <option value="false">No</option>
+                <option value="true">是</option>
+                <option value="false">否</option>
               </>
             ) : (
               (cell.column.choices ?? []).map((choice) => (
@@ -766,7 +766,7 @@ export function SheetScheduleInlineEditor({
           <Button
             type="button"
             size="icon-sm"
-            aria-label="Save cell"
+            aria-label="保存单元格"
             data-testid="sheet-schedule-commit"
             onPointerDown={() => {
               skipBlurCommitRef.current = true
@@ -790,7 +790,7 @@ export function SheetScheduleInlineEditor({
             data-testid="sheet-schedule-cell-input"
             className="h-8 flex-1 text-xs"
             value={draft}
-            placeholder={cell.varying ? SCHEDULE_VARIES_TEXT : `Enter ${cell.heading.toLowerCase()}…`}
+            placeholder={cell.varying ? SCHEDULE_VARIES_TEXT : `输入${cell.heading}…`}
             aria-invalid={error !== null}
             onChange={(e) => {
               setDraft(e.target.value)
@@ -802,7 +802,7 @@ export function SheetScheduleInlineEditor({
           <Button
             type="button"
             size="icon-sm"
-            aria-label="Save cell"
+            aria-label="保存单元格"
             data-testid="sheet-schedule-commit"
             onPointerDown={() => {
               skipBlurCommitRef.current = true
@@ -838,12 +838,12 @@ export function SheetScheduleInlineEditor({
           <div className="flex flex-col gap-0.5 text-[11px] leading-snug">
             {pendingConfirm.typeScope.length > 0 ? (
               <span>
-                This edits the shared type across {pendingTypeInstanceCount} elements
-                {pendingTypeLabels ? ` (${pendingTypeLabels})` : ''}.
+                此编辑将影响共享类型上的 {pendingTypeInstanceCount} 个构件
+                {pendingTypeLabels ? `（${pendingTypeLabels}）` : ''}。
               </span>
             ) : null}
             {pendingConfirm.groupedRows.length > 0 ? (
-              <span>This grouped row updates {pendingGroupedCount} elements.</span>
+              <span>此分组行将更新 {pendingGroupedCount} 个构件。</span>
             ) : null}
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
@@ -857,7 +857,7 @@ export function SheetScheduleInlineEditor({
               }}
               onClick={confirmPending}
             >
-              Apply to all
+              应用到全部
             </Button>
             <Button
               ref={cancelConfirmRef}
@@ -867,7 +867,7 @@ export function SheetScheduleInlineEditor({
               data-testid="sheet-schedule-confirm-cancel"
               onClick={cancelPending}
             >
-              Cancel
+              取消
             </Button>
             <Button
               type="button"
@@ -885,7 +885,7 @@ export function SheetScheduleInlineEditor({
                 onOpenFullSchedule(grid.viewId)
               }}
             >
-              Open full schedule
+              打开完整明细表
               <ExternalLink className="size-3" aria-hidden />
             </Button>
           </div>
@@ -900,7 +900,7 @@ export function SheetScheduleInlineEditor({
 
       <div className="flex items-center justify-between gap-2 border-t border-(--mutiny-border) pt-1.5 text-[11px] text-(--mutiny-muted)">
         <span className="truncate">
-          Row {cell.rowIndex + 1}/{grid.rowCount} · Tab to move
+          第 {cell.rowIndex + 1}/{grid.rowCount} 行 · Tab 键移动
         </span>
         {!pendingConfirm ? (
           <Button

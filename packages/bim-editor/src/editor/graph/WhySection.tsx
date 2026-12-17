@@ -40,7 +40,7 @@ function AnswerList({ answer, testId }: { answer: RankedAnswer; testId: string }
           <span className="text-muted-foreground">: {item.cause}</span>
         </li>
       ))}
-      {answer.more > 0 && <li className="text-muted-foreground" data-testid={`${testId}-more`}>and {answer.more} more</li>}
+      {answer.more > 0 && <li className="text-muted-foreground" data-testid={`${testId}-more`}>还有 {answer.more} 条</li>}
     </ol>
   )
 }
@@ -62,17 +62,17 @@ export function WhySection({ model, elementId, canEdit, blockedReason, actorName
   const name = 'name' in el && typeof el.name === 'string' && el.name ? el.name : elementId
 
   return (
-    <section className="flex flex-col gap-2" data-testid="inspector-why" aria-label="Why is this here?">
+    <section className="flex flex-col gap-2" data-testid="inspector-why" aria-label="为什么在此？">
       <Separator />
       {'problem' in answers ? (
         <p className="text-xs text-danger-600" role="alert">
-          The code studies couldn&apos;t be read for this: {answers.problem}
+          无法读取此处的规范研究：{answers.problem}
         </p>
       ) : (
         <>
-          <h4 className="text-xs font-medium">Why is this here?</h4>
+          <h4 className="text-xs font-medium">为什么在此？</h4>
           <AnswerList answer={answers.why} testId="inspector-why-list" />
-          <h4 className="text-xs font-medium">What depends on this</h4>
+          <h4 className="text-xs font-medium">依赖于此的内容</h4>
           <AnswerList answer={answers.depends} testId="inspector-depends-list" />
           {answers.depends.quantityDeltas.length > 0 && (
             <ul className="flex flex-col gap-0.5 text-xs text-muted-foreground" data-testid="inspector-depends-quantities">
@@ -84,8 +84,8 @@ export function WhySection({ model, elementId, canEdit, blockedReason, actorName
         </>
       )}
       {place && !deciding && (
-        <Button size="sm" variant="outline" className="self-start" disabled={!canEdit} title={canEdit ? `Record a decision for ${name}` : blockedReason} onClick={() => setDeciding(true)} data-testid="inspector-record-decision">
-          Record a decision
+        <Button size="sm" variant="outline" className="self-start" disabled={!canEdit} title={canEdit ? `为 ${name} 记录决策` : blockedReason} onClick={() => setDeciding(true)} data-testid="inspector-record-decision">
+          记录决策
         </Button>
       )}
       {place && deciding && (

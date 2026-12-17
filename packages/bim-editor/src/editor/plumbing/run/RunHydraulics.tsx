@@ -39,7 +39,7 @@ import { PipeHydraulicCharts } from './PipeHydraulicCharts'
 /** One engine for the panel: a system's report is reused until one of its elements changes. */
 const engine = new PipeHydraulicsEngine()
 
-const NOT_LIVE = "Live editing isn't connected, so changes can't be saved"
+const NOT_LIVE = '实时编辑未连接，因此更改无法保存'
 
 interface Props {
   element: RunSegment | RunFitting
@@ -87,7 +87,7 @@ export function RunHydraulics({ element: el, model, canEdit, onCommand, projectI
   return (
     <div className="flex flex-col gap-3" data-testid="run-hydraulics">
       <Separator />
-      <span className="text-sm font-medium">Hydraulics</span>
+      <span className="text-sm font-medium">水力计算</span>
       {report.kind === 'not_calculated' ? (
         <FieldDescription data-testid="run-hydraulics-unavailable">{report.reason}</FieldDescription>
       ) : (
@@ -115,7 +115,7 @@ export function RunHydraulics({ element: el, model, canEdit, onCommand, projectI
           {w.message}
         </FieldDescription>
       ))}
-      {others.length > 3 && <FieldDescription>{others.length - 3} more notes on this system in the pipe report.</FieldDescription>}
+      {others.length > 3 && <FieldDescription>管道报告中此系统还有 {others.length - 3} 条备注。</FieldDescription>}
     </div>
   )
 }
@@ -126,11 +126,11 @@ function SegmentRows({ report, segment }: { report: Exclude<PipeSystemReport, { 
     return (
       <Rows
         rows={[
-          ['Fixture units', n(s.fixtureUnits)],
-          ['Flow', `${n(s.gpm)} gpm`],
-          ['Velocity', `${n(s.velocityFps)} ft/s${s.overVelocity ? ' (over the limit)' : ''}`],
-          ['Friction', `${n(s.frictionPsiPer100Ft, 3)} psi / 100 ft`],
-          ['Loss here', `${n(s.frictionPsi, 3)} psi friction, ${n(s.elevationPsi, 3)} psi height`],
+          ['洁具当量', n(s.fixtureUnits)],
+          ['流量', `${n(s.gpm)} gpm`],
+          ['流速', `${n(s.velocityFps)} ft/s${s.overVelocity ? '（超限）' : ''}`],
+          ['摩擦', `${n(s.frictionPsiPer100Ft, 3)} psi / 100 ft`],
+          ['此处损失', `${n(s.frictionPsi, 3)} psi 摩擦，${n(s.elevationPsi, 3)} psi 高差`],
         ]}
       />
     )
@@ -140,10 +140,10 @@ function SegmentRows({ report, segment }: { report: Exclude<PipeSystemReport, { 
     return (
       <Rows
         rows={[
-          ['Fixture units', `${n(s.fixtureUnits)} DFU (${n(s.designGpm)} gpm)`],
-          [s.role === 'stack' ? 'Stack capacity' : 'Capacity at slope', `${n(s.capacityGpm)} gpm${s.slopeInPerFt !== null ? ` at ${inPerFtLabel(s.slopeInPerFt)}` : ''}`],
-          ['Used', `${Math.round(s.utilisation * 100)}%${s.tableMaxDfu !== null ? ` (table allows ${s.tableMaxDfu} DFU)` : ''}`],
-          ...(s.role === 'horizontal' ? ([['Velocity', `${n(s.velocityFps)} ft/s`]] as [string, string][]) : []),
+          ['洁具当量', `${n(s.fixtureUnits)} DFU（${n(s.designGpm)} gpm）`],
+          [s.role === 'stack' ? '立管容量' : '按坡度的容量', `${n(s.capacityGpm)} gpm${s.slopeInPerFt !== null ? `，坡度 ${inPerFtLabel(s.slopeInPerFt)}` : ''}`],
+          ['已用', `${Math.round(s.utilisation * 100)}%${s.tableMaxDfu !== null ? `（表允许 ${s.tableMaxDfu} DFU）` : ''}`],
+          ...(s.role === 'horizontal' ? ([['流速', `${n(s.velocityFps)} ft/s`]] as [string, string][]) : []),
         ]}
       />
     )
@@ -152,9 +152,9 @@ function SegmentRows({ report, segment }: { report: Exclude<PipeSystemReport, { 
   return (
     <Rows
       rows={[
-        ['Load', `${n(s.mbh)} MBH (${n(s.cfh)} cfh)`],
-        ['Drop here', `${n(s.dropInWc, 4)} in. w.c.`],
-        ['Over the longest run', `${n(s.designDropInWc, 4)} in. w.c.${s.ok ? '' : ' (too much)'}`],
+        ['负荷', `${n(s.mbh)} MBH（${n(s.cfh)} cfh）`],
+        ['此处压降', `${n(s.dropInWc, 4)} in. w.c.`],
+        ['跨最长管路', `${n(s.designDropInWc, 4)} in. w.c.${s.ok ? '' : '（过大）'}`],
       ]}
     />
   )
@@ -165,7 +165,7 @@ function FittingLosses({ fitting, unit }: { fitting: FittingLossResult; unit: st
     <div className="flex flex-col gap-1" data-testid="pipe-fitting-loss">
       {fitting.paths.map((p) => (
         <div key={p.role} className="flex flex-col gap-1">
-          <Rows rows={[[fitting.paths.length > 1 ? `${p.role === 'branch' ? 'Branch' : 'Through'}: K` : 'K', `${n(p.k, 3)} (${n(p.equivalentLengthFt)} ft of pipe), ${n(p.loss, 4)} ${unit}`]]} />
+          <Rows rows={[[fitting.paths.length > 1 ? `${p.role === 'branch' ? '分支' : '直通'}：K` : 'K', `${n(p.k, 3)}（相当于 ${n(p.equivalentLengthFt)} ft 管长），${n(p.loss, 4)} ${unit}`]]} />
           <Badge variant={p.verify ? 'outline' : 'secondary'} className="w-fit">
             {p.source}
           </Badge>
@@ -176,20 +176,20 @@ function FittingLosses({ fitting, unit }: { fitting: FittingLossResult; unit: st
 }
 
 function SystemSummary({ report }: { report: Exclude<PipeSystemReport, { kind: 'not_calculated' }> }) {
-  const verdict = report.pass === null ? null : report.pass ? 'Passes' : 'Fails'
+  const verdict = report.pass === null ? null : report.pass ? '通过' : '不通过'
   const rows: [string, string][] =
     report.kind === 'water'
       ? [
-          [`${report.systemName}: critical fixture`, report.critical ? `${report.critical.label}, ${n(report.critical.pressure)} psi` : 'None connected yet'],
-          ['Needs', report.minFixturePsi !== null ? `${report.minFixturePsi} psi` : 'Not set'],
+          [`${report.systemName}：关键洁具`, report.critical ? `${report.critical.label}，${n(report.critical.pressure)} psi` : '尚未连接'],
+          ['需要', report.minFixturePsi !== null ? `${report.minFixturePsi} psi` : '未设置'],
         ]
       : report.kind === 'drainage'
-        ? [[`${report.systemName}: total`, `${n(report.totalFixtureUnits)} DFU`]]
+        ? [[`${report.systemName}：总计`, `${n(report.totalFixtureUnits)} DFU`]]
         : report.zones
-          ? report.zones.map((z): [string, string] => [z.label, `${z.pass ? 'Within' : 'Over'} its ${z.allowableDropInWc} in. w.c. drop over ${n(z.longestFt, 1)} ft`])
+          ? report.zones.map((z): [string, string] => [z.label, `${z.pass ? '在' : '超出'}其 ${z.allowableDropInWc} in. w.c. 压降范围内（${n(z.longestFt, 1)} ft）`])
           : [
-              [`${report.systemName}: longest run`, `${n(report.longestRunFt, 1)} ft`],
-              ['Worst outlet', report.critical ? `${report.critical.label}, ${n(report.critical.pressure, 3)} in. w.c. (${report.allowableDropInWc} allowed drop)` : 'None connected yet'],
+              [`${report.systemName}：最长管路`, `${n(report.longestRunFt, 1)} ft`],
+              ['最差出口', report.critical ? `${report.critical.label}，${n(report.critical.pressure, 3)} in. w.c.（允许压降 ${report.allowableDropInWc}）` : '尚未连接'],
             ]
   return (
     <div className="flex flex-col gap-1" data-testid="pipe-system-summary">
@@ -224,10 +224,10 @@ function PipeTypePicker({ fitting, model, canEdit, onCommand, onError }: { fitti
   )
   return (
     <Field>
-      <FieldLabel htmlFor="bm-pipe-fitting-type">Fitting type</FieldLabel>
+      <FieldLabel htmlFor="bm-pipe-fitting-type">管件类型</FieldLabel>
       <Select value={current?.family.id} onValueChange={(family) => onError(onCommand({ type: 'swap_fitting', fittingId: fitting.id, family }))} disabled={!canEdit || choices.length < 2}>
-        <SelectTrigger id="bm-pipe-fitting-type" data-testid="pipe-fitting-type" title={canEdit ? (choices.length < 2 ? 'No other type fits this fitting' : undefined) : NOT_LIVE}>
-          <SelectValue placeholder="Choose a type" />
+        <SelectTrigger id="bm-pipe-fitting-type" data-testid="pipe-fitting-type" title={canEdit ? (choices.length < 2 ? '没有其他类型适用于此管件' : undefined) : NOT_LIVE}>
+          <SelectValue placeholder="选择类型" />
         </SelectTrigger>
         <SelectContent>
           <SelectGroup>
@@ -239,7 +239,7 @@ function PipeTypePicker({ fitting, model, canEdit, onCommand, onError }: { fitti
           </SelectGroup>
         </SelectContent>
       </Select>
-      {current?.family.pipe?.joints && typeof current.params.joint === 'string' && <FieldDescription>Joint: {current.params.joint.replace(/_/g, ' ')}. Drainage types that can&apos;t make this change of direction are refused with the one to use.</FieldDescription>}
+      {current?.family.pipe?.joints && typeof current.params.joint === 'string' && <FieldDescription>连接方式：{current.params.joint.replace(/_/g, ' ')}。无法实现此方向改变的排水管件会被拒绝，并提示应使用的类型。</FieldDescription>}
     </Field>
   )
 }
@@ -256,7 +256,7 @@ function SlopeForm({ segment, model, canEdit, onCommand, onError }: { segment: R
     e.preventDefault()
     const v = value.trim() === '' ? undefined : Number(value)
     if (v !== undefined && !(v >= 0)) {
-      onError('Enter the fall in inches per foot, for example 0.25.')
+      onError('输入坡度，以英寸/英尺计，例如 0.25。')
       return
     }
     onError(onCommand({ type: 'set_slope', segmentId: segment.id, ...(v !== undefined ? { inPerFt: v } : {}) }))
@@ -264,14 +264,14 @@ function SlopeForm({ segment, model, canEdit, onCommand, onError }: { segment: R
   return (
     <form onSubmit={submit} className="flex flex-col gap-2" data-testid="pipe-slope">
       <Field>
-        <FieldLabel htmlFor="bm-pipe-slope">Slope (in per ft)</FieldLabel>
+        <FieldLabel htmlFor="bm-pipe-slope">坡度（英寸/英尺）</FieldLabel>
         <Input id="bm-pipe-slope" inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} disabled={!canEdit} placeholder={String(need)} />
         <FieldDescription>
-          Now {inPerFtLabel(has)}; this system needs at least {inPerFtLabel(need)}. Empty uses the minimum. The far end moves and what is connected follows.
+          当前 {inPerFtLabel(has)}；此系统至少需要 {inPerFtLabel(need)}。留空使用最小值。远端会移动，其上连接的内容随之移动。
         </FieldDescription>
       </Field>
       <Button type="submit" size="sm" disabled={!canEdit} title={canEdit ? undefined : NOT_LIVE}>
-        Set slope
+        设置坡度
       </Button>
     </form>
   )

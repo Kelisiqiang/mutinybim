@@ -49,13 +49,13 @@ type CompareState =
 const NOT_PRICED = '__not_priced__'
 
 function stageName(model: ModelState, stageId: string | null): string {
-  if (stageId === null) return 'No stage'
+  if (stageId === null) return '无阶段'
   const el = model.elements[stageId]
   return el && el.kind === 'construction_stage' ? el.stage.name : stageId
 }
 
 function bookLabel(b: PriceBookSummary): string {
-  return `${b.name} (${b.mine ? 'your company' : (b.owner.name ?? 'another company')})`
+  return `${b.name}（${b.mine ? '贵公司' : (b.owner.name ?? '其他公司')}）`
 }
 
 /**
@@ -90,7 +90,7 @@ export function PriceWith({
       .then((r) => live && setBooks({ kind: 'ready', books: r.books, hasCompany: r.companies.length > 0 }))
       .catch((err: unknown) => {
         console.error('[PriceWith] loading price books failed', err)
-        if (live) setBooks({ kind: 'error', message: err instanceof Error ? err.message : 'The connection dropped.' })
+        if (live) setBooks({ kind: 'error', message: err instanceof Error ? err.message : '连接已断开。' })
       })
     return () => {
       live = false
@@ -106,7 +106,7 @@ export function PriceWith({
         .then((readable) => setPicked((p) => (p.kind === 'loading' && p.id === id ? { kind: 'ready', readable } : p)))
         .catch((err: unknown) => {
           console.error('[PriceWith] loading the price book failed', err)
-          setPicked((p) => (p.kind === 'loading' && p.id === id ? { kind: 'error', id, message: err instanceof Error ? err.message : 'The book did not load.' } : p))
+          setPicked((p) => (p.kind === 'loading' && p.id === id ? { kind: 'error', id, message: err instanceof Error ? err.message : '价格书未能加载。' } : p))
         })
     },
     [priceBooksApi, projectId],
@@ -124,7 +124,7 @@ export function PriceWith({
     setCompare({ kind: 'loading' })
     Promise.all(targets.map((b) => priceBooksApi.read(b.id, projectId)))
       .then((readables) => setCompare({ kind: 'ready', readables }))
-      .catch((err: unknown) => setCompare({ kind: 'error', message: err instanceof Error ? err.message : 'Could not load price books for comparison.' }))
+      .catch((err: unknown) => setCompare({ kind: 'error', message: err instanceof Error ? err.message : '无法加载用于对比的价格书。' }))
   }, [books, compare.kind, priceBooksApi, projectId])
 
   const priced = useMemo((): { ok: true; value: PricedTakeoff } | { ok: false; message: string } | null => {
@@ -133,7 +133,7 @@ export function PriceWith({
       return { ok: true, value: priceWithBook(model, picked.readable) }
     } catch (err) {
       console.error('[PriceWith] pricing the takeoff failed', err)
-      return { ok: false, message: err instanceof Error ? err.message : 'The takeoff could not be priced.' }
+      return { ok: false, message: err instanceof Error ? err.message : '无法对算量结果计价。' }
     }
   }, [picked, model])
 
@@ -169,40 +169,40 @@ export function PriceWith({
   const pickedId = picked.kind === 'none' ? NOT_PRICED : picked.kind === 'ready' ? picked.readable.book.id : picked.id
 
   return (
-    <section className="mb-3 flex flex-col gap-2 rounded-md border p-3" aria-label="Price with" data-testid="price-with">
+    <section className="mb-3 flex flex-col gap-2 rounded-md border p-3" aria-label="随价格书计价" data-testid="price-with">
       <div className="flex flex-wrap items-center gap-2">
         <Calculator className="size-4 text-muted-foreground" aria-hidden />
-        <span className="text-sm font-medium">Price with</span>
+        <span className="text-sm font-medium">随价格书计价</span>
         {books.kind === 'loading' && (
           <span className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Spinner /> Loading the price books you can use here…
+            <Spinner /> 正在加载可用的价格书…
           </span>
         )}
         {books.kind === 'error' && (
           <>
-            <span className="text-sm text-danger-700">Price books didn&apos;t load: {books.message}</span>
+            <span className="text-sm text-danger-700">价格书加载失败：{books.message}</span>
             <Button size="sm" variant="outline" onClick={retryBooks}>
-              Retry
+              重试
             </Button>
           </>
         )}
         {books.kind === 'ready' && books.books.length === 0 && (
           <span className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground" data-testid="price-with-empty">
-            {books.hasCompany ? 'Your company has no price books yet, and none are shared with it on this project.' : "You aren't part of a company with price books yet."}
+            {books.hasCompany ? '贵公司尚无价格书，且本项目未与其他公司共享任何价格书。' : '您尚未加入拥有价格书的公司。'}
             <Button asChild size="sm" variant="link" className="h-auto p-0">
-              <Link href="/settings/price-books">Add one in Settings › Price books</Link>
+              <Link href="/settings/price-books">在“设置 › 价格书”中添加</Link>
             </Button>
           </span>
         )}
         {books.kind === 'ready' && books.books.length > 0 && (
           <>
             <Select value={pickedId} onValueChange={pick}>
-              <SelectTrigger className="w-80" aria-label="Price book" data-testid="price-with-select">
+              <SelectTrigger className="w-80" aria-label="价格书" data-testid="price-with-select">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
                 <SelectGroup>
-                  <SelectItem value={NOT_PRICED}>Not priced (quantities only)</SelectItem>
+                  <SelectItem value={NOT_PRICED}>不计价（仅数量）</SelectItem>
                   {books.books.map((b) => (
                     <SelectItem key={b.id} value={b.id}>
                       {bookLabel(b)}
@@ -214,20 +214,20 @@ export function PriceWith({
             {books.books.length >= 2 && (
               <Button size="sm" variant={compare.kind !== 'closed' ? 'secondary' : 'outline'} onClick={toggleCompare} data-testid="price-with-compare-bids">
                 <GitCompare className="mr-1.5 size-3.5" aria-hidden />
-                {compare.kind !== 'closed' ? 'Hide bid leveling' : 'Compare bids'}
+                {compare.kind !== 'closed' ? '隐藏投标对比' : '对比投标'}
               </Button>
             )}
             {picked.kind === 'ready' && priced?.ok && (
               <Button size="sm" variant="outline" onClick={pinBaseline} data-testid="price-with-pin-baseline">
                 <ShieldCheck className="mr-1.5 size-3.5" aria-hidden />
-                {baseline ? 'Refresh pricing baseline' : 'Pin pricing baseline'}
+                {baseline ? '刷新计价基线' : '固定计价基线'}
               </Button>
             )}
           </>
         )}
-        {(picked.kind === 'loading' || compare.kind === 'loading') && <Spinner aria-label="Loading price books" />}
+        {(picked.kind === 'loading' || compare.kind === 'loading') && <Spinner aria-label="正在加载价格书" />}
       </div>
-      <p className="text-xs text-muted-foreground">Prices are worked out here in your browser from each party&apos;s book. They are never saved to the model or shared without permission.</p>
+      <p className="text-xs text-muted-foreground">价格由您的浏览器根据各方价格书计算，不会保存到模型或未经许可共享。</p>
 
       {integrityAudit && (
         <PricingIntegrityBanner
@@ -239,7 +239,7 @@ export function PriceWith({
 
       {compare.kind === 'error' && (
         <Alert variant="destructive">
-          <AlertTitle>Bid comparison didn&apos;t load</AlertTitle>
+          <AlertTitle>投标对比未能加载</AlertTitle>
           <AlertDescription>{compare.message}</AlertDescription>
         </Alert>
       )}
@@ -247,7 +247,7 @@ export function PriceWith({
 
       {picked.kind === 'error' && (
         <Alert variant="destructive">
-          <AlertTitle>That book didn&apos;t load</AlertTitle>
+          <AlertTitle>该价格书未能加载</AlertTitle>
           <AlertDescription className="flex flex-col items-start gap-2">
             {picked.message}
             <Button size="sm" variant="outline" onClick={() => pick(picked.id)}>
@@ -258,7 +258,7 @@ export function PriceWith({
       )}
       {priced && !priced.ok && (
         <Alert variant="destructive">
-          <AlertTitle>Not priced</AlertTitle>
+          <AlertTitle>未计价</AlertTitle>
           <AlertDescription>{priced.message}</AlertDescription>
         </Alert>
       )}
@@ -289,8 +289,8 @@ function PricingIntegrityBanner({
       <AlertTitle className="flex items-center justify-between gap-2">
         <span>
           {clean
-            ? `Pricing integrity verified — 0 drifted elements since Rev ${audit.baselineRevision}`
-            : `Pricing drift detected since Rev ${audit.baselineRevision} (${audit.counts.total} element${audit.counts.total === 1 ? '' : 's'} changed)`}
+            ? `计价完整性已验证 — 自 Rev ${audit.baselineRevision} 起无漂移构件`
+            : `检测到计价漂移（自 Rev ${audit.baselineRevision} 起，共 ${audit.counts.total} 个构件发生变化）`}
         </span>
         <div className="flex items-center gap-1">
           {!clean && onShowInModel && driftedIds.length > 0 && (
@@ -301,17 +301,17 @@ function PricingIntegrityBanner({
               onClick={() => onShowInModel(driftedIds)}
               data-testid="pricing-integrity-inspect-3d"
             >
-              Inspect {driftedIds.length} in 3D
+              在 3D 中查看 {driftedIds.length} 项
             </Button>
           )}
           <Button size="sm" variant="ghost" className="h-6 px-2 text-xs" onClick={onDismiss}>
-            Clear baseline
+            清除基线
           </Button>
         </div>
       </AlertTitle>
       <AlertDescription className="flex flex-col gap-1 text-xs">
         <span>
-          Baseline digest <code>{audit.baselineDigest.slice(0, 16)}…</code> · Current Rev {audit.currentRevision}
+          基线摘要 <code>{audit.baselineDigest.slice(0, 16)}…</code> · 当前 Rev {audit.currentRevision}
           {audit.repriced && ` · Live cost delta: ${audit.repriced.costDelta.minor >= 0 ? '+' : ''}${formatMoney(money(audit.repriced.costDelta.minor, audit.repriced.costDelta.currency))}`}
         </span>
         {!clean && (
@@ -321,7 +321,7 @@ function PricingIntegrityBanner({
                 <strong>{f.changeKind.toUpperCase()}</strong>: {f.message}
               </li>
             ))}
-            {audit.findings.length > 6 && <li>…and {audit.findings.length - 6} more drifted elements</li>}
+            {audit.findings.length > 6 && <li>……另有 {audit.findings.length - 6} 个发生漂移的构件</li>}
           </ul>
         )}
       </AlertDescription>
@@ -335,33 +335,33 @@ function BidLevelingTable({ comparison, model }: { readonly comparison: BidLevel
     <div className="flex flex-col gap-2 rounded-md border p-2.5" data-testid="bid-leveling-panel">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-          Contractor Bid Leveling (Rev {comparison.revision} — Live Model Scope)
+          施工方投标对比（Rev {comparison.revision} — 实时模型范围）
         </span>
         {comparison.scopeGaps.length > 0 && (
           <span className="text-xs font-medium text-danger-700" data-testid="bid-leveling-scope-gaps">
-            {comparison.scopeGaps.length} scope exclusion{comparison.scopeGaps.length === 1 ? '' : 's'} flagged vs. contract drawings
+            相较合同图纸标记出 {comparison.scopeGaps.length} 项范围排除
           </span>
         )}
       </div>
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>Cost code</TableHead>
-            <TableHead>Stage</TableHead>
-            <TableHead className="text-right">Qty</TableHead>
+            <TableHead>成本编码</TableHead>
+            <TableHead>阶段</TableHead>
+            <TableHead className="text-right">数量</TableHead>
             {comparison.sources.map((s) => (
               <TableHead key={s.sourceId} className="text-right">
                 {s.partyLabel}
               </TableHead>
             ))}
-            <TableHead className="text-right">Spread</TableHead>
+            <TableHead className="text-right">价差</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {comparison.lines.map((line) => (
             <TableRow key={`${line.system}-${line.code}-${line.stageId ?? ''}-${line.measure}`}>
               <TableCell className="font-medium">{line.code}</TableCell>
-              <TableCell>{model ? stageName(model, line.stageId) : (line.stageId ?? 'No stage')}</TableCell>
+              <TableCell>{model ? stageName(model, line.stageId) : (line.stageId ?? '无阶段')}</TableCell>
               <TableCell className="text-right tabular-nums">
                 {line.quantity.toLocaleString('en-US', { maximumFractionDigits: 1 })} {line.per}
               </TableCell>
@@ -370,7 +370,7 @@ function BidLevelingTable({ comparison, model }: { readonly comparison: BidLevel
                 const isLow = line.lowestSourceId === s.sourceId
                 const partialQty = cell && Math.abs(cell.quantity - line.quantity) > 1e-6
                 const rateTitle = cell
-                  ? `${fmt(cell.unitRate.minor, cell.unitRate.currency)}/${line.per}${cell.isBlendedRate ? ' (blended avg)' : ''}`
+                  ? `${fmt(cell.unitRate.minor, cell.unitRate.currency)}/${line.per}${cell.isBlendedRate ? '（加权平均）' : ''}`
                   : undefined
                 return (
                   <TableCell key={s.sourceId} title={rateTitle} className={`text-right tabular-nums ${!cell ? 'text-danger-700 font-medium' : isLow ? 'font-semibold' : ''}`}>
@@ -379,12 +379,12 @@ function BidLevelingTable({ comparison, model }: { readonly comparison: BidLevel
                         <div>{fmt(cell.amount.minor, cell.amount.currency)}</div>
                         <div className="text-[11px] font-normal text-muted-foreground">
                           {fmt(cell.unitRate.minor, cell.unitRate.currency)}/{line.per}
-                          {cell.isBlendedRate ? ' avg' : ''}
+                          {cell.isBlendedRate ? ' 均价' : ''}
                           {partialQty ? ` · ${cell.quantity.toLocaleString('en-US', { maximumFractionDigits: 1 })} ${line.per}` : ''}
                         </div>
                       </>
                     ) : (
-                      'EXCLUDED'
+                      '已排除'
                     )}
                   </TableCell>
                 )
@@ -398,13 +398,13 @@ function BidLevelingTable({ comparison, model }: { readonly comparison: BidLevel
         <TableFooter>
           <TableRow>
             <TableCell colSpan={3} className="font-medium">
-              Total Bid / Labor Hours
+              投标合计 / 人工工时
             </TableCell>
             {comparison.sources.map((s) => (
               <TableCell key={s.sourceId} className="text-right tabular-nums">
                 <div className="font-semibold">{fmt(s.total.minor, s.total.currency)}</div>
-                {s.breakdownTotals && <div className="text-[11px] font-normal text-muted-foreground">{s.breakdownTotals.laborHours.toLocaleString('en-US')} crew-hrs</div>}
-                {s.missingScopeCodes.length > 0 && <div className="text-[11px] font-medium text-danger-700">Missing {s.missingScopeCodes.length} code(s)</div>}
+                {s.breakdownTotals && <div className="text-[11px] font-normal text-muted-foreground">{s.breakdownTotals.laborHours.toLocaleString('en-US')} 人时</div>}
+                {s.missingScopeCodes.length > 0 && <div className="text-[11px] font-medium text-danger-700">缺失 {s.missingScopeCodes.length} 个编码</div>}
               </TableCell>
             ))}
             <TableCell />
@@ -425,7 +425,7 @@ export function BreakdownGapsNotice({ gaps }: { readonly gaps: PricedTakeoff['br
     <Alert data-testid="price-with-breakdown-gaps">
       <AlertTriangle className="size-4" aria-hidden />
       <AlertTitle>
-        {gaps.length === 1 ? "A rate's breakdown doesn't add up to its unit rate" : `${gaps.length} rates' breakdowns don't add up to their unit rates`}
+        {gaps.length === 1 ? '某项费率的构成项之和与其单价不符' : `${gaps.length} 个费率的构成项之和与各自单价不符`}
       </AlertTitle>
       <AlertDescription className="flex flex-col gap-1 text-xs">
         {gaps.map((g) => (
@@ -440,13 +440,13 @@ export function BreakdownGapsNotice({ gaps }: { readonly gaps: PricedTakeoff['br
 
 function PricedTable({ model, readable, priced }: { readonly model: ModelState; readonly readable: ReadablePriceBook; readonly priced: PricedTakeoff }) {
   const { book } = readable
-  const owner = book.owner.name ?? 'another company'
-  const whose = `${book.name}, ${owner}'s ${PRICE_BOOK_BASIS_LABELS[book.basis].toLowerCase()} as of ${book.effectiveDate}`
+  const owner = book.owner.name ?? '其他公司'
+  const whose = `${book.name}（${owner}）的 ${PRICE_BOOK_BASIS_LABELS[book.basis].toLowerCase()}，生效日期 ${book.effectiveDate}`
   const fmt = (minor: number) => formatMoney(money(minor, book.currency))
   const hasBreakdown = priced.breakdownTotals !== undefined
 
   if (priced.lines.length === 0 && priced.noRate.length === 0 && priced.unpriced.length === 0) {
-    return <p className="text-sm text-muted-foreground">Nothing in this model has a cost code from {book.name}&apos;s code lists yet. Set cost codes on types or elements, then price again.</p>
+    return <p className="text-sm text-muted-foreground">本模型中尚无来自 {book.name} 编码表的成本编码。请在类型或构件上设置成本编码后重新计价。</p>
   }
 
   return (
@@ -455,42 +455,42 @@ function PricedTable({ model, readable, priced }: { readonly model: ModelState; 
       {priced.breakdownTotals && (
         <div className="grid grid-cols-2 gap-2 rounded-md border bg-muted/30 p-2 text-xs sm:grid-cols-6" data-testid="price-with-breakdown-summary">
           <div>
-            <div className="text-muted-foreground">Material</div>
+            <div className="text-muted-foreground">材料</div>
             <div className="font-semibold tabular-nums">{fmt(priced.breakdownTotals.material.minor)}</div>
           </div>
           <div>
-            <div className="text-muted-foreground">Labor</div>
+            <div className="text-muted-foreground">人工</div>
             <div className="font-semibold tabular-nums">{fmt(priced.breakdownTotals.labor.minor)}</div>
           </div>
           <div>
-            <div className="text-muted-foreground">Est. Labor Hours</div>
-            <div className="font-semibold tabular-nums">{priced.breakdownTotals.laborHours.toLocaleString('en-US')} hrs</div>
+            <div className="text-muted-foreground">预计人工工时</div>
+            <div className="font-semibold tabular-nums">{priced.breakdownTotals.laborHours.toLocaleString('en-US')} 小时</div>
           </div>
           <div>
-            <div className="text-muted-foreground">Equipment</div>
+            <div className="text-muted-foreground">设备</div>
             <div className="font-semibold tabular-nums">{fmt(priced.breakdownTotals.equipment.minor)}</div>
           </div>
           <div>
-            <div className="text-muted-foreground">Indirects (GCs)</div>
+            <div className="text-muted-foreground">间接费（总包）</div>
             <div className="font-semibold tabular-nums">{fmt(priced.breakdownTotals.indirects.minor)}</div>
           </div>
           <div>
-            <div className="text-muted-foreground">OH&amp;P / Fee</div>
+            <div className="text-muted-foreground">间接及利润 / 费用</div>
             <div className="font-semibold tabular-nums">{fmt(priced.breakdownTotals.markup.minor)}</div>
           </div>
         </div>
       )}
       <Table data-testid="price-with-table">
-        <TableCaption>Prices from {whose}.</TableCaption>
+        <TableCaption>计价依据：{whose}。</TableCaption>
         <TableHeader>
           <TableRow>
-            <TableHead>Cost code</TableHead>
-            <TableHead>Stage</TableHead>
-            <TableHead className="text-right">Quantity</TableHead>
-            {hasBreakdown && <TableHead className="text-right">Material</TableHead>}
-            {hasBreakdown && <TableHead className="text-right">Labor (hrs)</TableHead>}
-            <TableHead className="text-right">Unit price</TableHead>
-            <TableHead className="text-right">Amount</TableHead>
+            <TableHead>成本编码</TableHead>
+            <TableHead>阶段</TableHead>
+            <TableHead className="text-right">数量</TableHead>
+            {hasBreakdown && <TableHead className="text-right">材料</TableHead>}
+            {hasBreakdown && <TableHead className="text-right">人工（小时）</TableHead>}
+            <TableHead className="text-right">单价</TableHead>
+            <TableHead className="text-right">金额</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -501,7 +501,7 @@ function PricedTable({ model, readable, priced }: { readonly model: ModelState; 
                 {l.description && <div className="text-[11px] font-normal text-muted-foreground">{l.description}</div>}
               </TableCell>
               <TableCell>{stageName(model, l.stageId)}</TableCell>
-              <TableCell className="text-right tabular-nums" title={`${l.quantityFrom.from}, ${l.quantityFrom.elementCount} element${l.quantityFrom.elementCount === 1 ? '' : 's'}`}>
+              <TableCell className="text-right tabular-nums" title={`${l.quantityFrom.from}，${l.quantityFrom.elementCount} 个构件`}>
                 {l.quantity.toLocaleString('en-US', { maximumFractionDigits: 2 })} {l.per}
               </TableCell>
               {hasBreakdown && <TableCell className="text-right tabular-nums text-muted-foreground">{l.breakdown ? fmt(l.breakdown.material.minor) : '—'}</TableCell>}
@@ -524,7 +524,7 @@ function PricedTable({ model, readable, priced }: { readonly model: ModelState; 
                 {l.elementCount} element{l.elementCount === 1 ? '' : 's'}
               </TableCell>
               <TableCell colSpan={hasBreakdown ? 4 : 2} className="text-right text-muted-foreground">
-                No price: {book.name} has no rate for {l.code}
+                无价格：{book.name} 无 {l.code} 的费率
               </TableCell>
             </TableRow>
           ))}

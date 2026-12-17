@@ -7,35 +7,35 @@ import type { ImportObjectEvidenceView } from '../../contracts/building-model/if
 import { proposalObjectFocus, type ProposalObjectFocus } from './proposal-object-focus'
 
 const PAGE_SIZE = 8
-const OUTCOME = { converted: 'Converted', linked: 'Still linked', unreadable: 'Unreadable' } as const
+const OUTCOME = { converted: '已转换', linked: '仍仅链接', unreadable: '不可读' } as const
 type EvidenceRow = ImportObjectEvidenceView['rows'][number]
 type ConvertedRow = Extract<EvidenceRow, { outcome: 'converted' }>
 type FieldCheck = NonNullable<ConvertedRow['fieldChecks'] | ConvertedRow['openingGeometryChecks']>[number]
-const FIELD_OUTCOME = { preserved: 'Preserved', changed: 'Changed', unread: 'Unread', 'not-carried': 'Not carried' } as const
+const FIELD_OUTCOME = { preserved: '已保留', changed: '已变更', unread: '未读取', 'not-carried': '未携带' } as const
 const formatNumber = new Intl.NumberFormat(undefined, { maximumFractionDigits: 6, useGrouping: false })
 
 function fieldValue(value: FieldCheck['sourceValue'], whenMissing: string): string {
   if (value === null) return whenMissing
-  if (value.kind === 'boolean') return value.value ? 'Yes' : 'No'
+  if (value.kind === 'boolean') return value.value ? '是' : '否'
   if (value.kind === 'global-id') return value.value
   if (value.kind === 'angle') return `${formatNumber.format(value.value)}°`
   return `${formatNumber.format(value.value)} ${value.unit}`
 }
 
 function FieldChecks({ fields }: { readonly fields: readonly FieldCheck[] | undefined }) {
-  if (!fields?.length) return <p className="text-xs text-(--mutiny-muted)">Field fidelity wasn&apos;t checked for this object.</p>
+  if (!fields?.length) return <p className="text-xs text-(--mutiny-muted)">未对此对象检查字段保真度。</p>
   return (
     <div className="flex flex-col gap-1">
-      <p className="font-medium">Fields checked at import</p>
-      <p className="text-xs text-(--mutiny-muted)">Only the fields listed here were checked. Conversion alone doesn&apos;t check geometry, relationships or other fields.</p>
-      <Table className="w-full table-fixed text-left text-xs" aria-label="Fields checked at import">
-        <TableCaption className="sr-only">Fields checked at import</TableCaption>
+      <p className="font-medium">导入时检查的字段</p>
+      <p className="text-xs text-(--mutiny-muted)">仅检查了此处列出的字段。转换本身不检查几何、关系或其他字段。</p>
+      <Table className="w-full table-fixed text-left text-xs" aria-label="导入时检查的字段">
+        <TableCaption className="sr-only">导入时检查的字段</TableCaption>
         <TableHeader>
           <TableRow>
-            <TableHead scope="col" className="h-auto w-2/5 px-1 py-1">Field</TableHead>
+            <TableHead scope="col" className="h-auto w-2/5 px-1 py-1">字段</TableHead>
             <TableHead scope="col" className="h-auto px-1 py-1">IFC</TableHead>
-            <TableHead scope="col" className="h-auto px-1 py-1">Branch</TableHead>
-            <TableHead scope="col" className="h-auto px-1 py-1">Result</TableHead>
+            <TableHead scope="col" className="h-auto px-1 py-1">分支</TableHead>
+            <TableHead scope="col" className="h-auto px-1 py-1">结果</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -45,8 +45,8 @@ function FieldChecks({ fields }: { readonly fields: readonly FieldCheck[] | unde
                 {field.label}
                 <span className="block break-words font-normal text-(--mutiny-muted)">{field.sourceField}</span>
               </TableHead>
-              <TableCell className="whitespace-normal break-all py-1 pl-0 pr-1">{fieldValue(field.sourceValue, 'Not read')}</TableCell>
-              <TableCell className="whitespace-normal break-all py-1 pl-0 pr-1">{fieldValue(field.branchValue, 'Not stored')}</TableCell>
+              <TableCell className="whitespace-normal break-all py-1 pl-0 pr-1">{fieldValue(field.sourceValue, '未读取')}</TableCell>
+              <TableCell className="whitespace-normal break-all py-1 pl-0 pr-1">{fieldValue(field.branchValue, '未存储')}</TableCell>
               <TableCell className="whitespace-normal py-1 pl-0">{FIELD_OUTCOME[field.outcome]}</TableCell>
             </TableRow>
           ))}
@@ -83,17 +83,17 @@ export function ImportObjectEvidence({ evidence, focus }: { readonly evidence: I
   return (
     <div className="flex flex-col items-start gap-2">
       <Button type="button" variant="outline" aria-expanded={open} aria-controls={controlId} onClick={() => setOpen(!open)}>
-        Inspect IFC objects
+        检查 IFC 对象
       </Button>
       {open && (
         <div id={controlId} className="flex w-full min-w-0 flex-col gap-2 rounded-(--mutiny-radius) border border-(--mutiny-border) p-2 text-sm">
           <p className="text-xs text-(--mutiny-muted)">
             {evidence.rows.length < evidence.total
-              ? `Showing ${evidence.rows.length.toLocaleString()} of ${evidence.total.toLocaleString()} source objects. Search only covers the objects in this report.`
-              : `${evidence.total.toLocaleString()} source ${evidence.total === 1 ? 'object' : 'objects'}.`}
+              ? `显示 ${evidence.rows.length.toLocaleString()} / ${evidence.total.toLocaleString()} 个源对象。搜索仅覆盖本报告中的对象。`
+              : `${evidence.total.toLocaleString()} 个源对象。`}
           </p>
           <Field>
-            <Label htmlFor={searchId}>Search by IFC GlobalId</Label>
+            <Label htmlFor={searchId}>按 IFC GlobalId 搜索</Label>
             <Input id={searchId} value={query} onChange={(event) => {
               setQuery(event.target.value)
               setPage(0)
@@ -101,17 +101,17 @@ export function ImportObjectEvidence({ evidence, focus }: { readonly evidence: I
             }} />
           </Field>
           <Field>
-            <Label htmlFor={outcomeId}>Outcome</Label>
+            <Label htmlFor={outcomeId}>结果</Label>
             <NativeSelect id={outcomeId} value={outcome} onChange={(event) => {
               setOutcome(event.target.value)
               setPage(0)
               setSelected(null)
             }}>
-              <option value="all">All outcomes</option>
+              <option value="all">全部结果</option>
               {Object.entries(OUTCOME).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
             </NativeSelect>
           </Field>
-          {matches.length === 0 && <p role="status">No objects in this report match your filters.</p>}
+          {matches.length === 0 && <p role="status">此报告中没有对象匹配您的过滤器。</p>}
           {matches.length > 0 && (
             <ul className="flex flex-col gap-1">
               {matches.slice(currentPage * PAGE_SIZE, (currentPage + 1) * PAGE_SIZE).map(({ row, index }) => (
@@ -126,9 +126,9 @@ export function ImportObjectEvidence({ evidence, focus }: { readonly evidence: I
           )}
           {lastPage > 0 && (
             <div className="flex items-center justify-between gap-2">
-              <Button type="button" variant="outline" size="sm" disabled={currentPage === 0} onClick={() => { setPage(currentPage - 1); setSelected(null) }}>Previous</Button>
-              <span className="text-xs text-(--mutiny-muted)" role="status">Page {currentPage + 1} of {lastPage + 1}</span>
-              <Button type="button" variant="outline" size="sm" disabled={currentPage === lastPage} onClick={() => { setPage(currentPage + 1); setSelected(null) }}>Next</Button>
+              <Button type="button" variant="outline" size="sm" disabled={currentPage === 0} onClick={() => { setPage(currentPage - 1); setSelected(null) }}>上一页</Button>
+              <span className="text-xs text-(--mutiny-muted)" role="status">第 {currentPage + 1} / {lastPage + 1} 页</span>
+              <Button type="button" variant="outline" size="sm" disabled={currentPage === lastPage} onClick={() => { setPage(currentPage + 1); setSelected(null) }}>下一页</Button>
             </div>
           )}
           {selected && (
@@ -136,18 +136,18 @@ export function ImportObjectEvidence({ evidence, focus }: { readonly evidence: I
               <p className="font-medium">{selected.name ?? selected.entity} · {OUTCOME[selected.outcome]}</p>
               <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 gap-y-1">
                 <dt>IFC GlobalId</dt><dd className="font-(family-name:--mutiny-font-mono) break-all">{selected.sourceId}</dd>
-                <dt>IFC class read</dt><dd>{selected.entity}</dd>
+                <dt>读取的 IFC 类别</dt><dd>{selected.entity}</dd>
                 {selected.outcome === 'converted' ? (
                   <>
-                    <dt>MutinyBIM class</dt><dd>{selected.classLabel}</dd>
-                    <dt>Branch element ID</dt><dd className="font-(family-name:--mutiny-font-mono) break-all">{selected.elementId}</dd>
+                    <dt>MutinyBIM 类别</dt><dd>{selected.classLabel}</dd>
+                    <dt>分支构件 ID</dt><dd className="font-(family-name:--mutiny-font-mono) break-all">{selected.elementId}</dd>
                   </>
-                ) : <><dt>Reason</dt><dd>{selected.reason}</dd></>}
+                ) : <><dt>原因</dt><dd>{selected.reason}</dd></>}
               </dl>
-              {target && focus && <Button type="button" size="sm" variant="outline" className="self-start" onClick={() => focus.inspect(target)}>Select in proposal</Button>}
-              {focus && ambiguous && <p className="text-xs text-(--mutiny-muted)">This GlobalId describes more than one object. No object will be selected.</p>}
+              {target && focus && <Button type="button" size="sm" variant="outline" className="self-start" onClick={() => focus.inspect(target)}>在提案中选中</Button>}
+              {focus && ambiguous && <p className="text-xs text-(--mutiny-muted)">此 GlobalId 描述多个对象，不会选中任何对象。</p>}
               {focus && !ambiguous && selected.outcome === 'converted' && !target &&
-                <p className="text-xs text-(--mutiny-muted)">This report doesn&apos;t pin an exact proposal object for selection.</p>}
+                <p className="text-xs text-(--mutiny-muted)">本报告未固定可精确选中的提案对象。</p>}
               {selected.outcome === 'converted' && <FieldChecks fields={[...(selected.fieldChecks ?? []), ...(selected.openingGeometryChecks ?? [])]} />}
             </div>
           )}

@@ -100,7 +100,7 @@ function ParameterInput({ p, id, text, onText, disabled, why }: { p: InspectorPa
         <FieldLabel htmlFor={id}>{p.label}</FieldLabel>
         <Select value={text || undefined} onValueChange={onText} disabled={disabled}>
           <SelectTrigger id={id} size="sm">
-            <SelectValue placeholder="Choose" />
+            <SelectValue placeholder="选择" />
           </SelectTrigger>
           <SelectContent>
             <SelectGroup>
@@ -129,8 +129,8 @@ function ParameterInput({ p, id, text, onText, disabled, why }: { p: InspectorPa
 }
 
 const LINKED_COPY: Record<LinkedSupply['param'], { readonly testId: string; readonly from: string; readonly prints: string }> = {
-  fed_from: { testId: 'part-fed-from', from: 'From its feeder. Change it with Feed panel.', prints: 'Schedules print the feeder.' },
-  circuit: { testId: 'part-circuit', from: 'From its circuit. Change it with Add to circuit or the panel schedule.', prints: 'Schedules and tags print the circuit.' },
+  fed_from: { testId: 'part-fed-from', from: '来自其馈线。用「馈电配电箱」更改。', prints: '明细表打印馈线。' },
+  circuit: { testId: 'part-circuit', from: '来自其回路。用「添加到回路」或配电箱明细表更改。', prints: '明细表与标记打印回路。' },
 }
 
 /** Fed from / Circuit, once a link serves the part: the link is the truth, so the typed text is shown only when it disagrees. */
@@ -144,10 +144,10 @@ function LinkedSupplyField({ label, supply, canEdit, onClear }: { readonly label
       {supply.typedMismatch !== null && (
         <div className="flex flex-wrap items-center gap-2" role="alert" data-testid={`${copy.testId}-mismatch`}>
           <span className="text-xs text-warning-700">
-            The typed {label} still says “{supply.typedMismatch}”. {copy.prints}
+            键入的 {label} 仍显示“{supply.typedMismatch}”。{copy.prints}
           </span>
-          <Button type="button" size="sm" variant="outline" onClick={onClear} disabled={!canEdit} title={canEdit ? undefined : "Live editing isn't connected, so changes can't be saved"}>
-            Clear typed text
+          <Button type="button" size="sm" variant="outline" onClick={onClear} disabled={!canEdit} title={canEdit ? undefined : '实时编辑未连接，无法保存更改'}>
+            清除键入文本
           </Button>
         </div>
       )}
@@ -173,7 +173,7 @@ function initialTexts(part: PartInstance, type: PartTypeDefinition | null, secti
   return out
 }
 
-const NOT_ON_TYPE = 'Not on this part’s type yet; it is added the first time you save a value. Live editing must be connected.'
+const NOT_ON_TYPE = '此构件类型尚无此字段；首次保存值时即添加。实时编辑必须已连接。'
 
 /**
  * The Inspector for a part (NEXT-BATCH 5b-2): one form generated from the
@@ -248,7 +248,7 @@ function PartInspectorFields(props: PartInspectorProps) {
     const mark = markText !== part.mark ? markText : undefined
     const heightMm = units === 'metric' ? parseLengthMm(texts[HEIGHT] ?? '', units) : Number(texts[HEIGHT]) * MM_PER_FT
     if (heightMm === null || !Number.isFinite(heightMm)) {
-      setError(units === 'metric' ? 'Height above the level must be a length in millimetres.' : 'Height above the level must be a number of feet.')
+      setError(units === 'metric' ? '高于楼层的标高必须是毫米单位的长度。' : '高于楼层的标高必须是英尺数值。')
       return
     }
     if (plan.declare.length > 0) {
@@ -298,12 +298,12 @@ function PartInspectorFields(props: PartInspectorProps) {
     return <ParameterInput key={p.name} p={p} id={`bm-part-${p.name}`} text={texts[p.name] ?? ''} onText={(t) => setTexts({ ...texts, [p.name]: t })} disabled={!canEdit || p.locked !== undefined || (offType && !props.onCommand)} {...(why ? { why } : {})} />
   }
 
-  const statusText = status === 'not_saved' ? 'Not saved yet: press Save changes.' : status === 'saving' ? 'Saving…' : (saveMessage ?? 'Saved')
-  const editWhy = canEdit ? undefined : "Live editing isn't connected, so changes can't be saved"
+  const statusText = status === 'not_saved' ? '尚未保存：请按「保存更改」。' : status === 'saving' ? '保存中…' : (saveMessage ?? '已保存')
+  const editWhy = canEdit ? undefined : '实时编辑未连接，无法保存更改'
   return (
     <div className="@container/part flex min-w-0 flex-col gap-3" data-testid="part-properties" data-inspector="parameters">
       <div className="flex min-w-0 flex-col gap-0.5">
-        <h3 className="min-w-0 break-words whitespace-normal text-[15px] leading-snug font-semibold">{part.mark ? `${part.mark} — ${type?.typeName ?? 'Part'}` : (type?.typeName ?? 'Part')}</h3>
+        <h3 className="min-w-0 break-words whitespace-normal text-[15px] leading-snug font-semibold">{part.mark ? `${part.mark} — ${type?.typeName ?? '构件'}` : (type?.typeName ?? '构件')}</h3>
         <span className="min-w-0 break-words whitespace-normal text-xs text-muted-foreground">
           {type ? `${partGroupName(type)} · ` : ''}
           {levelName}
@@ -317,10 +317,10 @@ function PartInspectorFields(props: PartInspectorProps) {
       )}
       <form onSubmit={apply} className="flex flex-col gap-3">
         <FieldSet data-testid="inspector-section-this-part" className="min-w-0 gap-2">
-          <FieldLegend variant="label" className="sr-only">This part</FieldLegend>
+          <FieldLegend variant="label" className="sr-only">此构件</FieldLegend>
           <FieldGroup className="grid grid-cols-1 items-end gap-2 @[248px]/part:grid-cols-[2fr_3fr]">
             <Field>
-              <FieldLabel className="text-xs" htmlFor="bm-part-mark">Mark</FieldLabel>
+              <FieldLabel className="text-xs" htmlFor="bm-part-mark">编号</FieldLabel>
               <Input id="bm-part-mark" value={texts[MARK] ?? ''} onChange={(e) => setTexts({ ...texts, [MARK]: e.target.value })} disabled={!canEdit} />
             </Field>
             <Field>
@@ -330,7 +330,7 @@ function PartInspectorFields(props: PartInspectorProps) {
           </FieldGroup>
           {props.typeChoices && props.typeChoices.length > 0 && props.onChangeType && (
             <Field>
-              <FieldLabel className="text-xs" htmlFor="bm-part-type">Type</FieldLabel>
+              <FieldLabel className="text-xs" htmlFor="bm-part-type">类型</FieldLabel>
               <Select
                 value={props.typeId}
                 onValueChange={(id) => {
@@ -352,7 +352,7 @@ function PartInspectorFields(props: PartInspectorProps) {
                   </SelectGroup>
                 </SelectContent>
               </Select>
-              <FieldDescription className="text-xs">Changes the symbol and type parameters in place.</FieldDescription>
+              <FieldDescription className="text-xs">就地更改符号与类型参数。</FieldDescription>
             </Field>
           )}
         </FieldSet>
@@ -365,7 +365,7 @@ function PartInspectorFields(props: PartInspectorProps) {
                 <CollapsibleTrigger asChild>
                   <Button type="button" variant="ghost" size="sm" className="self-start" data-testid={`inspector-more-${s.id}`}>
                     <ChevronDown data-icon="inline-start" />
-                    More {s.label.toLowerCase()} fields ({s.parameters.filter(isSpare).length})
+                    更多 {s.label} 字段（{s.parameters.filter(isSpare).length}）
                   </Button>
                 </CollapsibleTrigger>
                 <CollapsibleContent>
@@ -385,11 +385,11 @@ function PartInspectorFields(props: PartInspectorProps) {
             <TooltipTrigger asChild>
               <span className="flex-1">
                 <Button type="submit" size="sm" className="w-full" disabled={!canEdit || !dirty}>
-                  Save changes
+                  保存更改
                 </Button>
               </span>
             </TooltipTrigger>
-            {(!canEdit || !dirty) && <TooltipContent>{canEdit ? 'Nothing changed yet' : editWhy}</TooltipContent>}
+            {(!canEdit || !dirty) && <TooltipContent>{canEdit ? '尚无更改' : editWhy}</TooltipContent>}
           </Tooltip>
           <Button type="button" size="sm" variant="outline" onClick={() => setError(props.onRotate(90))} disabled={!canEdit} aria-label="Rotate 90 degrees" title={editWhy}>
             <RotateCw data-icon="inline-start" />
@@ -400,7 +400,7 @@ function PartInspectorFields(props: PartInspectorProps) {
       {props.airSide}
       <Separator />
       <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Type values</span>
+        <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">类型值</span>
         <Button
           size="sm"
           variant="ghost"
@@ -409,10 +409,10 @@ function PartInspectorFields(props: PartInspectorProps) {
             setTypeOpen(true)
           }}
           disabled={!canEditType}
-          title={!canEdit ? editWhy : !type || type.typeParams.length === 0 ? 'This type has no type values to change' : undefined}
+          title={!canEdit ? editWhy : !type || type.typeParams.length === 0 ? '此类型没有可更改的类型值' : undefined}
         >
           <Pencil data-icon="inline-start" />
-          Edit type
+          编辑类型
         </Button>
       </div>
       {type?.model && props.onEditDefinition && (
@@ -427,7 +427,7 @@ function PartInspectorFields(props: PartInspectorProps) {
                 data-testid="edit-part-definition"
               >
                 <PencilRuler data-icon="inline-start" />
-                Edit definition
+                编辑定义
               </Button>
             </span>
           </TooltipTrigger>
@@ -435,7 +435,7 @@ function PartInspectorFields(props: PartInspectorProps) {
         </Tooltip>
       )}
       {type && typeSections.length > 0 ? (
-        <ItemGroup className="min-w-0 gap-1" aria-label="Type values">
+        <ItemGroup className="min-w-0 gap-1" aria-label="类型值">
           {typeSections.flatMap((s) =>
             s.parameters.map((p) => {
               const v = storedValue(type, part, p)
@@ -453,7 +453,7 @@ function PartInspectorFields(props: PartInspectorProps) {
           )}
         </ItemGroup>
       ) : (
-        <p className="min-w-0 break-words whitespace-normal text-xs text-muted-foreground">This type has no type values.</p>
+        <p className="min-w-0 break-words whitespace-normal text-xs text-muted-foreground">此类型没有类型值。</p>
       )}
       {props.children}
       {props.spatial && (
@@ -465,7 +465,7 @@ function PartInspectorFields(props: PartInspectorProps) {
       <Separator />
       <Button variant="outline" size="sm" className="text-danger-600" onClick={props.onDelete} disabled={!canEdit} title={editWhy}>
         <Trash2 data-icon="inline-start" />
-        Delete…
+        删除…
       </Button>
       {type && <EditTypeDialog key={props.typeId + JSON.stringify(type.typeValues)} open={typeOpen} onOpenChange={setTypeOpen} type={type} part={part} params={typeSections.flatMap((s) => s.parameters)} partsOfType={sharedBy} onType={props.onType} />}
     </div>
@@ -512,8 +512,8 @@ function EditTypeDialog({
       <DialogContent>
         <form onSubmit={submit} className="flex flex-col gap-4">
           <DialogHeader>
-            <DialogTitle>Edit type: {type.typeName}</DialogTitle>
-            <DialogDescription>{partsOfType === 1 ? 'This changes the 1 part of this type.' : `This changes all ${partsOfType} parts of this type.`}</DialogDescription>
+            <DialogTitle>编辑类型：{type.typeName}</DialogTitle>
+            <DialogDescription>{partsOfType === 1 ? '此操作更改此类型的 1 个构件。' : `此操作更改此类型的全部 ${partsOfType} 个构件。`}</DialogDescription>
           </DialogHeader>
           <FieldGroup className="max-h-[50vh] gap-2 overflow-y-auto">
             {params.map((p) => (
@@ -527,9 +527,9 @@ function EditTypeDialog({
           )}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-              Cancel
+              取消
             </Button>
-            <Button type="submit">Save type</Button>
+            <Button type="submit">保存类型</Button>
           </DialogFooter>
         </form>
       </DialogContent>

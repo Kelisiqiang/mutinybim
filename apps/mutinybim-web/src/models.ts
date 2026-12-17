@@ -34,8 +34,8 @@ export function blankModel(modelId: string): ModelState {
 
 /** The hosted app's two registered starters, used for both creation and discovery. */
 const STARTERS = {
-  blank: { label: "A blank model", build: blankModel },
-  sample: { label: "The sample building showcase", build: createShowcaseDemoModel },
+  blank: { label: "空白模型", build: blankModel },
+  sample: { label: "示例建筑展示", build: createShowcaseDemoModel },
 } as const;
 
 export type StarterKind = keyof typeof STARTERS;

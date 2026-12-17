@@ -72,8 +72,8 @@ export function ManageGroupsDialog({ model, canEdit, blockedReason, submit, onCl
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="sm:max-w-2xl" data-testid="manage-groups-dialog">
         <DialogHeader>
-          <DialogTitle>Groups</DialogTitle>
-          <DialogDescription>Every duct, pipe and part is in one group. Views show, halftone or hide a group, and a locked group can&apos;t be changed by anyone, including agents.</DialogDescription>
+          <DialogTitle>分组</DialogTitle>
+          <DialogDescription>每根风管、管道和构件都属于一个分组。视图可以显示、半色调显示或隐藏某个分组，而锁定的分组任何人（包括代理）都无法更改。</DialogDescription>
         </DialogHeader>
         {!canEdit && (
           <Alert>
@@ -89,7 +89,7 @@ export function ManageGroupsDialog({ model, canEdit, blockedReason, submit, onCl
               <Item key={g.id} variant="outline" size="sm" data-testid={`manage-group-${g.id}`}>
                 <Input
                   type="color"
-                  aria-label={`${g.entry.name} colour`}
+                  aria-label={`${g.entry.name} 颜色`}
                   className="h-8 w-10 shrink-0 p-1"
                   defaultValue={g.entry.color}
                   disabled={!canEdit}
@@ -98,7 +98,7 @@ export function ManageGroupsDialog({ model, canEdit, blockedReason, submit, onCl
                 <ItemContent className="min-w-0">
                   <Input
                     key={`${g.id}:${g.entry.name}`}
-                    aria-label="Group name"
+                    aria-label="分组名称"
                     defaultValue={g.entry.name}
                     disabled={!canEdit}
                     className="h-8"
@@ -109,29 +109,29 @@ export function ManageGroupsDialog({ model, canEdit, blockedReason, submit, onCl
                     }}
                   />
                   <span className="text-xs text-muted-foreground">
-                    {count.toLocaleString()} element{count === 1 ? '' : 's'}
-                    {active ? ' · new work goes here' : ''}
-                    {g.entry.typical ? ` · typical ${g.entry.typical.label.toLowerCase()}, ${g.entry.typical.copies.length + 1} in all` : ''}
+                    {count.toLocaleString()} 个构件
+                    {active ? ' · 新工作在此进行' : ''}
+                    {g.entry.typical ? ` · 典型${g.entry.typical.label.toLowerCase()}，全部共 ${g.entry.typical.copies.length + 1} 个` : ''}
                   </span>
                 </ItemContent>
                 <ItemActions className="gap-2">
                   {g.id !== DEFAULT_GROUP_ID && (
-                    <Button variant="ghost" size="sm" onClick={() => setTypicalFor(g.id)} data-testid={`typical-group-${g.id}`} title="Repeat this group (a typical unit or bay): copies draw on plans and count their loads">
-                      {g.entry.typical ? `Typical ×${g.entry.typical.copies.length + 1}` : 'Typical…'}
+                    <Button variant="ghost" size="sm" onClick={() => setTypicalFor(g.id)} data-testid={`typical-group-${g.id}`} title="重复此分组（典型单元或跨间）：副本绘制在图纸上并计入负荷">
+                      {g.entry.typical ? `典型 ×${g.entry.typical.copies.length + 1}` : '典型…'}
                     </Button>
                   )}
                   {active ? (
-                    <Badge variant="secondary">Active</Badge>
+                    <Badge variant="secondary">活动</Badge>
                   ) : (
                     <Button variant="ghost" size="sm" disabled={!canEdit || g.entry.locked} onClick={() => run(submit({ type: 'set_active_group', groupId: g.id }, `make ${g.entry.name} active`))}>
-                      Make active
+                      设为活动
                     </Button>
                   )}
                   <Select value={g.entry.defaultVisibility} disabled={!canEdit} onValueChange={(v) => {
                     const next = GROUP_VISIBILITIES.find((x) => x === v)
                     if (next) run(submit({ type: 'update_group', groupId: g.id, defaultVisibility: next }, `show ${g.entry.name} as ${GROUP_VISIBILITY_LABEL[next].toLowerCase()} by default`))
                   }}>
-                    <SelectTrigger size="sm" className="w-28" aria-label={`${g.entry.name} in views that don't set it`}>
+                    <SelectTrigger size="sm" className="w-28" aria-label={`未设置时在视图中${g.entry.name}的显示`}>
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -153,7 +153,7 @@ export function ManageGroupsDialog({ model, canEdit, blockedReason, submit, onCl
                       onCheckedChange={(locked) => run(submit({ type: 'lock_group', groupId: g.id, locked }, `${locked ? 'lock' : 'unlock'} ${g.entry.name}`))}
                     />
                     <FieldLabel htmlFor={`lock-${g.id}`} className="font-normal">
-                      Locked
+                      已锁定
                     </FieldLabel>
                   </Field>
                   <Tooltip>
@@ -162,7 +162,7 @@ export function ManageGroupsDialog({ model, canEdit, blockedReason, submit, onCl
                         <Button
                           variant="ghost"
                           size="icon-sm"
-                          aria-label={`Delete ${g.entry.name}`}
+                          aria-label={`删除 ${g.entry.name}`}
                           disabled={!canEdit || g.id === DEFAULT_GROUP_ID || g.entry.locked}
                           onClick={() => {
                             setMoveTo(DEFAULT_GROUP_ID)
@@ -174,7 +174,7 @@ export function ManageGroupsDialog({ model, canEdit, blockedReason, submit, onCl
                       </span>
                     </TooltipTrigger>
                     <TooltipContent>
-                      {g.id === DEFAULT_GROUP_ID ? 'General holds everything not in another group, so it stays. Rename it instead.' : g.entry.locked ? 'Unlock it before deleting it.' : `Delete ${g.entry.name}`}
+                      {g.id === DEFAULT_GROUP_ID ? '通用分组容纳未归入其他分组的所有内容，因此保留它。请改用重命名。' : g.entry.locked ? '删除前请先解锁。' : `删除 ${g.entry.name}`}
                     </TooltipContent>
                   </Tooltip>
                 </ItemActions>
@@ -190,12 +190,12 @@ export function ManageGroupsDialog({ model, canEdit, blockedReason, submit, onCl
           }}
         >
           <Field className="flex-1">
-            <FieldLabel htmlFor="new-group-name">New group</FieldLabel>
-            <Input id="new-group-name" value={draft} placeholder="e.g. Phase 2 tenant fit-out" disabled={!canEdit} onChange={(e) => setDraft(e.target.value)} data-testid="new-group-name" />
+            <FieldLabel htmlFor="new-group-name">新分组</FieldLabel>
+            <Input id="new-group-name" value={draft} placeholder="例如：二期租户装修" disabled={!canEdit} onChange={(e) => setDraft(e.target.value)} data-testid="new-group-name" />
           </Field>
           <Button type="submit" disabled={!canEdit || draft.trim() === ''} data-testid="add-group">
             <Plus data-icon="inline-start" />
-            Add group
+            添加分组
           </Button>
         </form>
         {error && (
@@ -205,23 +205,23 @@ export function ManageGroupsDialog({ model, canEdit, blockedReason, submit, onCl
         )}
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>
-            Done
+            完成
           </Button>
         </DialogFooter>
       </DialogContent>
       <AlertDialog open={deleting !== null} onOpenChange={(open) => !open && setDeleting(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete {deleting?.name}?</AlertDialogTitle>
+            <AlertDialogTitle>删除{deleting?.name}？</AlertDialogTitle>
             <AlertDialogDescription asChild>
               <div className="flex flex-col gap-3">
                 {deleting && deleting.count > 0 ? (
                   <>
                     <p>
-                      {deleting.count.toLocaleString()} element{deleting.count === 1 ? ' is' : 's are'} in it. They move to the group you pick. You can undo this.
+                      其中有 {deleting.count.toLocaleString()} 个构件。它们将移到你选择的分组。此操作可以撤销。
                     </p>
                     <Select value={moveTo} onValueChange={setMoveTo}>
-                      <SelectTrigger size="sm" aria-label="Move its elements to">
+                      <SelectTrigger size="sm" aria-label="将其构件移动到">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -238,13 +238,13 @@ export function ManageGroupsDialog({ model, canEdit, blockedReason, submit, onCl
                     </Select>
                   </>
                 ) : (
-                  <p>Nothing is in it. You can undo this.</p>
+                  <p>其中没有任何内容。此操作可以撤销。</p>
                 )}
               </div>
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Keep it</AlertDialogCancel>
+            <AlertDialogCancel>保留</AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
               onClick={() => {
@@ -253,7 +253,7 @@ export function ManageGroupsDialog({ model, canEdit, blockedReason, submit, onCl
                 setDeleting(null)
               }}
             >
-              Delete group
+              删除分组
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

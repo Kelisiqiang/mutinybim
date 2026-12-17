@@ -1,59 +1,44 @@
-# Linked hosts
+# 关联宿主（linked hosts）
 
-A **linked host** is a service that keeps MutinyBIM models of its own (for
-example, a firm's project models) and lets people who sign in with it open
-those models from the hosted MutinyBIM app, and lets their assistants work on
-them, while the host keeps deciding, on every call, what each person may do.
+**关联宿主**是一种服务：它自己保存 MutinyBIM 模型（例如某家公司的项目模型），让以它的身份登录的人能够从托管版 MutinyBIM 应用中打开这些模型，并让他们的助手在这些模型上工作，同时宿主在每次调用时都自行决定每个人可以做什么。
 
-The hosted app (`apps/mutinybim-web`) is the client. This page is what a host
-implements. Configuration on the app side is in the app's README ("Linked
-hosts").
+托管应用（`apps/mutinybim-web`）是客户端。本页面则是宿主需要实现的内容。应用侧的配置见该应用的 README（"Linked hosts"）。
 
-## What the host provides
+## 宿主提供什么
 
-All addresses are https (or this computer, for development).
+所有地址均为 https（本机开发环境除外）。
 
-### 1. A sign-in provider
+### 1. 一个登录提供方
 
-The host is already one of the app's sign-in providers: OAuth 2.1 with PKCE,
-metadata at `/.well-known/oauth-authorization-server` (or OpenID discovery),
-dynamic client registration or a pre-registered public client id, and a
-UserInfo endpoint whose `sub` names the person.
+宿主已经是该应用的登录提供方之一：OAuth 2.1 并配合 PKCE，metadata 位于 `/.well-known/oauth-authorization-server`（或 OpenID discovery），动态客户端注册或预注册的公开客户端 id，以及一个其 `sub` 字段命名该用户的 UserInfo 端点。
 
-### 2. A narrow pass (`models.scope`)
+### 2. 一张窄权限通行证（`models.scope`）
 
-After a person signs in, the app may ask for one more authorization, with
-`scope` set to the host's models scope **only**, and its own callback address:
+用户登录之后，应用可能再请求一次授权，`scope` 仅设为宿主的模型权限，并带上它自己的回调地址：
 
 ```
 <origin>/auth/<provider id>/models/callback
 ```
 
-The host:
+宿主：
 
-- shows its own consent ("open the building models of projects you can open
-  here; nothing else"), and refuses the scope for apps it hasn't approved;
-- issues, at `models.token` (default: its token endpoint), an access handle
-  (about an hour) and a refresh handle that rotates on every use, where using
-  an old refresh handle a second time ends the pass;
-- accepts those handles **only** at `models.list`, `models.mcp` and
-  `models.revoke`, never as a general sign-in.
+- 展示它自己的同意界面（"打开你在这里有权访问的建筑项目模型；除此之外无权访问"），并拒绝它未批准的应用所请求的该权限；
+- 在 `models.token`（默认为其令牌端点）签发一个访问句柄（约一小时）和一个每次使用都会轮换的刷新句柄；第二次使用旧的刷新句柄即终止该通行证；
+- 仅在 `models.list`、`models.mcp` 和 `models.revoke` 处接受这些句柄，绝不作为通用登录。
 
-Token responses are ordinary OAuth JSON: `access_token`, `refresh_token`,
-`expires_in`, `token_type: "Bearer"`, `scope`. Errors are OAuth errors; a
-`400 invalid_grant` on refresh means the person must connect again.
+令牌响应是普通的 OAuth JSON：`access_token`、`refresh_token`、`expires_in`、`token_type: "Bearer"`、`scope`。错误也是 OAuth 错误；刷新时返回 `400 invalid_grant` 意味着用户必须重新连接。
 
-### 3. The list (`models.list`)
+### 3. 清单（`models.list`）
 
-`GET` with `Authorization: Bearer <access handle>`:
+`GET`，携带 `Authorization: Bearer <访问句柄>`：
 
 ```json
 {
-  "subject": "<the same id UserInfo names the person with>",
+  "subject": "<UserInfo 所命名的该用户同一 id>",
   "models": [
     {
-      "id": "<the model id the host's tool server takes>",
-      "project_id": "<the project id the host's tool server takes>",
+      "id": "<宿主工具服务器所接受的模型 id>",
+      "project_id": "<宿主工具服务器所接受的项目 id>",
       "label": "9901 Sample Warehouse",
       "group": "Example projects",
       "can_edit": true,
@@ -64,62 +49,40 @@ Token responses are ordinary OAuth JSON: `access_token`, `refresh_token`,
 }
 ```
 
-- Only models the person may open, as the host decides now. `can_edit` is
-  the host's answer for changing it.
-- The signed-in app account that starts the link must also finish it. If that
-  changed in the meantime, start the model link again from the right account.
-- `subject`, when present, must match the person's linked sign-in. The app
-  checks it before a newly connected or refreshed pass can be used. A refused
-  new connection does not replace the previous pass.
-- `open_url` opens the model in the host (the app opens it in a new tab). An
-  address on another origin than `models.list` is not shown.
-- At most 500 rows per page; `next_offset` (or `null`) for the next page.
-- `401`: the pass ended; the app asks the person to reconnect. Any other
-  failure: the app says the host can't be reached and leaves the person's own
-  models alone.
+- 只包含该用户有权打开的模型，以宿主当下的判断为准。`can_edit` 是宿主对修改权限的回答。
+- 启动模型关联的已登录应用账户必须完成这次关联。如果中途换了账户，请从正确的账户重新发起模型关联。
+- `subject`（若出现）必须与用户的关联登录一致。应用会检查它，确保新建的或刷新后的通行证可用。被拒绝的新连接不会取代先前的通行证。
+- `open_url` 在宿主侧打开模型（应用在新标签页中打开它）。来自与 `models.list` 不同源的地址不会显示。
+- 每页最多 500 行；`next_offset`（或 `null`）用于下一页。
+- `401`：通行证已结束；应用请用户重新连接。其他任何失败：应用提示宿主无法访问，并保留用户自己的模型不受影响。
 
-### 4. The tool server (`models.mcp`)
+### 4. 工具服务器（`models.mcp`）
 
-MCP Streamable HTTP with the open core tools and the same arguments as the
-open tool server (`@permitzip/bim-mcp`, `PROJECT_SCHEMAS`): the app sends the
-`model_id` and `project_id` from the list, and the bearer from the pass. It
-also sends:
+MCP Streamable HTTP，提供开放的核心工具以及与开放工具服务器（`@permitzip/bim-mcp`，`PROJECT_SCHEMAS`）相同的参数：应用发送来自清单的 `model_id` 和 `project_id`，以及来自通行证的 bearer。它还发送：
 
-| Header | What |
+| Header | 含义 |
 | --- | --- |
-| `x-linked-agent-name` | The assistant acting, as it named itself (for the model's history and who-is-here list). |
-| `x-linked-run-id` | The assistant's session, as a stable id. |
+| `x-linked-agent-name` | 正在代表用户行动的助手，按其自称的名称（用于模型的操作历史与"谁在这里"列表）。 |
+| `x-linked-run-id` | 助手的会话，以稳定 id 表示。 |
 
-The host:
+宿主：
 
-- checks the person's rights on every call (a `forbidden` refusal means they
-  lost access, and the app says so);
-- runs scripts on its own sealed machines and may cap them (a refusal names
-  the cap);
-- treats `bim_apply_output` and `bim_save_part_type` as already approved by
-  the person: the app asks the person **before** it sends them, in the
-  assistant's own approval box or on the app's approvals page. The host still
-  refuses what the person's role doesn't allow.
+- 在每次调用时检查用户权限（`forbidden` 拒绝意味着权限已失去，应用会说明这一点）；
+- 在自己的密封机器上运行脚本，并可以设置上限（拒绝时会指出是哪个上限）；
+- 将 `bim_apply_output` 和 `bim_save_part_type` 视为已被用户批准：应用会在发送前先询问用户（在助手自己的批准框中，或在应用的批准页面上）。宿主仍然会拒绝用户角色不允许的操作。
 
-The app sends only the core tools for linked models. Other tool families are
-refused on linked models, in words, pointing at `open_url`.
+应用对关联模型只发送核心工具。其他工具族在关联模型上会被拒绝，并附文字说明，指向 `open_url`。
 
-### 5. Revocation (`models.revoke`, optional)
+### 5. 吊销（`models.revoke`，可选）
 
-RFC 7009: `POST` `token=<handle>`. The app hands back both handles when the
-person turns linked projects off. The host should also let the person end the
-pass from its own settings.
+RFC 7009：`POST` `token=<句柄>`。当用户关闭关联项目时，应用交回两个句柄。宿主也应允许用户从其自身设置中终止该通行证。
 
-## What the app keeps
+## 应用保留什么
 
-- The pass, as AES-256-GCM ciphertext under the deployment's
-  `MUTINYBIM_WEB_LINK_KEY` (no key: the feature is off).
-- The list, under local ids (`lk-…`), refreshed from the host at most once a
-  minute and replaced on every read.
-- Nothing else from the host: no model contents, no files.
+- 该通行证，以部署环境 `MUTINYBIM_WEB_LINK_KEY` 下的 AES-256-GCM 密文（无密钥则此功能关闭）。
+- 该清单，以本地 id（`lk-…`）保存，最多每分钟从宿主刷新一次，每次读取后替换。
+- 除此之外不保留宿主的一切：不保留模型内容，不保留文件。
 
-## Testing a host
+## 测试一个宿主
 
-`apps/mutinybim-web/__tests__/linked-hosts.test.ts` runs the app against a
-fake host on this computer and is the reference for what the app sends and
-expects.
+`apps/mutinybim-web/__tests__/linked-hosts.test.ts` 让应用对着本机上的一个模拟宿主运行，并作为应用发送与期望内容的参考。

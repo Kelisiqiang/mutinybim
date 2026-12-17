@@ -29,7 +29,7 @@ export function TypicalCapNotice({ model, canEdit, blockedReason, submit }: Prop
   if (status.count === 0 && !status.over) return null
 
   const n = Number(draft)
-  const reason = !canEdit ? blockedReason : !Number.isInteger(n) || n < 1 || n > MAX_TYPICAL_COPIES ? `Type a whole number from 1 to ${MAX_TYPICAL_COPIES}.` : null
+  const reason = !canEdit ? blockedReason : !Number.isInteger(n) || n < 1 || n > MAX_TYPICAL_COPIES ? `输入 1 到 ${MAX_TYPICAL_COPIES} 之间的整数。` : null
   const save = () => {
     if (reason || n === status.cap) {
       setEditing(false)
@@ -49,7 +49,7 @@ export function TypicalCapNotice({ model, canEdit, blockedReason, submit }: Prop
       }}
     >
       <Field className="w-40">
-        <FieldLabel htmlFor="typical-cap">Contract covers</FieldLabel>
+        <FieldLabel htmlFor="typical-cap">合同覆盖</FieldLabel>
         <Input
           id="typical-cap"
           inputMode="numeric"
@@ -67,7 +67,7 @@ export function TypicalCapNotice({ model, canEdit, blockedReason, submit }: Prop
         />
       </Field>
       <Button type="submit" size="sm" disabled={reason !== null} title={reason ?? undefined} data-testid="typical-cap-save">
-        Save
+        保存
       </Button>
       {(reason ?? error) && <span className="text-xs text-muted-foreground" data-testid="typical-cap-reason">{error ?? reason}</span>}
     </form>
@@ -78,7 +78,7 @@ export function TypicalCapNotice({ model, canEdit, blockedReason, submit }: Prop
       <Alert variant="default" className="border-warning-300 bg-warning-50" data-testid="typical-cap-warning">
         <AlertTitle>{status.message}</AlertTitle>
         <AlertDescription className="flex flex-col gap-2">
-          <span>Agree the extra {status.count - status.cap === 1 ? 'one' : 'ones'} with the client, or change the number the contract covers.</span>
+          <span>与客户就多出的{status.count - status.cap === 1 ? '一个' : '几个'}达成一致，或更改合同覆盖的数量。</span>
           {form}
         </AlertDescription>
       </Alert>
@@ -87,13 +87,13 @@ export function TypicalCapNotice({ model, canEdit, blockedReason, submit }: Prop
   return (
     <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground" data-testid="typical-cap-line">
       <span>
-        {status.count} of {status.cap} typicals the contract covers
+        合同覆盖 {status.cap} 个典型，当前 {status.count} 个
       </span>
       {editing ? (
         form
       ) : (
-        <Button variant="ghost" size="sm" disabled={!canEdit} title={canEdit ? 'Change how many typicals the contract covers' : blockedReason} onClick={() => setEditing(true)} data-testid="typical-cap-change">
-          Change
+        <Button variant="ghost" size="sm" disabled={!canEdit} title={canEdit ? '更改合同覆盖的典型数量' : blockedReason} onClick={() => setEditing(true)} data-testid="typical-cap-change">
+          更改
         </Button>
       )}
     </div>

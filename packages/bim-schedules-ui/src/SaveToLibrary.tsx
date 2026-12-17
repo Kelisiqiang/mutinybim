@@ -79,7 +79,7 @@ export function SaveToLibraryDialog({ open, onOpenChange, provider, expression, 
         setScope(firstWritable?.id ?? "");
       } catch (err) {
         console.error("[SaveToLibraryDialog] loading libraries failed", err);
-        if (live) setLoadError("Couldn't load your libraries. Check your connection and try again.");
+        if (live) setLoadError("无法加载你的库。请检查网络连接后重试。");
       }
     })();
     return () => {
@@ -87,9 +87,9 @@ export function SaveToLibraryDialog({ open, onOpenChange, provider, expression, 
     };
   }, [open, provider]);
 
-  const keyProblem = key === "" ? "Give the calculation a name." : !CALCULATION_KEY_PATTERN.test(key) ? "Use a prefix, a dot and a name with no spaces, like PZ.GasDemandBtuh." : null;
+  const keyProblem = key === "" ? "请为计算命名。" : !CALCULATION_KEY_PATTERN.test(key) ? "请使用前缀、点和不含空格的名称，例如 PZ.GasDemandBtuh。" : null;
   const writable = scopes?.filter((s) => s.caps.publish) ?? [];
-  const blocked = !provider.publish ? "This library can only be read." : writable.length === 0 ? (scopes?.find((s) => s.caps.reason)?.caps.reason ?? "You can't publish to any library here.") : name.trim() === "" ? "Give the calculation a name." : keyProblem;
+  const blocked = !provider.publish ? "此库为只读。" : writable.length === 0 ? (scopes?.find((s) => s.caps.reason)?.caps.reason ?? "你无法从此处发布到任何库。") : name.trim() === "" ? "请为计算命名。" : keyProblem;
 
   const publish = async () => {
     if (!provider.publish || blocked) return;
@@ -102,15 +102,15 @@ export function SaveToLibraryDialog({ open, onOpenChange, provider, expression, 
         0,
       );
       if (res.ok) {
-        const where = scopes?.find((s) => s.id === scope)?.name ?? "the library";
-        setOutcome({ ok: true, message: `Saved to ${where} as ${res.summary.key}, revision ${res.summary.revision}.` });
+        const where = scopes?.find((s) => s.id === scope)?.name ?? "该库";
+        setOutcome({ ok: true, message: `已保存到${where}（${res.summary.key}，版本 ${res.summary.revision}）。` });
         onSaved?.(res.summary);
       } else {
         setOutcome({ ok: false, message: res.message, ...(res.problems ? { problems: res.problems.map((p) => (p.line ? `Line ${p.line}: ${p.message}` : p.message)) } : {}) });
       }
     } catch (err) {
       console.error("[SaveToLibraryDialog] publish failed", err);
-      setOutcome({ ok: false, message: "The library didn't answer, so nothing was saved. Try again." });
+      setOutcome({ ok: false, message: "库无响应，未保存任何内容。请重试。" });
     } finally {
       setBusy(false);
     }
@@ -120,15 +120,15 @@ export function SaveToLibraryDialog({ open, onOpenChange, provider, expression, 
     <Dialog
       open={open}
       onOpenChange={onOpenChange}
-      title="Save to firm library"
+      title="保存到公司库"
       footer={
         <>
           <Button variant="outline" size="sm" onClick={() => onOpenChange(false)}>
-            {outcome?.ok ? "Done" : "Cancel"}
+            {outcome?.ok ? "完成" : "取消"}
           </Button>
           {!outcome?.ok ? (
             <Button variant="default" size="sm" disabled={busy || blocked !== null} aria-describedby={blocked ? `${ids}-blocked` : undefined} onClick={() => void publish()}>
-              {busy ? <Spinner /> : null} Publish
+              {busy ? <Spinner /> : null} 发布
             </Button>
           ) : null}
         </>
@@ -136,17 +136,17 @@ export function SaveToLibraryDialog({ open, onOpenChange, provider, expression, 
     >
       <div className="mutiny-sched-section">
         <p className="mutiny-sched-help">
-          Everyone with access to the library can use <code>{expression}</code> in their schedules. Schedules that use it keep their own copy until they choose to update.
+          任何有权访问此库的人都可以在其明细表中使用 <code>{expression}</code>。使用它的明细表会保留自己的副本，直到他们选择更新。
         </p>
         {loadError ? <p className="mutiny-sched-error">{loadError}</p> : null}
         {scopes === null && !loadError ? (
           <p className="mutiny-sched-muted">
-            <Spinner /> Loading libraries…
+            <Spinner /> 正在加载库…
           </p>
         ) : null}
         {scopes ? (
           <div className="mutiny-sched-field">
-            <label htmlFor={`${ids}-scope`}>Library</label>
+            <label htmlFor={`${ids}-scope`}>库</label>
             <NativeSelect id={`${ids}-scope`} value={scope} onChange={(e) => setScope(e.target.value)}>
               {scopes.map((s) => (
                 <NativeSelectOption key={s.id} value={s.id} disabled={!s.caps.publish}>
@@ -158,12 +158,12 @@ export function SaveToLibraryDialog({ open, onOpenChange, provider, expression, 
           </div>
         ) : null}
         <div className="mutiny-sched-field">
-          <label htmlFor={`${ids}-name`}>Name</label>
+          <label htmlFor={`${ids}-name`}>名称</label>
           <Input
             id={`${ids}-name`}
-           
+
             value={name}
-            placeholder="Gas demand (Btu/h)"
+            placeholder="燃气需求 (Btu/h)"
             onChange={(e) => {
               setName(e.target.value);
               if (!keyTouched) setKey(suggestCalculationKey(e.target.value));
@@ -171,7 +171,7 @@ export function SaveToLibraryDialog({ open, onOpenChange, provider, expression, 
           />
         </div>
         <div className="mutiny-sched-field">
-          <label htmlFor={`${ids}-key`}>Formula name</label>
+          <label htmlFor={`${ids}-key`}>公式名称</label>
           <Input
             id={`${ids}-key`}
            
@@ -184,11 +184,11 @@ export function SaveToLibraryDialog({ open, onOpenChange, provider, expression, 
             }}
           />
           <p id={`${ids}-key-help`} className={keyProblem && key !== "" ? "mutiny-sched-error" : "mutiny-sched-help"}>
-            {keyProblem && key !== "" ? keyProblem : "How formulas call it, e.g. PZ.GasDemandBtuh({own.mbh})."}
+            {keyProblem && key !== "" ? keyProblem : "公式如何调用它，例如 PZ.GasDemandBtuh({own.mbh})。"}
           </p>
         </div>
         <div className="mutiny-sched-field">
-          <label htmlFor={`${ids}-desc`}>Description (optional)</label>
+          <label htmlFor={`${ids}-desc`}>描述（可选）</label>
           <Textarea id={`${ids}-desc`} rows={2} value={description} onChange={(e) => setDescription(e.target.value)} />
         </div>
         {blocked && scopes ? (

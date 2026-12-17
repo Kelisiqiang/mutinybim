@@ -46,7 +46,7 @@ function CodeRow({ id, label, hint, targetId, targetName, system, current, canEd
         key={`${targetId}:${system}:${current}`}
         id={id}
         defaultValue={current}
-        placeholder="No code"
+        placeholder="无编码"
         maxLength={64}
         disabled={!canEdit}
         title={canEdit ? undefined : blockedReason}
@@ -96,14 +96,14 @@ export function ClassificationSection({ model, elementId, canEdit, blockedReason
       : submit({ type: 'clear_classification', elementIds: [targetId], system }, `clear ${targetName}'s code`)
     setError(refusal)
   }
-  const ownHint = ownCode ? `Only this element. It wins over its type's code.` : typeCode ? `Uses its type's code, ${typeCode}. Type a code here to give this element its own.` : 'Only this element. Leave empty to use its type’s code.'
+  const ownHint = ownCode ? '仅此构件。它优先于其类型的编码。' : typeCode ? `采用其类型的编码 ${typeCode}。在此输入编码可为该构件指定独立编码。` : '仅此构件。留空则采用其类型的编码。'
   return (
     <FieldSet data-testid="inspector-classification">
-      <FieldLegend variant="label">Classification</FieldLegend>
+      <FieldLegend variant="label">分类</FieldLegend>
       <FieldGroup className="gap-3">
         {systems.length > 1 && (
           <Field>
-            <FieldLabel htmlFor="classification-system">Code list</FieldLabel>
+            <FieldLabel htmlFor="classification-system">编码列表</FieldLabel>
             <Select value={system} onValueChange={setSystem}>
               <SelectTrigger id="classification-system" className="w-full">
                 <SelectValue />
@@ -124,7 +124,7 @@ export function ClassificationSection({ model, elementId, canEdit, blockedReason
           <CodeRow
             id="classification-type"
             label={`Type: ${type.name} (${systemLabel})`}
-            hint="Every element of this type takes this code."
+            hint="此类型的每个构件都采用此编码。"
             targetId={type.id}
             targetName={type.name}
             system={system}
@@ -137,7 +137,7 @@ export function ClassificationSection({ model, elementId, canEdit, blockedReason
         <CodeRow
           id="classification-own"
           label={el.kind === 'element_type' ? `This type (${systemLabel})` : `This element (${systemLabel})`}
-          hint={el.kind === 'element_type' ? 'Every element of this type takes this code.' : ownHint}
+          hint={el.kind === 'element_type' ? '此类型的每个构件都采用此编码。' : ownHint}
           targetId={el.id}
           targetName={el.kind === 'element_type' ? el.name : `this ${el.kind.replace(/_/g, ' ')}`}
           system={system}

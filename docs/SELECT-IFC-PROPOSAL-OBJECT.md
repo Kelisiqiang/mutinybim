@@ -1,7 +1,7 @@
-# Select an imported object in its proposal
+# 在其提案中选中导入的构件
 
-When a linked IFC finishes importing as a proposal, open **Inspect IFC objects**. Search or filter the reported sample and open a converted row. Choose **Select in proposal** to switch to the proposed branch and select its exact native record in 3D.
+当链接的 IFC 完成导入成为提案后，打开 **Inspect IFC objects**（检查 IFC 构件）。搜索或过滤报告的样本（sample）并打开一个已转换的行（row）。选择 **Select in proposal**（在提案中选中）以切换到提案分支并在 3D 中选中其确切的原生记录。
 
-A record must be available in the exact branch and landing revision the model server confirms. Its native ID, IFC GlobalId and pinned source version must all match the receipt. The action does not substitute a similarly named object from Main, another branch, another source version, or a nearby linked object. If a GlobalId occurs more than once, including outside the displayed sample, no object is picked. Older reports without a landing pin, later branch heads, deleted records, and unreadable records cannot be selected. Normal selection filters still apply.
+一条记录必须在该模型服务器确认的确切分支和落点修订（landing revision）中可用。它的原生 ID、IFC GlobalId 和固定的源版本必须全部与收据匹配。该操作不会代之以 Main 中的同名构件、另一分支、另一源版本或附近的链接构件。如果某个 GlobalId 出现多次——包括显示样本之外——则不会选中任何构件。缺少落点固定（pin）的旧报告、较新的分支头、被删除的记录和无法读取的记录都无法被选中。普通的选中过滤仍然适用。
 
-Rows that stayed linked or could not be read keep their status and explanation. They do not get a native selection action. This navigation does not edit the proposal, Main or the linked model, and does not grant access to either the proposed branch or the source IFC.
+那些保持链接或无法读取的行保留其状态和说明。它们不会获得原生选中操作。此导航不会编辑提案、Main 或链接的模型，也不会授予对提案分支或源 IFC 的访问权限。

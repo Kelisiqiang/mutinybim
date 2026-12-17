@@ -1,50 +1,29 @@
-# Releasing MutinyBIM
+# MutinyBIM 的发布流程
 
-Every package under `packages/` and the model server (`services/bim-authority`)
-share one version and are released together.
+`packages/` 下的每一个包以及模型服务器（`services/bim-authority`）共用同一个版本号，并一起发布。
 
-Every merge to `main` whose CI passes is a release. The Release workflow
-(`.github/workflows/release.yml`) tags that commit `v<version>` and opens a
-GitHub Release with generated notes; nobody tags by hand.
+每一次 CI 通过的合并到 `main` 都是一次发布。发布工作流（`.github/workflows/release.yml`）会给该提交打上 `v<version>` 的标签并创建一个 GitHub Release，其中包含自动生成的说明；没有人手动打标签。
 
-- **The version** is one patch above the newest `v*` tag. For a minor or
-  major release, run `npm run release:version -- <version>` (for example
-  `0.3.0`) in the pull request: it sets the version on every package and in
-  both lockfiles, and the merge releases that version. The manifests in git
-  keep the version last set by hand; the tag is each release's version.
-- **A commit is released once.** A rerun on a tagged commit does nothing, and
-  a commit that is not on `main` is refused.
-- **By hand**, a maintainer may still push a tag `v<version>` on `main`, or run
-  the workflow (Actions → Release → Run workflow) on a commit.
+- **版本号**比最新的 `v*` 标签高一个补丁号。要发布 minor 或 major 版本，在拉取请求中运行 `npm run release:version -- <version>`（例如 `0.3.0`）：它会把每个包的版本号以及两个 lockfile 中的版本号都设为该值，合并即发布该版本。git 中的清单（manifest）保留的是最后一次手动设定的版本号；标签才是每次发布的实际版本号。
+- **一个提交只被发布一次。** 对已打标签的提交重跑不会产生任何效果，而不在 `main` 上的提交会被拒绝。
+- **手动方式**，维护者仍可以向 `main` 推送标签 `v<version>`，或在某个提交上运行该工作流（Actions → Release → Run workflow）。
 
-Publishing is a switch: the repository variable `MUTINYBIM_PUBLISH`
-(Settings → Secrets and variables → Actions → Variables). Until it is `true`
-a release is the tag and the GitHub Release only. When it is `true` the
-workflow also publishes, with only its own short-lived token:
+发布是一个开关：仓库变量 `MUTINYBIM_PUBLISH`（Settings → Secrets and variables → Actions → Variables）。在它为 `true` 之前，一次发布只有标签和 GitHub Release。当它为 `true` 时，工作流还会执行发布，并且只使用它自己的短期令牌：
 
-- the `@permitzip/bim-*` packages and `@permitzip/bim-authority` to GitHub
-  Packages (`https://npm.pkg.github.com`);
-- the model server image `ghcr.io/permitzip/mutinybim-authority:v<version>`.
+- 把 `@permitzip/bim-*` 包和 `@permitzip/bim-authority` 发布到 GitHub Packages（`https://npm.pkg.github.com`）；
+- 发布模型服务器镜像 `ghcr.io/permitzip/mutinybim-authority:v<version>`。
 
-Both carry GitHub build attestations once the repository is public:
-`gh attestation verify <file or oci://image> --repo permitzip/mutinybim`.
-A rerun skips versions that are already published, and a failed publish tags
-nothing, so the next run tries the same version again.
+两者在仓库转为公开之后都会携带 GitHub 的构建证明（attestation）：`gh attestation verify <file or oci://image> --repo permitzip/mutinybim`。重跑会跳过已发布的版本，发布失败则不打标签，因此下一次运行会再次尝试同一版本。
 
-## Installing the packages
+## 安装这些包
 
-GitHub Packages serves npm packages to signed-in users only, even public ones.
-Point the `@permitzip` scope at it and use a GitHub token with `read:packages`:
+GitHub Packages 只向已登录的用户提供 npm 包，即使是公开的包也是如此。把 `@permitzip` 作用域指向它，并使用一个具有 `read:packages` 权限的 GitHub 令牌：
 
 ```ini
 @permitzip:registry=https://npm.pkg.github.com
 //npm.pkg.github.com/:_authToken=${GITHUB_TOKEN}
 ```
 
-The packages ship TypeScript source (`exports` point at `src/*.ts`). Bundle
-them with a TypeScript-aware tool (Next.js `transpilePackages`, esbuild, Vite,
-`tsx`).
+这些包附带 TypeScript 源码（`exports` 指向 `src/*.ts`）。请用支持 TypeScript 的工具打包（Next.js `transpilePackages`、esbuild、Vite、`tsx`）。
 
-The image pulls without signing in once the repository is public (packages the
-workflow creates inherit the repository's visibility; check Package settings →
-visibility after the first release).
+在仓库转为公开之后，镜像无需登录即可拉取（工作流创建的包会继承仓库的可见性；首次发布后请检查 Package settings → visibility）。

@@ -239,29 +239,29 @@ export function ChangeOrdersHubSection({
       {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-3 border-b pb-4">
         <div className="max-w-3xl">
-          <h1 className="text-lg font-semibold">Change Orders &amp; Additional Services</h1>
+          <h1 className="text-lg font-semibold">变更单与附加服务</h1>
           <p className="text-xs text-muted-foreground">
-            A design change is never automatically a change order. Shared records hold <strong>quantities &amp; scope only</strong> — each party evaluates dollars privately with its own cost book.
-            <strong> Construction COs (Owner ↔ GC)</strong> stay strictly separate from <strong>Additional Services (Owner ↔ Design Firm)</strong>.
+            设计变更不会自动成为变更单。共享记录仅包含<strong>数量与范围</strong>——各方用自己的成本书单独计价。
+            <strong> 施工变更单（业主 ↔ 总包）</strong>与<strong>附加服务（业主 ↔ 设计单位）</strong>严格分开。
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex items-center gap-1.5 rounded-md border bg-card px-2.5 py-1 text-xs">
-            <span className="text-[11px] font-medium text-muted-foreground">Acting as:</span>
+            <span className="text-[11px] font-medium text-muted-foreground">以身份：</span>
             <Select value={actingRole} onValueChange={(v) => setActingRole(v as ActingRole)}>
               <SelectTrigger className="h-6 w-48 border-0 bg-transparent px-1 text-xs shadow-none" data-testid="co-role-select">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="owner">Owner (Approver)</SelectItem>
-                <SelectItem value="gc">General Contractor (Prices CO)</SelectItem>
-                <SelectItem value="eor">Engineer of Record (Reviews Scope)</SelectItem>
+                <SelectItem value="owner">业主（审批人）</SelectItem>
+                <SelectItem value="gc">总承包商（报价变更单）</SelectItem>
+                <SelectItem value="eor">记录工程师（审查范围）</SelectItem>
               </SelectContent>
             </Select>
           </div>
           <Button size="sm" onClick={() => setComposerOpen((v) => !v)} data-testid="co-toggle-new">
             <FilePlus2 className="size-3.5" data-icon="inline-start" />
-            {composerOpen ? 'Close Form' : 'New PCO / ASR'}
+            {composerOpen ? '关闭表单' : '新建 PCO / ASR'}
           </Button>
         </div>
       </div>
@@ -270,53 +270,53 @@ export function ChangeOrdersHubSection({
       {composerOpen && (
         <div className="flex flex-col gap-3 rounded-lg border bg-card p-4" data-testid="co-inline-composer">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="text-sm font-semibold">Open New Commercial Record</div>
+            <div className="text-sm font-semibold">新建商务记录</div>
             <div className="flex gap-1.5">
               <Button
                 size="sm"
                 variant={newTrack === 'construction_co' ? 'default' : 'outline'}
                 onClick={() => setNewTrack('construction_co')}
               >
-                Construction PCO (Owner ↔ GC)
+                施工 PCO（业主 ↔ 总包）
               </Button>
               <Button
                 size="sm"
                 variant={newTrack === 'design_asr' ? 'default' : 'outline'}
                 onClick={() => setNewTrack('design_asr')}
               >
-                Additional Services (Owner ↔ Design Firm)
+                附加服务（业主 ↔ 设计单位）
               </Button>
             </div>
           </div>
           <div className="grid gap-3 md:grid-cols-3">
             <Input
-              placeholder={newTrack === 'design_asr' ? 'Title (e.g., ASR-002 — Site Yard Redesign)' : 'Title (e.g., PCO-002 — Routing Revision per RFI-102)'}
+              placeholder={newTrack === 'design_asr' ? '标题（如 ASR-002 — 场地重新设计）' : '标题（如 PCO-002 — 按 RFI-102 修改路由）'}
               value={newTitle}
               onChange={(e) => setNewTitle(e.target.value)}
             />
             <Input
-              placeholder="Model scope / revision range (e.g., Bulletin ASI-003)"
+              placeholder="模型范围 / 版本区间（如 Bulletin ASI-003）"
               value={newScope}
               onChange={(e) => setNewScope(e.target.value)}
             />
             <Input
-              placeholder="Citations (e.g., RFI-101 / Sheet E-152)"
+              placeholder="引用（如 RFI-101 / 图纸 E-152）"
               value={newCitation}
               onChange={(e) => setNewCitation(e.target.value)}
             />
           </div>
           <Textarea
             rows={2}
-            placeholder="Describe technical scope change (quantities only — never write private pricing into the shared scope)..."
+            placeholder="描述技术范围变更（仅数量——切勿将私有价格写入共享范围）…"
             value={newDesc}
             onChange={(e) => setNewDesc(e.target.value)}
           />
           <div className="flex justify-end gap-2">
             <Button size="sm" variant="ghost" onClick={() => setComposerOpen(false)}>
-              Cancel
+              取消
             </Button>
             <Button size="sm" disabled={busy || !newTitle.trim()} onClick={createOrder}>
-              Create {newTrack === 'design_asr' ? 'Additional Services Draft' : 'Construction PCO Draft'}
+              创建{newTrack === 'design_asr' ? '附加服务草稿' : '施工 PCO 草稿'}
             </Button>
           </div>
         </div>
@@ -326,9 +326,9 @@ export function ChangeOrdersHubSection({
       <div className="flex flex-wrap items-center gap-2">
         {(
           [
-            { id: 'all', label: `All Records (${orders.length})` },
-            { id: 'construction_co', label: 'Construction COs (Owner ↔ GC)' },
-            { id: 'design_asr', label: 'Additional Services (Owner ↔ Design Firm)' },
+            { id: 'all', label: `全部记录（${orders.length}）` },
+            { id: 'construction_co', label: '施工变更单（业主 ↔ 总包）' },
+            { id: 'design_asr', label: '附加服务（业主 ↔ 设计单位）' },
           ] as const
         ).map((tab) => (
           <Button
@@ -345,7 +345,7 @@ export function ChangeOrdersHubSection({
       {/* Inline Master / Detail Split (NO nested modal popups!) */}
       {filtered.length === 0 ? (
         <div className="rounded-lg border p-6 text-sm text-muted-foreground">
-          No commercial records in this track yet. Click <strong>New PCO / ASR</strong> above to open one.
+          此分类下暂无商务记录。点击上方的 <strong>新建 PCO / ASR</strong> 创建一个。
         </div>
       ) : (
         <div className="grid gap-5 lg:grid-cols-12">
@@ -367,7 +367,7 @@ export function ChangeOrdersHubSection({
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <Badge variant={track === 'design_asr' ? 'outline' : 'secondary'} className="text-[10px]">
-                      {track === 'design_asr' ? 'Additional Services (Owner ↔ Design)' : 'Construction CO (Owner ↔ GC)'}
+                      {track === 'design_asr' ? '附加服务（业主 ↔ 设计）' : '施工变更单（业主 ↔ 总包）'}
                     </Badge>
                     <Badge
                       variant={
@@ -384,7 +384,7 @@ export function ChangeOrdersHubSection({
                   </div>
                   <div className="text-sm font-semibold leading-snug">{co.title}</div>
                   <div className="text-[11px] font-normal text-muted-foreground">
-                    Opened by <strong>{co.openedByLabel ?? 'Party'}</strong> → Addressed to <strong>{co.addressee?.label ?? 'Owner'}</strong>
+                    由 <strong>{co.openedByLabel ?? '当事方'}</strong> 发起 → 致 <strong>{co.addressee?.label ?? '业主'}</strong>
                   </div>
                   <div className="text-[11px] font-normal text-muted-foreground">{co.targetWords}</div>
                 </Button>
@@ -399,7 +399,7 @@ export function ChangeOrdersHubSection({
                 <div>
                   <div className="mb-1 flex flex-wrap items-center gap-2">
                     <Badge variant={isDesignAsr ? 'outline' : 'secondary'}>
-                      {isDesignAsr ? 'Owner ↔ Design Firm (ASR)' : 'Owner ↔ GC (Construction CO)'}
+                      {isDesignAsr ? '业主 ↔ 设计单位（ASR）' : '业主 ↔ 总包（施工变更单）'}
                     </Badge>
                     <Badge variant={selected.status === 'accepted' ? 'default' : selected.status === 'refused' ? 'destructive' : 'outline'}>
                       {selected.statusWords}
@@ -407,14 +407,14 @@ export function ChangeOrdersHubSection({
                   </div>
                   <h2 className="text-base font-semibold">{selected.title}</h2>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    Opened by <strong>{selected.openedByLabel ?? 'Unknown'}</strong> · Addressed to{' '}
-                    <strong>{selected.addressee?.label ?? 'Owner'}</strong> · Scope: {selected.targetWords}
+                    由 <strong>{selected.openedByLabel ?? '未知'}</strong> 发起 · 致{' '}
+                    <strong>{selected.addressee?.label ?? '业主'}</strong> · 范围：{selected.targetWords}
                   </p>
                 </div>
                 {liveElementIds.length > 0 && (
                   <Button size="sm" variant="outline" onClick={() => onShowInModel(liveElementIds, selected.title)}>
                     <Focus className="size-3.5" data-icon="inline-start" />
-                    Focus {liveElementIds.length} in 3D
+                    在 3D 中聚焦 {liveElementIds.length} 个
                   </Button>
                 )}
               </div>
@@ -423,16 +423,16 @@ export function ChangeOrdersHubSection({
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" data-testid="co-workflow-stepper">
                 {(isDesignAsr
                   ? [
-                      { label: '1. Scope Change', who: 'Owner / EOR' },
-                      { label: '2. Fee Proposal', who: 'Design Firm' },
-                      { label: '3. Scope Check', who: 'PM / Owner Rep' },
-                      { label: '4. Execution', who: 'Owner Approves' },
+                      { label: '1. 范围变更', who: '业主 / EOR' },
+                      { label: '2. 费用提案', who: '设计单位' },
+                      { label: '3. 范围核对', who: 'PM / 业主代表' },
+                      { label: '4. 执行', who: '业主审批' },
                     ]
                   : [
-                      { label: '1. Design Bulletin', who: 'EOR (0 Dollars)' },
-                      { label: '2. Private Pricing', who: 'GC Submits PCO' },
-                      { label: '3. Tech Review', who: 'EOR Checks Qty' },
-                      { label: '4. Approval', who: 'Owner Executes' },
+                      { label: '1. 设计通告', who: 'EOR（不涉及费用）' },
+                      { label: '2. 私有报价', who: '总包提交 PCO' },
+                      { label: '3. 技术审查', who: 'EOR 核对数量' },
+                      { label: '4. 审批', who: '业主执行' },
                     ]
                 ).map((step, i) => {
                   const done = i < activeStep
@@ -486,26 +486,26 @@ export function ChangeOrdersHubSection({
                 <div>
                   <div className="flex items-center gap-1.5 text-xs font-semibold">
                     <DollarSign className="size-3.5 text-primary" aria-hidden />
-                    Quantity Deltas &amp; Private Price Evaluation
+                    数量差异与私有价格评估
                   </div>
                   <div className="flex items-center gap-1 text-[11px] text-muted-foreground">
                     <Lock className="size-2.5" aria-hidden />
-                    Priced in your browser with a price book you can read — never written into the shared BIM model.
+                    在浏览器中用你可读取的价格书计价——绝不写入共享的 BIM 模型。
                   </div>
                 </div>
 
                 {quantityDeltas.length === 0 ? (
                   <p className="text-xs text-muted-foreground">
-                    No itemized quantity deltas attached to this draft yet. Open 5D Pricing &amp; Bids to run a CSI takeoff delta.
+                    此草稿尚未附加分项数量差异。打开「5D 计价与投标」运行 CSI 算量差异。
                   </p>
                 ) : (
                   <>
                     <Table>
                       <TableHeader>
                         <TableRow>
-                          <TableHead>CSI Code</TableHead>
-                          <TableHead>Scope Item</TableHead>
-                          <TableHead className="text-right">Qty Delta</TableHead>
+                          <TableHead>CSI 编码</TableHead>
+                          <TableHead>范围项目</TableHead>
+                          <TableHead className="text-right">数量差异</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
@@ -528,17 +528,17 @@ export function ChangeOrdersHubSection({
               {/* Role-Aware Action Bar */}
               <div className="flex flex-col gap-2 rounded-md border p-3">
                 <div className="text-xs font-semibold">
-                  Actions for active role:{' '}
+                  当前角色的操作：{' '}
                   <span className="text-primary">
                     {actingRole === 'owner'
-                      ? 'Owner (Final Approver)'
+                      ? '业主（最终审批人）'
                       : actingRole === 'gc'
-                        ? 'General Contractor (Submits Pricing)'
-                        : 'Engineer of Record (Technical Scope Reviewer)'}
+                        ? '总承包商（提交报价）'
+                        : '记录工程师（技术范围审查）'}
                   </span>
                 </div>
                 <Input
-                  placeholder="Optional review note or basis for decision..."
+                  placeholder="可选的审查说明或决策依据…"
                   value={actionNote}
                   onChange={(e) => setActionNote(e.target.value)}
                 />
@@ -550,7 +550,7 @@ export function ChangeOrdersHubSection({
                       onClick={() => transition('sent', 'Submitted private pricing proposal for review')}
                     >
                       <ArrowRight className="size-3.5" data-icon="inline-start" />
-                      Submit Proposal for Review
+                      提交提案供审查
                     </Button>
                   )}
                   {actingRole === 'eor' && !isDesignAsr && selected.status === 'sent' && (
@@ -560,7 +560,7 @@ export function ChangeOrdersHubSection({
                       onClick={() => transition('eor_reviewed', 'EOR verified quantity delta against referenced scope')}
                     >
                       <ShieldCheck className="size-3.5" data-icon="inline-start" />
-                      Record EOR Technical Review
+                      记录 EOR 技术审查
                     </Button>
                   )}
                   {actingRole === 'owner' && selected.status !== 'accepted' && selected.status !== 'refused' && selected.status !== 'no_cost' && (
@@ -571,7 +571,7 @@ export function ChangeOrdersHubSection({
                         onClick={() => transition('accepted', 'Owner executed Change Order')}
                       >
                         <CheckCircle2 className="size-3.5" data-icon="inline-start" />
-                        Approve &amp; Execute CO
+                        批准并执行变更单
                       </Button>
                       <Button
                         size="sm"
@@ -579,7 +579,7 @@ export function ChangeOrdersHubSection({
                         disabled={busy}
                         onClick={() => transition('no_cost', 'Closed at no cost impact — within base contract scope')}
                       >
-                        Mark No Cost
+                        标记为无费用
                       </Button>
                       <Button
                         size="sm"
@@ -588,13 +588,13 @@ export function ChangeOrdersHubSection({
                         onClick={() => transition('refused', 'Owner declined proposed change order')}
                       >
                         <XCircle className="size-3.5" data-icon="inline-start" />
-                        Refuse
+                        拒绝
                       </Button>
                     </>
                   )}
                   {actingRole !== 'owner' && selected.status === 'eor_reviewed' && (
                     <span className="self-center text-xs text-muted-foreground">
-                      Switch &quot;Acting as&quot; to <strong>Owner</strong> above to execute or refuse this reviewed CO.
+                      请在上方将「以身份」切换为<strong>业主</strong>以执行或拒绝此已审查的变更单。
                     </span>
                   )}
                 </div>
@@ -604,7 +604,7 @@ export function ChangeOrdersHubSection({
               {events.length > 0 && (
                 <div className="border-t pt-3">
                   <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                    Audit History
+                    审计历史
                   </div>
                   <div className="flex flex-col gap-1 text-xs text-muted-foreground">
                     {events.map((ev, idx) => (

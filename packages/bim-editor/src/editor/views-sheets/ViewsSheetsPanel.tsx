@@ -83,12 +83,12 @@ export function NewViewOrSheetMenu({ onRequest, canEdit, blockedReason }: { onRe
       <Tooltip>
         <TooltipTrigger asChild>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon-sm" aria-label="New view or sheet">
+            <Button variant="ghost" size="icon-sm" aria-label="新建视图或图纸">
               <Plus />
             </Button>
           </DropdownMenuTrigger>
         </TooltipTrigger>
-        <TooltipContent>{canEdit ? 'New view or sheet' : blockedReason}</TooltipContent>
+        <TooltipContent>{canEdit ? '新建视图或图纸' : blockedReason}</TooltipContent>
       </Tooltip>
       <DropdownMenuContent align="end">
         <NewMenuItems onRequest={onRequest} disabled={!canEdit} />
@@ -98,53 +98,53 @@ export function NewViewOrSheetMenu({ onRequest, canEdit, blockedReason }: { onRe
 }
 
 const GROUPS: ReadonlyArray<{ type: ViewElement['viewType']; title: string }> = [
-  { type: 'floor_plan', title: 'Floor plans' },
-  { type: 'ceiling_plan', title: 'Ceiling plans' },
-  { type: 'section', title: 'Sections' },
-  { type: 'elevation', title: 'Elevations' },
-  { type: 'profile', title: 'Profiles' },
-  { type: 'three_d', title: '3D views' },
-  { type: 'detail', title: 'Detail views' },
-  { type: 'schedule', title: 'Schedules' },
+  { type: 'floor_plan', title: '平面图' },
+  { type: 'ceiling_plan', title: '天花平面图' },
+  { type: 'section', title: '剖面图' },
+  { type: 'elevation', title: '立面图' },
+  { type: 'profile', title: '剖面轮廓' },
+  { type: 'three_d', title: '3D 视图' },
+  { type: 'detail', title: '详图视图' },
+  { type: 'schedule', title: '明细表' },
 ]
 
 /** The New menu, shared by the toolbar and the list's header. */
 export function NewMenuItems({ onRequest, disabled }: { onRequest: (request: PanelRequest) => void; disabled: boolean }) {
   return (
     <>
-      <DropdownMenuLabel>New view</DropdownMenuLabel>
+      <DropdownMenuLabel>新建视图</DropdownMenuLabel>
       <DropdownMenuGroup>
         <DropdownMenuItem disabled={disabled} onSelect={() => onRequest({ kind: 'new_view', viewType: 'floor_plan' })}>
           <Layers data-icon="inline-start" />
-          Floor plan for a level
+          某一楼层的平面图
         </DropdownMenuItem>
         <DropdownMenuItem disabled={disabled} onSelect={() => onRequest({ kind: 'new_view', viewType: 'ceiling_plan' })}>
           <SquareDashed data-icon="inline-start" />
-          Ceiling plan
+          天花平面图
         </DropdownMenuItem>
         <DropdownMenuItem disabled={disabled} onSelect={() => onRequest({ kind: 'new_view', viewType: 'section' })}>
           <Scissors data-icon="inline-start" />
-          Section (draw a cut line)
+          剖面图（绘制切割线）
         </DropdownMenuItem>
         <DropdownMenuItem disabled={disabled} onSelect={() => onRequest({ kind: 'new_view', viewType: 'elevation' })}>
           <Compass data-icon="inline-start" />
-          Elevation (draw view plane)
+          立面图（绘制视图平面）
         </DropdownMenuItem>
         <DropdownMenuItem disabled={disabled} onSelect={() => onRequest({ kind: 'new_view', viewType: 'three_d' })}>
           <Box data-icon="inline-start" />
-          3D view
+          3D 视图
         </DropdownMenuItem>
         <DropdownMenuItem disabled={disabled} onSelect={() => onRequest({ kind: 'new_view', viewType: 'detail' })}>
           <PenLine data-icon="inline-start" />
-          Detail view (drawing-only)
+          详图视图（仅用于绘图）
         </DropdownMenuItem>
         <DropdownMenuItem disabled={disabled} onSelect={() => onRequest({ kind: 'new_schedule' })} data-testid="new-menu-schedule">
           <TableProperties data-icon="inline-start" />
-          New schedule…
+          新建明细表…
         </DropdownMenuItem>
       </DropdownMenuGroup>
       <DropdownMenuSeparator />
-      <DropdownMenuLabel>Diagrams from the model</DropdownMenuLabel>
+      <DropdownMenuLabel>来自模型的图</DropdownMenuLabel>
       <DropdownMenuGroup>
         {availableDiagramKinds().map((item) => (
           <DropdownMenuItem
@@ -161,12 +161,12 @@ export function NewMenuItems({ onRequest, disabled }: { onRequest: (request: Pan
       <DropdownMenuSeparator />
       <DropdownMenuItem disabled={disabled} onSelect={() => onRequest({ kind: 'new_sheet' })}>
         <FileText data-icon="inline-start" />
-        New sheet
+        新建图纸
       </DropdownMenuItem>
       <DropdownMenuSeparator />
       <DropdownMenuItem disabled={disabled} onSelect={() => onRequest({ kind: 'agent_make' })} data-testid="new-menu-agent-make">
         <Sparkles data-icon="inline-start" />
-        Make sheets, views and schedules with the agent…
+        用助手生成图纸、视图和明细表…
       </DropdownMenuItem>
     </>
   )
@@ -176,26 +176,26 @@ type ViewGroupMode = 'type' | 'discipline' | 'level' | 'sheet'
 type ViewSortMode = 'default' | 'name' | 'discipline'
 
 const DISCIPLINE_ORDER: Readonly<Record<string, number>> = {
-  Architectural: 10,
-  Structural: 20,
+  建筑: 10,
+  结构: 20,
   ...Object.fromEntries(listDisciplines().map((d, i) => [disciplineLabel(d.id), 30 + i * 10])),
-  'Coordination / All': 90,
+  '协调 / 全部': 90,
 }
 
 function viewCategoryHeading(v: ViewElement): string {
-  if (v.props?.diagram) return 'Diagrams'
-  return GROUPS.find((g) => g.type === v.viewType)?.title ?? 'Views'
+  if (v.props?.diagram) return '图'
+  return GROUPS.find((g) => g.type === v.viewType)?.title ?? '视图'
 }
 
 const VIEW_CATEGORY_ORDER: Readonly<Record<string, number>> = {
-  'Floor plans': 10,
-  'Ceiling plans': 20,
-  Sections: 30,
-  Elevations: 40,
-  Details: 50,
-  Diagrams: 60,
-  Schedules: 70,
-  '3D views': 80,
+  '平面图': 10,
+  '天花平面图': 20,
+  '剖面图': 30,
+  '立面图': 40,
+  '详图': 50,
+  '图': 60,
+  '明细表': 70,
+  '3D 视图': 80,
 }
 
 export function ViewsSheetsPanel({ model, canEdit, blockedReason, open, onOpen, onRequest, onRenameView, userId, headerless = false }: Props) {
@@ -284,10 +284,10 @@ export function ViewsSheetsPanel({ model, canEdit, blockedReason, open, onOpen, 
       if (viewGroupBy === 'discipline') {
         label = ep.browserGroup?.trim() || disciplineDisplayLabel(ep.discipline)
       } else if (viewGroupBy === 'level') {
-        label = viewLevelLabel(model, v) ?? 'Unassociated (Diagrams / Schedules)'
+        label = viewLevelLabel(model, v) ?? '未关联（图 / 明细表）'
       } else {
         const sh = sheetNumberOf.get(v.id)
-        label = sh ? `Sheet ${sh}` : 'Unplaced views'
+        label = sh ? `图纸 ${sh}` : '未放置的视图'
       }
       const sort = ep.sortOrder ?? Number.MAX_SAFE_INTEGER
       let b = buckets.get(label)
@@ -407,17 +407,17 @@ export function ViewsSheetsPanel({ model, canEdit, blockedReason, open, onOpen, 
   )
 
   return (
-    <section className="flex min-w-0 flex-col gap-2" aria-label="Views and sheets" data-testid={headerless ? undefined : 'views-sheets-panel'}>
+    <section className="flex min-w-0 flex-col gap-2" aria-label="视图与图纸" data-testid={headerless ? undefined : 'views-sheets-panel'}>
       {!headerless && (
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-sm font-medium">Views and sheets</h2>
+          <h2 className="text-sm font-medium">视图与图纸</h2>
           <NewViewOrSheetMenu onRequest={onRequest} canEdit={canEdit} blockedReason={blockedReason} />
         </div>
       )}
 
       <div className="grid grid-cols-1 gap-1.5 @[245px]:grid-cols-2">
-        <OpenRow icon={Box} label="3D model" description="Everything, live" testId="open-row-3d" active={sameOpen(open, { kind: 'model', mode: '3d' })} onOpen={() => onOpen({ kind: 'model', mode: '3d' })} />
-        <OpenRow icon={Layers} label="Top-down plan" description="All levels, looking down" testId="open-row-plan" active={sameOpen(open, { kind: 'model', mode: 'plan' })} onOpen={() => onOpen({ kind: 'model', mode: 'plan' })} />
+        <OpenRow icon={Box} label="3D 模型" description="全部，实时" testId="open-row-3d" active={sameOpen(open, { kind: 'model', mode: '3d' })} onOpen={() => onOpen({ kind: 'model', mode: '3d' })} />
+        <OpenRow icon={Layers} label="俯视平面图" description="所有楼层，向下看" testId="open-row-plan" active={sameOpen(open, { kind: 'model', mode: 'plan' })} onOpen={() => onOpen({ kind: 'model', mode: 'plan' })} />
       </div>
 
       {model && (
@@ -425,8 +425,8 @@ export function ViewsSheetsPanel({ model, canEdit, blockedReason, open, onOpen, 
           <Search aria-hidden className="pointer-events-none absolute top-2 left-2.5 size-4 text-muted-foreground" />
           <Input
             type="search"
-            aria-label="Search views and sheets"
-            placeholder="Search views and sheets"
+            aria-label="搜索视图和图纸"
+            placeholder="搜索视图和图纸"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => {
@@ -450,14 +450,14 @@ export function ViewsSheetsPanel({ model, canEdit, blockedReason, open, onOpen, 
       {!model ? (
         <Empty className="border p-3">
           <EmptyHeader>
-            <EmptyTitle className="text-sm">No saved views yet</EmptyTitle>
+            <EmptyTitle className="text-sm">尚无保存的视图</EmptyTitle>
             <EmptyDescription className="text-xs">{blockedReason}</EmptyDescription>
           </EmptyHeader>
         </Empty>
       ) : results ? (
         <div className="flex flex-col gap-0.5">
           <p role="status" className="px-1 py-1 text-xs text-muted-foreground">
-            {results.views.length + results.sheets.length === 0 ? 'No matching views or sheets' : `${results.views.length} ${results.views.length === 1 ? 'view' : 'views'} · ${results.sheets.length} ${results.sheets.length === 1 ? 'sheet' : 'sheets'}`}
+            {results.views.length + results.sheets.length === 0 ? '无匹配的视图或图纸' : `${results.views.length} 个${results.views.length === 1 ? '视图' : '视图'} · ${results.sheets.length} 张${results.sheets.length === 1 ? '图纸' : '图纸'}`}
           </p>
           {results.sheets.map(renderSheet)}
           {results.views.map(renderView)}
@@ -469,7 +469,7 @@ export function ViewsSheetsPanel({ model, canEdit, blockedReason, open, onOpen, 
               <CollapsibleTrigger asChild>
                 <Button variant="ghost" size="sm" className={HEADING_CLASS} data-testid="views-section-toggle">
                   {viewsState.open ? <ChevronDown data-icon="inline-start" /> : <ChevronRight data-icon="inline-start" />}
-                  Views
+                  视图
                   <span className="ml-1 text-xs font-normal text-muted-foreground tabular-nums">{visibleViews.length}</span>
                 </Button>
               </CollapsibleTrigger>
@@ -480,29 +480,29 @@ export function ViewsSheetsPanel({ model, canEdit, blockedReason, open, onOpen, 
                     size="icon-sm"
                     className="h-6 w-6 shrink-0 text-muted-foreground"
                     onClick={toggleCollapseAll}
-                    aria-label={allCollapsed ? 'Expand all groups' : 'Collapse all groups'}
+                    aria-label={allCollapsed ? '展开所有组' : '折叠所有组'}
                     data-testid="views-sheets-collapse-all"
                   >
                     {allCollapsed ? <ChevronsUpDown className="size-3.5" /> : <ChevronsDownUp className="size-3.5" />}
                   </Button>
                 </TooltipTrigger>
-                <TooltipContent>{allCollapsed ? 'Expand all groups' : 'Collapse all groups'}</TooltipContent>
+                <TooltipContent>{allCollapsed ? '展开所有组' : '折叠所有组'}</TooltipContent>
               </Tooltip>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="sm" className="h-7 shrink-0 px-1.5 text-[11px] text-muted-foreground" aria-label={`Group and sort views, grouped by ${viewGroupBy}`} data-testid="views-group-sort-trigger">
+                  <Button variant="ghost" size="sm" className="h-7 shrink-0 px-1.5 text-[11px] text-muted-foreground" aria-label={`视图分组与排序方式：${viewGroupBy}`} data-testid="views-group-sort-trigger">
                     <ArrowUpDown className="size-3.5" />
-                    <span className="hidden @[245px]:inline">{viewGroupBy === 'type' ? 'By type' : viewGroupBy === 'discipline' ? 'By discipline' : viewGroupBy === 'level' ? 'By level' : 'By sheet'}</span>
+                    <span className="hidden @[245px]:inline">{viewGroupBy === 'type' ? '按类型' : viewGroupBy === 'discipline' ? '按专业' : viewGroupBy === 'level' ? '按楼层' : '按图纸'}</span>
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-44">
-                  <DropdownMenuLabel className="text-xs">Group views by</DropdownMenuLabel>
+                  <DropdownMenuLabel className="text-xs">视图分组方式</DropdownMenuLabel>
                   <DropdownMenuGroup>
                     {([
-                      ['type', 'View type'],
-                      ['discipline', 'Discipline'],
-                      ['level', 'Level'],
-                      ['sheet', 'Sheet placement'],
+                      ['type', '视图类型'],
+                      ['discipline', '专业'],
+                      ['level', '楼层'],
+                      ['sheet', '图纸位置'],
                     ] as const).map(([mode, label]) => (
                       <DropdownMenuItem key={mode} onSelect={() => setViewGroupBy(mode)}>
                         {viewGroupBy === mode ? `✓ ${label}` : label}
@@ -510,12 +510,12 @@ export function ViewsSheetsPanel({ model, canEdit, blockedReason, open, onOpen, 
                     ))}
                   </DropdownMenuGroup>
                   <DropdownMenuSeparator />
-                  <DropdownMenuLabel className="text-xs">Sort within group</DropdownMenuLabel>
+                  <DropdownMenuLabel className="text-xs">组内排序</DropdownMenuLabel>
                   <DropdownMenuGroup>
                     {([
-                      ['default', 'Order / Level'],
-                      ['name', 'Name (A–Z)'],
-                      ['discipline', 'Discipline'],
+                      ['default', '顺序 / 楼层'],
+                      ['name', '名称（A–Z）'],
+                      ['discipline', '专业'],
                     ] as const).map(([mode, label]) => (
                       <DropdownMenuItem key={mode} onSelect={() => setViewSortBy(mode)}>
                         {viewSortBy === mode ? `✓ ${label}` : label}
@@ -533,7 +533,7 @@ export function ViewsSheetsPanel({ model, canEdit, blockedReason, open, onOpen, 
                         ? g.subgroups.map((sg) => (
                             <div key={`${g.label}:${sg.label}`} className="flex flex-col gap-0.5 pt-1 first:pt-0">
                               <span className="px-2 pt-1 text-[11px] font-medium text-muted-foreground">
-                                {sg.label} ({sg.items.length})
+                                {sg.label}（{sg.items.length}）
                               </span>
                               {sg.items.map(renderView)}
                             </div>
@@ -552,9 +552,9 @@ export function ViewsSheetsPanel({ model, canEdit, blockedReason, open, onOpen, 
                   })}
             </CollapsibleContent>
           </Collapsible>
-          <Group title="Sheets" count={sheets.length} root {...sheetsState}>
+          <Group title="图纸" count={sheets.length} root {...sheetsState}>
             {sheets.length === 0 ? (
-              <p className="px-2 py-1 text-xs text-muted-foreground">No sheets yet. Use + to make one, then drag views onto it, or have the agent make the set.</p>
+              <p className="px-2 py-1 text-xs text-muted-foreground">尚无图纸。使用 + 新建，然后拖入视图，或让助手生成整套。</p>
             ) : sheetGroups ? (
               <div className="flex flex-col" data-testid="sheet-groups">
                 {sheetGroups.map((g) => (
@@ -572,11 +572,11 @@ export function ViewsSheetsPanel({ model, canEdit, blockedReason, open, onOpen, 
                   <span className="flex">
                     <Button variant="outline" size="sm" className="h-auto flex-1 py-1.5 whitespace-normal" disabled={!canEdit} onClick={() => onRequest({ kind: 'agent_make' })} data-testid="views-agent-make">
                       <Sparkles data-icon="inline-start" />
-                      Make with the agent…
+                      用助手生成…
                     </Button>
                   </span>
                 </TooltipTrigger>
-                <TooltipContent>{canEdit ? 'Opens Cmd+J with a drafted request for sheets, views and schedules. Edit it, send it; nothing changes until you approve.' : blockedReason}</TooltipContent>
+                <TooltipContent>{canEdit ? '打开 Cmd+J 并填入草拟请求，用于生成图纸、视图和明细表。编辑后发送；在你批准前不会有任何更改。' : blockedReason}</TooltipContent>
               </Tooltip>
             </div>
             {sheets.length > 0 && (
@@ -586,28 +586,28 @@ export function ViewsSheetsPanel({ model, canEdit, blockedReason, open, onOpen, 
                     <span className="flex flex-1">
                       <Button variant="outline" size="sm" className="flex-1" disabled={setsUnavailable !== null} onClick={() => onRequest({ kind: 'print_set' })} data-testid="panel-print-set">
                         <Printer data-icon="inline-start" />
-                        Print set…
+                        打印整套…
                       </Button>
                     </span>
                   </TooltipTrigger>
-                  <TooltipContent>{setsUnavailable ?? 'Print the drawing set to one PDF, a page per sheet, at scale'}</TooltipContent>
+                  <TooltipContent>{setsUnavailable ?? '将绘图套装打印为一个 PDF，每张图纸一页，按真实比例'}</TooltipContent>
                 </Tooltip>
                 <Tooltip>
                   <TooltipTrigger asChild>
                     <span className="flex flex-1">
                       <Button variant="outline" size="sm" className="flex-1" disabled={!canEdit || setsUnavailable !== null} onClick={() => onRequest({ kind: 'issue_set' })} data-testid="panel-issue-set">
                         <Stamp data-icon="inline-start" />
-                        Issue set…
+                        签发整套…
                       </Button>
                     </span>
                   </TooltipTrigger>
-                  <TooltipContent>{setsUnavailable ?? (canEdit ? 'Check the set against its last print, add the revision row and issue it' : blockedReason)}</TooltipContent>
+                  <TooltipContent>{setsUnavailable ?? (canEdit ? '将整套与上次打印核对，添加修订行并签发' : blockedReason)}</TooltipContent>
                 </Tooltip>
               </div>
             )}
           </Group>
           {(index?.views.length ?? 0) === 0 && (
-            <p className="text-xs text-muted-foreground">Make a floor plan for a level, draw a section in it, then put both on a sheet.</p>
+            <p className="text-xs text-muted-foreground">先为某个楼层创建平面图，在其中绘制剖面，然后将两者放到图纸上。</p>
           )}
         </>
       )}
@@ -730,7 +730,7 @@ function ViewRow({
   const [renaming, setRenaming] = useState(false)
   const [draftName, setDraftName] = useState(view.name)
   const draggable = canEdit && onSheet === null && !renaming
-  const viewTypeLabel = view.viewType === 'profile' ? 'Profile' : VIEW_TYPE_LABEL[view.viewType]
+  const viewTypeLabel = view.viewType === 'profile' ? '剖面轮廓' : VIEW_TYPE_LABEL[view.viewType]
   const levelSuffix = viewRowLevelSuffix(view.name, levelName, groupedByLevel)
   const boundElementSuffix = boundElementName?.trim() || null
   const metaParts = [boundElementSuffix, levelSuffix].filter((part): part is string => Boolean(part))
@@ -771,7 +771,7 @@ function ViewRow({
             }
           }}
           maxLength={120}
-          aria-label={`Rename view ${view.name}`}
+          aria-label={`重命名视图 ${view.name}`}
           className="h-7 min-w-0 flex-1 px-1.5 text-xs"
           autoFocus
           data-testid={`view-rename-input-${view.id}`}
@@ -807,10 +807,10 @@ function ViewRow({
           </TooltipTrigger>
           <TooltipContent>
             {onSheet
-              ? `${tooltipHeading} · ${viewTypeLabel}. On sheet ${onSheet}. Click to open it in a tab.${canEdit ? ' Rename it from the menu.' : ''}`
+              ? `${tooltipHeading} · ${viewTypeLabel}。在图纸 ${onSheet} 上。点击在标签页中打开。${canEdit ? '可从菜单重命名。' : ''}`
               : canEdit
-                ? `${tooltipHeading} · ${viewTypeLabel}. Click to open it in a tab. Rename it from the menu, or drag it onto an open sheet.`
-                : `${tooltipHeading} · ${viewTypeLabel}. Click to open it in a tab.`}
+                ? `${tooltipHeading} · ${viewTypeLabel}。点击在标签页中打开。可从菜单重命名，或拖到打开的图纸上。`
+                : `${tooltipHeading} · ${viewTypeLabel}。点击在标签页中打开。`}
           </TooltipContent>
         </Tooltip>
       )}
@@ -822,7 +822,7 @@ function ViewRow({
               className="shrink-0 px-1.5 py-0 text-[10px]"
               data-testid={`view-stale-badge-${view.id}`}
             >
-              Stale
+              过期
             </Badge>
           </TooltipTrigger>
           <TooltipContent>{staleReason}</TooltipContent>
@@ -835,13 +835,13 @@ function ViewRow({
       )}
       <ItemActions className={ROW_ACTIONS}>
         <RowMenu
-          label={`Actions for view ${view.name}`}
+          label={`视图 ${view.name} 的操作`}
           canEdit={canEdit}
           blockedReason={blockedReason}
           items={[
-            { label: 'Rename…', onSelect: () => beginInlineRename() },
-            { label: 'Duplicate', onSelect: () => onRequest({ kind: 'duplicate_view', view }) },
-            { label: 'Delete…', destructive: true, onSelect: () => onRequest({ kind: 'delete_view', view }) },
+            { label: '重命名…', onSelect: () => beginInlineRename() },
+            { label: '复制', onSelect: () => onRequest({ kind: 'duplicate_view', view }) },
+            { label: '删除…', destructive: true, onSelect: () => onRequest({ kind: 'delete_view', view }) },
           ]}
         />
       </ItemActions>
@@ -881,8 +881,8 @@ function SheetRow({
           <span className="min-w-0 flex-1 truncate text-left text-muted-foreground">{sheet.title}</span>
         </Button>
       </TooltipHint>
-      <TooltipHint text={`${viewCount} ${viewCount === 1 ? 'view' : 'views'} placed`}>
-        <span className="shrink-0 px-0.5 text-[10px] text-muted-foreground tabular-nums" aria-label={`${viewCount} views placed`}>
+      <TooltipHint text={`已放置${viewCount === 1 ? ' 1 个视图' : ` ${viewCount} 个视图`}`}>
+        <span className="shrink-0 px-0.5 text-[10px] text-muted-foreground tabular-nums" aria-label={`已放置 ${viewCount} 个视图`}>
           {viewCount}
         </span>
       </TooltipHint>
@@ -911,7 +911,7 @@ function SheetRowMenu({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon-xs" aria-label={`Actions for sheet ${sheet.number}`}>
+        <Button variant="ghost" size="icon-xs" aria-label={`图纸 ${sheet.number} 的操作`}>
           <MoreHorizontal />
         </Button>
       </DropdownMenuTrigger>
@@ -919,16 +919,16 @@ function SheetRowMenu({
         {!canEdit && <DropdownMenuLabel className="max-w-56 text-xs font-normal text-muted-foreground">{blockedReason}</DropdownMenuLabel>}
         <DropdownMenuGroup>
           <DropdownMenuItem disabled={!canEdit} data-testid={`sheet-properties-${sheet.number}`} onSelect={() => onRequest({ kind: 'edit_sheet', sheet })}>
-            Properties and title block…
+            属性和标题栏…
           </DropdownMenuItem>
           <DropdownMenuSub>
             <DropdownMenuSubTrigger disabled={!canEdit} data-testid={`sheet-category-${sheet.number}`}>
-              Category
+              类别
             </DropdownMenuSubTrigger>
             <DropdownMenuSubContent>
               {browserGroup ? (
                 <DropdownMenuLabel className="max-w-56 text-xs font-normal text-muted-foreground" data-testid={`sheet-category-group-note-${sheet.number}`}>
-                  Browser group &ldquo;{browserGroup}&rdquo; is the heading. Change it in Properties.
+                  浏览器组&ldquo;{browserGroup}&rdquo;是标题。请在「属性」中修改。
                 </DropdownMenuLabel>
               ) : null}
               <DropdownMenuRadioGroup
@@ -936,7 +936,7 @@ function SheetRowMenu({
                 onValueChange={(value) => onRequest({ kind: 'set_sheet_discipline', sheet, discipline: value === SHEET_DISCIPLINE_NONE ? null : value })}
               >
                 <DropdownMenuRadioItem value={SHEET_DISCIPLINE_NONE} disabled={!canEdit} data-testid={`sheet-category-${sheet.number}-none`}>
-                  None (Other)
+                  无（其他）
                 </DropdownMenuRadioItem>
                 {choices.map((d) => (
                   <DropdownMenuRadioItem key={d.value} value={d.value} disabled={!canEdit} data-testid={`sheet-category-${sheet.number}-${d.value}`}>
@@ -947,13 +947,13 @@ function SheetRowMenu({
             </DropdownMenuSubContent>
           </DropdownMenuSub>
           <DropdownMenuItem disabled={!canEdit} onSelect={() => onRequest({ kind: 'arrange_sheet', sheet })}>
-            Arrange views…
+            排列视图…
           </DropdownMenuItem>
           <DropdownMenuItem disabled={!canEdit} onSelect={() => onRequest({ kind: 'sheet_revisions', sheet })}>
-            Revisions…
+            修订…
           </DropdownMenuItem>
           <DropdownMenuItem disabled={!canEdit} className="text-danger-600" onSelect={() => onRequest({ kind: 'delete_sheet', sheet })}>
-            Delete…
+            删除…
           </DropdownMenuItem>
         </DropdownMenuGroup>
       </DropdownMenuContent>

@@ -53,7 +53,7 @@ export function SubmittalsPanel({ model, error, onRetry, canEdit, blockedReason,
   const [refusal, setRefusal] = useState<string | null>(null)
 
   const editReason = canEdit ? null : blockedReason
-  const newReason = editReason ?? (selection.length === 0 ? 'Select the elements (or one of the type) the submittal is for first.' : null)
+  const newReason = editReason ?? (selection.length === 0 ? '请先选择该提交单涉及的构件（或某一类型）。' : null)
 
   const send = (command: SubmittalCommand, label: string): boolean => {
     const refused = submit(command, label)
@@ -77,8 +77,8 @@ export function SubmittalsPanel({ model, error, onRetry, canEdit, blockedReason,
 
   const saveNew = () => {
     const lines = items.split('\n').map((l) => l.trim()).filter(Boolean)
-    const list = (lines.length > 0 ? lines : ['Product data']).map((label, i) => ({ id: String(i + 1), label }))
-    if (send({ type: 'add_submittal', submittalId: newId('sub'), title: title.trim(), offeredFor: { elementIds: [...selection] }, items: list }, 'New submittal')) closeNew()
+    const list = (lines.length > 0 ? lines : ['产品数据']).map((label, i) => ({ id: String(i + 1), label }))
+    if (send({ type: 'add_submittal', submittalId: newId('sub'), title: title.trim(), offeredFor: { elementIds: [...selection] }, items: list }, '新建提交单')) closeNew()
   }
 
   const saveSub = () => {
@@ -94,7 +94,7 @@ export function SubmittalsPanel({ model, error, onRetry, canEdit, blockedReason,
         notes: notes.trim(),
         ...(responsible.trim() ? { responsibleParty: { label: responsible.trim() } } : {}),
       },
-      'Record approved substitution',
+      '记录经批准的替换',
     )
     if (ok) closeSub()
   }
@@ -102,13 +102,13 @@ export function SubmittalsPanel({ model, error, onRetry, canEdit, blockedReason,
   if (error)
     return (
       <Alert variant="destructive" data-testid="submittals-error">
-        <AlertTitle>The submittals didn’t load</AlertTitle>
+        <AlertTitle>提交单未能加载</AlertTitle>
         <AlertDescription className="flex flex-col items-start gap-2">
           <span>{error}</span>
           {onRetry ? (
             <Button size="sm" variant="outline" onClick={onRetry}>
               <RefreshCw data-icon="inline-start" />
-              Try again
+              重试
             </Button>
           ) : null}
         </AlertDescription>
@@ -116,20 +116,20 @@ export function SubmittalsPanel({ model, error, onRetry, canEdit, blockedReason,
     )
   if (!model)
     return (
-      <section aria-label="Submittals" aria-busy="true" className="flex flex-col gap-2" data-testid="submittals-panel">
-        <span className="sr-only">Loading the submittals</span>
+      <section aria-label="报批文件" aria-busy="true" className="flex flex-col gap-2" data-testid="submittals-panel">
+        <span className="sr-only">正在加载提交单</span>
         <Skeleton className="h-8" />
       </section>
     )
 
   return (
-    <section aria-label="Submittals" className="flex min-w-0 flex-col gap-2" data-testid="submittals-panel">
+    <section aria-label="报批文件" className="flex min-w-0 flex-col gap-2" data-testid="submittals-panel">
       <h3 className="flex items-center gap-2 text-sm font-medium">
-        <FileStack className="size-4" /> Submittals
+        <FileStack className="size-4" /> 提交单
       </h3>
-      <Button size="sm" className="self-start" onClick={() => setCreating(true)} disabled={newReason !== null} title={newReason ?? `New submittal for ${selectionLabel}`} data-testid="submittals-new">
+      <Button size="sm" className="self-start" onClick={() => setCreating(true)} disabled={newReason !== null} title={newReason ?? `为 ${selectionLabel} 新建提交单`} data-testid="submittals-new">
         <FilePlus2 data-icon="inline-start" />
-        New submittal
+        新建提交单
       </Button>
       {editReason ? <p className="text-xs text-muted-foreground">{editReason}</p> : null}
       {refusal && !creating && !substituting ? (
@@ -143,8 +143,8 @@ export function SubmittalsPanel({ model, error, onRetry, canEdit, blockedReason,
             <EmptyMedia variant="icon">
               <FileStack />
             </EmptyMedia>
-            <EmptyTitle>No submittals yet</EmptyTitle>
-            <EmptyDescription>Select what a submittal is for on the plan, then New submittal. Each item is reviewed on its own; the design stays as it is.</EmptyDescription>
+            <EmptyTitle>尚无提交单</EmptyTitle>
+            <EmptyDescription>先在平面图上选择提交单所涉及的对象，然后新建提交单。每项各自复核；设计保持不变。</EmptyDescription>
           </EmptyHeader>
         </Empty>
       ) : (
@@ -154,11 +154,11 @@ export function SubmittalsPanel({ model, error, onRetry, canEdit, blockedReason,
               <ItemContent className="min-w-0">
                 <ItemTitle className="flex flex-wrap items-center gap-2">
                   {r.title}
-                  <Badge variant="outline">Rev {r.revision}</Badge>
+                  <Badge variant="outline">第 {r.revision} 版</Badge>
                 </ItemTitle>
                 <ItemDescription>
-                  {r.about ? `For ${r.about}` : 'For a type or requirement'}
-                  {r.submittedBy ? ` · from ${r.submittedBy}` : ''}
+                  {r.about ? `供 ${r.about} 选用` : '供某一类型或要求选用'}
+                  {r.submittedBy ? ` · 提交人：${r.submittedBy}` : ''}
                 </ItemDescription>
                 <ul className="mt-1 flex flex-col gap-1">
                   {r.items.map((i) => (
@@ -168,11 +168,11 @@ export function SubmittalsPanel({ model, error, onRetry, canEdit, blockedReason,
                         value={i.state === 'pending' || SUBMITTAL_REVIEW_STATES.some((s) => s === i.state) ? i.state : undefined}
                         onValueChange={(v) => {
                           const state = SUBMITTAL_REVIEW_STATES.find((s) => s === v)
-                          if (state) send({ type: 'review_submittal', submittalId: r.id, itemId: i.id, state }, `Review: ${SUBMITTAL_REVIEW_LABELS[state]}`)
+                          if (state) send({ type: 'review_submittal', submittalId: r.id, itemId: i.id, state }, `复核：${SUBMITTAL_REVIEW_LABELS[state]}`)
                         }}
                         disabled={editReason !== null}
                       >
-                        <SelectTrigger size="sm" className="w-44" aria-label={`Review of ${i.label}`} title={editReason ?? undefined} data-testid="submittals-item-review">
+                        <SelectTrigger size="sm" className="w-44" aria-label={`${i.label} 的复核`} title={editReason ?? undefined} data-testid="submittals-item-review">
                           <SelectValue placeholder={i.stateLabel} />
                         </SelectTrigger>
                         <SelectContent>
@@ -184,10 +184,10 @@ export function SubmittalsPanel({ model, error, onRetry, canEdit, blockedReason,
                         </SelectContent>
                       </Select>
                       {i.substituted ? (
-                        <Badge variant="secondary">Approved substitution</Badge>
+                        <Badge variant="secondary">已批准的替换</Badge>
                       ) : i.state === 'approved' || i.state === 'approved_as_noted' ? (
-                        <Button size="sm" variant="ghost" onClick={() => setSubstituting({ row: r, item: i })} disabled={editReason !== null} title={editReason ?? 'Record that the approved product differs from the design. The design is not changed.'} data-testid="submittals-substitution">
-                          It differs from the design
+                        <Button size="sm" variant="ghost" onClick={() => setSubstituting({ row: r, item: i })} disabled={editReason !== null} title={editReason ?? '记录经批准的产品与设计不同。设计本身不作变更。'} data-testid="submittals-substitution">
+                          与设计不同
                         </Button>
                       ) : null}
                     </li>
@@ -202,17 +202,17 @@ export function SubmittalsPanel({ model, error, onRetry, canEdit, blockedReason,
       <Dialog open={creating} onOpenChange={(next) => !next && closeNew()}>
         <DialogContent data-testid="submittals-new-dialog">
           <DialogHeader>
-            <DialogTitle>New submittal</DialogTitle>
-            <DialogDescription>For {selectionLabel || 'the selection'}. Files stay in the project&apos;s files; this records what was offered and how each item is reviewed.</DialogDescription>
+            <DialogTitle>新建提交单</DialogTitle>
+            <DialogDescription>供{selectionLabel || '所选对象'}使用。文件保留在项目的文件中；此记录所提交的内容及每项的复核状态。</DialogDescription>
           </DialogHeader>
           <Field>
-            <FieldLabel htmlFor="submittal-title">Title</FieldLabel>
-            <Input id="submittal-title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} placeholder="Rooftop unit product data" data-testid="submittals-new-title" />
+            <FieldLabel htmlFor="submittal-title">标题</FieldLabel>
+            <Input id="submittal-title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} placeholder="屋顶机组产品数据" data-testid="submittals-new-title" />
           </Field>
           <Field>
-            <FieldLabel htmlFor="submittal-items">Items, one per line</FieldLabel>
-            <Textarea id="submittal-items" value={items} onChange={(e) => setItems(e.target.value)} placeholder={'Product data\nWiring diagram'} data-testid="submittals-new-items" />
-            <FieldDescription>Each item is reviewed on its own. Empty: one item, product data.</FieldDescription>
+            <FieldLabel htmlFor="submittal-items">项目，每行一项</FieldLabel>
+            <Textarea id="submittal-items" value={items} onChange={(e) => setItems(e.target.value)} placeholder={'产品数据\n接线图'} data-testid="submittals-new-items" />
+            <FieldDescription>每项各自复核。留空则默认一项：产品数据。</FieldDescription>
           </Field>
           {refusal ? (
             <Alert variant="destructive">
@@ -221,10 +221,10 @@ export function SubmittalsPanel({ model, error, onRetry, canEdit, blockedReason,
           ) : null}
           <DialogFooter>
             <Button variant="outline" onClick={closeNew}>
-              Cancel
+              取消
             </Button>
-            <Button onClick={saveNew} disabled={title.trim() === ''} title={title.trim() === '' ? 'Give it a title first.' : undefined} data-testid="submittals-new-save">
-              Save submittal
+            <Button onClick={saveNew} disabled={title.trim() === ''} title={title.trim() === '' ? '请先填写标题。' : undefined} data-testid="submittals-new-save">
+              保存提交单
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -233,20 +233,20 @@ export function SubmittalsPanel({ model, error, onRetry, canEdit, blockedReason,
       <Dialog open={substituting !== null} onOpenChange={(next) => !next && closeSub()}>
         <DialogContent data-testid="submittals-substitution-dialog">
           <DialogHeader>
-            <DialogTitle>Approved substitution</DialogTitle>
-            <DialogDescription>Records that the approved product differs from the design. The design is not changed; update it on purpose from the element&apos;s Inspector (it opens a branch).</DialogDescription>
+            <DialogTitle>已批准的替换</DialogTitle>
+            <DialogDescription>记录经批准的产品与设计不同。设计本身不作变更；如需更新，请在构件的属性面板中有意操作（会开启分支）。</DialogDescription>
           </DialogHeader>
           <Field>
-            <FieldLabel htmlFor="substitution-product">Approved product</FieldLabel>
-            <Input id="substitution-product" value={product} onChange={(e) => setProduct(e.target.value)} maxLength={200} placeholder="Alternate unit, maker B" data-testid="submittals-substitution-product" />
+            <FieldLabel htmlFor="substitution-product">经批准的产品</FieldLabel>
+            <Input id="substitution-product" value={product} onChange={(e) => setProduct(e.target.value)} maxLength={200} placeholder="代用机组，制造商 B" data-testid="submittals-substitution-product" />
           </Field>
           <Field>
-            <FieldLabel htmlFor="substitution-notes">Notes</FieldLabel>
+            <FieldLabel htmlFor="substitution-notes">备注</FieldLabel>
             <Textarea id="substitution-notes" value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={2000} />
           </Field>
           <Field>
-            <FieldLabel htmlFor="substitution-responsible">Who is responsible for this difference? (optional)</FieldLabel>
-            <Input id="substitution-responsible" value={responsible} onChange={(e) => setResponsible(e.target.value)} maxLength={120} placeholder="Contractor" />
+            <FieldLabel htmlFor="substitution-responsible">由谁负责此差异？（可选）</FieldLabel>
+            <Input id="substitution-responsible" value={responsible} onChange={(e) => setResponsible(e.target.value)} maxLength={120} placeholder="承包商" />
           </Field>
           {refusal ? (
             <Alert variant="destructive">
@@ -255,10 +255,10 @@ export function SubmittalsPanel({ model, error, onRetry, canEdit, blockedReason,
           ) : null}
           <DialogFooter>
             <Button variant="outline" onClick={closeSub}>
-              Cancel
+              取消
             </Button>
-            <Button onClick={saveSub} disabled={product.trim() === ''} title={product.trim() === '' ? 'Name the approved product first.' : undefined} data-testid="submittals-substitution-save">
-              Record substitution
+            <Button onClick={saveSub} disabled={product.trim() === ''} title={product.trim() === '' ? '请先填写经批准的产品名称。' : undefined} data-testid="submittals-substitution-save">
+              记录替换
             </Button>
           </DialogFooter>
         </DialogContent>

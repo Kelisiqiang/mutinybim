@@ -9,20 +9,20 @@ import { Field, FieldContent, FieldDescription, FieldGroup, FieldLabel, FieldLeg
 import { ToggleGroup, ToggleGroupItem } from '../../ui/toggle-group'
 
 const STYLES: ReadonlyArray<{ readonly value: CircuitGraphicStyle; readonly label: string; readonly hint: string }> = [
-  { value: 'arcs', label: 'Arcs', hint: 'Curved lines join each circuit’s devices, with a home run on the one nearest the panel.' },
-  { value: 'chamfered', label: 'Chamfered', hint: 'Orthogonal runs with crisp rounded corners, room-side wall stubs, and matching switch legs.' },
-  { value: 'orthogonal', label: 'Square', hint: 'Lines with 90° corners. Drag a line on the drawing to move its corner; it stays where you put it.' },
-  { value: 'numbers', label: 'Numbers', hint: 'The circuit number beside each device and one home run per circuit (multifamily style).' },
-  { value: 'off', label: 'Off', hint: 'No circuiting on this plan.' },
+  { value: 'arcs', label: '弧线', hint: '曲线连接每个回路的各设备，并有一条通往距配电箱最近设备的馈线。' },
+  { value: 'chamfered', label: '斜切', hint: '正交布线，带清晰的圆角、靠房间一侧的墙体短桩，以及匹配的开关引线。' },
+  { value: 'orthogonal', label: '直角', hint: '90° 直角的布线。在图纸上拖动一条线即可移动其拐角，位置固定。' },
+  { value: 'numbers', label: '编号', hint: '每个设备旁显示回路编号，每个回路各一条馈线（多户式风格）。' },
+  { value: 'off', label: '关闭', hint: '此平面图不绘制回路。' },
 ]
 
 type Mark = 'hot' | 'neutral' | 'ground'
 
 /** Wire hash marks (round 12), each with a picture of a 1-pole home run as it draws. */
 const HASH_MARKS: ReadonlyArray<{ readonly value: HashMarkStyle; readonly label: string; readonly hint: string; readonly marks: readonly Mark[] }> = [
-  { value: 'off', label: 'None', hint: 'No marks on the home runs.', marks: [] },
-  { value: 'hots_neutral', label: 'Hot + neutral', hint: 'A long mark for each hot wire and a short one for the neutral.', marks: ['hot', 'neutral'] },
-  { value: 'hots_neutral_ground', label: 'With ground', hint: 'Hots long, the neutral short, and the ground as a long mark with a foot.', marks: ['hot', 'neutral', 'ground'] },
+  { value: 'off', label: '无', hint: '馈线上没有标记。', marks: [] },
+  { value: 'hots_neutral', label: '火线 + 中性线', hint: '每根火线用长标记，中性线用短标记。', marks: ['hot', 'neutral'] },
+  { value: 'hots_neutral_ground', label: '含地线', hint: '火线为长标记，中性线为短标记，地线为带脚的长标记。', marks: ['hot', 'neutral', 'ground'] },
 ]
 
 /** A 48 × 20 picture: a home run with its marks, as the plan draws them. */
@@ -80,10 +80,10 @@ export function CircuitGraphicsFields({ view, canEdit, disabledHint, set }: Prop
 
   return (
     <FieldSet data-testid="view-circuit-graphics">
-      <FieldLegend variant="label">Circuits on this plan</FieldLegend>
+      <FieldLegend variant="label">此平面图上的回路</FieldLegend>
       <FieldGroup className="gap-3">
         <Field>
-          <FieldLabel>Draw circuits as</FieldLabel>
+          <FieldLabel>回路绘制方式</FieldLabel>
           <ToggleGroup
             type="single"
             variant="outline"
@@ -106,15 +106,15 @@ export function CircuitGraphicsFields({ view, canEdit, disabledHint, set }: Prop
             })}
           </ToggleGroup>
           <FieldDescription className="text-xs">
-            {disabledHint ?? (defaulted ? `${hint} ${view.props?.discipline === 'electrical' ? 'Electrical plans draw arcs unless you pick otherwise.' : 'Plans of other disciplines draw none unless you pick a style.'}` : hint)}
+            {disabledHint ?? (defaulted ? `${hint} ${view.props?.discipline === 'electrical' ? '电气平面图默认绘制弧线，除非另选其他样式。' : '其他专业的平面图默认不绘制回路，除非选择样式。'}` : hint)}
           </FieldDescription>
         </Field>
         {([
-          ['showCircuits', 'Branch power lines', 'branch power lines', 'Draw branch power wires and home runs. Turn off with Switch legs on for a dedicated lighting controls schematic plan.', resolved.showCircuits],
-          ['homeRuns', 'Home runs', 'home runs', 'An arrow and the source tag (L1-1) on the device nearest the source. Drag its tip, shaft or label on the plan to adjust.', resolved.homeRuns],
-          ['switchLegs', 'Switch legs & controls', 'switch legs', 'Dashed switch legs (and dash-dot 0-10V / DALI control loops) from switches, dimmers and sensors to controlled loads.', resolved.switchLegs],
-          ['switchLegLabels', 'Switch-leg letters (a, b)', 'switch-leg letters', 'Lowercase ANSI/NECA 100 switch-leg designations beside switches and controlled fixtures. Drag any letter on the plan to move it.', resolved.switchLegLabels],
-          ['allCopies', 'Show circuiting on all units', 'circuiting on all units', 'Typical units draw their own circuiting. Off: only the original, its home runs marked TYP.', resolved.allCopies],
+          ['showCircuits', '分支电源线', 'branch power lines', '绘制分支电源线和馈线。若与开关引线同时开启，可用于专用的照明控制原理图平面图。', resolved.showCircuits],
+          ['homeRuns', '馈线', 'home runs', '在距电源最近的设备上显示箭头和电源标记（L1-1）。在平面图上拖动其端点、线身或标签即可调整。', resolved.homeRuns],
+          ['switchLegs', '开关引线与控制', 'switch legs', '从开关、调光器和传感器到受控负载的虚线开关引线（以及 0-10V / DALI 控制回路的虚点划线）。', resolved.switchLegs],
+          ['switchLegLabels', '开关引线字母（a, b）', 'switch-leg letters', '开关和受控灯具旁显示小写 ANSI/NECA 100 开关引线代号。在平面图上拖动任意字母即可移动。', resolved.switchLegLabels],
+          ['allCopies', '在所有单元上显示回路', 'circuiting on all units', '典型单元各自绘制自己的回路。关闭：仅绘制原始单元，其馈线标记为 TYP。', resolved.allCopies],
         ] as const).map(([key, label, what, description, checked]) => (
           <Field key={key} orientation="horizontal">
             <Checkbox
@@ -124,7 +124,7 @@ export function CircuitGraphicsFields({ view, canEdit, disabledHint, set }: Prop
               onCheckedChange={(v) => change({ [key]: v === true }, `${v === true ? 'show' : 'hide'} ${what}`)}
               data-testid={`view-circuit-${key}`}
             />
-            <FieldLabel htmlFor={`vp-circuit-${key}`} className="font-normal" title={off ? 'Pick a style first: this plan draws no circuits.' : description}>
+            <FieldLabel htmlFor={`vp-circuit-${key}`} className="font-normal" title={off ? '请先选择样式：此平面图不绘制回路。' : description}>
               {label}
             </FieldLabel>
           </Field>
@@ -134,24 +134,24 @@ export function CircuitGraphicsFields({ view, canEdit, disabledHint, set }: Prop
             id="vp-typ-labels-once"
             checked={resolved.typLabelsOnce}
             disabled={!canEdit || off || !resolved.allCopies || !resolved.homeRuns}
-            onCheckedChange={(v) => change({ typLabelsOnce: v === true }, v === true ? 'label repeated typicals once' : 'label every typical unit')}
+            onCheckedChange={(v) => change({ typLabelsOnce: v === true }, v === true ? '重复的典型单元只标注一次' : '为每个典型单元标注')}
             data-testid="view-typ-labels-once"
           />
           <FieldContent>
             <FieldLabel htmlFor="vp-typ-labels-once" className="font-normal">
-              Label repeated typicals once
+              重复的典型单元只标注一次
             </FieldLabel>
             <FieldDescription className="text-xs">
               {off || !resolved.allCopies || !resolved.homeRuns
-                ? 'Applies when home runs and circuiting on all units are on.'
+                ? '需在馈线和所有单元上绘制回路时生效。'
                 : resolved.typLabelsOnce
-                  ? 'Units fed from one shared source: the first unit’s home run carries the project’s typical label (Electrical types › Drafting) and the others draw the arrow only. Units with their own source keep their own labels.'
-                  : 'Every unit’s home run carries its own label.'}
+                  ? '由同一电源供电的单元：第一个单元的馈线携带项目的典型标签（电气类型 › 制图），其他单元只绘制箭头。拥有独立电源的单元保留各自的标签。'
+                  : '每个单元的馈线都携带各自的标签。'}
             </FieldDescription>
           </FieldContent>
         </Field>
         <Field>
-          <FieldLabel>Wire hash marks</FieldLabel>
+          <FieldLabel>导线短划线标记</FieldLabel>
           <ToggleGroup
             type="single"
             variant="outline"
@@ -172,12 +172,12 @@ export function CircuitGraphicsFields({ view, canEdit, disabledHint, set }: Prop
             ))}
           </ToggleGroup>
           <FieldDescription className="text-xs">
-            {off || (!resolved.homeRuns && !resolved.switchLegs) ? 'Turn home runs or switch legs on first to show wire hash marks.' : (HASH_MARKS.find((s) => s.value === resolved.hashMarks)?.hint ?? '')}
+            {off || (!resolved.homeRuns && !resolved.switchLegs) ? '请先开启馈线或开关引线以显示导线短划线标记。' : (HASH_MARKS.find((s) => s.value === resolved.hashMarks)?.hint ?? '')}
           </FieldDescription>
         </Field>
         {!off && resolved.hashMarks !== 'off' && (
           <Field>
-            <FieldLabel>Tick mark placement</FieldLabel>
+            <FieldLabel>短划线标记位置</FieldLabel>
             <ToggleGroup
               type="single"
               variant="outline"
@@ -187,19 +187,19 @@ export function CircuitGraphicsFields({ view, canEdit, disabledHint, set }: Prop
                 if (v === 'home_runs' || v === 'home_runs_and_switch_legs' || v === 'all_runs') {
                   const msg =
                     v === 'all_runs'
-                      ? 'show wire ticks on all runs'
+                      ? '在所有回路上显示短划线标记'
                       : v === 'home_runs_and_switch_legs'
-                        ? 'show wire ticks on home runs and switch legs'
-                        : 'show wire ticks on home runs only'
+                        ? '在馈线和开关引线上显示短划线标记'
+                        : '仅显示馈线上的短划线标记'
                   change({ hashMarksOn: v }, msg)
                 }
               }}
               disabled={!canEdit}
               data-testid="view-circuit-hash-marks-on"
             >
-              <ToggleGroupItem value="home_runs" className="text-xs">Home runs</ToggleGroupItem>
-              <ToggleGroupItem value="home_runs_and_switch_legs" className="text-xs">+ Switch legs</ToggleGroupItem>
-              <ToggleGroupItem value="all_runs" className="text-xs">All runs</ToggleGroupItem>
+              <ToggleGroupItem value="home_runs" className="text-xs">馈线</ToggleGroupItem>
+              <ToggleGroupItem value="home_runs_and_switch_legs" className="text-xs">+ 开关引线</ToggleGroupItem>
+              <ToggleGroupItem value="all_runs" className="text-xs">所有回路</ToggleGroupItem>
             </ToggleGroup>
           </Field>
         )}
@@ -221,12 +221,12 @@ export function CircuitGraphicsFields({ view, canEdit, disabledHint, set }: Prop
                     ]),
                   ),
                 },
-                'reset wire bends and home runs',
+                '重置导线弯折和馈线',
               )
             }
             data-testid="view-circuit-clear-bends"
           >
-            Reset {bends} manual {bends === 1 ? 'adjustment' : 'adjustments'}
+            重置 {bends} 处手动{bends === 1 ? '调整' : '调整'}
           </Button>
         )}
       </FieldGroup>

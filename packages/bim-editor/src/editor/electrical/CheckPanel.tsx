@@ -10,7 +10,7 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '..
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from '../../ui/item'
 
 const ICON = { error: CircleAlert, warning: TriangleAlert, info: Info } as const
-const WORD = { error: 'Must fix', warning: 'Check', info: 'Note' } as const
+const WORD = { error: '必须修复', warning: '需检查', info: '提示' } as const
 
 /**
  * Electrical › Check: everything that needs attention across the model, from
@@ -31,13 +31,13 @@ export function CheckPanel({ model, engine, rulesLabel, onSelect, onOpenPanel, o
   }, [onClose])
   const counts = { error: items.filter((i) => i.severity === 'error').length, warning: items.filter((i) => i.severity === 'warning').length }
   return (
-    <section className="flex min-h-0 flex-col gap-2 p-3" aria-label="Electrical check" data-testid="electrical-check">
+    <section className="flex min-h-0 flex-col gap-2 p-3" aria-label="电气检查" data-testid="electrical-check">
       <header className="flex items-center gap-2">
-        <h2 className="text-sm font-medium">Electrical check</h2>
-        {counts.error > 0 && <Badge variant="destructive">{counts.error} to fix</Badge>}
-        {counts.warning > 0 && <Badge variant="outline">{counts.warning} to check</Badge>}
+        <h2 className="text-sm font-medium">电气检查</h2>
+        {counts.error > 0 && <Badge variant="destructive">{counts.error} 项需修复</Badge>}
+        {counts.warning > 0 && <Badge variant="outline">{counts.warning} 项需检查</Badge>}
         <span className="text-xs text-muted-foreground">{rulesLabel}</span>
-        <Button variant="ghost" size="icon-sm" className="ml-auto" aria-label="Close the electrical check" onClick={onClose}>
+        <Button variant="ghost" size="icon-sm" className="ml-auto" aria-label="关闭电气检查" onClick={onClose}>
           <X />
         </Button>
       </header>
@@ -47,8 +47,8 @@ export function CheckPanel({ model, engine, rulesLabel, onSelect, onOpenPanel, o
             <EmptyMedia variant="icon">
               <CircleCheck />
             </EmptyMedia>
-            <EmptyTitle>Nothing needs attention</EmptyTitle>
-            <EmptyDescription>Every load is on a circuit, no panel is overloaded or unbalanced, and every voltage matches.</EmptyDescription>
+            <EmptyTitle>无需关注的问题</EmptyTitle>
+            <EmptyDescription>所有负荷均已接入回路，没有配电箱过载或不平衡，所有电压均匹配。</EmptyDescription>
           </EmptyHeader>
         </Empty>
       ) : (
@@ -65,12 +65,12 @@ export function CheckPanel({ model, engine, rulesLabel, onSelect, onOpenPanel, o
                   <ItemDescription className="text-xs">{WORD[item.severity]}</ItemDescription>
                 </ItemContent>
                 <ItemActions>
-                  <Button variant="outline" size="sm" disabled={item.elementIds.length === 0} title={item.elementIds.length === 0 ? 'Nothing in the model to select for this one' : undefined} onClick={() => onSelect(item.elementIds)} data-testid="electrical-check-select">
-                    Select{item.elementIds.length > 1 ? ` ${item.elementIds.length}` : ''}
+                  <Button variant="outline" size="sm" disabled={item.elementIds.length === 0} title={item.elementIds.length === 0 ? '模型中没有可为此项选中的内容' : undefined} onClick={() => onSelect(item.elementIds)} data-testid="electrical-check-select">
+                    选中{item.elementIds.length > 1 ? ` ${item.elementIds.length}` : ''}
                   </Button>
                   {item.panelId && (
                     <Button variant="ghost" size="sm" onClick={() => onOpenPanel(item.panelId as string)}>
-                      Open panel
+                      打开配电箱
                     </Button>
                   )}
                 </ItemActions>

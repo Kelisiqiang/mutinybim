@@ -95,7 +95,7 @@ export interface ThermalLoadsPanelProps {
   readonly onClose: () => void
   /**
    * Optional external solver hook (e.g. EnergyPlus WASM / HTTP runner in #306).
-   * Invoked by "Run Design-Day Loads" when supplied.
+   * Invoked by "运行设计日负荷" when supplied.
    */
   readonly onRunSolver?: (model: ModelState) => Promise<void> | void
 }
@@ -104,7 +104,7 @@ export interface ThermalLoadsPanelProps {
 export const DEFAULT_THERMAL_DESIGN_CONDITIONS: readonly SiteDesignCondition[] = [
   {
     id: 'summer-0.4-db',
-    label: 'Summer 0.4% Cooling (RTU DB)',
+    label: '夏季 0.4% 制冷（RTU 干球）',
     season: 'summer',
     basis: 'cooling_dry_bulb',
     dryBulbC: 35.0,
@@ -115,7 +115,7 @@ export const DEFAULT_THERMAL_DESIGN_CONDITIONS: readonly SiteDesignCondition[] =
   },
   {
     id: 'summer-0.4-enthalpy',
-    label: 'Summer 0.4% Peak Enthalpy (DOAS)',
+    label: '夏季 0.4% 峰值焓（DOAS）',
     season: 'summer',
     basis: 'peak_enthalpy',
     dryBulbC: 31.7,
@@ -126,7 +126,7 @@ export const DEFAULT_THERMAL_DESIGN_CONDITIONS: readonly SiteDesignCondition[] =
   },
   {
     id: 'winter-99.6',
-    label: 'Winter 99.6% Heating',
+    label: '冬季 99.6% 供热',
     season: 'winter',
     basis: 'heating_dry_bulb',
     dryBulbC: -10.0,
@@ -299,6 +299,16 @@ const FMT_DEC1 = new Intl.NumberFormat('en-US', { minimumFractionDigits: 1, maxi
 const FMT_DEC2 = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const FMT_RATIO = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 3 })
 
+const ENVELOPE_CATEGORY_LABELS: Record<string, string> = {
+  'Exterior Wall': '外墙',
+  Roof: '屋面',
+  'Ground Slab': '地面板',
+  'Exposed Floor': '外露楼板',
+  'Window / Glazing': '窗 / 玻璃',
+  Skylight: '天窗',
+  'Exterior Door': '外门',
+}
+
 function formatSpaceLabel(spaceNumber: string, spaceName: string, fallbackId: string): string {
   const joined = [spaceNumber, spaceName].map((p) => p.trim()).filter((p) => p.length > 0).join(' ')
   return joined || fallbackId
@@ -307,17 +317,17 @@ function formatSpaceLabel(spaceNumber: string, spaceName: string, fallbackId: st
 function conditionBasisLabel(condition: SiteDesignCondition): string {
   switch (condition.basis) {
     case 'cooling_dry_bulb':
-      return 'RTU Dry-Bulb'
+      return 'RTU 干球'
     case 'peak_enthalpy':
-      return 'DOAS Peak Enthalpy'
+      return 'DOAS 峰值焓'
     case 'peak_dew_point':
-      return 'Peak Dew-Point'
+      return '峰值露点'
     case 'peak_wet_bulb':
-      return 'Peak Wet-Bulb'
+      return '峰值湿球'
     case 'heating_dry_bulb':
-      return 'Heating Dry-Bulb'
+      return '供热干球'
     default:
-      return condition.season === 'winter' ? 'Winter' : 'Summer'
+      return condition.season === 'winter' ? '冬季' : '夏季'
   }
 }
 
@@ -1024,9 +1034,9 @@ function buildThermalBag(loads: SpaceThermalLoads): QuantityBag {
  */
 export function buildThermalLoadCommands(model: ModelState, snapshot: ThermalPanelSnapshot): readonly Command[] {
   const conditionId = snapshot.site.selectedConditionId ?? 'default-design-day'
-  const conditionLabel = snapshot.site.selectedPsychrometrics?.condition.label ?? 'ASHRAE default design day'
+  const conditionLabel = snapshot.site.selectedPsychrometrics?.condition.label ?? 'ASHRAE 默认设计日'
   const source = { kind: 'calc' as const, ref: `thermal-loads:${conditionId}`.slice(0, 200) }
-  const note = `Design-day HVAC loads (${conditionLabel})`.slice(0, 200)
+  const note = `设计日 HVAC 负荷（${conditionLabel}）`.slice(0, 200)
 
   const commands: Command[] = []
   const newLoads: Array<{
@@ -1216,11 +1226,11 @@ export function ThermalLoadsPanel({
         type: 'set_site_location',
         designConditions: [...DEFAULT_THERMAL_DESIGN_CONDITIONS],
       }
-      const res = await onCommand(cmd, 'Set default ASHRAE design-day conditions')
+      const res = await onCommand(cmd, '设置默认 ASHRAE 设计日条件')
       if (typeof res === 'string' && res.trim().length > 0) {
         setActionError(res)
       } else {
-        setActionStatus('Default ASHRAE design-day conditions saved to site.')
+        setActionStatus('已将默认 ASHRAE 设计日条件保存到站点。')
       }
     } catch (err) {
       setActionError(err instanceof Error ? err.message : String(err))
@@ -1263,7 +1273,7 @@ export function ThermalLoadsPanel({
             }
             const eng = payload.mode === 'energyplus_native' || payload.mode === 'http_worker'
               ? `EnergyPlus ${payload.engineVersion ?? payload.result?.engineVersion ?? '26.x'}`
-              : 'ASHRAE Design-Day Reference (epJSON 26.1 validated)'
+              : 'ASHRAE 设计日参考（epJSON 26.1 已验证）'
             if (Array.isArray(payload.result?.spaces) && payload.result.spaces.length > 0) {
               const bySpaceId = new Map<string, SpaceThermalLoads>()
               for (const s of payload.result.spaces) {
@@ -1286,8 +1296,8 @@ export function ThermalLoadsPanel({
             }
             const c = payload.counts
             const dur = typeof payload.result?.durationMs === 'number' ? ` in ${Math.round(payload.result.durationMs)} ms` : ''
-            const geo = c ? ` · ${c.zones ?? 0} zones, ${c.surfaces ?? 0} surfaces, ${c.designDays ?? 0} design days` : ''
-            setActionStatus(`Solved via ${eng}${dur}${geo}.`)
+            const geo = c ? ` · ${c.zones ?? 0} 个分区，${c.surfaces ?? 0} 个表面，${c.designDays ?? 0} 个设计日` : ''
+            setActionStatus(`已通过 ${eng}${dur}${geo} 求解。`)
           }
         } catch {
           // Offline / standalone host without /api/thermal/run — instant local ASHRAE preview still renders.
@@ -1311,8 +1321,8 @@ export function ThermalLoadsPanel({
       for (const cmd of cmds) {
         const label =
           cmd.type === 'create_load'
-            ? `Apply design-day HVAC loads (${cmd.loads.length} space${cmd.loads.length === 1 ? '' : 's'})`
-            : 'Update design-day HVAC load point'
+            ? `应用设计日 HVAC 负荷（${cmd.loads.length} 个空间${cmd.loads.length === 1 ? '' : '）'}`
+            : '更新设计日 HVAC 负荷点'
         const res = await onCommand(cmd, label)
         if (typeof res === 'string' && res.trim().length > 0) {
           setActionError(res)
@@ -1320,7 +1330,7 @@ export function ThermalLoadsPanel({
         }
       }
       setActionStatus(
-        `Applied design-day loads to ${snapshot.spaces.length} space${snapshot.spaces.length === 1 ? '' : 's'}.`,
+        `已将设计日负荷应用到 ${snapshot.spaces.length} 个空间。`,
       )
     } catch (err) {
       setActionError(err instanceof Error ? err.message : String(err))
@@ -1333,15 +1343,15 @@ export function ThermalLoadsPanel({
     <header className="flex items-center gap-2">
       <Thermometer className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
       <div className="min-w-0 flex-1">
-        <h2 className="truncate text-sm font-semibold">Thermal &amp; HVAC Loads</h2>
+        <h2 className="truncate text-sm font-semibold">热工与 HVAC 负荷</h2>
         {levelId && levelName ? <p className="truncate text-[11px] text-muted-foreground">{levelName}</p> : null}
       </div>
       <Button
         variant="ghost"
         size="icon-sm"
         className="shrink-0"
-        aria-label="Close Thermal & HVAC Loads"
-        title="Close (Esc)"
+        aria-label="关闭热工与 HVAC 负荷"
+        title="关闭（Esc）"
         onClick={onClose}
       >
         <X />
@@ -1353,14 +1363,14 @@ export function ThermalLoadsPanel({
     return (
       <section
         className="flex min-w-0 flex-col gap-3 p-3"
-        aria-label="Thermal & HVAC Loads"
+        aria-label="热工与 HVAC 负荷"
         onKeyDown={onKeyDown}
         data-testid="thermal-loads-panel"
       >
         {header}
         <Alert variant="destructive" data-testid="thermal-loads-panel-error">
           <CircleAlert />
-          <AlertTitle>Thermal loads can’t be shown</AlertTitle>
+          <AlertTitle>无法显示热工负荷</AlertTitle>
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       </section>
@@ -1371,13 +1381,13 @@ export function ThermalLoadsPanel({
     return (
       <section
         className="flex min-w-0 flex-col gap-3 p-3"
-        aria-label="Thermal & HVAC Loads"
+        aria-label="热工与 HVAC 负荷"
         aria-busy="true"
         onKeyDown={onKeyDown}
         data-testid="thermal-loads-panel"
       >
         {header}
-        <p className="text-xs text-muted-foreground">Loading the model…</p>
+        <p className="text-xs text-muted-foreground">正在加载模型…</p>
         <Skeleton className="h-20 w-full" />
         <Skeleton className="h-24 w-full" />
         <Skeleton className="h-28 w-full" />
@@ -1402,7 +1412,7 @@ export function ThermalLoadsPanel({
       {actionError ? (
         <Alert variant="destructive" data-testid="thermal-action-error">
           <CircleAlert />
-          <AlertTitle>Action failed</AlertTitle>
+          <AlertTitle>操作失败</AlertTitle>
           <AlertDescription>{actionError}</AlertDescription>
         </Alert>
       ) : null}
@@ -1414,15 +1424,15 @@ export function ThermalLoadsPanel({
       ) : null}
 
       <Tabs defaultValue="loads" className="flex flex-col gap-3">
-        <TabsList className="w-full" aria-label="Thermal analysis views">
+        <TabsList className="w-full" aria-label="热工分析视图">
           <TabsTrigger value="loads" className="text-xs" data-testid="thermal-tab-loads">
-            Loads &amp; Envelope
+            负荷与围护
           </TabsTrigger>
           <TabsTrigger value="scenarios" className="text-xs" data-testid="thermal-tab-scenarios">
-            Scenarios
+            情景
           </TabsTrigger>
           <TabsTrigger value="library" className="text-xs" data-testid="thermal-tab-library">
-            Curves &amp; Schedules
+            曲线与明细表
           </TabsTrigger>
         </TabsList>
 
@@ -1432,7 +1442,7 @@ export function ThermalLoadsPanel({
         <CardHeader className="pb-1">
           <div className="flex items-center justify-between gap-2">
             <CardTitle className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              Site &amp; Design Day
+              场地与设计日
             </CardTitle>
             {psychro ? (
               <Badge variant="outline" className="text-[11px]" data-testid="thermal-condition-basis">
@@ -1444,14 +1454,14 @@ export function ThermalLoadsPanel({
         <CardContent className="flex flex-col gap-2">
           <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 text-xs">
             <span className="font-medium text-foreground" data-testid="thermal-site-label">
-              {snapshot.site.label ?? 'Site location not set'}
+              {snapshot.site.label ?? '尚未设置场地位置'}
             </span>
             <span className="tabular-nums text-muted-foreground" data-testid="thermal-site-elevation">
-              Elev {FMT_INT.format(snapshot.site.elevationFt)} ft ({FMT_INT.format(snapshot.site.elevationM)} m)
+              海拔 {FMT_INT.format(snapshot.site.elevationFt)} ft（{FMT_INT.format(snapshot.site.elevationM)} m）
             </span>
           </div>
           <p className="text-[11px] tabular-nums text-muted-foreground" data-testid="thermal-site-pressure">
-            ISA Barometric: {FMT_DEC2.format(snapshot.site.barometricPressureKPa)} kPa ({FMT_DEC2.format(snapshot.site.barometricPressurePsia)} psia)
+            ISA 大气压：{FMT_DEC2.format(snapshot.site.barometricPressureKPa)} kPa ({FMT_DEC2.format(snapshot.site.barometricPressurePsia)} psia)
             {snapshot.site.stationLabel ? ` · ${snapshot.site.stationLabel}` : ''}
           </p>
 
@@ -1461,8 +1471,8 @@ export function ThermalLoadsPanel({
                 value={snapshot.site.selectedConditionId}
                 onValueChange={(value) => setSelectedConditionId(value)}
               >
-                <SelectTrigger size="sm" aria-label="Design day condition" data-testid="thermal-condition-select">
-                  <SelectValue placeholder="Select design condition" />
+                <SelectTrigger size="sm" aria-label="设计日条件" data-testid="thermal-condition-select">
+                  <SelectValue placeholder="选择设计日条件" />
                 </SelectTrigger>
                 <SelectContent>
                   {snapshot.site.designConditions.map((cond) => (
@@ -1479,37 +1489,37 @@ export function ThermalLoadsPanel({
                   data-testid="thermal-psychro-readout"
                 >
                   <div>
-                    <span className="block text-[10px] text-muted-foreground">DB</span>
+                    <span className="block text-[10px] text-muted-foreground">干球</span>
                     <span className="font-medium" data-testid="thermal-psychro-db">
                       {FMT_DEC1.format(psychro.dryBulbF)} °F
                     </span>
                   </div>
                   <div>
-                    <span className="block text-[10px] text-muted-foreground">WB</span>
+                    <span className="block text-[10px] text-muted-foreground">湿球</span>
                     <span className="font-medium" data-testid="thermal-psychro-wb">
                       {FMT_DEC1.format(psychro.wetBulbF)} °F
                     </span>
                   </div>
                   <div>
-                    <span className="block text-[10px] text-muted-foreground">DP</span>
+                    <span className="block text-[10px] text-muted-foreground">露点</span>
                     <span className="font-medium" data-testid="thermal-psychro-dp">
                       {FMT_DEC1.format(psychro.dewPointF)} °F
                     </span>
                   </div>
                   <div>
-                    <span className="block text-[10px] text-muted-foreground">W</span>
+                    <span className="block text-[10px] text-muted-foreground">含湿量</span>
                     <span className="font-medium" data-testid="thermal-psychro-w">
                       {FMT_DEC1.format(psychro.humidityRatioGrPerLb)} gr/lb
                     </span>
                   </div>
                   <div>
-                    <span className="block text-[10px] text-muted-foreground">h</span>
+                    <span className="block text-[10px] text-muted-foreground">焓</span>
                     <span className="font-medium" data-testid="thermal-psychro-h">
                       {FMT_DEC1.format(psychro.enthalpyBtuPerLb)} Btu/lb
                     </span>
                   </div>
                   <div>
-                    <span className="block text-[10px] text-muted-foreground">RH</span>
+                    <span className="block text-[10px] text-muted-foreground">相对湿度</span>
                     <span className="font-medium" data-testid="thermal-psychro-rh">
                       {FMT_DEC1.format(psychro.relativeHumidityPct)}%
                     </span>
@@ -1520,10 +1530,10 @@ export function ThermalLoadsPanel({
           ) : (
             <Alert data-testid="thermal-site-empty-notice">
               <CircleAlert />
-              <AlertTitle className="text-xs">No design-day conditions set</AlertTitle>
+              <AlertTitle className="text-xs">尚未设置设计日条件</AlertTitle>
               <AlertDescription className="flex flex-col items-start gap-2 text-xs">
                 <span>
-                  Configure site location and ASHRAE design days in Site settings, or load starter RTU DB, DOAS Peak Enthalpy, and Winter Heating conditions.
+                  请在场地设置中配置场地位置与 ASHRAE 设计日，或加载内置的 RTU 干球、DOAS 峰值焓和冬季供热起始条件。
                 </span>
                 {canEdit && onCommand ? (
                   <Button
@@ -1533,7 +1543,7 @@ export function ThermalLoadsPanel({
                     onClick={handleSetDefaultConditions}
                     data-testid="thermal-set-default-conditions"
                   >
-                    Set default design days
+                    设置默认设计日
                   </Button>
                 ) : null}
               </AlertDescription>
@@ -1555,7 +1565,7 @@ export function ThermalLoadsPanel({
         <CardHeader className="pb-1">
           <div className="flex items-center justify-between gap-2">
             <CardTitle className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              Envelope Readiness
+              围护就绪度
             </CardTitle>
             {snapshot.envelope.ready ? (
               <Badge
@@ -1564,12 +1574,12 @@ export function ThermalLoadsPanel({
                 data-testid="thermal-envelope-ready-badge"
               >
                 <CheckCircle2 className="size-3" aria-hidden="true" />
-                Envelope ready
+                围护就绪
               </Badge>
             ) : snapshot.envelope.totalIssueCount > 0 ? (
               <Badge variant="outline" className="gap-1 border-border text-warning-700" data-testid="thermal-envelope-issues-badge">
                 <AlertTriangle className="size-3" aria-hidden="true" />
-                {snapshot.envelope.totalIssueCount} issue{snapshot.envelope.totalIssueCount === 1 ? '' : 's'}
+                {snapshot.envelope.totalIssueCount} 项问题
               </Badge>
             ) : null}
           </div>
@@ -1580,17 +1590,17 @@ export function ThermalLoadsPanel({
             data-testid="thermal-envelope-metrics"
           >
             <div>
-              <span className="block text-[10px] text-muted-foreground">Spaces</span>
+              <span className="block text-[10px] text-muted-foreground">空间</span>
               <span className="font-medium">{snapshot.envelope.spaceCount}</span>
             </div>
             <div>
-              <span className="block text-[10px] text-muted-foreground">Watertight</span>
+              <span className="block text-[10px] text-muted-foreground">水密</span>
               <span className="font-medium">
                 {snapshot.envelope.watertightCount}/{snapshot.envelope.spaceCount}
               </span>
             </div>
             <div>
-              <span className="block text-[10px] text-muted-foreground">Ext. Wall</span>
+              <span className="block text-[10px] text-muted-foreground">外墙</span>
               <span className="font-medium">{FMT_INT.format(snapshot.envelope.exteriorWallGrossAreaFt2)} ft²</span>
             </div>
             <div>
@@ -1619,7 +1629,7 @@ export function ThermalLoadsPanel({
                     </span>
                   </span>
                   <Badge variant="outline" className="shrink-0 text-[10px] text-warning-700">
-                    Non-convex
+                    非凸
                   </Badge>
                 </Button>
               ))}
@@ -1638,11 +1648,11 @@ export function ThermalLoadsPanel({
                     <span className="font-medium">{item.label}</span>
                     <span className="text-muted-foreground">
                       {' '}
-                      — {item.reason === 'no_outline' ? 'no outline drawn' : item.reason === 'open_boundary' ? 'open boundary' : 'not watertight'}
+                      — {item.reason === 'no_outline' ? '未绘制轮廓' : item.reason === 'open_boundary' ? '边界开放' : '未能闭合'}
                     </span>
                   </span>
                   <Badge variant="destructive" className="shrink-0 text-[10px]">
-                    Unclosed
+                    未闭合
                   </Badge>
                 </Button>
               ))}
@@ -1665,7 +1675,7 @@ export function ThermalLoadsPanel({
                     </span>
                   </span>
                   <Badge variant="outline" className="shrink-0 text-[10px] text-warning-700">
-                    Ambiguous height
+                    高度不确定
                   </Badge>
                 </Button>
               ))}
@@ -1688,7 +1698,7 @@ export function ThermalLoadsPanel({
                     </span>
                   </span>
                   <Badge variant="outline" className="shrink-0 text-[10px] text-warning-700">
-                    Legacy U-value
+                    旧版 U 值
                   </Badge>
                 </Button>
               ))}
@@ -1707,11 +1717,11 @@ export function ThermalLoadsPanel({
                     <span className="font-medium">{item.elementId}</span>
                     <span className="text-muted-foreground">
                       {' '}
-                      — {!item.withinHostBounds ? 'outside host wall bounds' : `overlaps ${item.overlapsSiblingIds.join(', ')}`}
+                      — {!item.withinHostBounds ? '超出宿主墙体范围' : `与 ${item.overlapsSiblingIds.join(', ')} 重叠`}
                     </span>
                   </span>
                   <Badge variant="destructive" className="shrink-0 text-[10px]">
-                    Opening
+                    洞口
                   </Badge>
                 </Button>
               ))}
@@ -1725,15 +1735,15 @@ export function ThermalLoadsPanel({
         <CardHeader className="pb-1">
           <div className="flex items-center justify-between gap-2">
             <CardTitle className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              Space &amp; Zone HVAC Loads
+              空间与分区 HVAC 负荷
             </CardTitle>
             {showPreview ? (
               <Badge variant="secondary" className="text-[10px]" data-testid="thermal-loads-mode-badge">
-                Preview
+                预览
               </Badge>
             ) : hasPersisted ? (
               <Badge variant="outline" className="text-[10px]" data-testid="thermal-loads-mode-badge">
-                Model loads
+                模型负荷
               </Badge>
             ) : null}
           </div>
@@ -1745,15 +1755,15 @@ export function ThermalLoadsPanel({
                 <EmptyMedia variant="icon">
                   <Thermometer />
                 </EmptyMedia>
-                <EmptyTitle className="text-xs">No enclosed spaces yet</EmptyTitle>
+                <EmptyTitle className="text-xs">尚无封闭空间</EmptyTitle>
                 <EmptyDescription className="text-xs">
-                  Draw or trace spaces on a floor plan to audit the 3D thermal envelope and calculate cooling &amp; heating loads.
+                  在楼层平面图上绘制或描绘空间，以审计三维热工围护并计算冷、热负荷。
                 </EmptyDescription>
               </EmptyHeader>
               {onOpenSpaces ? (
                 <EmptyContent>
                   <Button size="sm" variant="outline" onClick={onOpenSpaces}>
-                    Open Spaces
+                    打开空间
                   </Button>
                 </EmptyContent>
               ) : null}
@@ -1768,7 +1778,7 @@ export function ThermalLoadsPanel({
                   data-testid="thermal-run-loads-btn"
                 >
                   <Play className="size-3.5" aria-hidden="true" />
-                  {running ? 'Running…' : 'Run Design-Day Loads'}
+                  {running ? '运行中…' : '运行设计日负荷'}
                 </Button>
                 {canEdit && onCommand ? (
                   <Button
@@ -1779,7 +1789,7 @@ export function ThermalLoadsPanel({
                     data-testid="thermal-apply-loads-btn"
                   >
                     <Save className="size-3.5" aria-hidden="true" />
-                    {applying ? 'Applying…' : 'Apply to Model'}
+                    {applying ? '应用中…' : '应用到模型'}
                   </Button>
                 ) : null}
                 {envelopeReport ? (
@@ -1803,16 +1813,16 @@ export function ThermalLoadsPanel({
                 >
                   <div className="grid grid-cols-3 gap-1.5">
                     <div>
-                      <span className="block text-[10px] text-muted-foreground">Total Cooling</span>
+                      <span className="block text-[10px] text-muted-foreground">总冷负荷</span>
                       <span className="font-semibold" data-testid="thermal-total-cooling">
                         {FMT_INT.format(activeTotals.coolingTotalBtuh)} Btu/h
                       </span>
                       <span className="block text-[10px] text-muted-foreground" data-testid="thermal-total-tons">
-                        {FMT_DEC2.format(activeTotals.coolingTons)} tons
+                        {FMT_DEC2.format(activeTotals.coolingTons)} 冷吨
                       </span>
                     </div>
                     <div>
-                      <span className="block text-[10px] text-muted-foreground">Total Heating</span>
+                      <span className="block text-[10px] text-muted-foreground">总热负荷</span>
                       <span className="font-semibold" data-testid="thermal-total-heating">
                         {FMT_INT.format(activeTotals.heatingTotalBtuh)} Btu/h
                       </span>
@@ -1821,7 +1831,7 @@ export function ThermalLoadsPanel({
                       </span>
                     </div>
                     <div>
-                      <span className="block text-[10px] text-muted-foreground">Cooling Density</span>
+                      <span className="block text-[10px] text-muted-foreground">冷负荷密度</span>
                       <span className="font-semibold" data-testid="thermal-ft2-per-ton">
                         {activeTotals.ft2PerTon !== null ? `${FMT_INT.format(activeTotals.ft2PerTon)} ft²/ton` : '—'}
                       </span>
@@ -1839,13 +1849,13 @@ export function ThermalLoadsPanel({
                           SHR <strong className="text-foreground">{FMT_RATIO.format(snapshot.coilCheck.sensibleHeatRatio)}</strong>
                         </span>
                         <span>
-                          Air factors{' '}
+                          空气因子{' '}
                           <strong className="text-foreground">
                             {FMT_DEC2.format(snapshot.coilCheck.sensibleFactorIp)} / {FMT_DEC2.format(snapshot.coilCheck.totalFactorIp)}
                           </strong>
                         </span>
                         <span>
-                          Cond. <strong className="text-foreground">{FMT_DEC1.format(snapshot.coilCheck.condensateLbPerHr)} lb/h</strong>
+                          凝结水 <strong className="text-foreground">{FMT_DEC1.format(snapshot.coilCheck.condensateLbPerHr)} lb/h</strong>
                         </span>
                       </div>
                     </>
@@ -1853,19 +1863,19 @@ export function ThermalLoadsPanel({
                 </div>
               ) : (
                 <p className="text-xs text-muted-foreground" data-testid="thermal-no-loads-yet">
-                  No thermal load points persisted yet. Click <strong>Run Design-Day Loads</strong> to preview ASHRAE space loads.
+                  尚未保存热工负荷点。点击「运行设计日负荷」可预览 ASHRAE 空间负荷。
                 </p>
               )}
 
               {/* Per-space loads table */}
               {showPreview || hasPersisted ? (
                 <Table data-testid="thermal-space-loads-table">
-                  <TableCaption className="sr-only">Per-space cooling, heating, and supply airflow loads</TableCaption>
+                  <TableCaption className="sr-only">各空间的冷负荷、热负荷与送风量</TableCaption>
                   <TableHeader>
                     <TableRow>
-                      <TableHead className="h-7 px-1.5 text-[11px]">Space</TableHead>
-                      <TableHead className="h-7 px-1.5 text-right text-[11px]">Cool (Btu/h)</TableHead>
-                      <TableHead className="h-7 px-1.5 text-right text-[11px]">Heat</TableHead>
+                      <TableHead className="h-7 px-1.5 text-[11px]">空间</TableHead>
+                      <TableHead className="h-7 px-1.5 text-right text-[11px]">冷（Btu/h）</TableHead>
+                      <TableHead className="h-7 px-1.5 text-right text-[11px]">热</TableHead>
                       <TableHead className="h-7 px-1.5 text-right text-[11px]">CFM</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -1922,7 +1932,7 @@ export function ThermalLoadsPanel({
               <div className="flex flex-col gap-1.5" data-testid="thermal-multizone-section">
                 <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
                   <Wind className="size-3.5" aria-hidden="true" />
-                  Multi-Zone 62.1 System Efficiency (Ev)
+                  多区 62.1 系统效率（Ev）
                 </div>
                 {snapshot.multiZoneSystems.map(({ unitId, result }) => (
                   <div
@@ -1945,24 +1955,24 @@ export function ThermalLoadsPanel({
                         className={result.unitComparison === 'meets' ? 'text-[10px] text-success-700' : 'text-[10px]'}
                       >
                         {result.unitComparison === 'meets'
-                          ? 'OA meets Vot'
+                          ? 'OA 满足 Vot'
                           : result.unitComparison === 'short'
-                            ? 'OA short'
+                            ? 'OA 不足'
                             : result.ev !== null
                               ? `Ev ${FMT_RATIO.format(result.ev)}`
-                              : 'Needs airflow'}
+                              : '需要风量'}
                       </Badge>
                     </div>
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-muted-foreground">
                       <span>
-                        Ev: <strong className="text-foreground">{result.ev !== null ? FMT_RATIO.format(result.ev) : '—'}</strong>
+                        Ev：<strong className="text-foreground">{result.ev !== null ? FMT_RATIO.format(result.ev) : '—'}</strong>
                       </span>
                       <span>
-                        Vot: <strong className="text-foreground">{result.votCfm !== null ? `${FMT_INT.format(result.votCfm)} cfm` : '—'}</strong>
+                        Vot：<strong className="text-foreground">{result.votCfm !== null ? `${FMT_INT.format(result.votCfm)} cfm` : '—'}</strong>
                       </span>
                       {result.criticalZoneName ? (
                         <span className="truncate">
-                          Critical: <strong className="text-foreground">{result.criticalZoneName}</strong>
+                          关键区：<strong className="text-foreground">{result.criticalZoneName}</strong>
                         </span>
                       ) : null}
                     </div>
@@ -1980,7 +1990,7 @@ export function ThermalLoadsPanel({
           <CardHeader className="px-3 py-2">
             <div className="flex flex-wrap items-center justify-between gap-1.5">
               <CardTitle className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                Building Envelope &amp; EnergyPlus {envelopeReport.simulationBasis.epJsonVersion} Basis
+                建筑围护与 EnergyPlus {envelopeReport.simulationBasis.epJsonVersion} 基准
               </CardTitle>
               <Badge
                 variant={
@@ -1997,8 +2007,8 @@ export function ThermalLoadsPanel({
               >
                 CZ {envelopeReport.simulationBasis.climateZone} ·{' '}
                 {envelopeReport.totals.exceedsCount === 0 && envelopeReport.totals.wwrCompliant
-                  ? '90.1 Pass'
-                  : `${envelopeReport.totals.exceedsCount} Exceeds`}
+                  ? '90.1 通过'
+                  : `${envelopeReport.totals.exceedsCount} 项超标`}
               </Badge>
             </div>
           </CardHeader>
@@ -2014,7 +2024,7 @@ export function ThermalLoadsPanel({
                 <strong className="text-foreground">{envelopeReport.simulationBasis.counts.zones}</strong>Z /{' '}
                 <strong className="text-foreground">{envelopeReport.simulationBasis.counts.surfaces}</strong>S /{' '}
                 <strong className="text-foreground">{envelopeReport.simulationBasis.counts.fenestrations}</strong>F /{' '}
-                <strong className="text-foreground">{envelopeReport.simulationBasis.counts.constructions}</strong>C
+                <strong className="text-foreground">{envelopeReport.simulationBasis.counts.constructions}</strong> 构
               </span>
               <span>
                 UA <strong className="text-foreground">{FMT_INT.format(envelopeReport.totals.totalUaBtuhPerF)}</strong> Btu/h·°F
@@ -2029,7 +2039,7 @@ export function ThermalLoadsPanel({
                 .filter((o) => (o.orientation === 'North' || o.orientation === 'East' || o.orientation === 'South' || o.orientation === 'West') && o.grossAreaFt2 > 0.5)
                 .map((o) => (
                   <Badge key={o.orientation} variant="secondary" className="font-normal">
-                    {o.orientation[0]}: {FMT_INT.format(o.grossAreaFt2)} sf · {FMT_INT.format(o.wwrPct)}% WWR
+                    {o.orientation[0]} 向：{FMT_INT.format(o.grossAreaFt2)} sf · {FMT_INT.format(o.wwrPct)}% WWR
                   </Badge>
                 ))}
             </div>
@@ -2038,12 +2048,12 @@ export function ThermalLoadsPanel({
               <div className="overflow-x-auto rounded-md border border-border">
                 <Table>
                   <TableCaption className="sr-only">
-                    ASHRAE 90.1 building envelope assemblies wired to EnergyPlus constructions
+                    接入 EnergyPlus 构造的 ASHRAE 90.1 建筑围护组件
                   </TableCaption>
                   <TableHeader>
                     <TableRow>
-                      <TableHead className="h-7 px-2 text-[10px]">Assembly</TableHead>
-                      <TableHead className="h-7 px-1.5 text-right text-[10px]">Net sf</TableHead>
+                      <TableHead className="h-7 px-2 text-[10px]">组件</TableHead>
+                      <TableHead className="h-7 px-1.5 text-right text-[10px]">净面积（sf）</TableHead>
                       <TableHead className="h-7 px-1.5 text-right text-[10px]">U / R</TableHead>
                       <TableHead className="h-7 px-1.5 text-right text-[10px]">SHGC</TableHead>
                       <TableHead className="h-7 px-1.5 text-right text-[10px]">90.1</TableHead>
@@ -2055,7 +2065,7 @@ export function ThermalLoadsPanel({
                         <TableCell className="px-2 py-1 text-[11px]">
                           <div className="font-medium leading-tight text-foreground">{row.assemblyName}</div>
                           <div className="text-[10px] text-muted-foreground">
-                            {row.category} · <span className="font-mono">{row.epConstructionName}</span>
+                            {ENVELOPE_CATEGORY_LABELS[row.category] ?? row.category} · <span className="font-mono">{row.epConstructionName}</span>
                           </div>
                         </TableCell>
                         <TableCell className="px-1.5 py-1 text-right text-[11px]">{FMT_INT.format(row.netAreaFt2)}</TableCell>
@@ -2084,7 +2094,7 @@ export function ThermalLoadsPanel({
             ) : null}
 
             <div className="text-[10px] text-muted-foreground">
-              Solar: <strong className="text-foreground">{envelopeReport.simulationBasis.solarDistribution}</strong> · Sizing:{' '}
+              太阳辐射：<strong className="text-foreground">{envelopeReport.simulationBasis.solarDistribution}</strong> · 选型系数：{' '}
               <strong className="text-foreground">
                 {FMT_DEC2.format(envelopeReport.simulationBasis.coolingSizingFactor)} / {FMT_DEC2.format(envelopeReport.simulationBasis.heatingSizingFactor)}
               </strong>{' '}
@@ -2102,7 +2112,7 @@ export function ThermalLoadsPanel({
                     data-testid="thermal-open-space-schedule"
                   >
                     <TableProperties data-icon="inline-start" className="h-3.5 w-3.5" />
-                    Edit Space Loads (Spreadsheet)
+                    编辑空间负荷（电子表格）
                   </Button>
                 ) : null}
                 {envelopeThermalSchedule ? (
@@ -2114,7 +2124,7 @@ export function ThermalLoadsPanel({
                     data-testid="thermal-open-envelope-schedule"
                   >
                     <TableProperties data-icon="inline-start" className="h-3.5 w-3.5" />
-                    Edit Envelope (Spreadsheet)
+                    编辑围护（电子表格）
                   </Button>
                 ) : null}
               </div>

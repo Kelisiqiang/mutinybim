@@ -27,12 +27,12 @@ export function RunTopHeightForm({ element: el, canEdit, onCommand }: { element:
     e.preventDefault()
     const ft = parseFeet(value)
     if (ft === null) {
-      setError("Enter the new top height in feet, like 14 or 13'6\".")
+      setError("请以英尺输入新的顶部高度，如 14 或 13'6\"。")
       return
     }
     const dz = ft * MM_PER_FT - top
     if (Math.abs(dz) < 1) {
-      setError(`The top is already at ${feetInches(top)}.`)
+      setError(`顶部已在 ${feetInches(top)} 处。`)
       return
     }
     setError(onCommand({ type: 'drag_run', elementId: el.id, delta: { x: 0, y: 0, z: Math.round(dz * 1000) / 1000 }, grip: topEnd }))
@@ -41,7 +41,7 @@ export function RunTopHeightForm({ element: el, canEdit, onCommand }: { element:
     <form onSubmit={submit} className="flex flex-col gap-2" data-testid="run-top-height">
       <Separator />
       <Field>
-        <FieldLabel htmlFor={id}>Top height (ft)</FieldLabel>
+        <FieldLabel htmlFor={id}>顶部高度（英尺）</FieldLabel>
         <Input id={id} inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} disabled={!canEdit} />
       </Field>
       {error && (
@@ -49,10 +49,10 @@ export function RunTopHeightForm({ element: el, canEdit, onCommand }: { element:
           {error}
         </FieldDescription>
       )}
-      <Button type="submit" size="sm" variant="outline" disabled={!canEdit} title={canEdit ? undefined : "Live editing isn't connected, so changes can't be saved"}>
-        Set top height
+      <Button type="submit" size="sm" variant="outline" disabled={!canEdit} title={canEdit ? undefined : "实时编辑未连接，无法保存更改"}>
+        设置顶部高度
       </Button>
-      <FieldDescription>The rise gets taller or shorter; the run above it moves with its top.</FieldDescription>
+      <FieldDescription>立管高度随之变长或变短；上方的管段随其顶部移动。</FieldDescription>
     </form>
   )
 }
@@ -76,11 +76,11 @@ export function RunMoveForm({ element: el, canEdit, onCommand }: { element: RunS
     const y = read(north)
     const z = read(up)
     if (x === null || y === null || z === null) {
-      setError("Enter feet, like 2, -1.5 or 2'6\". East, north and up are positive; west, south and down negative.")
+      setError("请输入英尺值，如 2、-1.5 或 2'6\"。东、北、上为正，西、南、下为负。")
       return
     }
     if (Math.abs(x) < 0.001 && Math.abs(y) < 0.001 && Math.abs(z) < 0.001) {
-      setError('Enter a distance east, north or up other than zero.')
+      setError('请输入非零的东向、北向或向上距离。')
       return
     }
     const mm = (ft: number) => Math.round(ft * MM_PER_FT * 1000) / 1000
@@ -105,26 +105,26 @@ export function RunMoveForm({ element: el, canEdit, onCommand }: { element: RunS
   return (
     <form onSubmit={submit} className="flex flex-col gap-2" data-testid="run-move">
       <Separator />
-      <div className="grid grid-cols-3 gap-1" role="group" aria-label="Quick move 6 inches" data-testid="run-quick-move">
-        <Button type="button" size="sm" variant="outline" className="h-7 px-1.5 text-xs" disabled={!canEdit} onClick={() => quickMove(-STEP_MM, 0, 0)}>← 6&quot; W</Button>
-        <Button type="button" size="sm" variant="outline" className="h-7 px-1.5 text-xs" disabled={!canEdit} onClick={() => quickMove(0, STEP_MM, 0)}>↑ 6&quot; N</Button>
-        <Button type="button" size="sm" variant="outline" className="h-7 px-1.5 text-xs" disabled={!canEdit} onClick={() => quickMove(STEP_MM, 0, 0)}>→ 6&quot; E</Button>
-        <Button type="button" size="sm" variant="outline" className="h-7 px-1.5 text-xs" disabled={!canEdit} onClick={() => quickMove(0, 0, STEP_MM)}>▲ 6&quot; Up</Button>
-        <Button type="button" size="sm" variant="outline" className="h-7 px-1.5 text-xs" disabled={!canEdit} onClick={() => quickMove(0, -STEP_MM, 0)}>↓ 6&quot; S</Button>
-        <Button type="button" size="sm" variant="outline" className="h-7 px-1.5 text-xs" disabled={!canEdit} onClick={() => quickMove(0, 0, -STEP_MM)}>▼ 6&quot; Dn</Button>
+      <div className="grid grid-cols-3 gap-1" role="group" aria-label="快速移动 6 英寸" data-testid="run-quick-move">
+        <Button type="button" size="sm" variant="outline" className="h-7 px-1.5 text-xs" disabled={!canEdit} onClick={() => quickMove(-STEP_MM, 0, 0)}>← 6&quot; 西</Button>
+        <Button type="button" size="sm" variant="outline" className="h-7 px-1.5 text-xs" disabled={!canEdit} onClick={() => quickMove(0, STEP_MM, 0)}>↑ 6&quot; 北</Button>
+        <Button type="button" size="sm" variant="outline" className="h-7 px-1.5 text-xs" disabled={!canEdit} onClick={() => quickMove(STEP_MM, 0, 0)}>→ 6&quot; 东</Button>
+        <Button type="button" size="sm" variant="outline" className="h-7 px-1.5 text-xs" disabled={!canEdit} onClick={() => quickMove(0, 0, STEP_MM)}>▲ 6&quot; 上</Button>
+        <Button type="button" size="sm" variant="outline" className="h-7 px-1.5 text-xs" disabled={!canEdit} onClick={() => quickMove(0, -STEP_MM, 0)}>↓ 6&quot; 南</Button>
+        <Button type="button" size="sm" variant="outline" className="h-7 px-1.5 text-xs" disabled={!canEdit} onClick={() => quickMove(0, 0, -STEP_MM)}>▼ 6&quot; 下</Button>
       </div>
       <div className="grid grid-cols-3 gap-2">
         <Field>
-          <FieldLabel htmlFor={`${id}-e`}>Move east (ft)</FieldLabel>
-          <Input id={`${id}-e`} inputMode="decimal" value={east} placeholder="-2 is west" onChange={(e) => setEast(e.target.value)} disabled={!canEdit} />
+          <FieldLabel htmlFor={`${id}-e`}>向东移动（英尺）</FieldLabel>
+          <Input id={`${id}-e`} inputMode="decimal" value={east} placeholder="-2 为西" onChange={(e) => setEast(e.target.value)} disabled={!canEdit} />
         </Field>
         <Field>
-          <FieldLabel htmlFor={`${id}-n`}>Move north (ft)</FieldLabel>
-          <Input id={`${id}-n`} inputMode="decimal" value={north} placeholder="-2 is south" onChange={(e) => setNorth(e.target.value)} disabled={!canEdit} />
+          <FieldLabel htmlFor={`${id}-n`}>向北移动（英尺）</FieldLabel>
+          <Input id={`${id}-n`} inputMode="decimal" value={north} placeholder="-2 为南" onChange={(e) => setNorth(e.target.value)} disabled={!canEdit} />
         </Field>
         <Field>
-          <FieldLabel htmlFor={`${id}-u`}>Move up (ft)</FieldLabel>
-          <Input id={`${id}-u`} inputMode="decimal" value={up} placeholder="-4 is down" onChange={(e) => setUp(e.target.value)} disabled={!canEdit} />
+          <FieldLabel htmlFor={`${id}-u`}>向上移动（英尺）</FieldLabel>
+          <Input id={`${id}-u`} inputMode="decimal" value={up} placeholder="-4 为下" onChange={(e) => setUp(e.target.value)} disabled={!canEdit} />
         </Field>
       </div>
       {error && (
@@ -132,10 +132,10 @@ export function RunMoveForm({ element: el, canEdit, onCommand }: { element: RunS
           {error}
         </FieldDescription>
       )}
-      <Button type="submit" size="sm" variant="outline" disabled={!canEdit} title={canEdit ? undefined : "Live editing isn't connected, so changes can't be saved"}>
-        Move
+      <Button type="submit" size="sm" variant="outline" disabled={!canEdit} title={canEdit ? undefined : "实时编辑未连接，无法保存更改"}>
+        移动
       </Button>
-      <FieldDescription>East, north or up alone, or up with either, in one step (east and north together is at an angle; move one way at a time). What it meets follows: risers stretch; past an elbow the elbow flips, as dragging does. Or drag it in the view; arrow keys nudge it.</FieldDescription>
+      <FieldDescription>东向、北向或向上单独输入，或向上配合其中一个方向，单次完成（东与北同时输入为斜向；每次只沿一个方向移动）。沿途遇到的对象随之变化：立管随之拉伸；超过弯头时弯头翻转，与拖拽一致。也可在视图中拖动；方向键可微调。</FieldDescription>
     </form>
   )
 }

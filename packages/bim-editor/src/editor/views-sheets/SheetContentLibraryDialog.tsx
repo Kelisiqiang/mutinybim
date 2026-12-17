@@ -424,7 +424,7 @@ export function buildSheetContentPlacementBatch(
   return {
     command: {
       type: 'batch_edits',
-      label: `Place ${entries.length} sheet content item${entries.length === 1 ? '' : 's'} on ${sheet.number}`,
+      label: `在 ${sheet.number} 上放置 ${entries.length} 个图纸内容项`,
       commands,
     },
     placedIds,
@@ -432,9 +432,9 @@ export function buildSheetContentPlacementBatch(
 }
 
 const KIND_META: Readonly<Record<SheetContentKind, { readonly label: string; readonly icon: typeof BookOpen }>> = {
-  spec_sheet: { label: 'Spec sheet', icon: BookOpen },
-  standard_legend: { label: 'Legend', icon: LayoutList },
-  detail_assembly: { label: 'Detail assembly', icon: Puzzle },
+  spec_sheet: { label: '规范表', icon: BookOpen },
+  standard_legend: { label: '图例', icon: LayoutList },
+  detail_assembly: { label: '详图组合', icon: Puzzle },
 }
 
 /**
@@ -487,11 +487,11 @@ export function SheetContentLibraryDialog({ sheet, model, submit, onClose, onPla
     try {
       built = buildSheetContentPlacementBatch(sheet, model, selectedEntries)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not measure the selected items.')
+      setError(err instanceof Error ? err.message : '无法测量所选项目。')
       return
     }
     if (!built) {
-      setError('Not enough space on this sheet. Select fewer items or free up space and try again.')
+      setError('此图纸空间不足。请减少所选项目或腾出空间后重试。')
       return
     }
     const refusal = submit(built.command, built.command.label)
@@ -514,10 +514,10 @@ export function SheetContentLibraryDialog({ sheet, model, submit, onClose, onPla
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2">
                 <Layers className="size-4 text-muted-foreground" />
-                Sheet Content Library
+                图纸内容库
               </DialogTitle>
               <DialogDescription>
-                Choose specifications, live legends, and standard detail assemblies to place on {sheet.number}. Checked items pack into the sheet drawing area as one atomic edit.
+                选择规范表、实时图例和标准详图组合放置到 {sheet.number} 上。勾选的项目将打包进图纸绘制区域，作为一次原子编辑。
               </DialogDescription>
             </DialogHeader>
 
@@ -527,18 +527,18 @@ export function SheetContentLibraryDialog({ sheet, model, submit, onClose, onPla
                 <Input
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Search specifications, legends, or details…"
+                  placeholder="搜索规范、图例或详图…"
                   className="pl-8"
                   data-testid="sheet-content-library-search"
                 />
               </div>
               <Select value={discipline} onValueChange={setDiscipline}>
                 <SelectTrigger className="w-full sm:w-48" data-testid="sheet-content-library-discipline">
-                  <SelectValue placeholder="All disciplines" />
+                  <SelectValue placeholder="全部专业" />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectGroup>
-                    <SelectItem value={ALL_DISCIPLINES}>All disciplines</SelectItem>
+                    <SelectItem value={ALL_DISCIPLINES}>全部专业</SelectItem>
                     {disciplineOptions.map((opt) => (
                       <SelectItem key={opt.id} value={opt.id}>
                         {opt.label}
@@ -552,10 +552,10 @@ export function SheetContentLibraryDialog({ sheet, model, submit, onClose, onPla
             <div className="mt-3 flex flex-wrap items-center gap-1.5">
               {(
                 [
-                  ['all', 'All'],
-                  ['spec_sheet', 'Spec sheets'],
-                  ['standard_legend', 'Legends'],
-                  ['detail_assembly', 'Detail assemblies'],
+                  ['all', '全部'],
+                  ['spec_sheet', '规范表'],
+                  ['standard_legend', '图例'],
+                  ['detail_assembly', '详图组合'],
                 ] as const
               ).map(([value, label]) => (
                 <Button
@@ -579,7 +579,7 @@ export function SheetContentLibraryDialog({ sheet, model, submit, onClose, onPla
                 className="flex flex-col items-center justify-center rounded-md border border-dashed border-border py-10 text-center text-sm text-muted-foreground"
                 data-testid="sheet-content-library-empty"
               >
-                No sheet content items match this filter.
+                没有符合此筛选条件的图纸内容项。
               </div>
             ) : (
               <div className="flex flex-col gap-2">
@@ -629,7 +629,7 @@ export function SheetContentLibraryDialog({ sheet, model, submit, onClose, onPla
             <DialogFooter className="flex items-center justify-between gap-2 sm:justify-between">
               <div className="flex items-center gap-2 text-xs text-muted-foreground" data-testid="sheet-content-library-count">
                 <span>
-                  {selectedEntries.length} item{selectedEntries.length === 1 ? '' : 's'} selected
+                  {selectedEntries.length} 项已选
                 </span>
                 {selectedEntries.length > 0 && (
                   <Button
@@ -639,20 +639,20 @@ export function SheetContentLibraryDialog({ sheet, model, submit, onClose, onPla
                     onClick={() => setSelectedIds(new Set())}
                     data-testid="sheet-content-library-clear"
                   >
-                    Clear
+                    清除
                   </Button>
                 )}
               </div>
               <div className="flex items-center gap-2">
                 <Button type="button" variant="outline" onClick={onClose}>
-                  Cancel
+                  取消
                 </Button>
                 <Button
                   type="submit"
                   disabled={selectedEntries.length === 0}
                   data-testid="sheet-content-library-place"
                 >
-                  Place on {sheet.number}
+                  放置到 {sheet.number}
                 </Button>
               </div>
             </DialogFooter>

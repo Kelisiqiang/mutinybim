@@ -45,7 +45,7 @@ export function ShowInScheduleButton({ model, elementId, onOpen }: { readonly mo
       onOpen(only.id)
       return
     }
-    if (found.length === 0) toast.info('No schedule lists this item yet. Make one with New schedule… on the ribbon.')
+    if (found.length === 0) toast.info('尚无明细表列出此构件。请使用功能区上的「新建明细表…」创建一个。')
     setListing({ elementId, items: found })
   }
   return (
@@ -69,7 +69,7 @@ export function ShowInScheduleButton({ model, elementId, onOpen }: { readonly mo
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start">
-        <DropdownMenuLabel>Schedules listing this item</DropdownMenuLabel>
+        <DropdownMenuLabel>列出此构件的明细表</DropdownMenuLabel>
         <DropdownMenuGroup>
           {(items ?? []).map((s) => (
             <DropdownMenuItem key={s.id} onSelect={() => onOpen(s.id)}>

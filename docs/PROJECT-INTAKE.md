@@ -1,29 +1,14 @@
-# Review incoming documents and prepare a discipline brief
+# 复核收到的文件并准备专业（discipline）简报
 
-The local intake report compares requirements with the explicit document
-inventory you supply. It groups signed originals, editables, supplements,
-templates, out-of-project files and undefined inputs. The document name is
-not proof that it is the requested file or that a signature is authentic.
+本地接收报告（intake report）将需求与所提供的明确文件清单（document inventory）进行比对。它把已签署的原件、可编辑件、补充件、模板、项目外文件和未定义输入分组。文件名并不能证明它就是所请求的文件，也不能证明签名真实。
 
-An exact code match is a candidate. Confirm it only by naming the
-requirement, reviewer, exact source revision and SHA-256. A changed or
-incomplete source leaves its requirement unconfirmed. A signed-original
-requirement without recorded signature evidence is also unconfirmed. An
-empty folder does not count as a received document.
+精确代码匹配只是一个候选。只有通过命名需求、复核人、确切的源修订版和 SHA-256 才能确认。更改过或不完整的源会使其需求保持未确认。缺少已记录签名证据的已签署原件需求同样未确认。空文件夹不视为已收到文件。
 
 ```sh
 mutiny intake board inventory.json
 mutiny intake brief structural-brief-input.json --markdown > structural-brief.md
 ```
 
-The first input supplies the project name, file inventory, requirements and
-confirmations. The second includes that inventory plus the receiving
-discipline, scope, permitted actions, facts, decision requests and whether
-the instructions were read completely. Only eligible facts backed by a
-confirmed source revision enter the brief. If an import is truncated or
-not read, the brief explains what was not reviewed and stays in review.
+第一个输入提供项目名、文件清单、需求和确认。第二个输入包含该清单，外加接收专业、范围、允许的操作、事实、决策请求以及说明是否被完整阅读。只有有确认源修订版支撑的合格事实才会进入简报。如果导入被截断或未读取，简报会说明哪些内容未复核，并保持在复核状态。
 
-Both commands only produce previews on standard output. They do not read
-the files named by the source references, authenticate signatures, modify
-the model, or send anything. For an in-editor preview see Showcase
-**Q-005** and the `discipline-brief` example.
+这两条命令都只在标准输出上产生预览。它们不读取源引用所命名的文件、不验证签名、不修改模型，也不会发送任何东西。要在编辑器内预览，请参见 Showcase 的 **Q-005** 与 `discipline-brief` 示例。

@@ -37,11 +37,11 @@ export function CloseBranchDialog({ branch, hasUnmergedWork, onOpenChange, onCon
     >
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Close branch “{branch?.name}”?</AlertDialogTitle>
+          <AlertDialogTitle>关闭分支“{branch?.name}”？</AlertDialogTitle>
           <AlertDialogDescription>
             {hasUnmergedWork
-              ? 'This branch has changes that are not in Main. Closing it means nothing from it reaches Main, and nobody can edit it again.'
-              : 'Nobody can edit this branch after it is closed. Main is not changed.'}
+              ? '此分支有尚未并入主干的更改。关闭后其中的内容不会进入主干，且无法再次编辑。'
+              : '分支关闭后将无法再编辑。主干不受影响。'}
           </AlertDialogDescription>
         </AlertDialogHeader>
         {error ? (
@@ -50,7 +50,7 @@ export function CloseBranchDialog({ branch, hasUnmergedWork, onOpenChange, onCon
           </p>
         ) : null}
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={closing}>Keep it open</AlertDialogCancel>
+          <AlertDialogCancel disabled={closing}>保持开启</AlertDialogCancel>
           <AlertDialogAction
             disabled={closing || branch === null}
             onClick={(e) => {
@@ -62,13 +62,13 @@ export function CloseBranchDialog({ branch, hasUnmergedWork, onOpenChange, onCon
                 () => onOpenChange(false),
                 (err: unknown) => {
                   console.error('[CloseBranchDialog] closing the branch failed', err)
-                  setError(err instanceof Error ? err.message : "Couldn't close the branch. Try again.")
+                  setError(err instanceof Error ? err.message : '无法关闭分支，请重试。')
                 },
               ).finally(() => setClosing(false))
             }}
           >
             {closing ? <Spinner aria-hidden /> : null}
-            Close branch
+            关闭分支
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

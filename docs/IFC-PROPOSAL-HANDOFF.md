@@ -1,23 +1,7 @@
-# Review the native handoff from an IFC proposal
+# 复核来自 IFC proposal 的原生交接
 
-A completed linked-model proposal shows a separate handoff panel when object
-evidence was collected. The panel and the downloaded JSON use the same
-bounded evidence. They distinguish editable native records, editable records
-with an explicitly reported field difference or omission, source classes that
-stayed linked, and sources that could not be read. An unread check is not a
-measured difference. A converted record without a reported difference is
-not a claim that the source geometry or every field was preserved.
+一份已完成的关联模型（linked-model）proposal 会在收集到构件证据时显示一个独立的交接面板。该面板与下载的 JSON 使用同一份有界证据。它们区分可编辑的原生记录、带显式报告的字段差异或遗漏的可编辑记录、保持关联状态的源类，以及无法读取的来源。"不可读"不等于"测得有差异"。转换后未报告差异的记录，不等于声称源几何或每个字段都被完整保留。
 
-Counts describe the reported sample only. The unlisted count is not assigned
-to any outcome. Some system-level exclusions and joins are reported in the
-existing proposal notes, separately from object evidence. The handoff does
-not assign those notes to products or assert system or native round-trip
-coverage.
+计数仅描述所报告的样本。未列出的计数不归属于任何一种结果。部分系统级排除与关联在既有的 proposal 备注中报告，与构件证据分开。交接不把这些备注指派给构件，也不声称系统或原生层面的往返覆盖。
 
-The local JSON contains the import source-version ID, proposal branch ID,
-class/outcome counts and a digest over that summary. It omits free-text names,
-notes, reasons, object IDs, positions and measured values. This is not an IFC
-model, current-branch inspection, issued document, signature or permission
-to share. The browser does not publish or upload the receipt. Access to the
-completed proposal and the linked source remains governed by the existing
-host and accepted terms.
+本地 JSON 包含导入源版本 ID、proposal 分支 ID、类/结果计数以及对这些汇总内容的摘要（digest）。它省略自由文本名称、备注、原因、构件 ID、位置与实测值。这不是 IFC 模型、当前分支检查、已发布文件、签名，也不是共享许可。浏览器不会发布或上传回执（receipt）。对已完成的 proposal 和关联来源的访问，仍由既有宿主与已接受的条款管辖。

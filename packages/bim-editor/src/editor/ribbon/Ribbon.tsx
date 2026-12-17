@@ -24,7 +24,7 @@ const ToolSearchList = dynamic(() => import('./ToolSearchList').then((m) => m.To
   ssr: false,
   loading: () => (
     <div className="p-3">
-      <LoadingLine label="Loading tools…" />
+      <LoadingLine label="正在加载工具…" />
     </div>
   ),
 })
@@ -121,10 +121,10 @@ export function Ribbon({
 
   const commands = active && (
     <ScrollStrip
-      label="tools"
+      label="工具"
       resetKey={active.id + ':' + active.groups.map(g => g.id).join(',')}
       role="toolbar"
-      aria-label={`${active.label} tools`}
+      aria-label={`${active.label} 工具`}
       data-testid="ribbon-commands"
       rowClassName={cn('gap-1 px-1', collapsed ? 'py-1' : 'py-1.5')}
     >
@@ -143,8 +143,8 @@ export function Ribbon({
       <div className="flex h-12 w-full min-w-0 items-center gap-1 px-2 md:px-3" data-testid="ribbon-header">
         {showBrand && <RibbonBrand />}
         <Tabs value={active?.id} onValueChange={onValueChange} className={cn('min-w-0 flex-1', collapsed && 'max-w-[38%]')}>
-          <ScrollStrip label="tool tabs" data-testid="ribbon-tabs">
-            <TabsList aria-label="Tool tabs" className="h-10 justify-start gap-0.5 bg-transparent p-1">
+          <ScrollStrip label="工具选项卡" data-testid="ribbon-tabs">
+            <TabsList aria-label="工具选项卡" className="h-10 justify-start gap-0.5 bg-transparent p-1">
               {tabs.filter(tab => disciplines.length < 2 || !isTradeTab(tab) || tab.id === pinned).map((tab) => (
                 <TabsTrigger
                   key={tab.id}
@@ -160,9 +160,9 @@ export function Ribbon({
             {disciplines.length > 1 && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="sm" className={cn(TOOL, 'ml-2 text-(--mutiny-muted)')} aria-label="Disciplines">
+                  <Button variant="ghost" size="sm" className={cn(TOOL, 'ml-2 text-(--mutiny-muted)')} aria-label="专业">
                     <Layers />
-                    {!collapsed && 'Disciplines'}
+                    {!collapsed && '专业'}
                     <ChevronDown className="size-3.5" />
                   </Button>
                 </DropdownMenuTrigger>
@@ -173,7 +173,7 @@ export function Ribbon({
                       <DropdownMenuItem key={tab.id} className="gap-2.5 rounded-md px-2.5 py-2 text-[13px]" onSelect={() => onValueChange(tab.id)}>
                         <Icon />
                         {tab.label}
-                        {tab.id === selectedDiscipline && <Check className="ml-auto" aria-label="Active" />}
+                        {tab.id === selectedDiscipline && <Check className="ml-auto" aria-label="当前" />}
                       </DropdownMenuItem>
                     )
                   })}
@@ -187,15 +187,15 @@ export function Ribbon({
           {trailing ? <div className="flex min-w-0 shrink items-center overflow-hidden">{trailing}</div> : null}
           {trailingSlotId ? <div id={trailingSlotId} className="flex min-w-0 shrink items-center overflow-hidden" /> : null}
           {quick.length > 0 && (
-            <div className="flex shrink-0 items-center gap-0.5" role="group" aria-label="Quick access" data-testid="ribbon-quick">
+            <div className="flex shrink-0 items-center gap-0.5" role="group" aria-label="快速访问" data-testid="ribbon-quick">
               {quick.map((c) => (
                 <CommandButton key={c.id} command={c} compact />
               ))}
             </div>
           )}
           <CommandSearch compact={collapsed} tabs={tabs} quick={quick} open={searchOpen} onOpenChange={setSearchOpen} onTab={onValueChange} />
-          <TooltipHint text={collapsed ? 'Show tool names and groups' : 'Fold the tools into one row'}>
-            <Button variant="ghost" size="icon-sm" className="shrink-0" aria-label={collapsed ? 'Expand the ribbon' : 'Collapse the ribbon to one row'} aria-pressed={collapsed} onClick={() => setCollapsed((c) => !c)} data-testid="ribbon-collapse">
+          <TooltipHint text={collapsed ? '显示工具名称与分组' : '将工具折叠为一行'}>
+            <Button variant="ghost" size="icon-sm" className="shrink-0" aria-label={collapsed ? '展开功能区' : '将功能区折叠为一行'} aria-pressed={collapsed} onClick={() => setCollapsed((c) => !c)} data-testid="ribbon-collapse">
               {collapsed ? <ChevronDown /> : <ChevronUp />}
             </Button>
           </TooltipHint>
@@ -220,7 +220,7 @@ function GroupControls({ group, compact, contextual }: { readonly group: RibbonG
         <DropdownMenuTrigger asChild>
           <Button variant="ghost" size={compact ? 'icon-sm' : 'sm'} className={cn(!compact && TOOL, overflow.some(c => c.pressed) && PRESSED_TOOL)} aria-label={label}>
             <Icon />
-            {!compact && (inline ? 'More' : group.label)}
+            {!compact && (inline ? '更多' : group.label)}
             {!inline && !compact && <ChevronDown className="size-3.5 text-(--mutiny-muted)" />}
           </Button>
         </DropdownMenuTrigger>
@@ -300,9 +300,9 @@ function SplitCommand({ command, compact }: { readonly command: RibbonCommand; r
     <ButtonGroup aria-label={command.label}>
       <CommandButton command={command} compact={compact} />
       <DropdownMenu>
-        <TooltipHint text={command.disabledReason ?? `Choose another kind of ${command.label.toLowerCase()}`}>
+        <TooltipHint text={command.disabledReason ?? `选择其他类型的 ${command.label.toLowerCase()}`}>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon-sm" className="w-5" aria-label={`${command.label}: choose another`} data-testid={command.testId ? `${command.testId}-menu` : undefined}>
+            <Button variant="ghost" size="icon-sm" className="w-5" aria-label={`${command.label}：选择其他类型`} data-testid={command.testId ? `${command.testId}-menu` : undefined}>
               <ChevronDown />
             </Button>
           </DropdownMenuTrigger>
@@ -388,7 +388,7 @@ function MenuItemFor({ command, onChosen }: { readonly command: RibbonCommand; r
         <span>{command.label}</span>
         {command.disabledReason && <span className="text-xs text-(--mutiny-muted)">{command.disabledReason}</span>}
       </span>
-      {command.pressed && <Check aria-label="Active" />}
+      {command.pressed && <Check aria-label="已激活" />}
       {command.shortcut && <kbd className="ml-auto pl-3 text-[11px] text-(--mutiny-muted)">{command.shortcut}</kbd>}
     </>
   )
@@ -443,9 +443,9 @@ function CommandSearch({
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverTrigger asChild>
-        <Button variant="outline" size="sm" className={cn('h-8 w-8 min-w-8 shrink justify-center gap-2 rounded-lg border-transparent bg-(--mutiny-panel) px-1 text-muted-foreground', !compact && 'lg:w-40 lg:justify-start lg:px-2')} title="Find a tool (/)" aria-label="Find a tool" data-testid="ribbon-search-trigger">
+        <Button variant="outline" size="sm" className={cn('h-8 w-8 min-w-8 shrink justify-center gap-2 rounded-lg border-transparent bg-(--mutiny-panel) px-1 text-muted-foreground', !compact && 'lg:w-40 lg:justify-start lg:px-2')} title="查找工具 (/)" aria-label="查找工具" data-testid="ribbon-search-trigger">
           <Search data-icon="inline-start" className="shrink-0" />
-          {!compact && <span className="hidden min-w-0 truncate lg:inline">Find a tool</span>}
+          {!compact && <span className="hidden min-w-0 truncate lg:inline">查找工具</span>}
           {!compact && <kbd className="ml-auto hidden shrink-0 rounded border bg-(--mutiny-field) px-1.5 font-mono text-[11px] lg:inline">/</kbd>}
         </Button>
       </PopoverTrigger>

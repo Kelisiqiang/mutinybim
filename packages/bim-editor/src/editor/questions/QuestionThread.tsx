@@ -60,7 +60,7 @@ export function QuestionThread({ model, row, editReason, me, send, onAnswer, onA
   const reopenable = closed || row.status === 'answered' || row.status === 'withdrawn'
   const blocked = me === undefined ? null : askAgainBlocked(model, row.id, me)
   const askAgainReason = editReason ?? blocked
-  const replyReason = editReason ?? (reply.trim() === '' ? 'Type a reply first.' : null)
+  const replyReason = editReason ?? (reply.trim() === '' ? '请先输入回复内容。' : null)
 
   const sendReply = () => {
     const text = reply.trim()
@@ -74,14 +74,14 @@ export function QuestionThread({ model, row, editReason, me, send, onAnswer, onA
   return (
     <div className="flex w-full flex-col gap-2" data-testid="question-thread" data-question={row.id} data-status={row.status}>
       <p className="text-xs text-muted-foreground" data-testid="question-thread-state">
-        {[askedBy, closed ? `${row.statusLabel}. The pin is off the plan; the question stays here.` : `${row.statusLabel}.`].filter(Boolean).join(' · ')}
+        {[askedBy, closed ? `${row.statusLabel}。图钉已从图纸移除；问题仍保留在此。` : `${row.statusLabel}。`].filter(Boolean).join(' · ')}
       </p>
       {lines.length === 0 ? (
         <p className="text-xs text-muted-foreground" data-testid="question-thread-empty">
-          No replies yet. Anyone on the project can reply; nobody has to.
+          暂无回复。项目上的任何人都可以回复；并非必须回复。
         </p>
       ) : (
-        <ItemGroup className="gap-1" aria-label={`Conversation on ${row.number}`}>
+        <ItemGroup className="gap-1" aria-label={`${row.number} 的对话`}>
           {lines.map((l) => (
             <Item key={l.id} size="xs" variant="muted" className="items-start p-2" data-testid="question-thread-line">
               <ItemContent className="min-w-0">
@@ -94,7 +94,7 @@ export function QuestionThread({ model, row, editReason, me, send, onAnswer, onA
                 {l.stale ? (
                   <ItemDescription className="flex items-center gap-1 text-xs text-warning-700" data-testid="question-thread-stale">
                     <TriangleAlert className="size-3" aria-hidden="true" />
-                    {l.stale}. Nothing was reopened; answer again or ask again if it matters.
+                    {l.stale}。未重新打开；如仍重要请再次答复或重新提问。
                   </ItemDescription>
                 ) : null}
               </ItemContent>
@@ -104,18 +104,18 @@ export function QuestionThread({ model, row, editReason, me, send, onAnswer, onA
       )}
       <Field>
         <FieldLabel htmlFor={`question-reply-${row.id}`} className="sr-only">
-          Reply on {row.number}
+          {row.number} 的回复
         </FieldLabel>
-        <Textarea id={`question-reply-${row.id}`} value={reply} onChange={(e) => setReply(e.target.value)} placeholder="Reply, ask back or add a detail" maxLength={2000} rows={2} disabled={editReason !== null} data-testid="question-reply-text" />
+        <Textarea id={`question-reply-${row.id}`} value={reply} onChange={(e) => setReply(e.target.value)} placeholder="回复、反问或补充细节" maxLength={2000} rows={2} disabled={editReason !== null} data-testid="question-reply-text" />
       </Field>
       <div className="flex flex-wrap gap-2">
-        <Button size="sm" onClick={sendReply} disabled={replyReason !== null} title={replyReason ?? 'Replying keeps the question as it is'} data-testid="question-reply-send">
+        <Button size="sm" onClick={sendReply} disabled={replyReason !== null} title={replyReason ?? '回复保持问题现状不变'} data-testid="question-reply-send">
           <MessageSquareReply data-icon="inline-start" />
-          Reply
+          回复
         </Button>
         {row.status !== 'withdrawn' ? (
-          <Button size="sm" variant="outline" onClick={onAnswer} disabled={editReason !== null} title={editReason ?? 'Clarify, record a decision, revise the design, not in scope, or decline'} data-testid="questions-answer">
-            Answer
+          <Button size="sm" variant="outline" onClick={onAnswer} disabled={editReason !== null} title={editReason ?? '澄清、记录决定、修改设计、超出范围或拒绝'} data-testid="questions-answer">
+            答复
           </Button>
         ) : null}
         {locked ? (
@@ -127,11 +127,11 @@ export function QuestionThread({ model, row, editReason, me, send, onAnswer, onA
               if (words) onAskAnew?.({ id: row.id, words })
             }}
             disabled={editReason !== null || !onAskAnew}
-            title={editReason ?? 'It was closed and kept closed. A new question links back to this one.'}
+            title={editReason ?? '该问题已关闭并保持关闭。新问题将关联回本问题。'}
             data-testid="questions-ask-anew"
           >
             <MessageSquarePlus data-icon="inline-start" />
-            Ask a new question
+            新建问题
           </Button>
         ) : reopenable ? (
           <Button
@@ -141,11 +141,11 @@ export function QuestionThread({ model, row, editReason, me, send, onAnswer, onA
               if (send({ type: 'set_question_status', questionIds: [row.id], status: 'open' }, 'Ask again')) onActed?.('asked_again', '')
             }}
             disabled={askAgainReason !== null}
-            title={askAgainReason ?? (closed ? 'Open it again; its pin comes back on the plan' : 'Open it again; the answer is cleared')}
+            title={askAgainReason ?? (closed ? '重新打开；图钉将回到图纸上' : '重新打开；原答复将被清除')}
             data-testid="questions-reopen"
           >
             <RotateCcw data-icon="inline-start" />
-            Ask again
+            重新提问
           </Button>
         ) : (
           <Button
@@ -155,16 +155,16 @@ export function QuestionThread({ model, row, editReason, me, send, onAnswer, onA
               if (send({ type: 'set_question_status', questionIds: [row.id], status: 'withdrawn' }, 'Withdraw question')) onActed?.('withdrawn', '')
             }}
             disabled={editReason !== null}
-            title={editReason ?? 'No longer asked; it stays in the history and Undo brings it back'}
+            title={editReason ?? '不再提问；保留在历史中，撤销可恢复'}
             data-testid="questions-withdraw"
           >
             <Undo2 data-icon="inline-start" />
-            Withdraw
+            撤回
           </Button>
         )}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button size="sm" variant="ghost" aria-label={`More for ${row.number}`} disabled={editReason !== null} title={editReason ?? 'Take over or forward'} data-testid="question-more">
+            <Button size="sm" variant="ghost" aria-label={`${row.number} 的更多选项`} disabled={editReason !== null} title={editReason ?? '接管或转发'} data-testid="question-more">
               <Ellipsis />
             </Button>
           </DropdownMenuTrigger>
@@ -176,10 +176,10 @@ export function QuestionThread({ model, row, editReason, me, send, onAnswer, onA
               }}
               data-testid="question-take-over"
             >
-              {carrying ? 'You carry this question' : 'Take over (you carry it from now on)'}
+              {carrying ? '你正在跟进此问题' : '接管（由你从现在起跟进）'}
             </DropdownMenuItem>
             <DropdownMenuItem disabled={locked || row.status === 'withdrawn'} onSelect={() => setForwarding(true)} data-testid="question-forward">
-              {locked ? 'Forward (closed and kept closed)' : 'Forward to someone else…'}
+              {locked ? '转发（已关闭并保持关闭）' : '转发给其他人…'}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -197,7 +197,7 @@ export function QuestionThread({ model, row, editReason, me, send, onAnswer, onA
             target.kind === 'person'
               ? { type: 'forward_question', questionId: row.id, askOf: target.person.name.slice(0, 60), askOfAuthor: { provider: hostProviderId, subject: target.person.userId, displayName: target.person.name.slice(0, 120) } }
               : { type: 'forward_question', questionId: row.id, askOf: target.company }
-          if (!send(command, 'Forward question')) return 'The model didn’t save the forward; the reason is shown above the list.'
+          if (!send(command, 'Forward question')) return '模型未能保存转发；原因显示在列表上方。'
           onForwarded?.(target, people)
           return null
         }}

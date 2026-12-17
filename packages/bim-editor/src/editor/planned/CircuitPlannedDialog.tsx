@@ -77,18 +77,18 @@ export function CircuitPlannedDialog({
   }, [model, plan, engine, chosen])
   const [submitError, setSubmitError] = useState<string | null>(null)
   const panelName = panels.find((p) => p.id === chosen)?.name ?? ''
-  const why = panels.length === 0 ? 'No panel yet: add a planned panel (MDP) above first.' : !plan ? 'Choose the panel they go on.' : plan.circuits.length === 0 ? (plan.refused[0]?.reason ?? 'Nothing here can be circuited.') : null
+  const why = panels.length === 0 ? '还没有配电箱：请先在上方添加一个计划中的配电箱（MDP）。' : !plan ? '选择它们要接入的配电箱。' : plan.circuits.length === 0 ? (plan.refused[0]?.reason ?? '这里没有可以接入回路的内容。') : null
 
   const send = (e: React.FormEvent) => {
     e.preventDefault()
     if (!plan?.command || why) return
-    const refusal = submit(plan.command, plan.label.charAt(0).toLowerCase() + plan.label.slice(1))
+    const refusal = submit(plan.command, plan.label)
     if (refusal) {
       setSubmitError(refusal)
       return
     }
     const left = plan.refused.length
-    toast.success(plan.label, left > 0 ? { description: `${left} couldn't go on ${panelName}: ${plan.refused.map((r) => r.name).join(', ')}. ${plan.refused[0]?.reason ?? ''}` } : {})
+    toast.success(plan.label, left > 0 ? { description: `${left} 个无法接入${panelName}：${plan.refused.map((r) => r.name).join('、')}。${plan.refused[0]?.reason ?? ''}` } : {})
     onDone?.(chosen)
     onClose()
   }
@@ -99,16 +99,16 @@ export function CircuitPlannedDialog({
         <form onSubmit={send} className="flex flex-col gap-4">
           <DialogHeader>
             <DialogTitle>
-              Put {partIds.length === 1 ? 'it' : `${partIds.length} items`} on circuits
+              将{partIds.length === 1 ? '它' : `${partIds.length} 个项目`}接入回路
             </DialogTitle>
-            <DialogDescription>Each goes on a circuit of its own, in the free slots that best balance the panel&apos;s phases. They don&apos;t need to be drawn; placing one later keeps its circuit. You can undo this.</DialogDescription>
+            <DialogDescription>每个项目单独接一个回路，接在最能平衡配电箱相位的空闲槽位上。它们不必已绘制；稍后放置仍保留其回路。可以撤销。</DialogDescription>
           </DialogHeader>
           {panels.length === 0 ? (
             <AddPlannedPanel model={model} partIds={partIds} submit={submit} />
           ) : (
             <>
               <Field>
-                <FieldLabel htmlFor="bm-circuit-planned-panel">Panel</FieldLabel>
+                <FieldLabel htmlFor="bm-circuit-planned-panel">配电箱</FieldLabel>
                 <Select
                   value={chosen}
                   onValueChange={(v) => {
@@ -117,7 +117,7 @@ export function CircuitPlannedDialog({
                   }}
                 >
                   <SelectTrigger id="bm-circuit-planned-panel" data-testid="circuit-planned-panel">
-                    <SelectValue placeholder="Choose the panel they go on" />
+                    <SelectValue placeholder="选择它们要接入的配电箱" />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectGroup>
@@ -129,18 +129,18 @@ export function CircuitPlannedDialog({
                     </SelectGroup>
                   </SelectContent>
                 </Select>
-                <FieldDescription>{nec ? `Breakers are the next standard size for each load (NEC ${nec.edition}).` : 'Breakers stay at the panel default (20 A unless the item gives a maximum): set the NEC edition in the project’s Code Study to size them.'}</FieldDescription>
+                <FieldDescription>{nec ? `断路器按每项负荷的下一标准规格选取（NEC ${nec.edition}）。` : '断路器保持配电箱默认值（20 A，除非项目给出最大值）：在项目的「规范研究」中设置 NEC 版本以确定规格。'}</FieldDescription>
               </Field>
               {plan && plan.circuits.length > 0 && (
                 <div className="max-h-64 overflow-auto rounded-md border">
                   <Table data-testid="circuit-planned-rows">
-                    <TableCaption className="sr-only">The circuit each item gets on {panelName}</TableCaption>
+                    <TableCaption className="sr-only">{panelName} 上每个项目所接的回路</TableCaption>
                     <TableHeader>
                       <TableRow>
-                        <TableHead className="text-xs">Item</TableHead>
-                        <TableHead className="text-xs">Circuit</TableHead>
-                        <TableHead className="text-right text-xs">Load</TableHead>
-                        <TableHead className="text-right text-xs">Breaker</TableHead>
+                        <TableHead className="text-xs">项目</TableHead>
+                        <TableHead className="text-xs">回路</TableHead>
+                        <TableHead className="text-right text-xs">负荷</TableHead>
+                        <TableHead className="text-right text-xs">断路器</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -148,12 +148,12 @@ export function CircuitPlannedDialog({
                         <TableRow key={c.partId} data-testid="circuit-planned-row">
                           <TableCell className="text-xs">
                             {c.name}
-                            {c.planned && <span className="text-muted-foreground"> · not placed yet</span>}
+                            {c.planned && <span className="text-muted-foreground"> · 尚未放置</span>}
                           </TableCell>
                           <TableCell className="text-xs">{c.circuitName}</TableCell>
                           <TableCell className="text-right text-xs tabular-nums">{kva(c.va)} kVA</TableCell>
                           <TableCell className="text-right text-xs tabular-nums">
-                            {c.breakerA !== null ? `${c.breakerA} A` : 'default'}, {c.poles}-pole
+                            {c.breakerA !== null ? `${c.breakerA} A` : '默认'}, {c.poles} 极
                           </TableCell>
                         </TableRow>
                       ))}
@@ -165,7 +165,7 @@ export function CircuitPlannedDialog({
                 <Alert variant={plan.circuits.length === 0 ? 'destructive' : 'default'} data-testid="circuit-planned-refused">
                   <CircleAlert />
                   <AlertTitle>
-                    {plan.refused.length === 1 ? '1 item' : `${plan.refused.length} items`} can&apos;t go on {panelName}
+                    {plan.refused.length === 1 ? '1 个项目' : `${plan.refused.length} 个项目`}无法接入{panelName}
                   </AlertTitle>
                   <AlertDescription>
                     <ul className="list-disc pl-4">
@@ -178,8 +178,8 @@ export function CircuitPlannedDialog({
               )}
               {after && (
                 <p className="text-sm" data-testid="circuit-planned-after">
-                  {after.name} after this: <span className="font-medium tabular-nums">{kva(after.connectedVa)} kVA = {Math.round(after.connectedA)} A</span>
-                  {after.capacity.limitA !== null ? ` of ${Math.round(after.capacity.limitA)} A` : ''} connected
+                  {after.name} 在此之后：<span className="font-medium tabular-nums">{kva(after.connectedVa)} kVA = {Math.round(after.connectedA)} A</span>
+                  {after.capacity.limitA !== null ? ` / ${Math.round(after.capacity.limitA)} A` : ''} 已接入
                 </p>
               )}
             </>
@@ -191,11 +191,11 @@ export function CircuitPlannedDialog({
           )}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>
-              Cancel
+              取消
             </Button>
             <Button type="submit" disabled={why !== null} title={why ?? undefined} data-testid="circuit-planned-submit">
               <Cable data-icon="inline-start" />
-              {plan && plan.circuits.length > 0 ? `Put ${plan.circuits.length} on circuits` : 'Put on circuits'}
+              {plan && plan.circuits.length > 0 ? `将 ${plan.circuits.length} 个接入回路` : '接入回路'}
             </Button>
           </DialogFooter>
         </form>

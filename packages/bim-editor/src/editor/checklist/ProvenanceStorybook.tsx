@@ -126,7 +126,7 @@ function buildStorybookEntries(model: ModelState | null): readonly StorybookEntr
         valueText,
         status: isSuperseded ? 'superseded' : det.status === 'draft' ? 'draft' : 'active',
         isSuperseded,
-        author: det.decidedBy || 'Unknown author',
+        author: det.decidedBy || '未知作者',
         timestamp: det.decidedAt ?? null,
         sortTimeMs,
         targetIds,
@@ -154,11 +154,11 @@ function buildStorybookEntries(model: ModelState | null): readonly StorybookEntr
         id: el.id,
         kind: 'requirement_state',
         key,
-        title: `Requirement ${st.status}: ${formatKeyHeading(key)}`,
+        title: `要求状态 ${st.status}：${formatKeyHeading(key)}`,
         valueText: st.value !== undefined ? `${String(st.value)}${st.unit ? ` ${st.unit}` : ''}` : st.status,
         status: st.status === 'withdrawn' ? 'withdrawn' : st.status === 'overridden' ? 'overridden' : 'verified',
         isSuperseded: st.status === 'withdrawn',
-        author: st.by || 'Unknown author',
+        author: st.by || '未知作者',
         timestamp: st.at ?? null,
         sortTimeMs,
         targetIds,
@@ -179,8 +179,8 @@ function buildStorybookEntries(model: ModelState | null): readonly StorybookEntr
     const prov = el.provenance
     if (!prov?.scriptHash) continue
     const bucket = scriptBuckets.get(prov.scriptHash) ?? {
-      label: prov.label || `Script ${prov.scriptHash.slice(0, 8)}`,
-      author: prov.by || 'Script Agent',
+      label: prov.label || `脚本 ${prov.scriptHash.slice(0, 8)}`,
+      author: prov.by || '脚本智能体',
       at: prov.at ?? null,
       ids: [],
     }
@@ -194,7 +194,7 @@ function buildStorybookEntries(model: ModelState | null): readonly StorybookEntr
       kind: 'script_provenance',
       key: `script.${hash.slice(0, 8)}`,
       title: bucket.label,
-      valueText: `${bucket.ids.length} element${bucket.ids.length === 1 ? '' : 's'} authored`,
+      valueText: `创建了 ${bucket.ids.length} 个构件`,
       status: 'script',
       isSuperseded: false,
       author: bucket.author,
@@ -202,7 +202,7 @@ function buildStorybookEntries(model: ModelState | null): readonly StorybookEntr
       sortTimeMs,
       targetIds: bucket.ids,
       targetLabels: bucket.ids.slice(0, 4).map((id) => ({ id, label: elementDisplayLabel(model, id) })),
-      publicNote: `Authored via script hash ${hash.slice(0, 12)} affecting ${bucket.ids.length} model element${bucket.ids.length === 1 ? '' : 's'}.`,
+      publicNote: `通过脚本哈希 ${hash.slice(0, 12)} 创建，影响了 ${bucket.ids.length} 个模型构件。`,
       privateNote: null,
       supersedesId: null,
       supersededByIds: [],
@@ -264,26 +264,26 @@ export function ProvenanceStorybook({ model, onSelect, onOpenSheet, focusRecordI
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
             <BookOpen className="size-3.5 text-primary" aria-hidden />
-            <span className="text-xs font-medium">Provenance Storybook</span>
+            <span className="text-xs font-medium">溯源故事簿</span>
             <Badge variant={strictActive ? 'default' : 'outline'} className="text-[10px]" data-testid="storybook-strict-badge">
               <ShieldCheck className="mr-1 size-3" aria-hidden />
-              {strictActive ? 'Strict provenance active' : 'Strict provenance off'}
+              {strictActive ? '严格溯源已启用' : '严格溯源已关闭'}
             </Badge>
           </div>
           <p className="mt-1 text-xs text-muted-foreground">
-            Chronological log of engineering decisions, public rationale, private internal QA notes, and superseded history.
+            按时间顺序记录工程决定、公开理由、内部私有 QA 笔记以及已被取代的历史。
           </p>
         </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-1.5 text-xs" data-testid="storybook-summary">
-        <Badge variant="secondary">{entries.length} recorded</Badge>
-        <Badge variant="outline">{activeCount} active</Badge>
-        {supersededCount > 0 ? <Badge variant="outline">{supersededCount} superseded</Badge> : null}
+        <Badge variant="secondary">{entries.length} 条记录</Badge>
+        <Badge variant="outline">{activeCount} 项生效中</Badge>
+        {supersededCount > 0 ? <Badge variant="outline">{supersededCount} 项已取代</Badge> : null}
         {privateCount > 0 ? (
           <Badge variant="secondary" data-testid="storybook-private-count">
             <Lock className="mr-1 size-3" aria-hidden />
-            {privateCount} internal note{privateCount === 1 ? '' : 's'}
+            {privateCount} 条内部笔记
           </Badge>
         ) : null}
       </div>
@@ -294,23 +294,23 @@ export function ProvenanceStorybook({ model, onSelect, onOpenSheet, focusRecordI
         size="sm"
         value={filter}
         onValueChange={(v) => v && setFilter(v as StorybookFilter)}
-        aria-label="Filter provenance entries"
+        aria-label="筛选溯源条目"
         className="max-w-full flex-wrap justify-start"
         data-testid="storybook-filters"
       >
         <ToggleGroupItem value="all" data-testid="storybook-filter-all">
-          All {entries.length}
+          全部 {entries.length}
         </ToggleGroupItem>
         <ToggleGroupItem value="active" data-testid="storybook-filter-active">
-          Active {activeCount}
+          生效中 {activeCount}
         </ToggleGroupItem>
         <ToggleGroupItem value="superseded" data-testid="storybook-filter-superseded">
-          Superseded {supersededCount}
+          已取代 {supersededCount}
         </ToggleGroupItem>
         <ToggleGroupItem value="private" data-testid="storybook-filter-private">
-          Private {privateCount}
+          私有 {privateCount}
         </ToggleGroupItem>
-        {pendingCount ? <ToggleGroupItem value="pending-evidence" data-testid="storybook-filter-pending-evidence">OCR to review {pendingCount}</ToggleGroupItem> : null}
+        {pendingCount ? <ToggleGroupItem value="pending-evidence" data-testid="storybook-filter-pending-evidence">待 OCR 审查 {pendingCount}</ToggleGroupItem> : null}
       </ToggleGroup>
 
       <div className="relative">
@@ -318,8 +318,8 @@ export function ProvenanceStorybook({ model, onSelect, onOpenSheet, focusRecordI
         <Input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search decisions, authors, elements, notes…"
-          aria-label="Search provenance storybook"
+          placeholder="搜索决定、作者、构件、笔记…"
+          aria-label="搜索溯源故事簿"
           className="h-8 pl-8 text-xs"
           data-testid="storybook-search"
         />
@@ -331,11 +331,11 @@ export function ProvenanceStorybook({ model, onSelect, onOpenSheet, focusRecordI
             <EmptyMedia variant="icon">
               <BookOpen />
             </EmptyMedia>
-            <EmptyTitle>{entries.length === 0 ? 'No provenance entries yet' : 'No matching entries'}</EmptyTitle>
+            <EmptyTitle>{entries.length === 0 ? '暂无溯源条目' : '没有匹配的条目'}</EmptyTitle>
             <EmptyDescription>
               {entries.length === 0
-                ? 'Determinations, requirement overrides, and script-authored decisions will appear here in chronological order.'
-                : 'Adjust the filter or search query to view other provenance records.'}
+                ? '决定、要求覆盖和脚本生成的决定将按时间顺序显示在此处。'
+                : '请调整筛选条件或搜索关键词以查看其他溯源记录。'}
             </EmptyDescription>
           </EmptyHeader>
         </Empty>
@@ -367,11 +367,11 @@ export function ProvenanceStorybook({ model, onSelect, onOpenSheet, focusRecordI
                           Superseded
                         </>
                       ) : entry.kind === 'script_provenance' ? (
-                        'Script'
+                        '脚本'
                       ) : entry.status === 'draft' ? (
-                        'Draft'
+                        '草稿'
                       ) : (
-                        'Active'
+                        '生效中'
                       )}
                     </Badge>
                     {entry.edition ? (
@@ -424,7 +424,7 @@ export function ProvenanceStorybook({ model, onSelect, onOpenSheet, focusRecordI
                       if (sheets.length === 0) return null
                       return (
                         <span className="inline-flex flex-wrap items-center gap-1">
-                          · Sheets:
+                          · 图纸：
                           {sheets.map((s) => (
                             <Button
                               key={s.sheetId}
@@ -443,27 +443,27 @@ export function ProvenanceStorybook({ model, onSelect, onOpenSheet, focusRecordI
                       )
                     })() : null}
                     {focusRecordId === entry.id ? (
-                      <Badge variant="default" className="h-4 px-1.5 text-[10px]">Linked from sheet</Badge>
+                      <Badge variant="default" className="h-4 px-1.5 text-[10px]">来自图纸链接</Badge>
                     ) : null}
                   </div>
 
                   {entry.supersedesId ? (
                     <p className="text-[11px] text-muted-foreground" data-testid={`storybook-supersedes-${entry.id}`}>
-                      Supersedes <span className="font-mono">{entry.supersedesId}</span>
+                      取代了 <span className="font-mono">{entry.supersedesId}</span>
                     </p>
                   ) : null}
                   {entry.supersededByIds.length > 0 ? (
                     <p className="text-[11px] text-muted-foreground" data-testid={`storybook-superseded-by-${entry.id}`}>
-                      Superseded by <span className="font-mono">{entry.supersededByIds.join(', ')}</span>
+                      被 <span className="font-mono">{entry.supersededByIds.join(', ')}</span> 取代
                     </p>
                   ) : null}
 
-                  {entry.evidence?.length ? <ul className="space-y-1 text-[11px]" aria-label="Source evidence">
+                  {entry.evidence?.length ? <ul className="space-y-1 text-[11px]" aria-label="来源证据">
                     {entry.evidence.filter(({ anchor }) => filter !== 'pending-evidence' || anchor.reading === 'ocr_pending').slice(0, 8).map(({ anchor, input, observation }, index) => <li key={`${input}-${index}`} className="rounded border p-2" data-testid="storybook-source-evidence">
                       <p className="font-medium">{input}{observation ? ` · ${observation}` : ''}</p>
                       <p className="break-all font-mono">{anchor.assetRef} · {documentLocatorWords(anchor)}</p>
                       <p className="break-all font-mono text-muted-foreground">{anchor.digest}</p>
-                      {anchor.reading === 'ocr_pending' ? <Badge variant="outline">OCR to review</Badge> : null}
+                      {anchor.reading === 'ocr_pending' ? <Badge variant="outline">待 OCR 审查</Badge> : null}
                     </li>)}
                   </ul> : null}
 
@@ -475,7 +475,7 @@ export function ProvenanceStorybook({ model, onSelect, onOpenSheet, focusRecordI
                       <div className="mb-1 flex items-center gap-1">
                         <Badge variant="outline" className="h-4 px-1.5 text-[10px]">
                           <Globe className="mr-1 size-2.5" aria-hidden />
-                          Public
+                          公开
                         </Badge>
                       </div>
                       <ItemDescription className="line-clamp-none text-xs text-foreground">
@@ -492,7 +492,7 @@ export function ProvenanceStorybook({ model, onSelect, onOpenSheet, focusRecordI
                       <div className="mb-1 flex items-center gap-1">
                         <Badge variant="secondary" className="h-4 px-1.5 text-[10px]">
                           <Lock className="mr-1 size-2.5" aria-hidden />
-                          Private (internal)
+                          私有（内部）
                         </Badge>
                       </div>
                       <ItemDescription className="line-clamp-none text-xs text-foreground">

@@ -62,8 +62,8 @@ export function SheetFigureDialog({ mode, sheet, model, images, submit, onClose,
   const [error, setError] = useState<string | null>(null)
   const preview = useMemo(() => (mode === 'chart' && chart ? evaluateFigure(model, { kind: 'chart', chart }) : null), [mode, chart, model])
   const paper = sheetPaper(sheet)
-  const fileProblem = mode === 'picture' && file && !isMime(file.type) ? `${file.name} is not a PNG or JPEG picture; sheets print those two.` : null
-  const blocked = mode === 'chart' ? (chart ? null : 'This MutinyBIM has no charts to place.') : !file ? 'Choose a PNG or JPEG picture first.' : fileProblem
+  const fileProblem = mode === 'picture' && file && !isMime(file.type) ? `${file.name} 不是 PNG 或 JPEG 图片；图纸只打印这两种格式。` : null
+  const blocked = mode === 'chart' ? (chart ? null : '此 MutinyBIM 没有可放置的图表。') : !file ? '请先选择 PNG 或 JPEG 图片。' : fileProblem
 
   const place = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -86,7 +86,7 @@ export function SheetFigureDialog({ mode, sheet, model, images, submit, onClose,
       figure = { kind: 'image', image: { fileId: uploaded.fileId, name: file.name.slice(0, 200), mime: file.type } }
     }
     const itemId = newId('fig')
-    const refusal = submit({ type: 'add_drawing_item', itemId, ownerId: sheet.id, shape: 'figure', points: centredFrame(paper, size), figure }, mode === 'chart' ? 'place a chart' : 'place a picture')
+    const refusal = submit({ type: 'add_drawing_item', itemId, ownerId: sheet.id, shape: 'figure', points: centredFrame(paper, size), figure }, mode === 'chart' ? '放置图表' : '放置图片')
     if (refusal) {
       setError(refusal)
       return
@@ -99,18 +99,18 @@ export function SheetFigureDialog({ mode, sheet, model, images, submit, onClose,
       <DialogContent className="sm:max-w-md" data-testid="sheet-figure-dialog">
         <form onSubmit={(e) => void place(e)} className="flex flex-col gap-4">
           <DialogHeader>
-            <DialogTitle>{mode === 'chart' ? 'Place a chart' : 'Place a picture'}</DialogTitle>
+            <DialogTitle>{mode === 'chart' ? '放置图表' : '放置图片'}</DialogTitle>
             <DialogDescription>
-              {mode === 'chart' ? `On ${sheet.number}, drawn live from the model every time the sheet shows or prints.` : `On ${sheet.number}. The picture is saved to this project's workspace and printed in the PDF.`} It lands in the middle of the sheet: drag it to move, drag a corner to resize, Ctrl+Z takes it off.
+              {mode === 'chart' ? `在 ${sheet.number} 上，每次图纸显示或打印时从模型实时绘制。` : `在 ${sheet.number} 上。图片保存到本项目的工作区，并打印在 PDF 中。`} 它落在图纸中央：拖动可移动，拖角点可缩放，Ctrl+Z 可移除。
             </DialogDescription>
           </DialogHeader>
           {mode === 'chart' ? (
             <>
               <Field>
-                <FieldLabel htmlFor="bm-figure-chart">Chart</FieldLabel>
+                <FieldLabel htmlFor="bm-figure-chart">图表</FieldLabel>
                 <Select value={chart} onValueChange={setChart}>
                   <SelectTrigger id="bm-figure-chart" data-testid="sheet-figure-chart">
-                    <SelectValue placeholder="Pick a chart" />
+                    <SelectValue placeholder="选择图表" />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectGroup>
@@ -122,16 +122,16 @@ export function SheetFigureDialog({ mode, sheet, model, images, submit, onClose,
                     </SelectGroup>
                   </SelectContent>
                 </Select>
-                {preview && 'reason' in preview ? <FieldDescription className="text-warning-700">{preview.reason}; it will say so on the sheet until the model has what it needs.</FieldDescription> : preview ? <FieldDescription data-testid="sheet-figure-chart-summary">{preview.markers.length > 0 ? `Marks ${preview.markers.map((m) => m.label).join('; ')}` : 'No design points yet: it shows the curves alone until a system is drawn.'}</FieldDescription> : null}
+                {preview && 'reason' in preview ? <FieldDescription className="text-warning-700">{preview.reason}；在模型具备所需数据之前，图纸上会注明。</FieldDescription> : preview ? <FieldDescription data-testid="sheet-figure-chart-summary">{preview.markers.length > 0 ? `标记 ${preview.markers.map((m) => m.label).join('；')}` : '暂无设计点：在系统绘制之前仅显示曲线。'}</FieldDescription> : null}
               </Field>
               <Field>
-                <FieldLabel htmlFor="bm-figure-title">Title (optional)</FieldLabel>
+                <FieldLabel htmlFor="bm-figure-title">标题（选填）</FieldLabel>
                 <Input id="bm-figure-title" maxLength={160} placeholder={preview && !('reason' in preview) ? preview.title : ''} value={title} onChange={(e) => setTitle(e.target.value)} />
               </Field>
             </>
           ) : (
             <Field>
-              <FieldLabel htmlFor="bm-figure-file">Picture (PNG or JPEG)</FieldLabel>
+              <FieldLabel htmlFor="bm-figure-file">图片（PNG 或 JPEG）</FieldLabel>
               <Input id="bm-figure-file" type="file" accept={SHEET_IMAGE_MIMES.join(',')} onChange={(e) => setFile(e.target.files?.[0] ?? null)} data-testid="sheet-figure-file" />
               {fileProblem && <FieldDescription className="text-danger-600">{fileProblem}</FieldDescription>}
             </Field>
@@ -143,11 +143,11 @@ export function SheetFigureDialog({ mode, sheet, model, images, submit, onClose,
           )}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose} disabled={busy}>
-              Cancel
+              取消
             </Button>
             <Button type="submit" disabled={blocked !== null || busy} title={blocked ?? undefined} data-testid="sheet-figure-place">
               {busy ? <Spinner data-icon="inline-start" /> : mode === 'chart' ? <ChartLine data-icon="inline-start" /> : <ImagePlus data-icon="inline-start" />}
-              {busy ? 'Uploading…' : 'Place on the sheet'}
+              {busy ? '上传中…' : '放置到图纸'}
             </Button>
           </DialogFooter>
         </form>

@@ -56,7 +56,7 @@ export function ForwardQuestionDialog({ open, onClose, number, askOfLabel, proje
       .then((list) => setPeople({ kind: 'ready', people: list }))
       .catch((err: unknown) => {
         console.error('[ForwardQuestionDialog] loading the project people failed', err)
-        setPeople({ kind: 'error', message: err instanceof Error ? err.message : "The project's people didn't load." })
+        setPeople({ kind: 'error', message: err instanceof Error ? err.message : '项目成员加载失败。' })
       })
   }, [questions, projectId])
 
@@ -86,11 +86,11 @@ export function ForwardQuestionDialog({ open, onClose, number, askOfLabel, proje
     where === 'person'
       ? picked
         ? null
-        : 'Pick the person to ask first.'
+        : '请先选择提问对象。'
       : company.trim() === ''
-        ? 'Name the company first.'
+        ? '请先输入公司名称。'
         : emailBad
-          ? 'That email doesn’t look right (name@company.com).'
+          ? '该邮箱格式不正确（应为 name@company.com）。'
           : null
 
   const send = () => {
@@ -108,16 +108,16 @@ export function ForwardQuestionDialog({ open, onClose, number, askOfLabel, proje
     <Dialog open={open} onOpenChange={(next) => !next && close()}>
       <DialogContent data-testid="question-forward-dialog">
         <DialogHeader>
-          <DialogTitle>Forward {number}</DialogTitle>
-          <DialogDescription>{askOfLabel} keeps the conversation and still hears about it.</DialogDescription>
+          <DialogTitle>转发 {number}</DialogTitle>
+          <DialogDescription>{askOfLabel} 继续保留对话，并仍会收到相关通知。</DialogDescription>
         </DialogHeader>
         {projectId ? (
-          <ToggleGroup type="single" variant="outline" value={where} onValueChange={(v) => (v === 'person' || v === 'outside') && setWhere(v)} aria-label="Who to ask" data-testid="question-forward-where">
+          <ToggleGroup type="single" variant="outline" value={where} onValueChange={(v) => (v === 'person' || v === 'outside') && setWhere(v)} aria-label="提问对象" data-testid="question-forward-where">
             <ToggleGroupItem value="person" data-testid="question-forward-person">
-              Someone on the project
+              项目内成员
             </ToggleGroupItem>
             <ToggleGroupItem value="outside" data-testid="question-forward-outside">
-              A company outside it
+              项目外公司
             </ToggleGroupItem>
           </ToggleGroup>
         ) : null}
@@ -126,13 +126,13 @@ export function ForwardQuestionDialog({ open, onClose, number, askOfLabel, proje
         ) : (
           <div className="flex flex-col gap-3">
             <Field>
-              <FieldLabel htmlFor="forward-company">Company</FieldLabel>
-              <Input id="forward-company" value={company} onChange={(e) => setCompany(e.target.value)} maxLength={60} placeholder="Acme Steel" data-testid="question-forward-to" />
+              <FieldLabel htmlFor="forward-company">公司</FieldLabel>
+              <Input id="forward-company" value={company} onChange={(e) => setCompany(e.target.value)} maxLength={60} placeholder="例如 Acme Steel" data-testid="question-forward-to" />
             </Field>
             <Field>
-              <FieldLabel htmlFor="forward-email">Their person&apos;s email (optional)</FieldLabel>
+              <FieldLabel htmlFor="forward-email">对方联系人的邮箱（可选）</FieldLabel>
               <Input id="forward-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={320} placeholder="name@acme-steel.com" aria-invalid={emailBad} data-testid="question-forward-email" />
-              <FieldDescription>They can read this one conversation, read-only, once they sign in as a guest. Nothing else in the model.</FieldDescription>
+              <FieldDescription>对方以访客身份登录后即可只读查看此对话内容。模型中的其他内容不可见。</FieldDescription>
             </Field>
           </div>
         )}
@@ -143,11 +143,11 @@ export function ForwardQuestionDialog({ open, onClose, number, askOfLabel, proje
         ) : null}
         <DialogFooter>
           <Button variant="outline" onClick={close}>
-            Cancel
+            取消
           </Button>
           <Button onClick={send} disabled={why !== null} title={why ?? undefined} data-testid="question-forward-save">
             <Forward data-icon="inline-start" />
-            {where === 'person' && picked ? `Forward to ${picked.name}` : 'Forward'}
+            {where === 'person' && picked ? `转发给 ${picked.name}` : '转发'}
           </Button>
         </DialogFooter>
         {why ? (

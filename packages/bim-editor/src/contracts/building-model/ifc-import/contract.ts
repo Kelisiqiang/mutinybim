@@ -107,20 +107,20 @@ export const proposeProgressSchema = z.object({
 export type ProposeProgress = z.infer<typeof proposeProgressSchema>
 
 export const PROPOSE_WORDS = {
-  button: "Propose changes to this model",
-  title: (label: string) => `Propose changes to ${label}`,
-  intro: "This opens a copy of this linked model as your own branch. Walls, doors, rooms, slabs, columns, beams, and the runs and parts an add-on can bring in become editable there; everything else keeps showing from the linked model. Main doesn't change.",
-  agree: "I accept these terms",
-  start: "Open as my branch",
-  converting: "Converting the linked model…",
-  landing: (landed: number, total: number) => `Adding to your branch: ${landed.toLocaleString()} of ${total.toLocaleString()}`,
-  stop: "Stop",
-  openBranch: "Open the branch",
-  done: "Your branch is ready.",
-  stopped: "Stopped.",
-  notConfigured: "Live editing isn't set up for this project yet, so a linked model can't open as a branch here.",
-  notReady: "This linked model's current version isn't ready yet. Wait for it to finish converting.",
-  fixture: "The project's test model can't be opened as a branch.",
+  button: "向此模型提议修改",
+  title: (label: string) => `向 ${label} 提议修改`,
+  intro: "这会将此关联模型的副本作为您自己的分支打开。墙、门、房间、板、柱、梁，以及插件可引入的管线与构件在那里变为可编辑；其余内容继续从关联模型显示。Main 不变。",
+  agree: "我接受这些条款",
+  start: "作为我的分支打开",
+  converting: "正在转换关联模型…",
+  landing: (landed: number, total: number) => `添加到您的分支：${landed.toLocaleString()} / ${total.toLocaleString()}`,
+  stop: "停止",
+  openBranch: "打开分支",
+  done: "您的分支已就绪。",
+  stopped: "已停止。",
+  notConfigured: "此项目尚未设置实时编辑，因此关联模型无法在此作为分支打开。",
+  notReady: "此关联模型的当前版本尚未就绪，请等待其转换完成。",
+  fixture: "项目的测试模型无法作为分支打开。",
 } as const
 
 /** A short default name for the branch: "Proposal: <model>". */

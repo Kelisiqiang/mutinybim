@@ -87,9 +87,9 @@ function formatShortTime(iso: string): string {
   const t = Date.parse(iso)
   if (!Number.isFinite(t) || t <= 0) return 'baseline'
   const diffSec = Math.max(0, Math.round((Date.now() - t) / 1000))
-  if (diffSec < 60) return 'just now'
-  if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m ago`
-  if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}h ago`
+  if (diffSec < 60) return '刚刚'
+  if (diffSec < 3600) return `${Math.floor(diffSec / 60)} 分钟前`
+  if (diffSec < 86400) return `${Math.floor(diffSec / 3600)} 小时前`
   return new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
 }
 
@@ -158,7 +158,7 @@ export function BranchHistoryGraph({
       })
       .catch((err: unknown) => {
         if (!live) return
-        setError(err instanceof Error ? err.message : 'Could not load revision history.')
+        setError(err instanceof Error ? err.message : '无法加载版本历史。')
       })
       .finally(() => {
         if (live) setLoading(false)
@@ -249,10 +249,10 @@ export function BranchHistoryGraph({
     try {
       await onSaveVersion(trimmed)
       setTagName('')
-      toast.success(`Saved version tag “${trimmed}” at Rev ${model?.revision ?? graph.mainHead}.`)
+      toast.success(`已在 Rev ${model?.revision ?? graph.mainHead} 保存版本标记”${trimmed}”。`)
       refresh()
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Could not save version.')
+      toast.error(err instanceof Error ? err.message : '无法保存版本。')
     } finally {
       setSavingTag(false)
     }
@@ -272,7 +272,7 @@ export function BranchHistoryGraph({
       }
       refresh()
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Could not update branch from Main.')
+      toast.error(err instanceof Error ? err.message : '无法从 Main 更新分支。')
     } finally {
       setRebasing(false)
     }
@@ -283,7 +283,7 @@ export function BranchHistoryGraph({
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
         <div className="flex flex-wrap items-center gap-2">
           <GitBranch className="size-4 text-primary" aria-hidden />
-          <h2 className="text-sm font-semibold">Branch &amp; Revision Graph</h2>
+          <h2 className="text-sm font-semibold">分支与版本图</h2>
           <Badge variant="outline" className="font-mono text-[11px]">
             main @ Rev {graph.mainHead}
           </Badge>
@@ -293,10 +293,10 @@ export function BranchHistoryGraph({
             </Badge>
           ) : null}
           <Badge variant="secondary" className="text-[11px]">
-            {effectiveBranches.filter((b) => b.state === 'open').length} open branch{effectiveBranches.filter((b) => b.state === 'open').length === 1 ? '' : 'es'}
+            {effectiveBranches.filter((b) => b.state === 'open').length} 个开放分支
           </Badge>
           <Badge variant="secondary" className="text-[11px]">
-            {versions.length} saved version{versions.length === 1 ? '' : 's'}
+            {versions.length} 个已保存版本
           </Badge>
         </div>
 
@@ -312,7 +312,7 @@ export function BranchHistoryGraph({
               <Input
                 value={tagName}
                 onChange={(e) => setTagName(e.target.value)}
-                placeholder="Save checkpoint tag…"
+                placeholder="保存检查点标记…"
                 className="h-7 w-44 text-xs"
                 data-testid="graph-save-version-input"
               />
@@ -325,7 +325,7 @@ export function BranchHistoryGraph({
                 data-testid="graph-save-version-submit"
               >
                 {savingTag ? <Spinner /> : <Tag className="mr-1 size-3" aria-hidden />}
-                Tag Rev
+                标记 Rev
               </Button>
             </form>
           ) : null}
@@ -340,7 +340,7 @@ export function BranchHistoryGraph({
               data-testid="graph-new-branch"
             >
               <Plus className="mr-1 size-3" aria-hidden />
-              New branch
+              新建分支
             </Button>
           ) : null}
           <Button
@@ -349,8 +349,8 @@ export function BranchHistoryGraph({
             variant="ghost"
             className="h-7 w-7 px-0"
             onClick={refresh}
-            title="Refresh branch & commit graph"
-            aria-label="Refresh branch & commit graph"
+            title="刷新分支与提交图"
+            aria-label="刷新分支与提交图"
           >
             <RefreshCw className={`size-3.5 ${loading ? 'animate-spin' : ''}`} aria-hidden />
           </Button>
@@ -366,7 +366,7 @@ export function BranchHistoryGraph({
           className="h-6 px-2 text-[11px]"
           onClick={() => setFilterLane(null)}
         >
-          All lanes ({graph.lanes.length})
+          全部泳道（{graph.lanes.length}）
         </Button>
         {graph.lanes.map((lane) => {
           const isFiltered = filterLane === lane.lineageId
@@ -416,7 +416,7 @@ export function BranchHistoryGraph({
               width={svgWidth}
               height={svgHeight}
               className="shrink-0 select-none"
-              aria-label="Branch and revision DAG"
+              aria-label="分支与版本 DAG"
             >
               {/* Faint vertical lane guide rails */}
               {graph.lanes.map((lane) => (
@@ -538,15 +538,15 @@ export function BranchHistoryGraph({
                       <div className="flex min-w-0 items-center gap-1.5 overflow-hidden">
                         <ChevronRight className="size-3.5 shrink-0" aria-hidden />
                         <span className="inline-flex shrink-0 items-center rounded border border-border bg-muted px-1.5 py-0.5 text-[10px] font-medium">
-                          {row.count} commits
+                          {row.count} 个提交
                         </span>
                         <span className="truncate font-medium text-foreground">{row.summary}</span>
-                        <span className="truncate text-[11px] text-muted-foreground">by {row.actorName}</span>
+                        <span className="truncate text-[11px] text-muted-foreground">由 {row.actorName}</span>
                       </div>
                       <div className="flex shrink-0 items-center gap-2 text-[11px] text-muted-foreground">
                         {row.elementCount > 0 ? (
                           <span className="rounded bg-muted px-1.5 py-0.5 font-mono text-[10px]">
-                            {row.elementCount} el
+                            {row.elementCount} 个构件
                           </span>
                         ) : null}
                         <span className="font-mono text-[10px]">r{row.fromRevision}–r{row.toRevision}</span>
@@ -596,7 +596,7 @@ export function BranchHistoryGraph({
                         >
                           <GitMerge className="size-2.5" aria-hidden />
                           <span className="max-w-[140px] truncate">
-                            {mergedSourceLane ? `Merged ${mergedSourceLane.label}` : 'Merged'}
+                            {mergedSourceLane ? `已合并 ${mergedSourceLane.label}` : '已合并'}
                           </span>
                         </span>
                       ) : null}
@@ -614,7 +614,7 @@ export function BranchHistoryGraph({
                           className="inline-flex shrink-0 items-center rounded border border-border bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground"
                           data-testid={`graph-rebased-badge-${node.id}`}
                         >
-                          updated
+                          已更新
                         </span>
                       ) : null}
                       <span className={`truncate ${node.commit.synthetic ? 'text-muted-foreground italic' : 'font-medium'}`}>
@@ -625,7 +625,7 @@ export function BranchHistoryGraph({
                     <div className="flex shrink-0 items-center gap-2 text-[11px] text-muted-foreground">
                       {node.commit.elementCount > 0 ? (
                         <span className="rounded bg-muted px-1.5 py-0.5 font-mono text-[10px]">
-                          {node.commit.elementCount} el
+                          {node.commit.elementCount} 个构件
                         </span>
                       ) : null}
                       <span className="font-mono text-[10px]">r{node.revision}</span>
@@ -672,14 +672,14 @@ export function BranchHistoryGraph({
 
                 {!selectedLane.isMain ? (
                   <div className="rounded border border-border bg-muted/40 p-2 text-[11px] text-muted-foreground">
-                    Forked from <strong className="text-foreground">Main Rev {selectedLane.baseRevision}</strong> ·{' '}
-                    <span className="font-mono text-foreground">+{selectedLane.aheadCount} ahead</span>
+                    从 <strong className="text-foreground">Main Rev {selectedLane.baseRevision}</strong> 分叉 ·{' '}
+                    <span className="font-mono text-foreground">领先 {selectedLane.aheadCount}</span>
                     {selectedLane.behindCount > 0 ? (
                       <>
-                        {' '}· <span className="font-mono text-warning-600 dark:text-warning-400">-{selectedLane.behindCount} behind Main</span>
+                        {' '}· <span className="font-mono text-warning-600 dark:text-warning-400">落后 {selectedLane.behindCount}</span>
                       </>
                     ) : (
-                      <> · up to date with Main</>
+                      <> · 与 Main 同步</>
                     )}
                   </div>
                 ) : null}
@@ -698,7 +698,7 @@ export function BranchHistoryGraph({
                 {selectedNode.commit.changedIds.length > 0 ? (
                   <div className="space-y-1">
                     <div className="text-[11px] font-medium text-muted-foreground">
-                      Touched records ({selectedNode.commit.elementCount})
+                      涉及的记录（{selectedNode.commit.elementCount}）
                     </div>
                     <div className="flex flex-wrap gap-1">
                       {selectedNode.commit.changedIds.slice(0, 8).map((id) => (
@@ -708,7 +708,7 @@ export function BranchHistoryGraph({
                       ))}
                       {selectedNode.commit.changedIds.length > 8 ? (
                         <span className="text-[10px] text-muted-foreground">
-                          +{selectedNode.commit.changedIds.length - 8} more
+                          还有 {selectedNode.commit.changedIds.length - 8} 条
                         </span>
                       ) : null}
                     </div>
@@ -727,7 +727,7 @@ export function BranchHistoryGraph({
                     data-testid="graph-inspect-rebase"
                   >
                     {rebasing ? <Spinner /> : <GitPullRequestArrow className="mr-1.5 size-3.5" aria-hidden />}
-                    {rebasing ? 'Updating from Main…' : `Update from Main (-${selectedLane.behindCount} behind)`}
+                    {rebasing ? '正在从 Main 更新…' : `从 Main 更新（落后 ${selectedLane.behindCount}）`}
                   </Button>
                 ) : null}
 
@@ -740,7 +740,7 @@ export function BranchHistoryGraph({
                     data-testid="graph-inspect-merge"
                   >
                     <GitMerge className="mr-1.5 size-3.5" aria-hidden />
-                    Merge into Main
+                    合并到 Main
                   </Button>
                 ) : null}
 
@@ -752,7 +752,7 @@ export function BranchHistoryGraph({
                     data-testid="graph-inspect-compare"
                   >
                     <GitCompare className="mr-1.5 size-3.5" aria-hidden />
-                    Compare vs Main (3D + Sheets)
+                    与 Main 对比（3D + 图纸）
                   </Button>
                 ) : null}
 
@@ -765,7 +765,7 @@ export function BranchHistoryGraph({
                     data-testid="graph-inspect-open-branch"
                   >
                     <GitBranch className="mr-1.5 size-3.5" aria-hidden />
-                    Switch to {selectedBranch.name}
+                    切换到 {selectedBranch.name}
                   </Button>
                 ) : currentBranch && selectedLane.isMain && onOpenBranch ? (
                   <Button
@@ -775,7 +775,7 @@ export function BranchHistoryGraph({
                     onClick={() => onOpenBranch(null)}
                   >
                     <GitBranch className="mr-1.5 size-3.5" aria-hidden />
-                    Switch back to Main
+                    切回 Main
                   </Button>
                 ) : null}
 
@@ -790,7 +790,7 @@ export function BranchHistoryGraph({
                     data-testid="graph-inspect-show-3d"
                   >
                     <Focus className="mr-1.5 size-3.5" aria-hidden />
-                    Inspect touched elements in 3D
+                    在 3D 中查看涉及的构件
                   </Button>
                 ) : null}
 
@@ -805,7 +805,7 @@ export function BranchHistoryGraph({
                       onClick={() => onCreateBranchFrom(selectedNode.revision, selectedNode.tags[0]?.name)}
                     >
                       <Plus className="mr-1 size-3" aria-hidden />
-                      Branch here
+                      在此分叉
                     </Button>
                   ) : null}
                   {onOpenVersionsDialog ? (
@@ -816,14 +816,14 @@ export function BranchHistoryGraph({
                       className="flex-1 text-xs"
                       onClick={onOpenVersionsDialog}
                     >
-                      All versions
+                      所有版本
                     </Button>
                   ) : null}
                 </div>
               </div>
             </>
           ) : (
-            <p className="text-muted-foreground">Select any node in the graph to inspect its commit details, compare branches, or fork.</p>
+            <p className="text-muted-foreground">在图中选择任意节点以查看其提交详情、对比分支或分叉。</p>
           )}
         </div>
       </div>
