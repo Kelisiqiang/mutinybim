@@ -262,11 +262,11 @@ export function PartCanvas({ view, linework, planes, dims, paramLabels, selected
       {drawing && hover && (
         <div className="pointer-events-none absolute bottom-2 left-2 rounded bg-background/90 px-2 py-1 text-xs text-muted-foreground">
           {`${Math.round((hover.u / 25.4) * 10) / 10}", ${Math.round((hover.v / 25.4) * 10) / 10}"`}
-          {tool === 'polyline' ? ' · click the first point to close' : ' · corners near a dashed reference plane lock to it'}
+          {tool === 'polyline' ? ' · 点击起点闭合' : ' · 角点靠近虚线参考平面时自动吸附'}
         </div>
       )}
       {!drawing && dims.length > 0 && (
-        <div className="pointer-events-none absolute bottom-2 left-2 rounded bg-background/90 px-2 py-1 text-xs text-muted-foreground">Click a dimension to change it or link it to a parameter · scroll to zoom at the pointer · drag to pan · double-click to fit</div>
+        <div className="pointer-events-none absolute bottom-2 left-2 rounded bg-background/90 px-2 py-1 text-xs text-muted-foreground">点击尺寸线可修改其长度或关联到参数 · 滚轮在光标处缩放 · 拖拽平移 · 双击适应视图</div>
       )}
     </div>
   )

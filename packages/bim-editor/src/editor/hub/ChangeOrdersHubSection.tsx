@@ -188,23 +188,23 @@ export function ChangeOrdersHubSection({
     try {
       const openedByLabel =
         newTrack === 'design_asr'
-          ? 'Design Firm (EOR)'
+          ? '设计单位（EOR）'
           : actingRole === 'owner'
-            ? 'Owner / Developer (RFP / PR)'
-            : 'General Contractor (GC)'
+            ? '业主 / 开发商（RFP / PR）'
+            : '总承包商（GC）'
       const res = await port.open({
         projectId,
         body: {
           contractTrack: newTrack,
           title: newTitle.trim(),
-          targetWords: newScope.trim() || 'Model scope delta (working revision)',
-          description: newDesc.trim() || 'Quantity-only commercial scope envelope; priced privately per party.',
+          targetWords: newScope.trim() || '模型范围差异（工作版本）',
+          description: newDesc.trim() || '仅含数量的商务范围包络；各方按各自成本书单独计价。',
           citation: newCitation.trim() || undefined,
           openedByLabel,
           addressee: {
             kind: 'organization',
             id: '00000000-0000-4000-8000-000000000001',
-            label: 'Owner / Developer',
+            label: '业主 / 开发商',
           },
         },
       })
@@ -460,7 +460,7 @@ export function ChangeOrdersHubSection({
               {/* Linked Engineering Records (Commercial Firewall: read-only one-way citations) */}
               {(selected.linkedRecordIds?.length ?? 0) > 0 && (
                 <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                  <span className="font-medium text-muted-foreground">Cited engineering records:</span>
+                  <span className="font-medium text-muted-foreground">引用的工程记录：</span>
                   {selected.linkedRecordIds!.map((rid) => (
                     <Button
                       key={rid}
@@ -547,7 +547,7 @@ export function ChangeOrdersHubSection({
                     <Button
                       size="sm"
                       disabled={busy}
-                      onClick={() => transition('sent', 'Submitted private pricing proposal for review')}
+                      onClick={() => transition('sent', '已提交私有计价提案供审查')}
                     >
                       <ArrowRight className="size-3.5" data-icon="inline-start" />
                       提交提案供审查
@@ -557,7 +557,7 @@ export function ChangeOrdersHubSection({
                     <Button
                       size="sm"
                       disabled={busy}
-                      onClick={() => transition('eor_reviewed', 'EOR verified quantity delta against referenced scope')}
+                      onClick={() => transition('eor_reviewed', 'EOR 已核对数量差异与所引范围')}
                     >
                       <ShieldCheck className="size-3.5" data-icon="inline-start" />
                       记录 EOR 技术审查
@@ -568,7 +568,7 @@ export function ChangeOrdersHubSection({
                       <Button
                         size="sm"
                         disabled={busy}
-                        onClick={() => transition('accepted', 'Owner executed Change Order')}
+                        onClick={() => transition('accepted', '业主已执行变更单')}
                       >
                         <CheckCircle2 className="size-3.5" data-icon="inline-start" />
                         批准并执行变更单
@@ -577,7 +577,7 @@ export function ChangeOrdersHubSection({
                         size="sm"
                         variant="outline"
                         disabled={busy}
-                        onClick={() => transition('no_cost', 'Closed at no cost impact — within base contract scope')}
+                        onClick={() => transition('no_cost', '无费用影响——属基础合同范围内')}
                       >
                         标记为无费用
                       </Button>
@@ -585,7 +585,7 @@ export function ChangeOrdersHubSection({
                         size="sm"
                         variant="destructive"
                         disabled={busy}
-                        onClick={() => transition('refused', 'Owner declined proposed change order')}
+                        onClick={() => transition('refused', '业主拒绝所提议的变更单')}
                       >
                         <XCircle className="size-3.5" data-icon="inline-start" />
                         拒绝

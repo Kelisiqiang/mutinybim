@@ -49,9 +49,9 @@ export interface DrawingMenuContext {
   readonly canAddView: boolean
 }
 
-const SELECT_UNAVAILABLE = "Selecting from this drawing isn't available here. Open the plan or section to select."
-const CREATE_SIMILAR_UNAVAILABLE = "Create similar can't start from this drawing yet. Select it in the 3D view and press C then S."
-const ADD_VIEW_HOW = 'Drag a view or schedule from Views and sheets onto the sheet to place it.'
+const SELECT_UNAVAILABLE = "无法在此图纸中选择。请打开平面图或剖面图进行选择。"
+const CREATE_SIMILAR_UNAVAILABLE = "尚无法从本图纸启动“创建相似”。请在 3D 视图中选中它，然后按 C 再按 S。"
+const ADD_VIEW_HOW = '从“视图和图纸”面板将视图或明细表拖到图纸上以放置。'
 
 function live(el: BimElement | undefined): el is BimElement {
   return el !== undefined && !('deleted' in el && el.deleted)
@@ -99,10 +99,10 @@ export function elementTitle(model: ModelState, el: BimElement): string {
     if (type?.kind === 'part_type') return type.definition.typeName
   }
   const category = elementViewCategory(model.elements, el)
-  return category ? VIEW_CATEGORY_LABELS[category] : 'Model element'
+  return category ? VIEW_CATEGORY_LABELS[category] : '模型构件'
 }
 
-const ZOOM_FIT: DrawingMenuItem = { id: 'zoom_fit', label: 'Zoom to fit', hint: 'F', groupStart: true }
+const ZOOM_FIT: DrawingMenuItem = { id: 'zoom_fit', label: '缩放到合适大小', hint: 'F', groupStart: true }
 
 export function drawingMenuItems(target: DrawingMenuTarget, ctx: DrawingMenuContext): DrawingMenu {
   if (target.kind === 'viewport') {
@@ -110,13 +110,13 @@ export function drawingMenuItems(target: DrawingMenuTarget, ctx: DrawingMenuCont
     return {
       title: target.view.name,
       items: [
-        { id: 'open_view', label: schedule ? 'Open schedule' : 'Open view' },
+        { id: 'open_view', label: schedule ? '打开明细表' : '打开视图' },
         {
           id: 'remove_from_sheet',
-          label: 'Remove from sheet…',
-          hint: `The ${schedule ? 'schedule' : 'view'} itself stays in Views and sheets.`,
+          label: '从图纸移除…',
+          hint: `${schedule ? '明细表' : '视图'}本身仍保留在“视图和图纸”中。`,
           ...(ctx.canEdit ? {} : { disabledReason: ctx.blockedReason }),
-          confirm: { title: `Remove ${target.view.name} from this sheet?`, description: `The ${schedule ? 'schedule' : 'view'} stays in Views and sheets; only its place on this sheet goes. Undo brings it back.`, confirmLabel: 'Remove from sheet' },
+          confirm: { title: `将 ${target.view.name} 从本图纸移除？`, description: `${schedule ? '明细表' : '视图'}仍保留在“视图和图纸”中；仅移除其在本图纸上的位置。撤销可将其恢复。`, confirmLabel: '从图纸移除' },
         },
         ZOOM_FIT,
       ],
@@ -124,13 +124,13 @@ export function drawingMenuItems(target: DrawingMenuTarget, ctx: DrawingMenuCont
   }
   if (target.kind === 'paper') {
     const items: DrawingMenuItem[] = []
-    if (ctx.onSheet) items.push({ id: 'add_view', label: 'Add view…', ...(!ctx.canEdit ? { disabledReason: ctx.blockedReason } : ctx.canAddView ? {} : { disabledReason: ADD_VIEW_HOW }) })
+    if (ctx.onSheet) items.push({ id: 'add_view', label: '添加视图…', ...(!ctx.canEdit ? { disabledReason: ctx.blockedReason } : ctx.canAddView ? {} : { disabledReason: ADD_VIEW_HOW }) })
     items.push({ ...ZOOM_FIT, groupStart: items.length > 0 })
-    return { title: ctx.onSheet ? 'Sheet' : (ctx.view?.name ?? 'Drawing'), items }
+    return { title: ctx.onSheet ? '图纸' : (ctx.view?.name ?? '图纸'), items }
   }
 
   const el = ctx.model.elements[target.elementId]
-  if (!live(el)) return { title: 'Drawing', items: [{ ...ZOOM_FIT, groupStart: false }] }
+  if (!live(el)) return { title: '图纸', items: [{ ...ZOOM_FIT, groupStart: false }] }
   const title = elementTitle(ctx.model, el)
   const like = likeThisIds(ctx.model, ctx.view, el)
   const hide = ctx.view ? hideInViewPatch(ctx.model, ctx.view, el) : null
@@ -138,18 +138,18 @@ export function drawingMenuItems(target: DrawingMenuTarget, ctx: DrawingMenuCont
   const hideElementWhy = !ctx.canEdit
     ? ctx.blockedReason
     : !ctx.view
-      ? 'Double-click the view on the sheet (or open it) to change what it shows.'
+      ? '双击图纸上的视图（或打开它）可更改其显示内容。'
       : ctx.view.props?.hiddenElementIds?.includes(el.id)
-        ? `${title} is already hidden in this view.`
+        ? `${title} 已在此视图中隐藏。`
         : null
   const hideWhy = !ctx.canEdit
     ? ctx.blockedReason
     : !ctx.view
-      ? 'Double-click the view on the sheet (or open it) to change what it shows.'
+      ? '双击图纸上的视图（或打开它）可更改其显示内容。'
       : !hide
-        ? "This element has no category this view can hide."
+        ? '此视图无法隐藏该构件的类别。'
         : ctx.view.props?.hiddenCategories?.includes(hide.category)
-          ? `${hide.label} is already hidden in this view.`
+          ? `${hide.label} 已在此视图中隐藏。`
           : null
   const org = organizationOf(ctx.model)
   const elLocked = org.lockedElementIds.has(el.id)
@@ -160,14 +160,14 @@ export function drawingMenuItems(target: DrawingMenuTarget, ctx: DrawingMenuCont
   return {
     title,
     items: [
-      { id: 'properties', label: 'Properties', hint: 'Selects it and shows its properties.', ...(ctx.canSelect ? {} : { disabledReason: SELECT_UNAVAILABLE }) },
-      { id: 'select_like', label: 'Select all like this', hint: `${like.length} in this view`, ...(ctx.canSelect ? {} : { disabledReason: SELECT_UNAVAILABLE }) },
-      { id: 'hide_element_in_view', label: 'Hide in view', hint: `Hides only ${title} in this view.`, ...(hideElementWhy ? { disabledReason: hideElementWhy } : {}) },
-      { id: 'hide_in_view', label: hide ? `Hide category (${hide.label})` : 'Hide category', ...(hide ? { hint: `Hides every ${hide.label} in this view.` } : {}), ...(hideWhy ? { disabledReason: hideWhy } : {}) },
+      { id: 'properties', label: '属性', hint: '选中并显示其属性。', ...(ctx.canSelect ? {} : { disabledReason: SELECT_UNAVAILABLE }) },
+      { id: 'select_like', label: '选择所有同类', hint: `此视图中共 ${like.length} 个`, ...(ctx.canSelect ? {} : { disabledReason: SELECT_UNAVAILABLE }) },
+      { id: 'hide_element_in_view', label: '在视图中隐藏', hint: `仅在此视图中隐藏 ${title}。`, ...(hideElementWhy ? { disabledReason: hideElementWhy } : {}) },
+      { id: 'hide_in_view', label: hide ? `隐藏类别（${hide.label}）` : '隐藏类别', ...(hide ? { hint: `在此视图中隐藏所有 ${hide.label}。` } : {}), ...(hideWhy ? { disabledReason: hideWhy } : {}) },
       {
         id: 'lock_element',
-        label: elLocked ? 'Unlock element' : 'Lock element',
-        hint: elLocked ? `Allows changes to ${title} again.` : `Prevents moves, edits or deletions of ${title} (including by agents).`,
+        label: elLocked ? '解锁构件' : '锁定构件',
+        hint: elLocked ? `可再次更改 ${title}。` : `防止移动、编辑或删除 ${title}（包括智能体的操作）。`,
         groupStart: true,
         ...(ctx.canEdit ? {} : { disabledReason: ctx.blockedReason }),
       },
@@ -175,13 +175,13 @@ export function drawingMenuItems(target: DrawingMenuTarget, ctx: DrawingMenuCont
         ? [
             {
               id: 'lock_category' as const,
-              label: catLocked ? `Unlock category (${catLabel})` : `Lock category (${catLabel})`,
-              hint: catLocked ? `Allows changes to ${catLabel.toLowerCase()} again.` : `Locks every ${catLabel.toLowerCase()} element across the model.`,
+              label: catLocked ? `解锁类别（${catLabel}）` : `锁定类别（${catLabel}）`,
+              hint: catLocked ? `可再次更改所有 ${catLabel.toLowerCase()} 元素。` : `在整个模型中锁定所有 ${catLabel.toLowerCase()} 构件。`,
               ...(ctx.canEdit ? {} : { disabledReason: ctx.blockedReason }),
             },
           ]
         : []),
-      { id: 'create_similar', label: 'Create similar', hint: 'C S', groupStart: true, ...(similarWhy ? { disabledReason: similarWhy } : {}) },
+      { id: 'create_similar', label: '创建相似', hint: 'C S', groupStart: true, ...(similarWhy ? { disabledReason: similarWhy } : {}) },
       ZOOM_FIT,
     ],
   }

@@ -3,24 +3,24 @@ import type { CommandError } from '@permitzip/bim-kernel'
 
 /** What a person sees when the model refuses an edit: what stopped it, in drawing terms, not element ids. */
 const MESSAGES: Record<CommandError['code'], string> = {
-  element_not_found: 'That piece was removed by someone else. The view has been refreshed.',
-  wrong_kind: "That piece can't be changed this way.",
-  outside_host: "The branch can't slide past the end of the trunk.",
-  tap_spacing: 'Too close to another branch takeoff. Keep them at least a takeoff width apart.',
-  min_straight_length: 'A duct run would get shorter than its minimum straight length.',
-  anchored_would_move: 'That would move ductwork that is pinned in place.',
-  unsupported_geometry: "That change isn't supported for this shape of run yet.",
-  profile_incompatible: "That size doesn't fit the fittings it connects to.",
-  disconnected: 'That would disconnect the ductwork.',
-  invalid_value: 'Enter a positive size.',
-  already_exists: 'Something with that name or number already exists. Pick another.',
-  in_use: "That's still placed on a sheet. Remove it from the sheet first.",
-  stale_base: 'Someone else changed this at the same time. Your view has been updated; try again.',
-  conflict: 'Someone else changed this at the same time. Your view has been updated; try again.',
-  forbidden: "You don't have permission to edit this model.",
-  has_dependents: 'Other things depend on this. Nothing was deleted.',
-  undo_refused: "That change can't be undone now.",
-  locked: 'That is in a locked group. Unlock the group in Manage › Groups & phases first.',
+  element_not_found: '该构件已被他人删除。视图已刷新。',
+  wrong_kind: '该构件无法以这种方式修改。',
+  outside_host: '分支不能滑过干管的端部。',
+  tap_spacing: '与另一个分支接管过近。请保持至少一个接管宽度。',
+  min_straight_length: '该风管管路将短于其最小直管段长度。',
+  anchored_would_move: '这会移动已固定的风管。',
+  unsupported_geometry: '该形状的管路尚不支持此修改。',
+  profile_incompatible: '该尺寸与所连接的管件不匹配。',
+  disconnected: '这会断开风管。',
+  invalid_value: '请输入正值尺寸。',
+  already_exists: '该名称或编号已存在。请另选。',
+  in_use: '它仍位于图纸上。请先从图纸上移除。',
+  stale_base: '他人同时修改了此内容。您的视图已更新，请重试。',
+  conflict: '他人同时修改了此内容。您的视图已更新，请重试。',
+  forbidden: '您没有编辑该模型的权限。',
+  has_dependents: '其他构件依赖此内容。未被删除。',
+  undo_refused: '该修改现在无法撤销。',
+  locked: '该内容位于锁定组中。请先在「管理 › 组与阶段」中解锁该组。',
 }
 
 export function operatorMessage(code: CommandError['code']): string {
@@ -29,7 +29,7 @@ export function operatorMessage(code: CommandError['code']): string {
 
 // The model server's wording (bim-sync NO_SUCH_MODEL) when a project you can see has no live model yet.
 // Editors never get it: their first opening creates the model.
-const NO_SUCH_MODEL = 'No such model'
+const NO_SUCH_MODEL = '无此模型'
 
 export type ConnectionProblemKind = 'unreachable' | 'device_offline' | 'quiet' | 'signed_out' | 'sign_in_refused' | 'no_model' | 'no_access'
 
@@ -45,19 +45,19 @@ export interface ConnectionProblem {
 export function connectionProblem(kind: ConnectionProblemKind, serverReason?: string): ConnectionProblem {
   switch (kind) {
     case 'unreachable':
-      return { kind, title: "Can't reach the model server", message: "Check your connection or try again. Still trying in the background.", retryable: true }
+      return { kind, title: '无法连接模型服务器', message: '请检查连接或重试。后台仍在尝试。', retryable: true }
     case 'device_offline':
-      return { kind, title: 'This computer is offline', message: 'Edits you already made stay here and are sent when the connection is back. Reconnects on its own.', retryable: true }
+      return { kind, title: '本计算机已离线', message: '您已做的修改保留在此，连接恢复后即发送。会自动重连。', retryable: true }
     case 'quiet':
-      return { kind, title: 'Checking the connection', message: "The model server hasn't answered for a few seconds. Your edits are kept on this computer and sent when it answers.", retryable: true }
+      return { kind, title: '正在检查连接', message: '模型服务器几秒未响应。您的修改保存在本计算机，服务器响应后即发送。', retryable: true }
     case 'signed_out':
-      return { kind, title: "You're signed out", message: 'Sign in again, then try again.', retryable: true }
+      return { kind, title: '您已注销', message: '请重新登录后再试。', retryable: true }
     case 'sign_in_refused':
-      return { kind, title: 'The model server refused your sign-in', message: 'Sign out and back in, then try again. If it keeps happening, tell the software team.', retryable: true }
+      return { kind, title: '模型服务器拒绝了您的登录', message: '请退出后重新登录再试。如反复出现，请告知软件团队。', retryable: true }
     case 'no_model':
-      return { kind, title: "Live editing isn't set up for this project yet", message: 'The linked models still show here. Live editing starts the first time someone who can edit this project opens it.', retryable: false }
+      return { kind, title: '此项目尚未启用实时编辑', message: '已关联的模型仍会显示。首次由有权编辑本项目的人打开时，实时编辑即开始。', retryable: false }
     case 'no_access':
-      return { kind, title: 'No access to edit this model', message: serverReason ? `The model server said: ${serverReason}` : 'Ask a project lead to give you access.', retryable: false }
+      return { kind, title: '无编辑此模型的权限', message: serverReason ? `模型服务器回应：${serverReason}` : '请项目负责人授予您权限。', retryable: false }
   }
 }
 
@@ -69,7 +69,7 @@ export function problemForDenied(reason: string): ConnectionProblem {
 }
 
 function edits(n: number): string {
-  return n === 1 ? '1 edit' : `${n} edits`
+  return n === 1 ? '1 次修改' : `${n} 次修改`
 }
 
 /**
@@ -78,17 +78,17 @@ function edits(n: number): string {
  * wait; edits already made stay queued and are sent on reconnect.
  */
 export function editsPausedMessage(queued: number, deviceOffline: boolean): string {
-  const why = deviceOffline ? 'This computer is offline' : 'Reconnecting to the model server'
-  const kept = queued > 0 ? ` Your ${edits(queued)} from before ${queued === 1 ? 'is' : 'are'} queued and will be sent.` : ''
-  return `${why}. Move, Place, Route and Split are off until it's back, so nothing is drawn on an out-of-date model.${kept}`
+  const why = deviceOffline ? '本计算机已离线' : '正在重新连接模型服务器'
+  const kept = queued > 0 ? ` 之前的${edits(queued)}已排队，连接恢复后即发送。` : ''
+  return `${why}。恢复连接前，移动、放置、敷设和分割功能不可用，以免在过期模型上绘制内容。${kept}`
 }
 
 export type BadgeTone = 'ok' | 'busy' | 'warn' | 'muted'
-export const MODEL_VIEW_ONLY = 'View only on this copy'
-export const AWAITING_WRITE_ACCESS = 'Waiting for the model server to confirm editing access'
+export const MODEL_VIEW_ONLY = '此副本仅可查看'
+export const AWAITING_WRITE_ACCESS = '等待模型服务器确认编辑权限'
 
 function offlineLabel(pending: number): string {
-  return pending > 0 ? `Offline: ${edits(pending)} kept on this computer` : 'Offline: changes kept on this computer'
+  return pending > 0 ? `离线：${edits(pending)} 已保存在本计算机` : '离线：修改已保存在本计算机'
 }
 
 /**
@@ -102,29 +102,29 @@ export function statusBadge(
   problem: ConnectionProblem | null,
   editPaused: string | null = null,
 ): { label: string; tone: BadgeTone } {
-  if (status === 'read_only') return { label: 'View only — live editing not connected', tone: 'muted' }
-  if (problem?.kind === 'no_model') return { label: "View only — live editing isn't set up yet", tone: 'muted' }
-  if (status === 'denied' || (problem?.kind === 'no_access' && status !== 'live')) return { label: 'No access to edit this model', tone: 'warn' }
+  if (status === 'read_only') return { label: '仅查看 — 实时编辑未连接', tone: 'muted' }
+  if (problem?.kind === 'no_model') return { label: '仅查看 — 实时编辑尚未启用', tone: 'muted' }
+  if (status === 'denied' || (problem?.kind === 'no_access' && status !== 'live')) return { label: '无编辑此模型的权限', tone: 'warn' }
   // Had the model and lost the line (offline), or got the line back and is replaying (catching_up).
   const lostLine = status === 'offline' || (status === 'catching_up' && problem !== null)
   if (lostLine) {
     if (save.unconfirmed && save.message) return { label: save.message, tone: 'warn' }
     const pastGrace = problem?.kind === 'unreachable' || problem?.kind === 'device_offline'
     if (pastGrace) return { label: offlineLabel(save.pending), tone: 'warn' }
-    return { label: save.pending > 0 ? `Reconnecting… ${edits(save.pending)} kept on this computer` : 'Reconnecting…', tone: 'busy' }
+    return { label: save.pending > 0 ? `重连中… ${edits(save.pending)} 已保存在本计算机` : '重连中…', tone: 'busy' }
   }
   if (problem?.kind === 'device_offline') return { label: offlineLabel(save.pending), tone: 'warn' }
-  if (problem?.kind === 'quiet') return { label: 'Checking the connection…', tone: 'busy' }
-  if (problem && status !== 'live') return { label: 'Not connected', tone: 'warn' }
+  if (problem?.kind === 'quiet') return { label: '正在检查连接…', tone: 'busy' }
+  if (problem && status !== 'live') return { label: '未连接', tone: 'warn' }
   if (problem) return { label: problem.title, tone: 'warn' }
-  if (editPaused === MODEL_VIEW_ONLY) return { label: save.pending ? 'View only · checking earlier changes' : MODEL_VIEW_ONLY, tone: 'muted' }
+  if (editPaused === MODEL_VIEW_ONLY) return { label: save.pending ? '仅查看 · 正在核对早前的修改' : MODEL_VIEW_ONLY, tone: 'muted' }
   if (save.unconfirmed && save.message) return { label: save.message, tone: 'busy' }
   if (editPaused === AWAITING_WRITE_ACCESS) return { label: AWAITING_WRITE_ACCESS, tone: 'busy' }
-  if (editPaused) return { label: 'Reconnecting…', tone: 'busy' }
-  if (status === 'degraded') return { label: save.message ?? 'Not saved yet — retrying', tone: 'warn' }
-  if (save.retrying > 0) return { label: `Not saved yet (${save.retrying}) — retrying`, tone: 'warn' }
-  if (save.pending > 0) return { label: 'Saving…', tone: 'busy' }
-  if (status === 'catching_up') return { label: "Catching up with others' changes…", tone: 'busy' }
-  if (status !== 'live') return { label: 'Connecting…', tone: 'busy' }
-  return { label: 'Connected. All changes saved', tone: 'ok' }
+  if (editPaused) return { label: '重连中…', tone: 'busy' }
+  if (status === 'degraded') return { label: save.message ?? '尚未保存 — 正在重试', tone: 'warn' }
+  if (save.retrying > 0) return { label: `尚未保存 (${save.retrying}) — 正在重试`, tone: 'warn' }
+  if (save.pending > 0) return { label: '保存中…', tone: 'busy' }
+  if (status === 'catching_up') return { label: '正在同步他人的修改…', tone: 'busy' }
+  if (status !== 'live') return { label: '连接中…', tone: 'busy' }
+  return { label: '已连接。所有修改已保存', tone: 'ok' }
 }

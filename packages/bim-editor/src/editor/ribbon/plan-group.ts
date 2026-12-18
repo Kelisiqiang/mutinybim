@@ -52,9 +52,9 @@ export function planCommands(tabId: string, trade: PlanTrade, p: RibbonPlan): Ri
   const out: RibbonCommand[] = [
     {
       id: `${tabId}-equipment-list`,
-      label: 'Equipment list',
+      label: '设备清单',
       icon: ClipboardList,
-      description: 'Paste the vendor’s equipment or fixture schedule (from a PDF, a spreadsheet or a CSV): each row becomes planned equipment with its electrical, gas and water values, before anything is drawn',
+      description: '粘贴供应商的设备或洁具清单（来自 PDF、电子表格或 CSV）：每行成为待放置设备并带上电气、燃气与给水量值，且在任何绘制之前',
       keywords: ['equipment schedule', 'kitchen schedule', 'paste', 'csv', 'vendor list', 'planned', 'import'],
       disabledReason: p.equipmentListBlocked,
       run: () => p.equipmentList(trade),
@@ -66,9 +66,9 @@ export function planCommands(tabId: string, trade: PlanTrade, p: RibbonPlan): Ri
     const count = n.counts[tabId] ?? 0
     out.push({
       id: `${tabId}-not-placed-yet`,
-      label: count > 0 ? `Not placed yet (${count})` : 'Not placed yet',
+      label: count > 0 ? `尚未放置 (${count})` : '尚未放置',
       icon: ListTodo,
-      description: 'Everything that exists but isn’t drawn yet: panels from a service layout, rooftop units, kitchen items. Place each one in the view you are in',
+      description: '已存在但尚未绘制的所有内容：服务图上的配电箱、屋顶机组、厨房设备。在当前视图中逐个放置',
       keywords: ['planned', 'unplaced', 'checklist', 'to place', 'place'],
       disabledReason: n.blocked,
       run: () => n.open(tabId),
@@ -78,9 +78,9 @@ export function planCommands(tabId: string, trade: PlanTrade, p: RibbonPlan): Ri
   if (p.spaces) {
     out.push({
       id: `${tabId}-spaces`,
-      label: 'Spaces',
+      label: '空间',
       icon: SquareDashedMousePointer,
-      description: 'The rooms and zones you design for: make them from the architect’s rooms or trace them over a PDF or CAD drawing, then give them area loads',
+      description: '你为之设计的房间与区域：由建筑师房间生成，或在 PDF/CAD 图纸上描摹，然后为其赋予面积荷载',
       keywords: ['space', 'zone', 'room', 'area load', 'trace', 'underlay', 'density'],
       disabledReason: p.spaces.blocked,
       run: p.spaces.open,
@@ -90,9 +90,9 @@ export function planCommands(tabId: string, trade: PlanTrade, p: RibbonPlan): Ri
     if (sp.roomFromWalls)
       out.push({
         id: `${tabId}-room-from-walls`,
-        label: 'Room from walls',
+        label: '由墙体生成房间',
         icon: BrickWall,
-        description: 'Hover inside the walls of a room to see it and its area, then click to make it a space that follows its walls',
+        description: '悬停在房间墙体内可见房间及其面积，点击即生成一个跟随墙体的空间',
         shortcut: 'R W',
         keywords: ['room', 'space', 'walls', 'bounded', 'click inside', 'make room'],
         disabledReason: sp.blocked,
@@ -102,9 +102,9 @@ export function planCommands(tabId: string, trade: PlanTrade, p: RibbonPlan): Ri
     if (sp.findFromWalls)
       out.push({
         id: `${tabId}-find-rooms-from-walls`,
-        label: 'Find rooms from walls',
+        label: '由墙体查找房间',
         icon: ScanSearch,
-        description: 'Find every room the walls on this plan close that has no space yet; accept or reject each before anything is saved',
+        description: '找出本平面图上墙体围合且尚无空间的房间；逐条接受或拒绝，保存前不写入',
         shortcut: 'R F',
         keywords: ['detect rooms', 'find rooms', 'walls', 'propose', 'spaces'],
         disabledReason: sp.blocked,
@@ -114,9 +114,9 @@ export function planCommands(tabId: string, trade: PlanTrade, p: RibbonPlan): Ri
     if (sp.split)
       out.push({
         id: `${tabId}-split-space`,
-        label: 'Split space',
+        label: '拆分空间',
         icon: SquareSplitHorizontal,
-        description: 'Draw a line from wall to wall across a room; the room keeps its name and area and gets sub-rooms under it',
+        description: '从一面墙画线到对面墙穿过房间；房间保留名称与面积，并得到其下的子房间',
         keywords: ['split', 'sub-room', 'separation line', 'divide room', 'open office'],
         disabledReason: sp.blocked,
         run: sp.split,
@@ -136,7 +136,7 @@ export function withPlanGroups(tabs: readonly RibbonTab[], p: RibbonPlan | null 
   return tabs.map((tab) => {
     const trade = plans.get(tab.id)
     if (!trade) return tab
-    const group: RibbonGroup = { id: `${tab.id}-plan`, label: 'Plan', commands: [...planCommands(tab.id, trade, p), ...(added[tab.id] ?? [])] }
+    const group: RibbonGroup = { id: `${tab.id}-plan`, label: '规划', commands: [...planCommands(tab.id, trade, p), ...(added[tab.id] ?? [])] }
     const at = tab.groups.findIndex((g) => g.id === 'select')
     const groups = [...tab.groups]
     groups.splice(at >= 0 ? at + 1 : 0, 0, group)

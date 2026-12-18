@@ -4738,7 +4738,7 @@ export class ModelSession {
       const at = viewer.canvasPointOf(last.x, last.y, floor + this.currentRouteElevation(spec))
       const rect = this.container.getBoundingClientRect()
       if (!at || Math.hypot(rect.left + at.x - clientX, rect.top + at.y - clientY) > 24) return null
-      return { started: false, hint: 'Drag to the next point and release to place it.' }
+      return { started: false, hint: '拖动到下一点并释放以放置。' }
     }
     const target = this.routeTarget(clientX, clientY, spec)
     if (!target) return null
@@ -5122,7 +5122,7 @@ export class ModelSession {
     const view = this.client?.view()
     const entry = this.documentUndoStack[this.documentUndoStack.length - 1]
     if (!kernel || !view) return { ok: false, message: "Live editing isn't connected, so nothing can be undone." }
-    if (!entry) return { ok: false, message: 'Nothing to undo.' }
+    if (!entry) return { ok: false, message: '没有可撤销的操作。' }
     const strip = (el: BimElement) => kernel.canonicalJson({ ...el, version: 0, authoredRev: {} })
     const items = []
     for (const [id, after] of Object.entries(entry.after)) {
@@ -5151,7 +5151,7 @@ export class ModelSession {
     const view = this.client?.view()
     const entry = this.documentRedoStack[this.documentRedoStack.length - 1]
     if (!kernel || !view) return { ok: false, message: "Live editing isn't connected, so nothing can be redone." }
-    if (!entry) return { ok: false, message: 'Nothing to redo.' }
+    if (!entry) return { ok: false, message: '没有可重做的操作。' }
     const strip = (el: BimElement) => kernel.canonicalJson({ ...el, version: 0, authoredRev: {} })
     const items = []
     for (const [id, after] of Object.entries(entry.after)) {

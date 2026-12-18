@@ -81,28 +81,28 @@ export function annotationGrips(model: ModelState, view: ViewElement | null, ite
   if (item.dim) {
     const spec = item.dim
     const paper = dimensionPoints(model, view, item).points.map(toPaper)
-    paper.forEach((at, index) => out.push({ key: `p${index}`, kind: 'dim-point', index, at, follows: Boolean(spec.refs?.[index]), label: spec.refs?.[index] ? 'Follows the model. Drag it off to measure a fixed point instead.' : 'Drag to a point; it follows what it lands on.' }))
+    paper.forEach((at, index) => out.push({ key: `p${index}`, kind: 'dim-point', index, at, follows: Boolean(spec.refs?.[index]), label: spec.refs?.[index] ? '跟随模型。拖离它可改为测量固定点。' : '拖到目标点；它会跟随所吸附的对象。' }))
     const [p0, p1] = paper
     if (p0 && p1 && (spec.kind === 'linear' || spec.kind === 'aligned') && !spec.chain) {
       const ax = dimAxis(item, paper)
       if (ax) {
         const mid = { x: (p0.x + p1.x) / 2, y: (p0.y + p1.y) / 2 }
         const along = dot(sub(mid, p0), ax.axis)
-        out.push({ key: 'offset', kind: 'dim-offset', index: 0, at: { x: p0.x + ax.axis.x * along + ax.normal.x * spec.offsetMm, y: p0.y + ax.axis.y * along + ax.normal.y * spec.offsetMm }, follows: false, label: 'Drag to move the dimension line' })
+        out.push({ key: 'offset', kind: 'dim-offset', index: 0, at: { x: p0.x + ax.axis.x * along + ax.normal.x * spec.offsetMm, y: p0.y + ax.axis.y * along + ax.normal.y * spec.offsetMm }, follows: false, label: '拖动以移动尺寸线' })
       }
     }
     if (p0 && p1 && spec.kind === 'angular') {
       const r = Math.max(4, Math.abs(spec.offsetMm))
       const d = unit(sub(p1, p0))
-      out.push({ key: 'offset', kind: 'dim-offset', index: 0, at: { x: p0.x + d.x * r, y: p0.y + d.y * r }, follows: false, label: 'Drag to change the arc radius' })
+      out.push({ key: 'offset', kind: 'dim-offset', index: 0, at: { x: p0.x + d.x * r, y: p0.y + d.y * r }, follows: false, label: '拖动以改变圆弧半径' })
     }
     return out
   }
   if ((item.shape === 'line' || item.shape === 'arc') && !item.dim) {
     const ends = endsOf(item)
     if (ends) {
-      out.push({ key: 'start', kind: 'detail-end', index: 0, at: toPaper(ends.start), follows: false, label: 'Drag this end; lines joined to it follow' })
-      out.push({ key: 'end', kind: 'detail-end', index: 1, at: toPaper(ends.end), follows: false, label: 'Drag this end; lines joined to it follow' })
+      out.push({ key: 'start', kind: 'detail-end', index: 0, at: toPaper(ends.start), follows: false, label: '拖动此端点；与其相连的线随之移动' })
+      out.push({ key: 'end', kind: 'detail-end', index: 1, at: toPaper(ends.end), follows: false, label: '拖动此端点；与其相连的线随之移动' })
     }
     return out
   }
@@ -111,7 +111,7 @@ export function annotationGrips(model: ModelState, view: ViewElement | null, ite
     if (item.callout.boundary && item.callout.boundary.length >= 3) {
       const bnd = item.callout.boundary
       bnd.forEach((pt, index) => {
-        out.push({ key: `v${index}`, kind: 'callout-vertex', index, at: toPaper(pt), follows: false, label: `Drag callout corner ${index + 1} (snaps to walls & grids)` })
+        out.push({ key: `v${index}`, kind: 'callout-vertex', index, at: toPaper(pt), follows: false, label: `拖动图框角点 ${index + 1}（吸附到墙与轴线）` })
       })
       // Direct edge-slide handles for every P-line edge (like dragging a wall in/out without opening Edit Boundary).
       for (let i = 0; i < bnd.length; i++) {
@@ -129,7 +129,7 @@ export function annotationGrips(model: ModelState, view: ViewElement | null, ite
           ...(axis ? { axis } : {}),
           at: toPaper(mid),
           follows: false,
-          label: 'Drag callout edge in or out (snaps to walls & grids)',
+          label: '拖动图框边界向内或向外（吸附到墙与轴线）',
         })
       }
     } else if (item.points[0] && item.points[1]) {
@@ -141,34 +141,34 @@ export function annotationGrips(model: ModelState, view: ViewElement | null, ite
       const midY = (min.y + max.y) / 2
       const corners = [min, { x: max.x, y: min.y }, max, { x: min.x, y: max.y }]
       corners.forEach((c, index) => {
-        out.push({ key: `c${index}`, kind: 'callout-corner', index, at: toPaper(c), follows: false, label: 'Drag callout corner (snaps to walls & grids; syncs enlarged view crop)' })
+        out.push({ key: `c${index}`, kind: 'callout-corner', index, at: toPaper(c), follows: false, label: '拖动图框角点（吸附到墙与轴线；同步放大视图裁剪）' })
       })
       // 4 Revit-style edge extent grips: 0=north(+y), 1=east(+x), 2=south(-y), 3=west(-x)
       out.push(
-        { key: 'e0', kind: 'callout-edge', index: 0, axis: 'y', at: toPaper({ x: midX, y: max.y }), follows: false, label: 'Drag top extent (snaps to walls & grids)' },
-        { key: 'e1', kind: 'callout-edge', index: 1, axis: 'x', at: toPaper({ x: max.x, y: midY }), follows: false, label: 'Drag right extent (snaps to walls & grids)' },
-        { key: 'e2', kind: 'callout-edge', index: 2, axis: 'y', at: toPaper({ x: midX, y: min.y }), follows: false, label: 'Drag bottom extent (snaps to walls & grids)' },
-        { key: 'e3', kind: 'callout-edge', index: 3, axis: 'x', at: toPaper({ x: min.x, y: midY }), follows: false, label: 'Drag left extent (snaps to walls & grids)' },
+        { key: 'e0', kind: 'callout-edge', index: 0, axis: 'y', at: toPaper({ x: midX, y: max.y }), follows: false, label: '拖动上边界（吸附到墙与轴线）' },
+        { key: 'e1', kind: 'callout-edge', index: 1, axis: 'x', at: toPaper({ x: max.x, y: midY }), follows: false, label: '拖动右边界（吸附到墙与轴线）' },
+        { key: 'e2', kind: 'callout-edge', index: 2, axis: 'y', at: toPaper({ x: midX, y: min.y }), follows: false, label: '拖动下边界（吸附到墙与轴线）' },
+        { key: 'e3', kind: 'callout-edge', index: 3, axis: 'x', at: toPaper({ x: min.x, y: midY }), follows: false, label: '拖动左边界（吸附到墙与轴线）' },
       )
     }
-    if (head) out.push({ key: 'head', kind: 'callout-head', index: 0, at: toPaper(head), follows: true, label: 'Drag the callout bubble' })
+    if (head) out.push({ key: 'head', kind: 'callout-head', index: 0, at: toPaper(head), follows: true, label: '拖动图框气泡标记' })
     return out
   }
   if (item.shape === 'figure') {
     const frame = figureFrame(item.points)
     if (!frame) return out
     const corners = [frame.min, { x: frame.max.x, y: frame.min.y }, frame.max, { x: frame.min.x, y: frame.max.y }]
-    corners.forEach((c, index) => out.push({ key: `corner${index}`, kind: 'frame-corner', index, at: toPaper(c), follows: false, label: 'Drag to resize; the opposite corner stays put' }))
+    corners.forEach((c, index) => out.push({ key: `corner${index}`, kind: 'frame-corner', index, at: toPaper(c), follows: false, label: '拖动以调整大小；对面的角点保持不动' }))
     return out
   }
-  if (item.tag && item.points[0]) out.push({ key: 'head', kind: 'tag-head', index: 0, at: toPaper(item.points[0]), follows: false, label: 'Drag to move the tag; its words stay with the element' })
+  if (item.tag && item.points[0]) out.push({ key: 'head', kind: 'tag-head', index: 0, at: toPaper(item.points[0]), follows: false, label: '拖动以移动标签；标签文字保留在构件上' })
   if (item.shape === 'text' && item.note) {
     const block = textBlockFor(item, toPaper)
     noteLeaders(item).forEach((l, index) => {
       const tipPaper = toPaper(l.to)
-      out.push({ key: `tip${index}`, kind: 'leader-tip', index, at: tipPaper, follows: false, label: 'Drag the arrow to what it points at' })
+      out.push({ key: `tip${index}`, kind: 'leader-tip', index, at: tipPaper, follows: false, label: '拖动箭头指向目标对象' })
       const elbowPaper = l.elbow ? toPaper(l.elbow) : block ? noteAutoShoulderPaper(block, tipPaper) : null
-      if (elbowPaper) out.push({ key: `elbow${index}`, kind: 'leader-elbow', index, at: elbowPaper, follows: false, label: 'Drag the leader landing / bend (snaps to note lines and flips side)' })
+      if (elbowPaper) out.push({ key: `elbow${index}`, kind: 'leader-elbow', index, at: elbowPaper, follows: false, label: '拖动引线端点或折弯（吸附到注释线并翻转方向）' })
     })
   }
   return out
@@ -290,7 +290,7 @@ export function gripCommand(input: {
       const cmds = calloutSyncCommands(model, item, updated.boundary, updated.head)
       if (typeof cmds === 'string') return cmds
       if (cmds.length === 1 && cmds[0]) return cmds[0]
-      return { type: 'batch_documents', label: 'Resize callout and sync enlarged plan crop', commands: cmds }
+      return { type: 'batch_documents', label: '调整图框大小并同步放大视图裁剪', commands: cmds }
     }
     case 'dim-point': {
       const spec = item.dim
@@ -327,7 +327,7 @@ export function gripCommand(input: {
       if (!fixed) return null
       const a = toStored(to)
       const b = toStored(toPaper(fixed))
-      if (Math.abs(a.x - b.x) < 5 || Math.abs(a.y - b.y) < 5) return 'Too small: keep the frame at least 5 mm each way.'
+      if (Math.abs(a.x - b.x) < 5 || Math.abs(a.y - b.y) < 5) return '太小了：图框每边至少保持 5 mm。'
       const min = { x: Math.round(Math.min(a.x, b.x) * 10) / 10, y: Math.round(Math.min(a.y, b.y) * 10) / 10 }
       const max = { x: Math.round(Math.max(a.x, b.x) * 10) / 10, y: Math.round(Math.max(a.y, b.y) * 10) / 10 }
       return { type: 'update_drawing_item', itemId: item.id, points: [min, max] }

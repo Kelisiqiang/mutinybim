@@ -8,10 +8,10 @@ import { Input } from '../../ui/input'
 type Check = 'reading' | 'match' | 'different' | 'unreadable'
 
 const checkMessage: Record<Check, string> = {
-  reading: 'Checking the file…',
-  match: 'This file matches the one linked.',
-  different: 'This file differs from the one linked. Link the new drawing separately to keep the current underlay.',
-  unreadable: 'Could not read the file. Choose an available copy to check.',
+  reading: '正在检查文件…',
+  match: '该文件与链接的版本一致。',
+  different: '该文件与链接的版本不同。如需保留当前底图，请单独链接新图纸。',
+  unreadable: '无法读取该文件。请选择一个可用的副本进行检查。',
 }
 
 /** Recheck explicitly chosen bytes without changing the saved pointer, vectors, or placement. */
@@ -34,7 +34,7 @@ export function UnderlaySourceCheck({ name, digest }: { readonly name: string; r
 
   return (
     <Field className="gap-1">
-      <FieldLabel htmlFor={inputId} className="text-xs">Check original file for {name}</FieldLabel>
+      <FieldLabel htmlFor={inputId} className="text-xs">核对 {name} 的原始文件</FieldLabel>
       <Input
         id={inputId}
         type="file"
@@ -45,7 +45,7 @@ export function UnderlaySourceCheck({ name, digest }: { readonly name: string; r
         aria-describedby={`${inputId}-result`}
       />
       <p className="text-xs text-muted-foreground" role="status" id={`${inputId}-result`}>
-        {check ? checkMessage[check] : 'Choose an original or relocated copy to compare. The file stays on this device.'}
+        {check ? checkMessage[check] : '选择一份原始或已迁移的副本进行比对。文件保留在本设备。'}
       </p>
     </Field>
   )

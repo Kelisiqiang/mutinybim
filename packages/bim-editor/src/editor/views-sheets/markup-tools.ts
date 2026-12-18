@@ -12,12 +12,12 @@ import {
 
 /** Classic felt-tip ink colours for human sheet review markups (default red). */
 export const MARKUP_COLOR_SWATCHES: ReadonlyArray<{ readonly color: string; readonly label: string }> = [
-  { color: '#dc2626', label: 'Red (redline)' },
-  { color: '#9333ea', label: 'Purple' },
-  { color: '#2563eb', label: 'Blue' },
-  { color: '#16a34a', label: 'Green' },
-  { color: '#ea580c', label: 'Orange' },
-  { color: '#eab308', label: 'Yellow' },
+  { color: '#dc2626', label: '红色（批注线）' },
+  { color: '#9333ea', label: '紫色' },
+  { color: '#2563eb', label: '蓝色' },
+  { color: '#16a34a', label: '绿色' },
+  { color: '#ea580c', label: '橙色' },
+  { color: '#eab308', label: '黄色' },
 ]
 
 export interface MarkupBrushState {

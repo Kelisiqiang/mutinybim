@@ -47,17 +47,17 @@ export interface NewFieldInput {
 
 /** Units a new number column may use: the ones a part parameter stores as typed. */
 export const NEW_FIELD_UNITS: readonly { readonly unit: NonNullable<SharedFieldItem['unit']>; readonly kind: NonNullable<SharedFieldItem['kind']>; readonly label: string }[] = [
-  { unit: '1', kind: 'dimensionless', label: 'No unit' },
-  { unit: 'V', kind: 'voltage', label: 'Volts (V)' },
-  { unit: 'A', kind: 'current', label: 'Amps (A)' },
-  { unit: 'VA', kind: 'power_apparent', label: 'VA' },
-  { unit: 'kW', kind: 'power_real', label: 'kW' },
-  { unit: 'hp', kind: 'power_mechanical', label: 'Horsepower (hp)' },
-  { unit: 'Btu/h', kind: 'thermal_power', label: 'Btu/h' },
+  { unit: '1', kind: 'dimensionless', label: '无量纲' },
+  { unit: 'V', kind: 'voltage', label: '伏特 (V)' },
+  { unit: 'A', kind: 'current', label: '安培 (A)' },
+  { unit: 'VA', kind: 'power_apparent', label: '伏安 (VA)' },
+  { unit: 'kW', kind: 'power_real', label: '千瓦 (kW)' },
+  { unit: 'hp', kind: 'power_mechanical', label: '马力 (hp)' },
+  { unit: 'Btu/h', kind: 'thermal_power', label: '英热单位/时 (Btu/h)' },
   { unit: 'cfm', kind: 'flow_air', label: 'CFM' },
   { unit: 'gpm', kind: 'flow_liquid', label: 'GPM' },
   { unit: 'psi', kind: 'pressure', label: 'psi' },
-  { unit: 'lb', kind: 'mass', label: 'Pounds (lb)' },
+  { unit: 'lb', kind: 'mass', label: '磅 (lb)' },
 ]
 
 /** A label as a parameter name: "Hood ID" → `hood_id`. Null when nothing usable is left. */
@@ -74,16 +74,16 @@ export function parameterNameOf(label: string): string | null {
 /** The shared-field item a new project column publishes, or why it can't. */
 export function newProjectFieldItem(projectId: string, input: NewFieldInput, taken: ReadonlySet<string>): { readonly item: SharedFieldItem } | { readonly refused: string } {
   const label = input.label.trim()
-  if (label === '') return { refused: 'Give the column a name (Hood ID).' }
-  if (label.length > 80) return { refused: 'Keep the name to 80 characters.' }
+  if (label === '') return { refused: '请为该列命名（如 Hood ID）。' }
+  if (label.length > 80) return { refused: '名称请控制在 80 个字符以内。' }
   const name = parameterNameOf(label)
-  if (!name) return { refused: 'Use letters or digits in the name.' }
-  if (taken.has(name)) return { refused: `${label} is already a column; pick it from the list instead.` }
+  if (!name) return { refused: '名称只能使用字母或数字。' }
+  if (taken.has(name)) return { refused: `${label} 已是现有列，请从列表中选择。` }
   const base = { id: `project:${projectId}:field:${name}`.slice(0, 200), revision: 1, key: `param.${name}`, label, appliesTo: ['mep.equipment', 'mep.plumbing_fixture'], group: 'Project', editable: true, storage: { kind: 'parameter' as const, scope: 'instance' as const, name } }
   if (input.type === 'text') return { item: { ...base, valueType: 'text' } }
   if (input.type === 'yes_no') return { item: { ...base, valueType: 'boolean' } }
   const unit = NEW_FIELD_UNITS.find((u) => u.unit === input.unit)
-  if (!unit) return { refused: 'Choose the unit the number is in.' }
+  if (!unit) return { refused: '请选择该数字所属的计量单位。' }
   return { item: { ...base, valueType: 'quantity', kind: unit.kind, unit: unit.unit } }
 }
 
@@ -113,7 +113,7 @@ async function errorText(res: EditorDataAnswer): Promise<string> {
   })
   if (isRecord(body) && typeof body.error === 'string') return body.error
   if (isRecord(body) && typeof body.message === 'string') return body.message
-  return `The library answered HTTP ${res.status}.`
+  return `库返回 HTTP ${res.status}。`
 }
 
 /** Parameters from the stored fields; an item that no longer reads is named in the log and left out. */
@@ -131,9 +131,9 @@ export function parametersFromBody(body: FieldsBody): EquipmentParameter[] {
   return out
 }
 
-const NO_PROJECT: PublishAllowed = { allowed: false, reason: 'Open the Equipment list from a project’s Building Model to add project columns.' }
+const NO_PROJECT: PublishAllowed = { allowed: false, reason: '请从项目的「建筑模型」中打开设备清单，才能添加项目列。' }
 
-const FIELDS = 'Firm and project columns'
+const FIELDS = '公司与项目列'
 
 export function useEquipmentLibraryFrom(port: EditorDataHost['firmLibrary'], projectId: string | null | undefined): EquipmentLibrary {
   const capabilities = useOptionalEditorHost()?.capabilities ?? null
@@ -153,17 +153,17 @@ export function useEquipmentLibraryFrom(port: EditorDataHost['firmLibrary'], pro
       .then(async (res) => {
         if (!res.ok) throw new Error(await errorText(res))
         const body: unknown = await res.json()
-        if (!isFieldsBody(body)) throw new Error('The library fields came back in an unexpected shape.')
+        if (!isFieldsBody(body)) throw new Error('库字段返回的格式不符合预期。')
         if (!live) return
         setStored(parametersFromBody(body))
-        setProject(body.project ?? { allowed: false, reason: "This project's library can't be published to from here." })
+        setProject(body.project ?? { allowed: false, reason: '无法从此处的库发布到当前项目。' })
         setError(null)
         setStatus('ready')
       })
       .catch((err: unknown) => {
         console.error('[equipment-list] loading firm and project fields failed', { projectId, err })
         if (!live) return
-        setError(`Firm and project columns couldn't be loaded (${err instanceof Error ? err.message : 'the connection dropped'}). The built-in columns still work; try again.`)
+        setError(`公司与项目列加载失败（${err instanceof Error ? err.message : '连接中断'}）。内置列仍可用，请重试。`)
         setStatus('error')
       })
     return () => {
@@ -182,7 +182,7 @@ export function useEquipmentLibraryFrom(port: EditorDataHost['firmLibrary'], pro
       if (!projectId) return { ok: false, message: NO_PROJECT.reason ?? '' }
       const made = newProjectFieldItem(projectId, input, new Set(parameters.map((p) => p.name)))
       if ('refused' in made) return { ok: false, message: made.refused }
-      if (!port) return { ok: false, message: `${unavailableWords('Saving a project column', capabilities)} Nothing was added.` }
+      if (!port) return { ok: false, message: `${unavailableWords('保存项目列', capabilities)} 未添加任何内容。` }
       try {
         const res = await port.publish({ scope: `project:${projectId}`, item: { type: 'field', body: made.item }, baseRevision: 0 })
         const body: unknown = await res.json().catch((err: unknown) => {
@@ -190,22 +190,22 @@ export function useEquipmentLibraryFrom(port: EditorDataHost['firmLibrary'], pro
           return null
         })
         if (!res.ok || !isRecord(body) || body.ok !== true) {
-          const message = isRecord(body) && typeof body.message === 'string' ? body.message : isRecord(body) && typeof body.error === 'string' ? body.error : `Saving the column failed (HTTP ${res.status}).`
-          return { ok: false, message: `${message} Nothing was added.` }
+          const message = isRecord(body) && typeof body.message === 'string' ? body.message : isRecord(body) && typeof body.error === 'string' ? body.error : `保存该列失败（HTTP ${res.status}）。`
+          return { ok: false, message: `${message} 未添加任何内容。` }
         }
         const parameter = equipmentParameterOf(made.item, 'project')
-        if (!parameter) return { ok: false, message: 'The column was saved but is not a part value; ask for help.' }
+        if (!parameter) return { ok: false, message: '该列已保存，但不是构件值；请寻求帮助。' }
         setAdded((a) => [...a, parameter])
         return { ok: true, parameter }
       } catch (err) {
         console.error('[equipment-list] publishing a project field failed', { projectId, err })
-        return { ok: false, message: `Saving the column failed (${err instanceof Error ? err.message : 'the connection dropped'}). Nothing was added; try again.` }
+        return { ok: false, message: `保存该列失败（${err instanceof Error ? err.message : '连接中断'}）。未添加任何内容；请重试。` }
       }
     },
     [port, capabilities, projectId, parameters],
   )
 
-  const missing = projectId && !port ? `${unavailableWords(FIELDS, capabilities)} The built-in columns still work.` : null
+  const missing = projectId && !port ? `${unavailableWords(FIELDS, capabilities)} 内置列仍可用。` : null
   const shown: LibraryLoad = !projectId ? 'idle' : missing ? 'error' : status === 'idle' ? 'loading' : status
   return { parameters, status: shown, error: projectId ? (missing ?? error) : null, project: projectId ? project : NO_PROJECT, retry, addProjectField }
 }

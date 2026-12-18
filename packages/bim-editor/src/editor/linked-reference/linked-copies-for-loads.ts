@@ -125,9 +125,9 @@ export function copyEnvelopeForLoads(model: ModelState, index: LinkedReferenceIn
     stamps.push({ elementId: id, stamp: linkedCopyStampOf(index, item) })
     openings += 1
   }
-  if (steps.length === 0) return { kind: 'nothing', message: "This space's outside walls and windows from the linked model are already in the model." }
+  if (steps.length === 0) return { kind: 'nothing', message: "该空间来自关联模型的室外墙与窗已存在于模型中。" }
   steps.push(stampStep(stamps))
-  return { kind: 'command', command: { type: 'batch_edits', label: 'Copy outside walls and windows from the linked model for loads', commands: steps }, walls, openings }
+  return { kind: 'command', command: { type: 'batch_edits', label: '从关联模型复制室外墙与窗用于负荷计算', commands: steps }, walls, openings }
 }
 
 /** The openings hosted on an element, split into copies of the link and ones a person added. */
@@ -138,12 +138,12 @@ function hostedSplit(model: ModelState, hostId: string): { copies: ElementId[]; 
   return { copies, own }
 }
 
-const OWN_OPENINGS = "This wall has a door or window someone added in this model; taking the link's version would remove it. Move it to another wall first, or keep yours."
+const OWN_OPENINGS = "此墙体上有在本模型中添加的门或窗；取用关联模型的版本会将其删除。请先移至其他墙体，或保留自己的版本。"
 
 /** "Update from the link" for one row: one batch, one undo; plain words when it can't be done. */
 export function updateFromLinkCommand(model: ModelState, index: LinkedReferenceIndex, row: LinkedCopyRow, newId: (prefix: string) => string): Command | string {
   const el = model.elements[row.elementId]
-  if (!el) return 'That copy is no longer in the model.'
+  if (!el) return '该复制件已不在模型中。'
   const { copies, own } = row.kind === 'wall' ? hostedSplit(model, row.elementId) : { copies: [], own: [] }
   if (own.length > 0) return OWN_OPENINGS
   if (row.status === 'gone' || !row.source) {
@@ -153,10 +153,10 @@ export function updateFromLinkCommand(model: ModelState, index: LinkedReferenceI
   const stamps: Array<{ elementId: string; stamp: LinkedCopyStamp }> = []
   if (row.kind === 'wall') {
     const levelId = linkedCopyLevelId(model.elements, el)
-    if (!levelId || !row.source.line) return "The linked wall is no longer a straight wall; delete the copy and copy it again."
+    if (!levelId || !row.source.line) return "关联墙体已不再是直线墙体；请删除复制件并重新复制。"
     const id = newId('wall')
     const step = wallStep(row.source, levelId, id)
-    if (!step) return "The linked wall is no longer a straight wall; delete the copy and copy it again."
+    if (!step) return "关联墙体已不再是直线墙体；请删除复制件并重新复制。"
     steps.push(step)
     stamps.push({ elementId: id, stamp: linkedCopyStampOf(index, row.source) })
     const host: Host = { id, start: round(row.source.line.axis.start), end: round(row.source.line.axis.end), baseZ: levelZ(model, levelId) }
@@ -174,17 +174,17 @@ export function updateFromLinkCommand(model: ModelState, index: LinkedReferenceI
   } else if (row.kind === 'opening') {
     const hostId = 'hostId' in el && typeof el.hostId === 'string' ? el.hostId : null
     const host = hostId ? model.elements[hostId] : undefined
-    if (!host || !('start' in host) || !('end' in host)) return 'The wall this opening sits in is no longer in the model.'
+    if (!host || !('start' in host) || !('end' in host)) return '该门窗所在的墙体已不在模型中。'
     const id = newId('opening')
     const os = openingStep(row.source, { id: host.id, start: host.start, end: host.end, baseZ: hostBaseZ(model, host.id) }, id)
-    if (!os) return "The linked opening no longer fits in this wall; delete the copy and copy it again."
+    if (!os) return "关联门窗已不再适配此墙体；请删除复制件并重新复制。"
     steps.push(os)
     stamps.push({ elementId: id, stamp: linkedCopyStampOf(index, row.source) })
   } else {
-    return `Updating a ${row.kind} from the link isn't supported yet; keep yours, or delete it and copy it again.`
+    return `从关联模型更新 ${row.kind} 暂不支持；请保留自己的版本，或删除后重新复制。`
   }
   steps.push(stampStep(stamps))
-  return { type: 'batch_edits', label: `Update ${row.kind} from the linked model`, commands: steps }
+  return { type: 'batch_edits', label: `从关联模型更新${row.kind}`, commands: steps }
 }
 
 /** "Keep mine" for one row: the copy stays as it is; a changed source is recorded as seen, a gone one stops being followed. */

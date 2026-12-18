@@ -358,7 +358,7 @@ export function SpacesPlanLayer({ projectId, model, view, paperOf, paperPerPixel
             onPointerLeave={() => setCursor(null)}
             data-testid="draw-space-hit"
           >
-            <title>Draw a space: click its corners, Enter to close, Esc to stop.</title>
+            <title>绘制空间：点击其角点，按 Enter 闭合，按 Esc 停止。</title>
           </rect>
         </>
       ) : null}

@@ -89,67 +89,67 @@ export interface MultiDisciplineFieldMeta {
 
 export const MULTI_DISCIPLINE_FIELD_META: readonly MultiDisciplineFieldMeta[] = [
   // Identity
-  { field: 'mark', label: 'Mark', discipline: 'identity', paramName: null },
-  { field: 'description', label: 'Description', discipline: 'identity', paramName: 'description' },
-  { field: 'quantity', label: 'Qty', discipline: 'identity', paramName: null, numeric: true },
-  { field: 'location', label: 'Location', discipline: 'identity', paramName: 'location' },
-  { field: 'manufacturer', label: 'Manufacturer', discipline: 'identity', paramName: 'manufacturer' },
-  { field: 'modelNumber', label: 'Model', discipline: 'identity', paramName: 'model' },
+  { field: 'mark', label: '标记', discipline: 'identity', paramName: null },
+  { field: 'description', label: '描述', discipline: 'identity', paramName: 'description' },
+  { field: 'quantity', label: '数量', discipline: 'identity', paramName: null, numeric: true },
+  { field: 'location', label: '位置', discipline: 'identity', paramName: 'location' },
+  { field: 'manufacturer', label: '制造商', discipline: 'identity', paramName: 'manufacturer' },
+  { field: 'modelNumber', label: '型号', discipline: 'identity', paramName: 'model' },
   // Structural
-  { field: 'operatingWeightLb', label: 'Weight (lb)', discipline: 'structural', paramName: 'weight', unit: 'lb', numeric: true },
+  { field: 'operatingWeightLb', label: '重量（lb）', discipline: 'structural', paramName: 'weight', unit: 'lb', numeric: true },
   // Electrical
-  { field: 'voltage', label: 'Volts', discipline: 'electrical', paramName: 'voltage', unit: 'V', numeric: true },
-  { field: 'phase', label: 'Phase', discipline: 'electrical', paramName: 'phases', numeric: true },
-  { field: 'load', label: 'Load', discipline: 'electrical', paramName: 'load_va', unit: 'VA' },
-  { field: 'fla', label: 'FLA (A)', discipline: 'electrical', paramName: 'fla', unit: 'A', numeric: true },
-  { field: 'mca', label: 'MCA (A)', discipline: 'electrical', paramName: 'mca', unit: 'A', numeric: true },
-  { field: 'mocp', label: 'MOCP (A)', discipline: 'electrical', paramName: 'mocp', unit: 'A', numeric: true },
-  { field: 'connection', label: 'Connection', discipline: 'electrical', paramName: 'connection' },
+  { field: 'voltage', label: '电压（V）', discipline: 'electrical', paramName: 'voltage', unit: 'V', numeric: true },
+  { field: 'phase', label: '相数', discipline: 'electrical', paramName: 'phases', numeric: true },
+  { field: 'load', label: '负荷（VA）', discipline: 'electrical', paramName: 'load_va', unit: 'VA' },
+  { field: 'fla', label: '满负荷电流 FLA（A）', discipline: 'electrical', paramName: 'fla', unit: 'A', numeric: true },
+  { field: 'mca', label: '最小电路载流量 MCA（A）', discipline: 'electrical', paramName: 'mca', unit: 'A', numeric: true },
+  { field: 'mocp', label: '最大过流保护 MOCP（A）', discipline: 'electrical', paramName: 'mocp', unit: 'A', numeric: true },
+  { field: 'connection', label: '连接', discipline: 'electrical', paramName: 'connection' },
   // Fuel gas
-  { field: 'gasMbh', label: 'Gas (MBH)', discipline: 'fuel_gas', paramName: 'input_mbh', unit: 'MBH', numeric: true },
-  { field: 'gasPressureInWc', label: 'Gas Press. (in. w.c.)', discipline: 'fuel_gas', paramName: 'gas_pressure_inwc', unit: 'in. w.c.', numeric: true },
-  { field: 'fuel', label: 'Fuel', discipline: 'fuel_gas', paramName: 'fuel' },
+  { field: 'gasMbh', label: '燃气（MBH）', discipline: 'fuel_gas', paramName: 'input_mbh', unit: 'MBH', numeric: true },
+  { field: 'gasPressureInWc', label: '燃气压力（in. w.c.）', discipline: 'fuel_gas', paramName: 'gas_pressure_inwc', unit: 'in. w.c.', numeric: true },
+  { field: 'fuel', label: '燃料', discipline: 'fuel_gas', paramName: 'fuel' },
   // Plumbing
-  { field: 'coldWater', label: 'CW', discipline: 'plumbing', paramName: 'cw_size' },
-  { field: 'hotWater', label: 'HW', discipline: 'plumbing', paramName: 'hw_size' },
-  { field: 'waste', label: 'Waste', discipline: 'plumbing', paramName: 'waste_size' },
-  { field: 'greaseWaste', label: 'Grease Waste', discipline: 'plumbing', paramName: 'grease_waste_size' },
-  { field: 'indirectWaste', label: 'Indirect Waste', discipline: 'plumbing', paramName: 'indirect_waste_size' },
-  { field: 'condensate', label: 'Condensate', discipline: 'plumbing', paramName: 'condensate_size' },
-  { field: 'vent', label: 'Vent', discipline: 'plumbing', paramName: 'vent_size' },
+  { field: 'coldWater', label: '冷水管径 CW', discipline: 'plumbing', paramName: 'cw_size' },
+  { field: 'hotWater', label: '热水管径 HW', discipline: 'plumbing', paramName: 'hw_size' },
+  { field: 'waste', label: '排水管径', discipline: 'plumbing', paramName: 'waste_size' },
+  { field: 'greaseWaste', label: '隔油排水', discipline: 'plumbing', paramName: 'grease_waste_size' },
+  { field: 'indirectWaste', label: '间接排水', discipline: 'plumbing', paramName: 'indirect_waste_size' },
+  { field: 'condensate', label: '冷凝排水', discipline: 'plumbing', paramName: 'condensate_size' },
+  { field: 'vent', label: '通气管', discipline: 'plumbing', paramName: 'vent_size' },
   // Mechanical / EnergyPlus (#190 aligned)
-  { field: 'exhaustCfm', label: 'Exhaust (CFM)', discipline: 'mechanical', paramName: 'exhaust_cfm', unit: 'CFM', numeric: true },
-  { field: 'makeupCfm', label: 'Makeup (CFM)', discipline: 'mechanical', paramName: 'makeup_cfm', unit: 'CFM', numeric: true },
-  { field: 'sensibleHeatBtuh', label: 'Sensible (Btu/h)', discipline: 'mechanical', paramName: 'sensible_heat_btuh', unit: 'Btu/h', numeric: true },
-  { field: 'latentHeatBtuh', label: 'Latent (Btu/h)', discipline: 'mechanical', paramName: 'latent_heat_btuh', unit: 'Btu/h', numeric: true },
-  { field: 'combustionFlue', label: 'Combustion Flue', discipline: 'mechanical', paramName: 'combustion_flue' },
+  { field: 'exhaustCfm', label: '排风（CFM）', discipline: 'mechanical', paramName: 'exhaust_cfm', unit: 'CFM', numeric: true },
+  { field: 'makeupCfm', label: '补风（CFM）', discipline: 'mechanical', paramName: 'makeup_cfm', unit: 'CFM', numeric: true },
+  { field: 'sensibleHeatBtuh', label: '显热（Btu/h）', discipline: 'mechanical', paramName: 'sensible_heat_btuh', unit: 'Btu/h', numeric: true },
+  { field: 'latentHeatBtuh', label: '潜热（Btu/h）', discipline: 'mechanical', paramName: 'latent_heat_btuh', unit: 'Btu/h', numeric: true },
+  { field: 'combustionFlue', label: '燃烧烟道', discipline: 'mechanical', paramName: 'combustion_flue' },
 ]
 
 /** Typed kernel `ParamDef` declarations for the extended multi-discipline equipment parameters. */
 export const MULTI_DISCIPLINE_EXTRA_PARAM_DEFS: readonly ParamDef[] = [
-  { name: 'location', label: 'Location', kind: 'text' },
-  { name: 'manufacturer', label: 'Manufacturer', kind: 'text' },
-  { name: 'model', label: 'Model', kind: 'text' },
+  { name: 'location', label: '位置', kind: 'text' },
+  { name: 'manufacturer', label: '制造商', kind: 'text' },
+  { name: 'model', label: '型号', kind: 'text' },
   // Structural
-  { name: 'weight', label: 'Operating weight', kind: 'number', unit: 'lb', min: 0 },
+  { name: 'weight', label: '运行重量', kind: 'number', unit: 'lb', min: 0 },
   // Electrical
-  { name: 'fla', label: 'Full load amps (FLA)', kind: 'number', unit: 'a', min: 0 },
-  { name: 'mca', label: 'Minimum circuit ampacity (MCA)', kind: 'number', unit: 'a', min: 0 },
-  { name: 'mocp', label: 'Maximum overcurrent protection (MOCP)', kind: 'number', unit: 'a', min: 0 },
+  { name: 'fla', label: '满负荷电流（FLA）', kind: 'number', unit: 'a', min: 0 },
+  { name: 'mca', label: '最小电路载流量（MCA）', kind: 'number', unit: 'a', min: 0 },
+  { name: 'mocp', label: '最大过流保护（MOCP）', kind: 'number', unit: 'a', min: 0 },
   // Fuel gas
-  { name: 'gas_pressure_inwc', label: 'Gas inlet pressure', kind: 'number', unit: 'in_wc', min: 0 },
-  { name: 'fuel', label: 'Fuel type', kind: 'text' },
+  { name: 'gas_pressure_inwc', label: '燃气进口压力', kind: 'number', unit: 'in_wc', min: 0 },
+  { name: 'fuel', label: '燃料类型', kind: 'text' },
   // Plumbing
-  { name: 'grease_waste_size', label: 'Grease waste', kind: 'text' },
-  { name: 'indirect_waste_size', label: 'Indirect waste', kind: 'text' },
-  { name: 'condensate_size', label: 'Condensate', kind: 'text' },
-  { name: 'vent_size', label: 'Vent', kind: 'text' },
+  { name: 'grease_waste_size', label: '隔油排水管径', kind: 'text' },
+  { name: 'indirect_waste_size', label: '间接排水管径', kind: 'text' },
+  { name: 'condensate_size', label: '冷凝排水管径', kind: 'text' },
+  { name: 'vent_size', label: '通气管', kind: 'text' },
   // Mechanical / EnergyPlus (#190 aligned)
-  { name: 'exhaust_cfm', label: 'Exhaust airflow', kind: 'number', unit: 'cfm', min: 0 },
-  { name: 'makeup_cfm', label: 'Makeup airflow', kind: 'number', unit: 'cfm', min: 0 },
-  { name: 'sensible_heat_btuh', label: 'Sensible heat gain', kind: 'number', unit: 'btuh', min: 0 },
-  { name: 'latent_heat_btuh', label: 'Latent heat gain', kind: 'number', unit: 'btuh', min: 0 },
-  { name: 'combustion_flue', label: 'Combustion flue', kind: 'text' },
+  { name: 'exhaust_cfm', label: '排风量', kind: 'number', unit: 'cfm', min: 0 },
+  { name: 'makeup_cfm', label: '补风量', kind: 'number', unit: 'cfm', min: 0 },
+  { name: 'sensible_heat_btuh', label: '显热得热', kind: 'number', unit: 'btuh', min: 0 },
+  { name: 'latent_heat_btuh', label: '潜热得热', kind: 'number', unit: 'btuh', min: 0 },
+  { name: 'combustion_flue', label: '燃烧烟道', kind: 'text' },
 ]
 
 /** Parsed numeric/normalized values for a multi-discipline equipment row. */
@@ -331,7 +331,7 @@ export function parseWeightLb(raw: string, headerUnit?: HeaderRule['headerUnit']
   const t = raw.trim()
   if (!t || NO_TOKEN.test(t)) return { value: null }
   const n = numberIn(t)
-  if (n === null || !Number.isFinite(n) || n < 0) return { value: null, problem: `Weight "${raw}" must be a non-negative number (lb or kg).` }
+  if (n === null || !Number.isFinite(n) || n < 0) return { value: null, problem: `重量“${raw}”必须为非负数（lb 或 kg）。` }
   if (n === 0) return { value: null }
   if (/\bkg\b/i.test(t) || (headerUnit === 'kg' && !/\blbs?\b/i.test(t))) {
     return { value: round2(n * 2.2046226218) }
@@ -343,7 +343,7 @@ export function parseCurrentAmps(raw: string, label: string): { readonly value: 
   const t = raw.trim()
   if (!t || NO_TOKEN.test(t)) return { value: null }
   const n = numberIn(t)
-  if (n === null || !Number.isFinite(n) || n < 0) return { value: null, problem: `${label} "${raw}" must be a non-negative current in amps.` }
+  if (n === null || !Number.isFinite(n) || n < 0) return { value: null, problem: `${label}“${raw}”必须为非负电流（安培）。` }
   if (n === 0) return { value: null }
   return { value: round2(n) }
 }
@@ -352,7 +352,7 @@ export function parseGasMbh(raw: string, headerUnit?: HeaderRule['headerUnit']):
   const t = raw.trim()
   if (!t || NO_TOKEN.test(t)) return { value: null }
   const n = numberIn(t)
-  if (n === null || !Number.isFinite(n) || n < 0) return { value: null, problem: `Gas "${raw}" must be a non-negative input in MBH or Btu/h.` }
+  if (n === null || !Number.isFinite(n) || n < 0) return { value: null, problem: `燃气“${raw}”必须为非负输入（MBH 或 Btu/h）。` }
   if (n === 0) return { value: null }
   if (/\bbtu\/?h?r?\b/i.test(t) && !/\bm?k?btu/i.test(t.replace(/btu/i, ''))) {
     return { value: round2(n / 1000) }
@@ -367,7 +367,7 @@ export function parseGasPressureInWc(raw: string, headerUnit?: HeaderRule['heade
   const t = raw.trim()
   if (!t || NO_TOKEN.test(t)) return { value: null }
   const n = numberIn(t)
-  if (n === null || !Number.isFinite(n) || n < 0) return { value: null, problem: `Gas pressure "${raw}" must be a non-negative number (in. w.c. or psi).` }
+  if (n === null || !Number.isFinite(n) || n < 0) return { value: null, problem: `燃气压力“${raw}”必须为非负数（in. w.c. 或 psi）。` }
   if (n === 0) return { value: null }
   if (/\bpsig?\b/i.test(t) || (headerUnit === 'psi' && !/\bw\.?c\.?\b/i.test(t))) {
     // 1 psi = 27.6799 in. w.c.
@@ -380,7 +380,7 @@ export function parseAirflowCfm(raw: string, label: string, headerUnit?: HeaderR
   const t = raw.trim()
   if (!t || NO_TOKEN.test(t)) return { value: null }
   const n = numberIn(t)
-  if (n === null || !Number.isFinite(n) || n < 0) return { value: null, problem: `${label} "${raw}" must be a non-negative airflow (CFM or L/s).` }
+  if (n === null || !Number.isFinite(n) || n < 0) return { value: null, problem: `${label}“${raw}”必须为非负风量（CFM 或 L/s）。` }
   if (n === 0) return { value: null }
   if (/\bl\/s\b/i.test(t) || (headerUnit === 'ls' && !/\bcfm\b/i.test(t))) {
     // 1 L/s = 2.11888 CFM
@@ -393,7 +393,7 @@ export function parseThermalBtuh(raw: string, label: string, headerUnit?: Header
   const t = raw.trim()
   if (!t || NO_TOKEN.test(t)) return { value: null }
   const n = numberIn(t)
-  if (n === null || !Number.isFinite(n) || n < 0) return { value: null, problem: `${label} "${raw}" must be a non-negative heat gain (Btu/h, MBH, W, or kW).` }
+  if (n === null || !Number.isFinite(n) || n < 0) return { value: null, problem: `${label}“${raw}”必须为非负热得热（Btu/h、MBH、W 或 kW）。` }
   if (/\bkw\b/i.test(t)) return { value: round2(n * 3412.142) }
   if (/\b(w|watts?)\b/i.test(t)) return { value: round2(n * 3.412142) }
   if (/\b(mbh|mbtuh|kbtuh)\b/i.test(t) || (headerUnit === 'mbh' && !/\bbtu/i.test(t))) return { value: round2(n * 1000) }
@@ -472,12 +472,12 @@ export function normalizeMultiDisciplineRow(
 ): NormalizedEquipmentValues {
   const problems: string[] = []
   const mark = row.mark.trim()
-  if (!mark) problems.push('Give the equipment item a mark/tag.')
+  if (!mark) problems.push('请为设备项填写标记/标签。')
 
   const qRaw = row.quantity.trim() === '' ? 1 : Number(row.quantity)
   const quantity = Number.isInteger(qRaw) && qRaw >= 1 && qRaw <= 50 ? qRaw : 1
-  if (!Number.isInteger(qRaw) || qRaw < 1) problems.push(`Qty "${row.quantity}" must be a whole number >= 1.`)
-  else if (qRaw > 50) problems.push('More than 50 of one item: add as a space load or split the row.')
+  if (!Number.isInteger(qRaw) || qRaw < 1) problems.push(`数量“${row.quantity}”必须为不小于 1 的整数。`)
+  else if (qRaw > 50) problems.push('同一项超过 50 件：请作为空间负荷添加，或拆分该行。')
 
   // Structural
   const weightRes = parseWeightLb(row.operatingWeightLb, headerUnits.operatingWeightLb)
@@ -486,13 +486,13 @@ export function normalizeMultiDisciplineRow(
   // Electrical
   const vRaw = row.voltage.trim() === '' ? null : numberIn(row.voltage)
   if (row.voltage.trim() !== '' && (vRaw === null || vRaw < 12 || vRaw > 15000)) {
-    problems.push(`Volts "${row.voltage}" must be a valid voltage.`)
+    problems.push(`电压“${row.voltage}”无效。`)
   }
   const voltageV = vRaw !== null && vRaw >= 12 && vRaw <= 15000 ? vRaw : null
 
   const pRaw = row.phase.trim() === '' ? null : numberIn(row.phase)
   if (row.phase.trim() !== '' && pRaw !== 1 && pRaw !== 3) {
-    problems.push(`Phase "${row.phase}" must be 1 or 3.`)
+    problems.push(`相数“${row.phase}”必须为 1 或 3。`)
   }
   const phases: 1 | 3 | null = pRaw === 1 || pRaw === 3 ? pRaw : null
 
@@ -513,7 +513,7 @@ export function normalizeMultiDisciplineRow(
         : ''
   const loadRead =
     nec === null && /\bhp\b/i.test(loadText)
-      ? { va: null, vaBasis: '', problem: 'Horsepower needs the NEC edition to read its table current, or give FLA/kW.' }
+      ? { va: null, vaBasis: '', problem: '功率（马力）需指定 NEC 版本才能查表电流，或直接给出 FLA/kW。' }
       : loadFromText(nec ?? DEFAULT_NEC, loadText, voltageV, phases)
   if (loadRead.problem) problems.push(loadRead.problem)
 
@@ -623,7 +623,7 @@ export function normalizeMultiDisciplineRow(
     hasTextValue(row.combustionFlue)
 
   if (!hasAnyRequirement && problems.length === 0) {
-    problems.push('Row has no engineering requirements across structural, electrical, gas, plumbing, or mechanical disciplines.')
+    problems.push('该行在结构、电气、燃气、给排水或机械任一专业均无工程要求。')
   }
 
   return {

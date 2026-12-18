@@ -51,7 +51,7 @@ export function PublishPartDialog({ open, onOpenChange, definition, baseRevision
       .then(({ partTypes, canPublish }) => {
         if (!live) return
         if (!canPublish) {
-          setStage({ kind: 'failed', message: 'This firm library is read-only.' })
+          setStage({ kind: 'failed', message: '此公司库为只读。' })
           return
         }
         const found = modelId ? partTypes.find((p) => p.id === drawnPartItemId(modelId)) : undefined
@@ -87,7 +87,7 @@ export function PublishPartDialog({ open, onOpenChange, definition, baseRevision
       console.error('[part-editor] publish failed', err)
       setStage(library?.publishPartTypeAtRevision
         ? { kind: 'unconfirmed', request, message: `The library did not confirm the save. Retry this same publish to recover its receipt. ${err instanceof Error ? err.message : ''}`.trim() }
-        : { kind: 'failed', message: 'The library did not confirm the save. Close and reopen Publish to check the current revision.' })
+        : { kind: 'failed', message: '库未确认保存。请关闭并重新打开发布以查看当前版本。' })
       return
     }
     if (!answer.ok) {

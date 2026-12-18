@@ -17,7 +17,7 @@ export interface SnapGridOption {
 }
 
 export const SNAP_GRID_OPTIONS: readonly SnapGridOption[] = [
-  { mm: 0, label: 'Off (1 mm free)', shortLabel: 'Off' },
+  { mm: 0, label: '关闭（1 mm 自由）', shortLabel: '关闭' },
   { mm: 0.5 * MM_PER_IN, label: '1/2" (12.7 mm)', shortLabel: '1/2"' },
   { mm: 1 * MM_PER_IN, label: '1" (25.4 mm · default)', shortLabel: '1"' },
   { mm: 2 * MM_PER_IN, label: '2" (50.8 mm)', shortLabel: '2"' },
@@ -41,7 +41,7 @@ function isValidSnapMm(value: unknown): value is number {
 
 /** Human-readable short label for any snap step in mm (`0` -> `Off`, `25.4` -> `1"`). */
 export function snapGridLabel(stepMm: number): string {
-  if (!Number.isFinite(stepMm) || stepMm <= 0) return 'Off'
+  if (!Number.isFinite(stepMm) || stepMm <= 0) return '关闭'
   const match = SNAP_GRID_OPTIONS.find((opt) => opt.mm > 0 && Math.abs(opt.mm - stepMm) < 0.05)
   if (match) return match.shortLabel
   const inches = stepMm / MM_PER_IN
@@ -51,9 +51,9 @@ export function snapGridLabel(stepMm: number): string {
 
 /** Concise status-line suffix surfacing the active snap increment and Alt free-move override during drags. */
 export function snapDragHint(stepMm: number, altFree = false): string {
-  if (altFree) return 'Free move (Alt held)'
-  if (!Number.isFinite(stepMm) || stepMm <= 0) return 'Snap: Off (1 mm)'
-  return `Snap: ${snapGridLabel(stepMm)} — hold Alt for free move`
+  if (altFree) return '自由移动（按住 Alt）'
+  if (!Number.isFinite(stepMm) || stepMm <= 0) return '吸附：关闭（1 mm）'
+  return `吸附：${snapGridLabel(stepMm)} — 按住 Alt 自由移动`
 }
 
 /**
@@ -160,7 +160,7 @@ export interface AngleSnapOption {
 export const ANGLE_SNAP_OPTIONS: readonly AngleSnapOption[] = [
   { mode: '90', label: '90° (orthogonal)', shortLabel: '90°', stepDeg: 90 },
   { mode: '45', label: '45° (default)', shortLabel: '45°', stepDeg: 45 },
-  { mode: 'free', label: 'Free (any angle)', shortLabel: 'Free', stepDeg: null },
+  { mode: 'free', label: '自由（任意角度）', shortLabel: '自由', stepDeg: null },
 ] as const
 
 export const DEFAULT_ANGLE_SNAP: AngleSnapMode = '45'

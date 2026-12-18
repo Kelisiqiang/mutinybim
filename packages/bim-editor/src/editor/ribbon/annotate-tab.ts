@@ -21,17 +21,17 @@ export function isDetailShape(tool: DrawingTool): tool is DetailShape {
   return (DETAIL_SHAPES as readonly string[]).includes(tool)
 }
 
-export const OPEN_A_DRAWING = 'Open a sheet, a plan, a section or a detail view from the Views and sheets panel to annotate it.'
+export const OPEN_A_DRAWING = '打开图纸面板中的图纸、平面、剖面或详图视图来进行标注。'
 
 export function drawingReason(ctx: BuildingModelRibbonContext, tool: DrawingTool): string | null {
   if (!ctx.drawingOpen) return OPEN_A_DRAWING
   if (tool !== 'select' && ctx.editBlocked) return ctx.editBlocked
   if (ctx.drawingTools.includes(tool)) return null
-  if (tool === 'dimension') return 'Dimensions measure a view. Open a plan, section or detail view, or double-click one on the sheet.'
-  if (tool === 'tag') return 'Tags label the model. Open a plan or a section, or double-click one on the sheet.'
-  if (tool === 'keynote') return 'Keynotes go on elements in a view. Open a plan or a section, or double-click one on the sheet.'
-  if (tool === 'markup') return 'Marker sketches review markups directly on sheets. Open a sheet (or exit in-place view editing) to redline it.'
-  return 'A 3D view or schedule takes no annotation. Draw on the sheet, or in a plan, section or detail view.'
+  if (tool === 'dimension') return '尺寸标注用于视图。打开平面、剖面或详图视图，或在图纸上双击打开一个。'
+  if (tool === 'tag') return '标签标注模型。打开平面或剖面视图，或在图纸上双击打开一个。'
+  if (tool === 'keynote') return '索引标注视图中的构件。打开平面或剖面视图，或在图纸上双击打开一个。'
+  if (tool === 'markup') return '标记笔直接在图纸上绘制批注。打开图纸（或退出原地视图编辑）即可圈画。'
+  return '三维视图或明细表无法标注。在图纸上绘制，或在平面、剖面或详图视图上绘制。'
 }
 
 export function drawingCommand(ctx: BuildingModelRibbonContext, tool: DrawingTool, label: string, icon: RibbonCommand['icon'], description: string, keywords: readonly string[], shortcut?: string): RibbonCommand {
@@ -52,15 +52,15 @@ export function drawingCommand(ctx: BuildingModelRibbonContext, tool: DrawingToo
 }
 
 const SHAPE: Record<DetailShape, { readonly label: string; readonly icon: RibbonCommand['icon']; readonly description: string; readonly keywords: readonly string[] }> = {
-  line: { label: 'Line', icon: Minus, description: 'Drag a detail line; pick its line style in the bar over the drawing', keywords: ['detail line'] },
-  rect: { label: 'Rectangle', icon: Square, description: 'Drag a rectangle: four detail lines joined at the corners, so you can fillet, trim or offset them', keywords: ['box', 'joined lines'] },
-  arc: { label: 'Arc (centre)', icon: Rainbow, description: 'Click the centre, the start and the end', keywords: ['curve', 'center arc'] },
-  arc_radius: { label: 'Arc (start-end-bulge)', icon: Rainbow, description: 'Click the start, the end, and a point on the arc', keywords: ['curve', '3 point arc', 'radius arc'] },
-  arc_tangent: { label: 'Arc (tangent)', icon: Rainbow, description: 'Click the start, a point along the tangent, and the end', keywords: ['curve', 'tangent arc'] },
-  circle: { label: 'Circle', icon: Circle, description: 'Click the centre and a point on it', keywords: ['round'] },
-  polygon: { label: 'Polygon', icon: Hexagon, description: 'Click the centre and a corner: joined detail lines, inscribed or circumscribed, sides typed in the bar', keywords: ['hexagon', 'octagon', 'joined lines'] },
-  polyline: { label: 'Lines (chain)', icon: Waypoints, description: 'Click each point: one detail line per segment, joined end to end. Click the first point to close; Enter finishes', keywords: ['chain', 'polyline', 'path', 'joined lines'] },
-  spline: { label: 'Spline', icon: Spline, description: 'A smooth curve through the points you click', keywords: ['curve', 'smooth', 'flex'] },
+  line: { label: '直线', icon: Minus, description: '拖出详图线；在绘图上方的栏中选择线型', keywords: ['detail line'] },
+  rect: { label: '矩形', icon: Square, description: '拖出矩形：四条在角部相接的详图线，可对其做圆角、修剪或偏移', keywords: ['box', 'joined lines'] },
+  arc: { label: '弧（圆心）', icon: Rainbow, description: '依次点击圆心、起点和终点', keywords: ['curve', 'center arc'] },
+  arc_radius: { label: '弧（起点-终点-凸度）', icon: Rainbow, description: '点击起点、终点和弧上一点', keywords: ['curve', '3 point arc', 'radius arc'] },
+  arc_tangent: { label: '弧（切线）', icon: Rainbow, description: '点击起点、切线上一片和终点', keywords: ['curve', 'tangent arc'] },
+  circle: { label: '圆', icon: Circle, description: '点击圆心及其上一点', keywords: ['round'] },
+  polygon: { label: '多边形', icon: Hexagon, description: '点击圆心和一角点：相接的详图线，内接或外接，边数在栏中输入', keywords: ['hexagon', 'octagon', 'joined lines'] },
+  polyline: { label: '折线', icon: Waypoints, description: '逐点点击：每段一条详图线，尾接首。点击第一个点闭合；回车结束', keywords: ['chain', 'polyline', 'path', 'joined lines'] },
+  spline: { label: '样条曲线', icon: Spline, description: '经过所点击各点的光滑曲线', keywords: ['curve', 'smooth', 'flex'] },
 }
 
 /** Detail line ▾: the face draws the last shape used (when it fits here), the arrow lists every shape. */
@@ -70,9 +70,9 @@ function detailLine(ctx: BuildingModelRibbonContext): RibbonCommand {
   const shapes = DETAIL_SHAPES.map((shape) => drawingCommand(ctx, shape, SHAPE[shape].label, SHAPE[shape].icon, SHAPE[shape].description, SHAPE[shape].keywords))
   return {
     id: 'detail-line',
-    label: 'Detail line',
+    label: '详图线',
     icon: SHAPE[face].icon,
-    description: `Draw a ${SHAPE[face].label.toLowerCase()} on this drawing; the arrow picks another shape (line, rectangle, polygon, arc, circle, chain of lines, spline)`,
+    description: `在当前图纸上绘制${SHAPE[face].label}；箭头可切换其他形状（直线、矩形、多边形、弧、圆、折线、样条曲线）`,
     keywords: ['line', 'detail line', 'draw', 'linework', 'shape'],
     disabledReason: drawingReason(ctx, face),
     pressed: ctx.drawingOpen !== null && isDetailShape(ctx.drawingTool),
@@ -84,7 +84,7 @@ function detailLine(ctx: BuildingModelRibbonContext): RibbonCommand {
   }
 }
 
-const DIM_KIND_LABEL: Record<DimensionKind, string> = { linear: 'Linear (horizontal or vertical)', aligned: 'Aligned', angular: 'Angle', radial: 'Radius', diameter: 'Diameter', arc_length: 'Arc length', spot_elevation: 'Spot elevation', spot_coordinate: 'Spot coordinate' }
+const DIM_KIND_LABEL: Record<DimensionKind, string> = { linear: '线性（水平或垂直）', aligned: '对齐', angular: '角度', radial: '半径', diameter: '直径', arc_length: '弧长', spot_elevation: '标高', spot_coordinate: '坐标' }
 
 /** Dimension kinds: every kind people draw, plus strings of dimensions end to end or from one baseline. */
 function dimensionKinds(ctx: BuildingModelRibbonContext, draft: DraftController): RibbonCommand {
@@ -97,14 +97,14 @@ function dimensionKinds(ctx: BuildingModelRibbonContext, draft: DraftController)
   const on = (k: DimensionKind, c: 'single' | 'continuous' | 'baseline') => ctx.drawingTool === 'dimension' && s.dimKind === k && s.dimChain === c
   return {
     id: 'dimension-kinds',
-    label: 'Dimension kinds',
+    label: '尺寸标注种类',
     icon: MoveHorizontal,
-    description: `Now: ${DIM_KIND_LABEL[s.dimKind].toLowerCase()}${s.dimChain === 'single' ? '' : `, ${s.dimChain === 'continuous' ? 'end to end' : 'from a baseline'}`}`,
+    description: `当前：${DIM_KIND_LABEL[s.dimKind]}${s.dimChain === 'single' ? '' : `，${s.dimChain === 'continuous' ? '首尾相连' : '自基线'}`}`,
     keywords: ['angular', 'radius', 'diameter', 'arc length', 'spot elevation', 'chain', 'baseline', 'continuous'],
     children: [
-      ...DIMENSION_KINDS.map((k) => ({ id: `dimension-kind-${k}`, label: DIM_KIND_LABEL[k], icon: on(k, 'single') ? Check : MoveHorizontal, description: `Draw ${DIM_KIND_LABEL[k].toLowerCase()} dimensions`, disabledReason: reason, pressed: on(k, 'single'), run: pick(k, 'single'), testId: `ribbon-dimension-${k}`, handsOffKeyboard: true })),
-      { id: 'dimension-kind-continuous', label: 'String, end to end', icon: on('linear', 'continuous') ? Check : MoveHorizontal, description: 'Click each point; Enter finishes one string of dimensions', disabledReason: reason, pressed: on('linear', 'continuous'), run: pick('linear', 'continuous'), testId: 'ribbon-dimension-continuous', handsOffKeyboard: true },
-      { id: 'dimension-kind-baseline', label: 'String, from a baseline', icon: on('linear', 'baseline') ? Check : MoveHorizontal, description: 'Each dimension measured from the first point', disabledReason: reason, pressed: on('linear', 'baseline'), run: pick('linear', 'baseline'), testId: 'ribbon-dimension-baseline', handsOffKeyboard: true },
+      ...DIMENSION_KINDS.map((k) => ({ id: `dimension-kind-${k}`, label: DIM_KIND_LABEL[k], icon: on(k, 'single') ? Check : MoveHorizontal, description: `绘制${DIM_KIND_LABEL[k]}尺寸标注`, disabledReason: reason, pressed: on(k, 'single'), run: pick(k, 'single'), testId: `ribbon-dimension-${k}`, handsOffKeyboard: true })),
+      { id: 'dimension-kind-continuous', label: '连续标注', icon: on('linear', 'continuous') ? Check : MoveHorizontal, description: '逐点点击；按回车结束一整串尺寸标注', disabledReason: reason, pressed: on('linear', 'continuous'), run: pick('linear', 'continuous'), testId: 'ribbon-dimension-continuous', handsOffKeyboard: true },
+      { id: 'dimension-kind-baseline', label: '基线标注', icon: on('linear', 'baseline') ? Check : MoveHorizontal, description: '每条尺寸标注自第一个点起测量', disabledReason: reason, pressed: on('linear', 'baseline'), run: pick('linear', 'baseline'), testId: 'ribbon-dimension-baseline', handsOffKeyboard: true },
     ],
     testId: 'ribbon-dimension-kinds',
   }
@@ -115,9 +115,9 @@ function filletArc(ctx: BuildingModelRibbonContext, draft: DraftController): Rib
   const on = draft.pending?.kind === 'modify' && draft.pending.op === 'fillet_arc'
   return {
     id: 'draw-fillet-arc',
-    label: 'Fillet arc',
+    label: '圆角弧',
     icon: SquareRoundCorner,
-    description: 'Click two detail lines: an arc of the radius in the bar rounds their corner and the lines trim to it',
+    description: '点击两条详图线：按栏中半径绘制弧线圆化其角，且两条线修剪至弧线',
     keywords: ['fillet', 'round corner', 'radius'],
     disabledReason: ctx.drawingOpen ? ctx.editBlocked : OPEN_A_DRAWING,
     pressed: on,
@@ -132,7 +132,7 @@ function filletArc(ctx: BuildingModelRibbonContext, draft: DraftController): Rib
 
 function region(ctx: BuildingModelRibbonContext, draft: DraftController, masking: boolean): RibbonCommand {
   return {
-    ...drawingCommand(ctx, 'region', masking ? 'Masking region' : 'Filled region', masking ? Eraser : PaintBucket, masking ? 'A white region that hides linework under it; click its corners' : 'A hatched or solid region; click its corners, Enter closes it', masking ? ['mask', 'wipeout', 'cover'] : ['hatch', 'fill', 'poche']),
+    ...drawingCommand(ctx, 'region', masking ? '遮蔽区域' : '填充区域', masking ? Eraser : PaintBucket, masking ? '白色区域，遮盖其下线型；点击其角点' : '带剖面线或实心的区域；点击其角点，回车闭合', masking ? ['mask', 'wipeout', 'cover'] : ['hatch', 'fill', 'poche']),
     id: masking ? 'draft-masking' : 'draft-region',
     pressed: ctx.drawingTool === 'region' && draft.settings.masking === masking,
     run: () => {
@@ -144,7 +144,7 @@ function region(ctx: BuildingModelRibbonContext, draft: DraftController, masking
 }
 
 function component(ctx: BuildingModelRibbonContext, draft: DraftController): RibbonCommand {
-  const base = drawingCommand(ctx, 'component', 'Component', Puzzle, 'Place a 2D detail component: duct, pipe, hanger, valve, anchor, steel', ['symbol', 'library', 'hanger', 'valve', 'anchor', 'strut'])
+  const base = drawingCommand(ctx, 'component', '详图构件', Puzzle, '放置二维详图构件：风管、管、吊架、阀门、锚件、型钢', ['symbol', 'library', 'hanger', 'valve', 'anchor', 'strut'])
   return {
     ...base,
     children: detailComponents().map((c) => ({
@@ -169,21 +169,21 @@ export function annotateTab(ctx: BuildingModelRibbonContext, leading: RibbonGrou
     leading,
     {
       id: 'dimension',
-      label: 'Dimension',
-      commands: [drawingCommand(ctx, 'dimension', 'Dimension', MoveHorizontal, 'Drag between two points; ends that land on an element follow it', ['measure', 'annotation', 'associative', 'aligned', 'linear']), ...(draft ? [dimensionKinds(ctx, draft)] : [])],
+      label: '尺寸标注',
+      commands: [drawingCommand(ctx, 'dimension', '尺寸标注', MoveHorizontal, '在两点评标；落在构件上的端点随构件移动', ['measure', 'annotation', 'associative', 'aligned', 'linear']), ...(draft ? [dimensionKinds(ctx, draft)] : [])],
     },
-    { id: 'detail', label: 'Detail', commands: [detailLine(ctx), ...(draft ? [filletArc(ctx, draft)] : []), drawingCommand(ctx, 'cloud', 'Revision cloud', Cloud, 'Cloud a change on the sheet', ['revision'])] },
-    ...(draft ? [{ id: 'region', label: 'Region', commands: [region(ctx, draft, false), region(ctx, draft, true)] }] : []),
+    { id: 'detail', label: '详图', commands: [detailLine(ctx), ...(draft ? [filletArc(ctx, draft)] : []), drawingCommand(ctx, 'cloud', '修订云线', Cloud, '在图纸上圈画修改', ['revision'])] },
+    ...(draft ? [{ id: 'region', label: '区域', commands: [region(ctx, draft, false), region(ctx, draft, true)] }] : []),
     {
       id: 'text',
-      label: 'Text',
+      label: '文字',
       commands: [
-        drawingCommand(ctx, 'text', 'Text', Type, 'Add a note; drag its grips to re-wrap', ['note', 'label', 'leader']),
+        drawingCommand(ctx, 'text', '文字', Type, '添加注释；拖动控制点以重排换行', ['note', 'label', 'leader']),
         {
           id: 'standard-notes',
-          label: 'Standard notes',
+          label: '标准注释',
           icon: FileText,
-          description: 'Drop a reusable discipline general-notes block onto this sheet or view (same library scripts use)',
+          description: '将可复用的专业通用注释块投放到本图纸或视图（脚本库同源）',
           keywords: ['general notes', 'notes library', 'specifications', 'code notes', 'boilerplate'],
           disabledReason: ctx.placeStandardNotes ? ctx.placeStandardNotes.disabledReason : OPEN_A_DRAWING,
           children: STANDARD_NOTE_SETS.map((set) => ({
@@ -201,26 +201,26 @@ export function annotateTab(ctx: BuildingModelRibbonContext, leading: RibbonGrou
     },
     {
       id: 'tag',
-      label: 'Tag',
+      label: '标签',
       commands: [
-        drawingCommand(ctx, 'tag', 'Tag', Tag, 'Click an element to tag it with its size, mark or CFM', ['label', 'mark', 'size', 'cfm']),
-        drawingCommand(ctx, 'keynote', 'Keynote', KeyRound, 'Pick a keynote (or type a key), then click elements: each gets the key and a keynote tag, and the sheet’s keynote list (Sheets › Live table › Keynote list) shows its words', ['keynote', 'key note', 'note number', 'general note', 'legend']),
-        drawingCommand(ctx, 'callout', 'Callout', SquareDashed, 'Drag a box round part of a plan, then pick the enlarged view it refers to: its head shows that view’s number and sheet, and follows it to another sheet', ['enlarged plan', 'view reference', 'detail callout', 'reference bubble']),
+        drawingCommand(ctx, 'tag', '标签', Tag, '点击构件，用其尺寸、编号或风量为其贴标签', ['label', 'mark', 'size', 'cfm']),
+        drawingCommand(ctx, 'keynote', '索引标注', KeyRound, '选取索引标注（或输入键号），然后点击构件：每个构件都带上键号和索引标注标签，且该图纸的索引标注表（图纸 › 实时表 › 索引标注列表）会显示其文字', ['keynote', 'key note', 'note number', 'general note', 'legend']),
+        drawingCommand(ctx, 'callout', '视图框', SquareDashed, '框选平面的一部分，然后选取它所指向的放大视图：其头部显示该视图的编号和图纸，并跟随它转到其他图纸', ['enlarged plan', 'view reference', 'detail callout', 'reference bubble']),
         {
           id: 'tag-all',
-          label: 'Tag all',
+          label: '标注全部',
           icon: Tags,
-          description: 'Tag every untagged duct, pipe, terminal, fixture and piece of equipment here, each at a clear spot (undo removes them all)',
+          description: '为此处所有未标注的风管、管、末端、洁具和设备贴标签，各置于清晰的位置（撤销可全部移除）',
           keywords: ['auto tag', 'tag all untagged', 'label everything'],
-          disabledReason: ctx.tagAll ? ctx.tagAll.disabledReason : 'Open a plan or a section to tag what it shows.',
+          disabledReason: ctx.tagAll ? ctx.tagAll.disabledReason : '打开平面或剖面视图，为其显示的内容贴标签。',
           run: ctx.tagAll?.run,
           testId: 'ribbon-tag-all',
         },
         {
           id: 'tag-styles',
-          label: 'Tag styles',
+          label: '标签样式',
           icon: Palette,
-          description: 'Named tag looks: what a tag says (any field, part parameters too), its size, box and leader, and the default for each kind of element',
+          description: '命名标签外观：标签显示什么（任意字段，也含构件参数）、其大小、框与引线，以及各类构件的默认样式',
           keywords: ['tag type', 'label style', 'tag parameters', 'custom tag', 'insulation tag'],
           disabledReason: null,
           run: ctx.organization.openTagStyles,
@@ -232,30 +232,30 @@ export function annotateTab(ctx: BuildingModelRibbonContext, leading: RibbonGrou
       ? [
           {
             id: 'symbol',
-            label: 'Symbol',
+            label: '符号',
             commands: [
               component(ctx, draft),
-              drawingCommand(ctx, 'repeat', 'Repeating detail', Repeat, 'A component repeated along a line (threaded rod, flex duct, brick)', ['repeat', 'array along']),
-              drawingCommand(ctx, 'batt', 'Insulation', Waves, 'Batt insulation of a typed thickness between two points', ['batt', 'insulation', 'wrap']),
+              drawingCommand(ctx, 'repeat', '重复详图', Repeat, '沿一条线重复的构件（螺纹杆、软风管、砖）', ['repeat', 'array along']),
+              drawingCommand(ctx, 'batt', '保温', Waves, '两点间按输入厚度绘制的棉絮保温', ['batt', 'insulation', 'wrap']),
             ],
           },
         ]
       : []),
     {
       id: 'review',
-      label: 'Review',
+      label: '批注',
       commands: [
         drawingCommand(
           ctx,
           'markup',
-          'Marker',
+          '标记笔',
           PenTool,
-          'Sketch freehand felt-tip redlines or highlighter strokes directly on the sheet for an agent to inspect (non-printing by default)',
+          '直接在图纸上手绘批注线或荧光笔痕迹，供代理审阅（默认不打印）',
           ['markup', 'redline', 'pen', 'marker', 'highlighter', 'sketch', 'review', 'stylus'],
           'M',
         ),
       ],
     },
   ]
-  return { id: 'annotate', label: 'Annotate', groups }
+  return { id: 'annotate', label: '标注', groups }
 }

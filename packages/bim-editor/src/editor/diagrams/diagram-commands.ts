@@ -21,7 +21,7 @@ export function supportsTreeOrdering(kind: StoredDiagramKind): boolean {
 
 /** Empty-state guidance contributed by the diagram's add-on, with a generic fallback. */
 export function diagramEmptyMessage(kind: StoredDiagramKind): string {
-  return diagramGraphDef(kind)?.ui?.emptyMessage ?? 'nothing to draw yet. Add connected equipment in the model to populate this diagram.'
+  return diagramGraphDef(kind)?.ui?.emptyMessage ?? '暂无内容可绘制。请在模型中添加相连的设备以生成此图。'
 }
 
 /** Every live diagram kind available from active `DIAGRAM_GRAPH_POINT` packs (with built-in fallback). */
@@ -33,10 +33,10 @@ export function availableDiagramKinds(): readonly { readonly kind: StoredDiagram
 
 /** Which systems a piping diagram draws: the risers on a plumbing set (sanitary with its vents, domestic water, gas), or all of them. */
 export const PIPING_SYSTEM_PRESETS = [
-  { id: 'all', label: 'All plumbing systems', kinds: undefined },
-  { id: 'sanitary', label: 'Sanitary and vent', kinds: ['sanitary', 'vent'] },
-  { id: 'water', label: 'Domestic water', kinds: ['domestic_cold_water', 'domestic_hot_water', 'domestic_hot_water_return'] },
-  { id: 'gas', label: 'Gas', kinds: ['natural_gas'] },
+  { id: 'all', label: '全部给排水系统', kinds: undefined },
+  { id: 'sanitary', label: '卫生与通气管', kinds: ['sanitary', 'vent'] },
+  { id: 'water', label: '生活给水', kinds: ['domestic_cold_water', 'domestic_hot_water', 'domestic_hot_water_return'] },
+  { id: 'gas', label: '燃气', kinds: ['natural_gas'] },
 ] as const satisfies ReadonlyArray<{ id: string; label: string; kinds: readonly string[] | undefined }>
 
 export type PipingSystemPreset = (typeof PIPING_SYSTEM_PRESETS)[number]['id']
@@ -51,10 +51,10 @@ export function pipingPresetOf(view: ViewElement): PipingSystemPreset | 'custom'
 
 /** The labels a piping diagram can print, in the order they read, and what each is called. */
 export const PIPE_LABEL_CHOICES: ReadonlyArray<{ readonly id: PipeLabel; readonly label: string }> = [
-  { id: 'load', label: 'What each pipe carries (DFU, WFU, MBH)' },
-  { id: 'slope', label: 'Slopes on drains' },
-  { id: 'invert', label: 'Inverts on drains' },
-  { id: 'length', label: 'Lengths (LF)' },
+  { id: 'load', label: '各管道所承载量 (DFU, WFU, MBH)' },
+  { id: 'slope', label: '排水管坡度' },
+  { id: 'invert', label: '排水管管底标高' },
+  { id: 'length', label: '管长 (LF)' },
 ]
 
 export const isPipingDiagram = (view: ViewElement): boolean => {

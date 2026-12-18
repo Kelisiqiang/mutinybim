@@ -10,8 +10,8 @@ export function scheduleChoices(): readonly ScheduleChoice[] {
 }
 
 const CHOICE_LABEL_OVERRIDES: Readonly<Record<string, string>> = {
-  connection_types: 'Connection type schedule',
-  mechanical_equipment: 'Mechanical equipment (with electrical)',
+  connection_types: '连接类型明细表',
+  mechanical_equipment: '机械设备（含电气）',
 }
 
 /** What the menus call a choice: the add-on's label for a form kind. */
@@ -36,7 +36,7 @@ export function boundKindFor(equipment: Pick<DistributionSummary, 'kind'>): 'pan
 
 /** Code rules ids a schedule can compute demand under; absent = connected loads only. */
 export const RULE_CHOICES = [
-  { value: 'none', label: 'Connected loads only' },
+  { value: 'none', label: '仅连接负荷' },
   { value: 'nec-2020', label: 'NEC 2020' },
   { value: 'nec-2023', label: 'NEC 2023' },
 ] as const
@@ -80,4 +80,4 @@ export function nextScheduleSheetNumber(model: Pick<ModelState, 'elements' | 'co
 export { freeSpotOnSheet, sheetSpotOf, type SheetSpot } from '../../schedules/new-schedule-plan'
 
 /** The equipment list with live circuit columns, as the one New schedule window offers it (under this add-on). */
-export const EQUIPMENT_LIST_CHOICE = { definition: MECHANICAL_EQUIPMENT_SCHEDULE, label: CHOICE_LABEL_OVERRIDES.mechanical_equipment ?? 'Equipment (with electrical)' } as const
+export const EQUIPMENT_LIST_CHOICE = { definition: MECHANICAL_EQUIPMENT_SCHEDULE, label: CHOICE_LABEL_OVERRIDES.mechanical_equipment ?? '设备（含电气）' } as const

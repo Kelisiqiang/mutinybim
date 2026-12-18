@@ -167,7 +167,7 @@ export function connectEndToSideCommand(view: ModelState, elementId: string, gri
     const uy = (otherPt.y - endPt.y) / pieceLen
     return {
       type: 'batch_edits',
-      label: 'Tap horizontal run into vertical riser',
+      label: '水平管路接入垂直立管',
       commands: [
         { type: 'drag_run', elementId: piece.id, grip, delta: { x: Math.round(ux * pullMm), y: Math.round(uy * pullMm), z: 0 } },
         routeCmd,
@@ -182,17 +182,17 @@ export const LOW_VIEW_DEG = 35
 
 /** How a drag goes up or down from this view, said before the drag starts. */
 function upDownWords(lowView: boolean): string {
-  return lowView ? 'From this low angle, dragging up or down raises or lowers it (Shift: only up or down).' : 'Hold Shift while dragging to go up or down.'
+  return lowView ? '从这个低角度，拖动上或下会升高或降低（Shift：仅上或下）。' : '按住 Shift 拖动可上下移动。'
 }
 
 /** What the handle says, in operator words. `lowView`: the camera looks at the run from the side (see LOW_VIEW_DEG). */
 export function grabHint(kind: RunGrab['kind'], label: string, lowView = false): string {
   switch (kind) {
     case 'segment':
-      return `Drag the middle to move the ${label}; what it meets follows. ${upDownWords(lowView)}`
+      return `拖动中部以移动 ${label}；与其相遇的部分随之移动。${upDownWords(lowView)}`
     case 'corner':
-      return `Drag to move this corner of the ${label}; both legs keep their direction. ${upDownWords(lowView)}`
+      return `拖动以移动 ${label} 的此角；两条支管保持方向。${upDownWords(lowView)}`
     case 'end':
-      return `Drag this end to make the ${label} longer or shorter.`
+      return `拖动此端以加长或缩短 ${label}。`
   }
 }

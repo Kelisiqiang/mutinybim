@@ -97,7 +97,7 @@ export function useSpacesTool({ projectId, model, levelId, viewId, levelName, su
     return () => window.removeEventListener('keydown', onKey)
   }, [reviewing])
 
-  const proposeReason = !levelId ? 'Open a floor plan to propose rooms on its level.' : !proposeFrom ? 'Add a drawing under this plan and set its scale first.' : mode !== null ? 'Stop drawing first.' : null
+  const proposeReason = !levelId ? '请打开该楼层的平面图纸，在其楼层上提议房间。' : !proposeFrom ? '请先为此平面添加图纸并设置比例。' : mode !== null ? '请先停止绘制。' : null
 
   const startPropose = useCallback(() => {
     if (!model || !levelId || !proposeFrom) return
@@ -111,7 +111,7 @@ export function useSpacesTool({ projectId, model, levelId, viewId, levelName, su
     drawingLineworkFrom(underlays, projectId, proposeFrom)
       .then((linework) => {
         if (!linework) {
-          complete({ kind: 'error', message: `${drawing} has no drawn lines to read (it is a scanned picture). Draw the spaces with Draw space.` })
+          complete({ kind: 'error', message: `${drawing} 没有可读取的绘制线条（为扫描图片）。请用「绘制空间」绘制空间。` })
           return
         }
         const now = latest() ?? model
@@ -121,15 +121,15 @@ export function useSpacesTool({ projectId, model, levelId, viewId, levelName, su
       })
       .catch((err: unknown) => {
         console.error('[use-spaces-tool] proposing rooms failed', { projectId, underlayId: proposeFrom.id, err })
-        complete({ kind: 'error', message: `The drawing’s lines didn’t load: ${err instanceof Error ? err.message : String(err)}` })
+        complete({ kind: 'error', message: `图纸线条未能加载：${err instanceof Error ? err.message : String(err)}` })
       })
   }, [underlays, model, levelId, plan, proposeFrom, projectId, currentModel])
 
-  const wallsReason = !levelId ? 'Open a floor plan to find the rooms its walls close.' : mode !== null ? 'Stop drawing first.' : null
+  const wallsReason = !levelId ? '请打开该平面图纸，由其墙体围合出房间。' : mode !== null ? '请先停止绘制。' : null
   const linkedReference = useLinkedReferenceState()
   const [useLinkedWalls, setUseLinkedWalls] = useState(true)
   const linkedShown = linkedReference.status !== 'none'
-  const linkedNote = linkedReference.status === 'ready' && !linkedReference.index.items.some((i) => i.rule.boundsRooms) ? `${linkedReference.index.sources.map((x) => x.label).join(', ')} has no walls that bound rooms.` : linkedReferenceWords(linkedReference)
+  const linkedNote = linkedReference.status === 'ready' && !linkedReference.index.items.some((i) => i.rule.boundsRooms) ? `${linkedReference.index.sources.map((x) => x.label).join(', ')} 没有可围合房间的墙体。` : linkedReferenceWords(linkedReference)
   const startFromWalls = useCallback(() => {
     const now = currentModel?.() ?? model
     if (!now || !levelId) return
@@ -157,22 +157,22 @@ export function useSpacesTool({ projectId, model, levelId, viewId, levelName, su
       acceptAll: () => setPropose((s) => (s.kind === 'review' ? { ...s, proposals: acceptAll(s.proposals) } : s)),
       commit: () => {
         const now = currentModel?.() ?? model
-        if (propose.kind !== 'review' || !now || !levelId) return 'Nothing to add.'
+        if (propose.kind !== 'review' || !now || !levelId) return '没有可添加的内容。'
         if (propose.seeds) {
           const fromWalls = acceptedWallRoomsCommand(now, levelId, propose.proposals, propose.seeds, propose.linkedOutlines)
-          if (!fromWalls) return 'Accept at least one room first.'
+          if (!fromWalls) return '请至少接受一个房间。'
           const n = propose.proposals.filter((p) => p.decision === 'accepted').length
-          const refusedWalls = submit(fromWalls, n === 1 ? 'Add room from walls' : `Add ${n} rooms from walls`)
+          const refusedWalls = submit(fromWalls, n === 1 ? '由墙体添加房间' : `由墙体添加 ${n} 个房间`)
           if (refusedWalls === null) setPropose({ kind: 'idle' })
           return refusedWalls
         }
-        if (!propose.underlayId) return 'The drawing was removed; propose the rooms again.'
+        if (!propose.underlayId) return '图纸已被移除；请重新提议房间。'
         const u = now.elements[propose.underlayId]
-        if (u?.kind !== 'drawing_underlay') return 'The drawing was removed; propose the rooms again.'
+        if (u?.kind !== 'drawing_underlay') return '图纸已被移除；请重新提议房间。'
         const command = acceptedSpacesCommand(now, levelId, u, propose.proposals)
-        if (!command) return 'Accept at least one room first.'
+        if (!command) return '请至少接受一个房间。'
         const accepted = propose.proposals.filter((p) => p.decision === 'accepted').length
-        const refused = submit(command, accepted === 1 ? 'Add proposed room' : `Add ${accepted} proposed rooms`)
+        const refused = submit(command, accepted === 1 ? '添加提议的房间' : `添加 ${accepted} 个提议的房间`)
         if (refused === null) setPropose({ kind: 'idle' })
         return refused
       },
@@ -181,7 +181,7 @@ export function useSpacesTool({ projectId, model, levelId, viewId, levelName, su
     [propose, proposeReason, startPropose, startFromWalls, wallsReason, linkedShown, useLinkedWalls, linkedNote, model, levelId, submit, cancelPropose, currentModel],
   )
 
-  const fireAreas = useFireAreas({ model, levelId, submit, currentModel, busyReason: mode !== null ? 'Stop drawing first.' : propose.kind !== 'idle' ? 'Finish the room review open below first.' : null })
+  const fireAreas = useFireAreas({ model, levelId, submit, currentModel, busyReason: mode !== null ? '请先停止绘制。' : propose.kind !== 'idle' ? '请先完成下方打开的房间审查。' : null })
   const fireOpen = fireAreas.state.kind !== 'idle'
   const closeFireAreas = fireAreas.close
   useEffect(() => {
@@ -193,7 +193,7 @@ export function useSpacesTool({ projectId, model, levelId, viewId, levelName, su
   const planMode = useMemo<DrawSpaceMode | null>(() => {
     if (propose.kind === 'review') return { kind: 'review', proposals: propose.proposals }
     if (fireState.kind === 'review')
-      return { kind: 'review', label: 'Fire area', proposals: fireState.rows.map((r) => ({ room: r.proposal, decision: r.decision === 'added' ? 'accepted' : r.decision === 'dismissed' ? 'rejected' : 'pending' })) }
+      return { kind: 'review', label: '防火分区', proposals: fireState.rows.map((r) => ({ room: r.proposal, decision: r.decision === 'added' ? 'accepted' : r.decision === 'dismissed' ? 'rejected' : 'pending' })) }
     return mode
   }, [propose, fireState, mode])
 

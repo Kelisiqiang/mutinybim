@@ -84,14 +84,14 @@ function resolveLocalDefinition(
   if ('viewId' in target) {
     const el = model.elements[target.viewId]
     if (!el || el.kind !== 'view' || el.deleted) {
-      return { reason: 'deleted', message: 'This schedule was deleted.' }
+      return { reason: 'deleted', message: '此明细表已被删除。' }
     }
     const def = viewScheduleDefinition(model, target.viewId)
     if (!def) {
-      return { reason: 'closed', message: 'This view has no schedule yet. Choose what it lists in the schedule builder first.' }
+      return { reason: 'closed', message: '此视图尚无明细表。请先在明细表构建器中选择其列出内容。' }
     }
     if (def.presentation.kind === 'form') {
-      return { reason: 'closed', message: 'Form schedules open on their sheet for now. The grid shows list schedules.' }
+      return { reason: 'closed', message: '表单明细表暂在各自的图纸上打开，网格显示列表明细表。' }
     }
     return { viewId: target.viewId, definition: def }
   }
@@ -162,7 +162,7 @@ export function createLocalScheduleConnection(options: LocalScheduleConnectionOp
   }
 
   const edit = (sub: LocalSub, batch: CellEditBatch): EditOutcome => {
-    if (!sub.rows) return { ok: false, message: 'The schedule rows have not loaded yet.' }
+    if (!sub.rows) return { ok: false, message: '明细表行尚未加载。' }
     const planned = options.planner.plan(sub.rows, batch)
     if (!planned.command) {
       const first = planned.refusals[0]?.reason ?? 'This cell could not be changed.'

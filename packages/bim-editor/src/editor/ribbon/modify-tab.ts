@@ -63,26 +63,26 @@ const MODIFY_ICON: Record<ModifyOpName, RibbonCommand['icon']> = {
   unpin: PinOff,
 }
 const MODIFY_WHAT: Record<ModifyOpName, string> = {
-  move: 'Move what is selected from a base point to a new one',
-  copy: 'Copy what is selected from a base point to a new one',
-  rotate: 'Turn what is selected about a point by the angle you type',
-  mirror: 'Flip what is selected across a line you click (or keep the original)',
-  mirror_pick: 'Flip what is selected across an existing detail line you click',
-  scale: 'Grow or shrink what is selected about a point',
-  array: 'Copies in a row: click the base point and where the next one goes',
-  polar_array: 'Copies around a centre',
-  align: 'Line a point on the selection up with a line',
-  offset: 'A parallel line, arc or circle a typed distance away (or two clicks apart); a joined chain offsets as one. Uncheck Copy to move the original',
-  trim_extend_corner: 'Click two lines or arcs on the parts to keep: they meet in a sharp corner',
-  trim_extend_single: 'Click a boundary, then a line or arc to cut or lengthen to it',
-  trim_extend_multiple: 'Click a boundary, then each line or arc to cut or lengthen to it',
-  split: 'Click a line or arc to cut it in two there (or twice, deleting the piece between)',
-  split_gap: 'Click a line or arc to cut a gap of a typed length into it',
-  fillet_arc: 'Click two lines: an arc of the radius you type rounds the corner, and the lines trim to it',
-  chamfer: 'Click two lines: bevel their corner by the D1 and D2 distances',
-  match_type: 'Click a source item, then click target items to copy its line style, fill or component',
-  pin: 'Pin what is selected so Move, trims, splits and Delete leave it alone',
-  unpin: 'Unpin what is selected so it can be changed again',
+  move: '将所选内容从基准点移到新位置',
+  copy: '将所选内容从基准点复制到新位置',
+  rotate: '绕一点按输入角度旋转所选内容',
+  mirror: '沿所点击的直线翻转所选内容（或保留原物）',
+  mirror_pick: '沿所点击的现有详图线翻转所选内容',
+  scale: '绕一点放大或缩小所选内容',
+  array: '成排复制：点击基准点和下一个的位置',
+  polar_array: '绕中心复制',
+  align: '将所选上的一点与一条线对齐',
+  offset: '按输入距离（或两次点击）偏移出平行线、弧或圆；相接的链整体偏移。取消勾选复制即可移动原线',
+  trim_extend_corner: '点击要保留部分上的两条线或弧：它们在尖角处相交',
+  trim_extend_single: '点击边界，再点击要修剪或延伸到的线或弧',
+  trim_extend_multiple: '点击边界，再逐条点击要修剪或延伸到的线或弧',
+  split: '点击线或弧，在此处一分为二（或点两次，删除中间一段）',
+  split_gap: '点击线或弧，切入一段输入长度的缺口',
+  fillet_arc: '点击两条线：按输入半径的弧圆化其角，且线修剪至弧',
+  chamfer: '点击两条线：按 D1 与 D2 距离倒角',
+  match_type: '点击源对象，再点击目标对象以复制其线型、填充或构件',
+  pin: '固定所选内容，使移动、修剪、分割和删除都不动它',
+  unpin: '解除固定所选内容，使其可以再次修改',
 }
 
 /** Where the Modify verbs act right now. */
@@ -96,18 +96,18 @@ function target(ctx: BuildingModelRibbonContext): Target {
 }
 
 function drawnReason(ctx: BuildingModelRibbonContext, op: ModifyOpName): string | null {
-  if (!ctx.draft) return 'Drawing edits load with the drawing. Open a sheet, a detail view, a plan or a section.'
+  if (!ctx.draft) return '绘图编辑随图纸加载。打开图纸、详图视图、平面或剖面。'
   if (ctx.editBlocked) return ctx.editBlocked
   // Trim/Extend, Split and Fillet Arc start with nothing selected: you click the lines.
   if (PICK_ELEMENT_OPS.has(op)) return null
   const selected = ctx.draft.selectedIds.length
-  if (selected === 0) return 'Select drawn items first (Shift+click adds more).'
+  if (selected === 0) return '先选择绘图对象（Shift+点击可多选）。'
   return null
 }
 
 /** Verbs that work on drawn items only today. */
 function notOnModelYet(op: ModifyOpName): string {
-  return `${MODIFY_LABEL[op]} works on drawn lines and notes today. Open a sheet, a detail view or a plan's drawing and select what to change. Parts and runs move, turn, split, trim/extend and align from here.`
+  return `${MODIFY_LABEL[op]} 目前仅作用于绘制的线与注释。打开图纸、详图视图或平面的绘图并选中要修改的内容。构件和管路可从此处移动、旋转、分割、修剪/延伸和对齐。`
 }
 
 function draftOp(ctx: BuildingModelRibbonContext, op: ModifyOpName): RibbonCommand {
@@ -139,12 +139,12 @@ function move(ctx: BuildingModelRibbonContext): RibbonCommand {
   const group = ctx.selection?.kind === 'group' ? ctx.selection : null
   return {
     id: 'draft-move',
-    label: 'Move',
+    label: '移动',
     icon: Move,
-    description: group ? 'Move the selection by a distance (connected runs follow; fixed parts refuse)' : 'Drag a part to a new spot (on a drawing: from a base point to a new one)',
+    description: group ? '按距离移动所选内容（相连的管路跟随；固定构件不动）' : '把构件拖到新位置（在图纸上：从基准点移到新位置）',
     shortcut: TOOL_SHORTCUTS.move,
     keywords: ['modify', 'drag', 'relocate'],
-    disabledReason: modelReason(ctx) ?? (group && group.movable === 0 ? 'Nothing in this selection moves on its own.' : null),
+    disabledReason: modelReason(ctx) ?? (group && group.movable === 0 ? '此所选内容中没有可自主移动的项。' : null),
     pressed: ctx.tool === 'move',
     run: group ? ctx.moveSelected : () => ctx.chooseTool(ctx.tool === 'move' ? 'select' : 'move'),
     testId: 'ribbon-draft-move',
@@ -156,11 +156,11 @@ function rotate(ctx: BuildingModelRibbonContext): RibbonCommand {
   const part = ctx.selection?.kind === 'part'
   return {
     id: 'draft-rotate',
-    label: 'Rotate',
+    label: '旋转',
     icon: RotateCw,
-    description: 'Turn the selected part a quarter turn clockwise (typed angles work on drawn lines and notes)',
+    description: '将所选构件顺时针旋转四分之一圈（输入角度适用于绘制的线与注释）',
     keywords: ['modify', 'turn', 'spin'],
-    disabledReason: modelReason(ctx) ?? (part ? null : 'Select a part to turn it a quarter turn. Typed angles work on drawn lines and notes.'),
+    disabledReason: modelReason(ctx) ?? (part ? null : '选择构件后即可旋转四分之一圈。输入角度适用于绘制的线与注释。'),
     run: () => ctx.rotateSelected(90),
     testId: 'ribbon-draft-rotate',
   }
@@ -175,13 +175,13 @@ function split(ctx: BuildingModelRibbonContext): RibbonCommand {
   const straightRun = target(ctx) === 'model' && sel?.kind === 'run' && !sel.fitting
   return {
     id: 'modify-split',
-    label: 'Split',
+    label: '分割',
     icon: Scissors,
-    description: 'Click along the selected duct or pipe run to split it there',
+    description: '沿所选风管或管路点击，在此处分割',
     shortcut: TOOL_SHORTCUTS.split,
     keywords: ['cut', 'break', 'divide'],
     pressed: ctx.tool === 'split',
-    disabledReason: modelReason(ctx) ?? (straightRun ? null : 'Select a straight duct or pipe run, then click where to split it. Drawn lines split from a sheet or a detail view.'),
+    disabledReason: modelReason(ctx) ?? (straightRun ? null : '选择一段直风管或直管路，再点击分割位置。绘制的线可在图纸或详图视图上分割。'),
     run: ctx.splitSelected,
     testId: 'ribbon-modify-split',
   }
@@ -192,24 +192,24 @@ function deleteCommand(ctx: BuildingModelRibbonContext): RibbonCommand {
     const n = ctx.draft?.selectedIds.length ?? 0
     return {
       id: 'modify-delete',
-      label: 'Delete',
+      label: '删除',
       icon: Trash2,
-      description: `Delete the ${n === 1 ? 'selected drawn item' : `${n} selected drawn items`} (undo brings ${n === 1 ? 'it' : 'them'} back)`,
+      description: `删除${n === 1 ? '所选绘图对象' : `所选 ${n} 个绘图对象`}（撤销可恢复）`,
       shortcut: 'Del',
       keywords: ['remove', 'erase'],
-      disabledReason: ctx.editBlocked ?? (n > 0 ? null : 'Select drawn items to delete them.'),
+      disabledReason: ctx.editBlocked ?? (n > 0 ? null : '选择绘图对象以删除。'),
       run: () => ctx.draft?.sendRequest('delete'),
       testId: 'ribbon-modify-delete',
     }
   }
   return {
     id: 'modify-delete',
-    label: 'Delete…',
+    label: '删除…',
     icon: Trash2,
-    description: 'Delete what is selected (asks first; undo brings it back)',
+    description: '删除所选内容（先确认；撤销可恢复）',
     shortcut: 'Del',
     keywords: ['remove', 'erase'],
-    disabledReason: modelReason(ctx) ?? (ctx.selection ? null : 'Select something to delete it.'),
+    disabledReason: modelReason(ctx) ?? (ctx.selection ? null : '选择要删除的内容。'),
     run: ctx.deleteSelected,
     testId: 'ribbon-modify-delete',
   }
@@ -218,9 +218,9 @@ function deleteCommand(ctx: BuildingModelRibbonContext): RibbonCommand {
 function measure(ctx: BuildingModelRibbonContext, reason: string | null): RibbonCommand {
   return {
     id: 'measure',
-    label: 'Measure',
+    label: '测量',
     icon: Ruler,
-    description: 'Click two points to measure between them',
+    description: '点击两点以测量其间距离',
     shortcut: TOOL_SHORTCUTS.measure,
     keywords: ['distance', 'tape'],
     pressed: ctx.tool === 'measure',
@@ -240,7 +240,7 @@ function trimExtend(ctx: BuildingModelRibbonContext): RibbonCommand {
     id: 'draft-trim_extend_corner',
     label: MODIFY_LABEL.trim_extend_corner,
     icon: MODIFY_ICON.trim_extend_corner,
-    description: 'Click two pipe or duct runs to trim or extend them to a clean corner elbow (TR)',
+    description: '点击两段风管或管路，修剪或延伸使其在干净的角弯头处相交（TR）',
     shortcut: TOOL_SHORTCUTS.trim_extend_corner,
     keywords: ['modify', 'edit', 'trim', 'extend', 'corner', 'tr', 'join', 'elbow'],
     disabledReason: modelReason(ctx),
@@ -252,7 +252,7 @@ function trimExtend(ctx: BuildingModelRibbonContext): RibbonCommand {
     id: 'draft-trim_extend_single',
     label: MODIFY_LABEL.trim_extend_single,
     icon: MODIFY_ICON.trim_extend_single,
-    description: 'Click a boundary run, wall, or grid line, then a pipe or duct run to trim or extend to it',
+    description: '点击边界管路、墙或网格线，再点击要修剪或延伸到的风管或管路',
     keywords: ['modify', 'edit', 'trim', 'extend', 'single', 'boundary'],
     disabledReason: modelReason(ctx),
     pressed: ctx.tool === 'trim_extend_single',
@@ -269,7 +269,7 @@ function align(ctx: BuildingModelRibbonContext): RibbonCommand {
     id: 'draft-align',
     label: MODIFY_LABEL.align,
     icon: MODIFY_ICON.align,
-    description: 'Click a reference run, wall, grid, or part, then click an element to align its centerline (AL)',
+    description: '点击参照管路、墙、网格或构件，再点击要对齐中心线的构件（AL）',
     shortcut: TOOL_SHORTCUTS.align,
     keywords: ['modify', 'edit', 'align', 'al', 'centerline', 'line up'],
     disabledReason: modelReason(ctx),
@@ -290,8 +290,8 @@ function clipboardCommands(ctx: BuildingModelRibbonContext): RibbonCommand[] {
   const c = ctx.clipboard
   if (!c) return []
   return [
-    { id: 'clipboard-copy', label: 'Copy parts', icon: ClipboardCopy, description: 'Remember the selected devices, fixtures and equipment to paste them elsewhere', shortcut: '⌘C', keywords: ['copy', 'clipboard', 'duplicate'], disabledReason: c.copyBlocked, run: c.copy, testId: 'ribbon-clipboard-copy' },
-    { id: 'clipboard-paste', label: 'Paste parts', icon: ClipboardPaste, description: 'Put a copy of what you copied under the pointer: one edit, one undo, on no circuit and with no mark', shortcut: '⌘V', keywords: ['paste', 'clipboard'], disabledReason: c.pasteBlocked, run: c.paste, testId: 'ribbon-clipboard-paste' },
+    { id: 'clipboard-copy', label: '复制构件', icon: ClipboardCopy, description: '记住所选的设备、洁具和设备，以便粘贴到其他位置', shortcut: '⌘C', keywords: ['copy', 'clipboard', 'duplicate'], disabledReason: c.copyBlocked, run: c.copy, testId: 'ribbon-clipboard-copy' },
+    { id: 'clipboard-paste', label: '粘贴构件', icon: ClipboardPaste, description: '把复制内容放在指针下：一次编辑、一次撤销，不接入回路、不带编号', shortcut: '⌘V', keywords: ['paste', 'clipboard'], disabledReason: c.pasteBlocked, run: c.paste, testId: 'ribbon-clipboard-paste' },
   ]
 }
 
@@ -300,7 +300,7 @@ export function modifyGroups(ctx: BuildingModelRibbonContext, modelToolReason: s
   return [
     {
       id: 'modify',
-      label: 'Modify',
+      label: '修改',
       shared: true,
       commands: [
         move(ctx),
@@ -309,21 +309,21 @@ export function modifyGroups(ctx: BuildingModelRibbonContext, modelToolReason: s
         draftOp(ctx, 'mirror'),
         {
           id: 'draft-modify-more',
-          label: 'More',
+          label: '更多',
           icon: MoreHorizontal,
-          description: ctx.clipboard ? 'Copy and paste parts, mirror by line, chamfer, scale, align, match type and arrays' : 'Mirror by line, chamfer, scale, align, match type and arrays',
+          description: ctx.clipboard ? '复制粘贴构件、镜像、倒角、缩放、对齐、匹配线型和阵列' : '镜像、倒角、缩放、对齐、匹配线型和阵列',
           children: [...clipboardCommands(ctx), draftOp(ctx, 'mirror_pick'), draftOp(ctx, 'chamfer'), draftOp(ctx, 'match_type'), draftOp(ctx, 'scale'), align(ctx), draftOp(ctx, 'array'), draftOp(ctx, 'polar_array')],
           testId: 'ribbon-draft-modify-more',
         },
       ],
     },
-    { id: 'geometry', label: 'Geometry', shared: true, commands: [draftOp(ctx, 'offset'), trimExtend(ctx), split(ctx), draftOp(ctx, 'fillet_arc')] },
-    { id: 'edit', label: 'Edit', shared: true, commands: [deleteCommand(ctx), pinCommand(ctx), measure(ctx, modelToolReason)] },
+    { id: 'geometry', label: '几何', shared: true, commands: [draftOp(ctx, 'offset'), trimExtend(ctx), split(ctx), draftOp(ctx, 'fillet_arc')] },
+    { id: 'edit', label: '编辑', shared: true, commands: [deleteCommand(ctx), pinCommand(ctx), measure(ctx, modelToolReason)] },
   ]
 }
 
 export function modifyTab(ctx: BuildingModelRibbonContext, leading: RibbonGroup, modelToolReason: string | null): RibbonTab {
-  return { id: 'modify', label: 'Modify', groups: [leading, ...modifyGroups(ctx, modelToolReason)] }
+  return { id: 'modify', label: '修改', groups: [leading, ...modifyGroups(ctx, modelToolReason)] }
 }
 
 /** "Modify · Drawn items": opens while drawn lines, notes or symbols are selected on the open drawing. */
@@ -332,12 +332,12 @@ export function drawnItemsTab(ctx: BuildingModelRibbonContext, leading: RibbonGr
   if (!ctx.drawingOpen || n === 0) return null
   return {
     id: 'drawn-items',
-    label: 'Modify · Drawn items',
+    label: '修改 · 绘图对象',
     contextual: true,
     groups: [
       leading,
       ...modifyGroups(ctx, modelToolReason),
-      { id: 'drawn-done', label: n === 1 ? '1 drawn item' : `${n} drawn items`, commands: [{ id: 'deselect-drawn', label: 'Deselect', icon: X, description: 'Clear the selection', shortcut: 'Esc', run: () => ctx.draft?.sendRequest('deselect'), testId: 'ribbon-deselect-drawn' }] },
+      { id: 'drawn-done', label: n === 1 ? '1 个绘图对象' : `${n} 个绘图对象`, commands: [{ id: 'deselect-drawn', label: '取消选择', icon: X, description: '清除选择', shortcut: 'Esc', run: () => ctx.draft?.sendRequest('deselect'), testId: 'ribbon-deselect-drawn' }] },
     ],
   }
 }

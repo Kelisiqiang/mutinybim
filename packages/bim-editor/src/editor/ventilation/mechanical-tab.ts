@@ -38,22 +38,22 @@ const cmd = (id: string, label: string, icon: RibbonCommand['icon'], description
 export function mechanicalTab(m: MechanicalRibbon, select: RibbonGroup): RibbonTab {
   return tradeTab({
     id: 'mechanical',
-    label: 'Mechanical',
+    label: '机械',
     select,
     create: [
       {
         id: 'mechanical-create',
-        label: 'Create',
+        label: '创建',
         commands: [
-          cmd('route-duct', 'Route duct', Route, 'Draw duct: supply, return, exhaust, outdoor air. Fittings go in as you turn and branch; rated walls and tight ceilings are checked as you draw', m.routeDuct, ['duct', 'route', 'draw', 'supply', 'return', 'exhaust']),
-          cmd('place-equipment', 'Equipment', PackagePlus, 'Place a unit, fan, diffuser or grille from the parts catalog', m.placeEquipment, ['rtu', 'ahu', 'fan', 'diffuser', 'grille', 'register', 'equipment']),
+          cmd('route-duct', '绘制风管', Route, '绘制风管：送风、回风、排风、新风。转弯与分支时自动放入管件；绘制过程中即时核查标称墙体与净高限制', m.routeDuct, ['duct', 'route', 'draw', 'supply', 'return', 'exhaust']),
+          cmd('place-equipment', '放置设备', PackagePlus, '从构件目录中放置机组、风机、散流器或百叶', m.placeEquipment, ['rtu', 'ahu', 'fan', 'diffuser', 'grille', 'register', 'equipment']),
         ],
       },
     ],
-    connect: { id: 'mechanical-connect', label: 'Connect', commands: [cmd('connect-to-duct', AIR_CONNECT_WORDS.label, Cable, AIR_CONNECT_WORDS.description, m.connectToDuct, AIR_CONNECT_WORDS.keywords)] },
+    connect: { id: 'mechanical-connect', label: '连接', commands: [cmd('connect-to-duct', AIR_CONNECT_WORDS.label, Cable, AIR_CONNECT_WORDS.description, m.connectToDuct, AIR_CONNECT_WORDS.keywords)] },
     analyze: {
       id: 'mechanical-analyze',
-      label: 'Analyze',
+      label: '分析',
       commands: [
         cmd('size-ducts', SIZE_DUCTS_WORDS.label, Ruler, SIZE_DUCTS_WORDS.description, m.sizeDucts, SIZE_DUCTS_WORDS.keywords),
         ...(m.hvacOverlay3d
@@ -62,28 +62,28 @@ export function mechanicalTab(m: MechanicalRibbon, select: RibbonGroup): RibbonT
                 id: 'hvac-overlay-3d',
                 label:
                   m.hvacOverlay3d.mode === 'off'
-                    ? 'Color Overlays'
+                    ? '彩色叠加层'
                     : m.hvacOverlay3d.mode === 'cooling_density'
-                      ? 'Overlay: Cooling'
+                      ? '叠加层：制冷'
                       : m.hvacOverlay3d.mode === 'heating_density'
-                        ? 'Overlay: Heating'
+                        ? '叠加层：制热'
                         : m.hvacOverlay3d.mode === 'pressurization'
-                          ? 'Overlay: Pressure'
+                          ? '叠加层：压力'
                           : m.hvacOverlay3d.mode === 'duct_velocity'
-                            ? 'Overlay: Velocity'
-                            : 'Overlay: Critical ESP',
+                            ? '叠加层：风速'
+                            : '叠加层：关键压降',
                 icon: Thermometer,
-                description: 'Toggle configurable 2D plan & 3D HVAC color overlays for spaces (cooling/heating load density, pressurization) and ducts (velocity fpm, governing critical-path ESP)',
+                description: '切换可配置的 2D 图纸与 3D HVAC 彩色叠加层：空间（制冷/制热负荷密度、正压）与风管（风速 fpm、主导关键路径压降）',
                 keywords: ['heatmap', 'color', 'gradient', 'cooling', 'heating', 'pressurization', 'velocity', 'critical path', 'esp', '3d'],
                 disabledReason: m.hvacOverlay3d.blocked,
                 pressed: m.hvacOverlay3d.mode !== 'off',
                 children: [
-                  { id: 'hvac-3d-cooling', label: 'Spaces: Cooling Load Density (Btu/h·ft²)', icon: Thermometer, description: 'False-color thermal gradient of space cooling load intensity', pressed: m.hvacOverlay3d.mode === 'cooling_density', disabledReason: m.hvacOverlay3d.blocked, run: () => m.hvacOverlay3d?.setMode('cooling_density'), testId: 'ribbon-mechanical-hvac-3d-cooling' },
-                  { id: 'hvac-3d-heating', label: 'Spaces: Heating Load Density (Btu/h·ft²)', icon: Flame, description: 'False-color thermal gradient of space heating load intensity', pressed: m.hvacOverlay3d.mode === 'heating_density', disabledReason: m.hvacOverlay3d.blocked, run: () => m.hvacOverlay3d?.setMode('heating_density'), testId: 'ribbon-mechanical-hvac-3d-heating' },
-                  { id: 'hvac-3d-pressurization', label: 'Spaces: Pressurization (+/- CFM/ft²)', icon: Wind, description: 'Positive (warm), neutral, and negative (cool) space/zone pressure balance with target-conflict highlights', pressed: m.hvacOverlay3d.mode === 'pressurization', disabledReason: m.hvacOverlay3d.blocked, run: () => m.hvacOverlay3d?.setMode('pressurization'), testId: 'ribbon-mechanical-hvac-3d-pressurization' },
-                  { id: 'hvac-3d-velocity', label: 'Ducts: Air Velocity (fpm)', icon: Gauge, description: 'Color duct runs by airflow velocity (fpm), flagging high-velocity runs above 1,200 fpm', pressed: m.hvacOverlay3d.mode === 'duct_velocity', disabledReason: m.hvacOverlay3d.blocked, run: () => m.hvacOverlay3d?.setMode('duct_velocity'), testId: 'ribbon-mechanical-hvac-3d-velocity' },
-                  { id: 'hvac-3d-critical', label: 'Ducts: Critical Path & Total ESP', icon: Activity, description: 'Highlight the governing highest-resistance duct path determining required fan ESP (in. w.g.)', pressed: m.hvacOverlay3d.mode === 'duct_critical_path', disabledReason: m.hvacOverlay3d.blocked, run: () => m.hvacOverlay3d?.setMode('duct_critical_path'), testId: 'ribbon-mechanical-hvac-3d-critical' },
-                  { id: 'hvac-3d-off', label: 'Hide HVAC color overlay', icon: X, description: 'Clear the 3D HVAC space/duct color overlay', pressed: m.hvacOverlay3d.mode === 'off', disabledReason: m.hvacOverlay3d.blocked, run: () => m.hvacOverlay3d?.setMode('off'), testId: 'ribbon-mechanical-hvac-3d-off' },
+                  { id: 'hvac-3d-cooling', label: '空间：制冷负荷密度 (Btu/h·ft²)', icon: Thermometer, description: '以伪彩色热梯度显示空间制冷负荷强度', pressed: m.hvacOverlay3d.mode === 'cooling_density', disabledReason: m.hvacOverlay3d.blocked, run: () => m.hvacOverlay3d?.setMode('cooling_density'), testId: 'ribbon-mechanical-hvac-3d-cooling' },
+                  { id: 'hvac-3d-heating', label: '空间：制热负荷密度 (Btu/h·ft²)', icon: Flame, description: '以伪彩色热梯度显示空间制热负荷强度', pressed: m.hvacOverlay3d.mode === 'heating_density', disabledReason: m.hvacOverlay3d.blocked, run: () => m.hvacOverlay3d?.setMode('heating_density'), testId: 'ribbon-mechanical-hvac-3d-heating' },
+                  { id: 'hvac-3d-pressurization', label: '空间：正压 (+/- CFM/ft²)', icon: Wind, description: '空间/区域的正压（暖）、中性、负压（冷）压力平衡，带目标冲突高亮', pressed: m.hvacOverlay3d.mode === 'pressurization', disabledReason: m.hvacOverlay3d.blocked, run: () => m.hvacOverlay3d?.setMode('pressurization'), testId: 'ribbon-mechanical-hvac-3d-pressurization' },
+                  { id: 'hvac-3d-velocity', label: '风管：气流速度 (fpm)', icon: Gauge, description: '按气流速度 (fpm) 为风管着色，标记超过 1,200 fpm 的高速管路', pressed: m.hvacOverlay3d.mode === 'duct_velocity', disabledReason: m.hvacOverlay3d.blocked, run: () => m.hvacOverlay3d?.setMode('duct_velocity'), testId: 'ribbon-mechanical-hvac-3d-velocity' },
+                  { id: 'hvac-3d-critical', label: '风管：关键路径与总压降', icon: Activity, description: '高亮显示决定所需风机压降 (in. w.g.) 的主导最高阻力风管路径', pressed: m.hvacOverlay3d.mode === 'duct_critical_path', disabledReason: m.hvacOverlay3d.blocked, run: () => m.hvacOverlay3d?.setMode('duct_critical_path'), testId: 'ribbon-mechanical-hvac-3d-critical' },
+                  { id: 'hvac-3d-off', label: '隐藏 HVAC 彩色叠加层', icon: X, description: '清除 3D HVAC 空间/风管彩色叠加层', pressed: m.hvacOverlay3d.mode === 'off', disabledReason: m.hvacOverlay3d.blocked, run: () => m.hvacOverlay3d?.setMode('off'), testId: 'ribbon-mechanical-hvac-3d-off' },
                 ],
                 testId: 'ribbon-mechanical-hvac-overlay-3d',
               } satisfies RibbonCommand,
@@ -94,16 +94,16 @@ export function mechanicalTab(m: MechanicalRibbon, select: RibbonGroup): RibbonT
     documents: [
       {
         id: 'mechanical-diagrams',
-        label: 'Diagrams',
+        label: '图纸',
         commands: [
-          cmd('air-schematic', 'Air schematic', Network, 'Each air system from its unit through the mains and branches to every diffuser, with sizes and airflow, drawn live from the model; click a symbol to select it in the model', m.airSchematic, ['schematic', 'air', 'duct diagram', 'riser', 'cfm', 'diagram']),
+          cmd('air-schematic', '风系统示意图', Network, '每个空气系统从机组经干管与支管到每个散流器，标注尺寸与风量，由模型实时绘制；点击符号可在模型中选中对应构件', m.airSchematic, ['schematic', 'air', 'duct diagram', 'riser', 'cfm', 'diagram']),
           ...(m.hydronicSchematic
             ? [
                 cmd(
                   'hydronic-schematic',
-                  'Hydronic schematic',
+                  '水系统示意图',
                   Network,
-                  'Live closed-loop hydronic piping schematic (CHW, HW, condenser, refrigerant) with plant equipment, pumps, coils, and control interlocks',
+                  '实时闭式水系统管路示意图（冷冻水、热水、冷凝器、制冷剂），含机房设备、水泵、盘管与控制联锁',
                   m.hydronicSchematic,
                   ['hydronic', 'chilled water', 'heating water', 'piping schematic', 'chiller', 'boiler', 'pump', 'diagram'],
                 ),
@@ -113,9 +113,9 @@ export function mechanicalTab(m: MechanicalRibbon, select: RibbonGroup): RibbonT
             ? [
                 cmd(
                   'hvac-system-schematic',
-                  'HVAC system schematic',
+                  'HVAC 系统示意图',
                   Network,
-                  'Live coupled HVAC system schematic unifying air-handler cutaway sections, zone terminals, hydronic central plant, and DDC/VFD controls',
+                  '实时耦合的 HVAC 系统示意图：统一空气处理机组剖面图、区域末端、水系统中央机房与 DDC/VFD 控制',
                   m.hvacSystemSchematic,
                   ['hvac', 'system schematic', 'ahu', 'rtu', 'cutaway', 'controls', 'coupled', 'diagram'],
                 ),

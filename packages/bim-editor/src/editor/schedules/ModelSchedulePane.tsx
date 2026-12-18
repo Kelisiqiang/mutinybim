@@ -52,7 +52,7 @@ export class ScheduleErrorBoundary extends Component<
     if (this.state.message === null) return this.props.children
     return (
       <Alert variant="destructive" className="my-2 w-auto" data-testid="model-schedule-error">
-        <AlertTitle>This schedule couldn&apos;t be drawn</AlertTitle>
+        <AlertTitle>明细表无法绘制</AlertTitle>
         <AlertDescription>
           <p>{this.state.message}</p>
           <Button

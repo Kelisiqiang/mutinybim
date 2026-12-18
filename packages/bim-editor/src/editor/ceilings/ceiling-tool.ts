@@ -14,11 +14,11 @@ import type { RibbonCommand } from '../ribbon/types'
 const MM_PER_FT = 304.8
 
 export const CEILING_TOOL_FORMS = [
-  { id: 'flat', label: 'Flat' },
-  { id: 'sloped', label: 'Sloped' },
-  { id: 'cloud', label: 'Cloud' },
-  { id: 'soffit', label: 'Soffit' },
-  { id: 'open_to_structure', label: 'Open to structure' },
+  { id: 'flat', label: '平顶' },
+  { id: 'sloped', label: '坡顶' },
+  { id: 'cloud', label: '云形顶' },
+  { id: 'soffit', label: '吊顶' },
+  { id: 'open_to_structure', label: '敞开至结构' },
 ] as const
 
 export type CeilingToolForm = (typeof CEILING_TOOL_FORMS)[number]['id']
@@ -57,17 +57,17 @@ export type ParsedCeilingSettings =
 /** The typed values as a height and a slope, or what to fix in words. A cloud slopes only when a rise is typed; a sloped ceiling must have one. */
 export function parseCeilingSettings(s: CeilingToolSettings): ParsedCeilingSettings {
   const ft = parseFeet(s.height)
-  if (ft === null || ft <= 0) return { ok: false, message: "Type the ceiling height above the floor in feet, like 9 or 9'6\"." }
+  if (ft === null || ft <= 0) return { ok: false, message: '请输入高于楼面的吊顶高度，以英尺计，如 9 或 9\'6"。' }
   const heightMm = Math.round(ft * MM_PER_FT)
   if (!formSlopes(s.form)) return { ok: true, heightMm, slope: null }
   const riseText = s.rise.trim()
   if (riseText === '' && s.form === 'cloud') return { ok: true, heightMm, slope: null }
   const rise = Number(riseText)
   if (!Number.isFinite(rise) || rise === 0) {
-    return { ok: false, message: s.form === 'sloped' ? 'A sloped ceiling needs its rise in inches per foot of run, like 3 (3 in 12). Choose Flat for no slope.' : 'Type the cloud’s rise in inches per 12, like 2, or clear it for a level cloud.' }
+    return { ok: false, message: s.form === 'sloped' ? '坡顶需要输入每英尺进深的升坡值（英寸），如 3（3/12）。不要坡度请选「平顶」。' : '请输入云形顶的升坡值（每 12 英寸，如 2），或清空以表示水平云形顶。' }
   }
   const toward = Number(s.towardDeg.trim() === '' ? '0' : s.towardDeg)
-  if (!Number.isFinite(toward)) return { ok: false, message: 'Type which way it rises as degrees: 0 east, 90 north, 180 west, 270 south.' }
+  if (!Number.isFinite(toward)) return { ok: false, message: '请以角度输入升坡方向：0 东，90 北，180 西，270 南。' }
   return { ok: true, heightMm, slope: { directionDeg: toward, pitch: rise / 12 } }
 }
 
@@ -79,8 +79,8 @@ export function heightAtCursorText(parsed: ParsedCeilingSettings, firstCorner: V
 
 /** Why the Ceiling tool is off, in words; null when it can be used. */
 export function ceilingToolReason(o: { readonly ceilingPlanOpen: boolean; readonly levelId: ElementId | null; readonly editBlocked: string | null }): string | null {
-  if (!o.ceilingPlanOpen) return 'Open a ceiling plan to draw ceilings: Views › New › Ceiling plan, or open one from the Views and sheets panel.'
-  if (!o.levelId) return 'This ceiling plan isn’t on a level yet. Choose its level in the view’s properties first.'
+  if (!o.ceilingPlanOpen) return '请打开吊顶平面图以绘制吊顶：「视图 › 新建 › 吊顶平面图」，或从「视图与图纸」面板中打开一个。'
+  if (!o.levelId) return '此吊顶平面图尚未指定楼层。请先在视图属性中选择其楼层。'
   return o.editBlocked
 }
 
@@ -109,19 +109,19 @@ export type FillSpace = { readonly ok: true; readonly command: Command; readonly
 /** Clicking a space fills the part of it under the click (a space of several rooms fills one room) with a ceiling at the typed height. */
 export function fillSpaceCommand(o: { readonly model: ModelState; readonly levelId: ElementId; readonly point: Vec2; readonly ceilingId: string; readonly form: CeilingToolForm; readonly parsed: Extract<ParsedCeilingSettings, { ok: true }> }): FillSpace {
   const space = spaceAt(o.model.elements, o.levelId, o.point)
-  if (!space) return { ok: false, message: 'There’s no space here. Click inside a space, or choose Draw outline.' }
+  if (!space) return { ok: false, message: '此处没有空间。请点击空间内部，或选择「绘制轮廓」。' }
   const outline = spaceOutlines(o.model.elements, space).find((poly) => poly.length >= 3 && containsPoint(poly, o.point))
-  if (!outline) return { ok: false, message: `${spaceLabel(space)} has no outline here to fill. Redraw it in the Spaces panel, or choose Draw outline.` }
-  return { ok: true, command: outlineCeilingCommand({ ceilingId: o.ceilingId, levelId: o.levelId, outline, form: o.form, parsed: o.parsed, spaceId: space.id }), label: 'Fill space with a ceiling', spaceName: spaceLabel(space) }
+  if (!outline) return { ok: false, message: `${spaceLabel(space)} 在此处没有可填充的轮廓。请在「空间」面板中重绘，或选择「绘制轮廓」。` }
+  return { ok: true, command: outlineCeilingCommand({ ceilingId: o.ceilingId, levelId: o.levelId, outline, form: o.form, parsed: o.parsed, spaceId: space.id }), label: '填充空间生成吊顶', spaceName: spaceLabel(space) }
 }
 
 /** The Model tab's Build › Ceiling command: on while the tool is, and greyed with the reason when no ceiling plan is open. */
 export function ceilingRibbonCommand(o: { readonly active: boolean; readonly disabledReason: string | null; readonly toggle: () => void }): RibbonCommand {
   return {
     id: 'ceiling',
-    label: 'Ceiling',
+    label: '吊顶',
     icon: LampCeiling,
-    description: 'Draw a ceiling on this ceiling plan (flat, sloped, a cloud, a soffit or open to structure), or click a space to fill it. Esc stops',
+    description: '在此吊顶平面图上绘制吊顶（平顶、坡顶、云形顶、吊顶或敞开至结构），或点击空间填充。按 Esc 停止',
     keywords: ['ceiling', 'rcp', 'reflected ceiling', 'cloud', 'soffit', 'sloped ceiling', 'open to structure', 'ceiling height'],
     pressed: o.active,
     disabledReason: o.disabledReason,

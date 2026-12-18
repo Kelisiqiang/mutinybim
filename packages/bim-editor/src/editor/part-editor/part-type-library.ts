@@ -61,7 +61,7 @@ export async function publishPartTypeFrom(port: LibraryPort, definition: unknown
   let request: EditorPartPublishRequest | undefined
   let res: EditorDataAnswer
   if (port.publishPartTypeAtRevision) {
-    if (baseRevision === undefined || !requestId) return { ok: false, message: 'Open Publish to confirm this edit.' }
+    if (baseRevision === undefined || !requestId) return { ok: false, message: '请打开发布界面确认此编辑。' }
     request = { definition, baseRevision, requestId }
     res = await port.publishPartTypeAtRevision(request)
   } else {

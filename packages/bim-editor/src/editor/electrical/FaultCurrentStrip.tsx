@@ -12,10 +12,10 @@ import type { SubmitCommand } from '../views-sheets/types'
 
 /** The verdict a panel header shows for its fault current: OK, below, or not known (and why). */
 export function faultVerdict(node: ModelFaultNode | null): { readonly tone: 'ok' | 'fail' | 'unknown'; readonly label: string } {
-  if (!node || node.availableA === null) return { tone: 'unknown', label: 'Fault current not known' }
-  if (node.passes === false) return { tone: 'fail', label: 'Rating below available' }
-  if (node.passes === null) return { tone: 'unknown', label: 'No rating stated' }
-  return { tone: 'ok', label: 'AIC OK' }
+  if (!node || node.availableA === null) return { tone: 'unknown', label: '故障电流未知' }
+  if (node.passes === false) return { tone: 'fail', label: '额定值低于可用值' }
+  if (node.passes === null) return { tone: 'unknown', label: '未注明额定值' }
+  return { tone: 'ok', label: 'AIC 合格' }
 }
 
 /**
@@ -43,7 +43,7 @@ export function FaultCurrentStrip({ model, panelId, canEdit, editBlocked, submit
   const save = (e: React.FormEvent) => {
     e.preventDefault()
     if (bad || value.trim() === '') return
-    const refusal = submit({ type: 'set_parameters', id: panelId, scope: 'instance', values: { [param]: n } }, isTransformer ? `set ${info.name}'s impedance to ${n}%` : `set the available fault current at ${info.name} to ${n} A`)
+    const refusal = submit({ type: 'set_parameters', id: panelId, scope: 'instance', values: { [param]: n } }, isTransformer ? `将 ${info.name} 的阻抗设为 ${n}%` : `将 ${info.name} 处的可用故障电流设为 ${n} A`)
     setError(refusal)
     if (!refusal) setValue('')
   }
@@ -60,7 +60,7 @@ export function FaultCurrentStrip({ model, panelId, canEdit, editBlocked, submit
         {node.trail.length > 0 && (
           <Button variant="ghost" size="sm" className="h-6 px-1 text-xs" onClick={() => setOpen((o) => !o)} aria-expanded={open} data-testid="panel-view-fault-trail-toggle">
             {open ? <ChevronDown data-icon="inline-start" /> : <ChevronRight data-icon="inline-start" />}
-            How it is worked out
+            计算过程
           </Button>
         )}
       </div>
@@ -69,21 +69,21 @@ export function FaultCurrentStrip({ model, panelId, canEdit, editBlocked, submit
           {node.trail.map((t) => (
             <li key={t}>{t}</li>
           ))}
-          <li className="list-none">Point-to-point method (Eaton Bussmann). Motor contribution is not included; a full short-circuit study governs. Checked against NEC 110.9.</li>
+          <li className="list-none">点至点法（Eaton Bussmann）。未计入电动机贡献；完整的短路研究为准。已对照 NEC 110.9 核查。</li>
         </ol>
       )}
       {showEntry && (
         <form className="flex items-end gap-2" onSubmit={save}>
           <Field className="w-60">
             <FieldLabel htmlFor={`bm-fault-${panelId}`} className="text-xs">
-              {isTransformer ? `${info.name} impedance (%Z, from its nameplate)` : `Available fault current at ${info.name} (A, from the utility)`}
+              {isTransformer ? `${info.name} 阻抗（%Z，取自铭牌）` : `${info.name} 处的可用故障电流（A，取自供电方）`}
             </FieldLabel>
             <Input id={`bm-fault-${panelId}`} inputMode="decimal" placeholder={isTransformer ? '5.75' : '22000'} value={value} onChange={(e) => setValue(e.target.value)} disabled={!canEdit} aria-invalid={bad} data-testid="panel-view-fault-input" />
-            {bad && <FieldDescription className="text-danger-600">{isTransformer ? 'Impedance is a percent above 0 and at most 20.' : 'Amps, a number above 0.'}</FieldDescription>}
+            {bad && <FieldDescription className="text-danger-600">{isTransformer ? '阻抗为大于 0 且不超过 20 的百分数。' : '安培，需为大于 0 的数值。'}</FieldDescription>}
           </Field>
           <Button type="submit" size="sm" variant="outline" disabled={!canEdit || bad || value.trim() === ''} title={canEdit ? undefined : (editBlocked ?? undefined)} data-testid="panel-view-fault-save">
             <Save data-icon="inline-start" />
-            Save
+            保存
           </Button>
         </form>
       )}

@@ -23,24 +23,24 @@ export interface ArchitectureTool {
 }
 
 export const DATUM_TOOLS: readonly ArchitectureTool[] = [
-  { id: 'level', label: 'Level', description: 'Add a level at a height', mode: 'dialog', kind: 'level', noun: 'level' },
-  { id: 'grid', label: 'Grid', description: 'Draw a grid line; labels go A, B, C… and 1, 2, 3… by themselves', mode: 'line', kind: 'grid', noun: 'grid line', shortcut: 'G R' },
-  { id: 'reference_plane', label: 'Reference plane', description: 'Draw a named line to snap to on this level', mode: 'line', kind: 'reference_plane', noun: 'reference plane' },
+  { id: 'level', label: '楼层', description: '添加一个指定高度的楼层', mode: 'dialog', kind: 'level', noun: '楼层' },
+  { id: 'grid', label: '网格', description: '绘制网格线；标签自动生成 A、B、C… 和 1、2、3…', mode: 'line', kind: 'grid', noun: '网格线', shortcut: 'G R' },
+  { id: 'reference_plane', label: '参考平面', description: '绘制一条命名线，供本楼层吸附', mode: 'line', kind: 'reference_plane', noun: '参考平面' },
 ]
 
 export const BUILD_TOOLS: readonly ArchitectureTool[] = [
-  { id: 'wall', label: 'Wall', description: 'Draw walls corner to corner; they join where they meet', mode: 'chain', kind: 'wall', noun: 'wall', shortcut: 'W W' },
-  { id: 'door', label: 'Door', description: 'Put a door in a wall', mode: 'hosted', kind: 'door', noun: 'door', shortcut: 'D R' },
-  { id: 'window', label: 'Window', description: 'Put a window in a wall', mode: 'hosted', kind: 'window', noun: 'window', shortcut: 'W N' },
-  { id: 'floor', label: 'Floor', description: 'Click inside walls to fill the room with a floor, or click its corners', mode: 'area', kind: 'slab', noun: 'floor' },
-  { id: 'room', label: 'Room', description: 'Click inside walls to make a room bounded by them', mode: 'room', kind: 'space', noun: 'room' },
-  { id: 'opening', label: 'Opening', description: 'Cut a plain opening in a wall', mode: 'hosted', kind: 'opening', noun: 'opening' },
-  { id: 'ceiling', label: 'Ceiling', description: 'Draw a ceiling by its corners', mode: 'area', kind: 'ceiling', noun: 'ceiling' },
-  { id: 'roof', label: 'Roof', description: 'Draw a roof by its footprint', mode: 'area', kind: 'architecture.roof', noun: 'roof' },
-  { id: 'column', label: 'Column', description: 'Place a column', mode: 'point', kind: 'column', noun: 'column' },
-  { id: 'stair', label: 'Stair', description: 'Draw a straight stair from its foot to its top', mode: 'line', kind: 'architecture.stair', noun: 'stair' },
-  { id: 'railing', label: 'Railing', description: 'Draw a guardrail or handrail along a balcony, mezzanine, or stairwell edge', mode: 'line', kind: 'architecture.railing', noun: 'railing' },
-  { id: 'wall_rectangle', label: 'Rectangle walls', description: 'Click two opposite corners: four walls, joined at every corner', mode: 'rectangle', kind: 'wall', noun: 'wall' },
+  { id: 'wall', label: '墙体', description: '绘制角对角的墙体；相交处自动连接', mode: 'chain', kind: 'wall', noun: '墙体', shortcut: 'W W' },
+  { id: 'door', label: '门', description: '在墙体中放置门', mode: 'hosted', kind: 'door', noun: '门', shortcut: 'D R' },
+  { id: 'window', label: '窗', description: '在墙体中放置窗', mode: 'hosted', kind: 'window', noun: '窗', shortcut: 'W N' },
+  { id: 'floor', label: '楼板', description: '点击墙内填充楼板，或点击其角点', mode: 'area', kind: 'slab', noun: '楼板' },
+  { id: 'room', label: '房间', description: '点击墙内创建由墙体围合的房间', mode: 'room', kind: 'space', noun: '房间' },
+  { id: 'opening', label: '洞口', description: '在墙体中开一个普通洞口', mode: 'hosted', kind: 'opening', noun: '洞口' },
+  { id: 'ceiling', label: '天花', description: '按角点绘制天花', mode: 'area', kind: 'ceiling', noun: '天花' },
+  { id: 'roof', label: '屋面', description: '按足迹绘制屋面', mode: 'area', kind: 'architecture.roof', noun: '屋面' },
+  { id: 'column', label: '柱', description: '放置柱子', mode: 'point', kind: 'column', noun: '柱' },
+  { id: 'stair', label: '楼梯', description: '从起点绘制直跑楼梯至顶部', mode: 'line', kind: 'architecture.stair', noun: '楼梯' },
+  { id: 'railing', label: '栏杆', description: '沿阳台、中庭或楼梯间边缘绘制防护栏杆或扶手', mode: 'line', kind: 'architecture.railing', noun: '栏杆' },
+  { id: 'wall_rectangle', label: '矩形墙体', description: '点击两个对角：生成四段墙体，角部自动连接', mode: 'rectangle', kind: 'wall', noun: '墙体' },
 ]
 
 export const ARCHITECTURE_TOOLS: readonly ArchitectureTool[] = [...DATUM_TOOLS, ...BUILD_TOOLS]

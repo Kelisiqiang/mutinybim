@@ -16,13 +16,13 @@ export type SubmitCommand = (command: Command, undoLabel?: string) => string | n
 export type CreatableViewType = 'floor_plan' | 'ceiling_plan' | 'section' | 'elevation' | 'three_d' | 'detail'
 
 export const VIEW_TYPE_LABEL: Record<CreatableViewType | 'schedule', string> = {
-  floor_plan: 'Floor plan',
-  ceiling_plan: 'Ceiling plan',
-  section: 'Section',
-  elevation: 'Elevation',
-  three_d: '3D view',
-  detail: 'Detail view (drawing-only)',
-  schedule: 'Schedule',
+  floor_plan: '平面图',
+  ceiling_plan: '天花平面图',
+  section: '剖面图',
+  elevation: '立面图',
+  three_d: '3D 视图',
+  detail: '详图视图（仅绘图）',
+  schedule: '明细表',
 }
 
 /** Drag payload when a view is dragged from the panel onto a sheet. */

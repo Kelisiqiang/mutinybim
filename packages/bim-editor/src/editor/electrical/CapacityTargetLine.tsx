@@ -58,7 +58,7 @@ export function CapacityTargetLine({ reading, targets, canEdit, testId }: { read
                   {canEdit ? 'For this project only…' : 'For this project only (needs edit access to this model)'}
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild data-testid={`${testId}-change-firm`}>
-                  <Link href={FIRM_DESIGN_LIMITS_HREF}>For the firm, every project (Library › Design limits)</Link>
+                  <Link href={FIRM_DESIGN_LIMITS_HREF}>对公司而言适用于每个项目（Library › 设计限额）</Link>
                 </DropdownMenuItem>
               </DropdownMenuGroup>
             </DropdownMenuContent>
@@ -101,7 +101,7 @@ function ProjectTargetDialog({ reading, targets, onClose, testId }: { readonly r
       <DialogContent data-testid={`${testId}-dialog`}>
         <DialogHeader>
           <DialogTitle>{label} for this project</DialogTitle>
-          <DialogDescription>This project only. Other projects keep the firm’s target; change that in Library › Design limits.</DialogDescription>
+          <DialogDescription>仅本项目。其他项目保留公司目标；在 Library › 设计限额中修改。</DialogDescription>
         </DialogHeader>
         <Field data-invalid={problem !== null}>
           <FieldLabel htmlFor={`${testId}-target`}>Target (%)</FieldLabel>

@@ -419,33 +419,33 @@ const UNIT_READING_EDITION = necEdition('2023')
 export function checkDraftRow(nec: NecEdition | null, row: EquipmentDraftRow, taken: ReadonlySet<string>, parameters: readonly EquipmentParameter[] = []): DraftCheck {
   const problems: string[] = []
   const mark = row.mark.trim()
-  if (mark === '') problems.push('Give it a mark (K-14), so it can be found in Not placed yet and on the one-line.')
-  else if (mark.length > 32) problems.push('Keep the mark to 32 characters.')
-  else if (taken.has(mark.toLowerCase())) problems.push(`${mark} is already used, in the model or higher up this list; give it its own mark.`)
-  if (row.description.trim() === '' && mark === '') problems.push('Say what it is (Fryer, gas).')
+  if (mark === '') problems.push('给它一个编号（K-14），以便在"尚未放置"和单线图中找到它。')
+  else if (mark.length > 32) problems.push('编号请控制在 32 个字符以内。')
+  else if (taken.has(mark.toLowerCase())) problems.push(`${mark} 已被使用（模型中或本清单上方）；请给它一个独立的编号。`)
+  if (row.description.trim() === '' && mark === '') problems.push('说明它是什么（油炸锅、燃气）。')
 
   const q = row.quantity.trim() === '' ? 1 : Number(row.quantity)
   const quantity = Number.isInteger(q) && q >= 1 && q <= 50 ? q : 1
-  if (!(Number.isInteger(q) && q >= 1)) problems.push(`Qty "${row.quantity}" isn't a whole number of items.`)
-  else if (q > 50) problems.push('More than 50 of one item: add it as a load on a space instead, or split the row.')
+  if (!(Number.isInteger(q) && q >= 1)) problems.push(`数量 "${row.quantity}" 不是整数的件数。`)
+  else if (q > 50) problems.push('同一项超过 50 件：请改为在空间上添加一个负荷，或将行拆分。')
 
   const v = row.voltage.trim() === '' ? null : numberIn(row.voltage)
-  if (row.voltage.trim() !== '' && (v === null || v < 100 || v > 600)) problems.push(`Volts "${row.voltage}" isn't a voltage between 100 and 600.`)
+  if (row.voltage.trim() !== '' && (v === null || v < 100 || v > 600)) problems.push(`电压 "${row.voltage}" 不在 100 至 600 之间。`)
   const voltageV = v !== null && v >= 100 && v <= 600 ? v : null
 
   const p = row.phase.trim() === '' ? null : numberIn(row.phase)
-  if (row.phase.trim() !== '' && p !== 1 && p !== 3) problems.push(`Phase "${row.phase}" is 1 or 3.`)
+  if (row.phase.trim() !== '' && p !== 1 && p !== 3) problems.push(`相位 "${row.phase}" 应为 1 或 3。`)
   const phases: 1 | 3 | null = p === 1 || p === 3 ? p : null
 
   // Only horsepower reads a code table; kW, VA and amps read the same under any edition.
   const load =
     nec === null && /\bhp\b/i.test(row.load)
-      ? { va: null, vaBasis: '', problem: 'Horsepower needs the NEC edition to read its table current: set it in the project’s Code Study, or give the amps.' }
+      ? { va: null, vaBasis: '', problem: '马力需要 NEC 版本才能查取其表格电流：请先在项目的"规范研究"中设置，或直接填写电流。' }
       : loadFromText(nec ?? UNIT_READING_EDITION, row.load, voltageV, phases)
   if (load.problem) problems.push(load.problem)
 
   const g = row.gasMbh.trim() === '' ? null : numberIn(row.gasMbh)
-  if (row.gasMbh.trim() !== '' && (g === null || g <= 0)) problems.push(`Gas "${row.gasMbh}" isn't an input in MBH (80).`)
+  if (row.gasMbh.trim() !== '' && (g === null || g <= 0)) problems.push(`燃气 "${row.gasMbh}" 不是以 MBH（80）为单位的输入值。`)
   const mbh = g !== null && g > 0 ? g : null
 
   const hasExtended = hasExtendedMultiDisciplineValues(row)
@@ -475,13 +475,13 @@ export function checkDraftRow(nec: NecEdition | null, row: EquipmentDraftRow, ta
     hasExtended
   // A row that names a fixture or gas appliance ("Range, gas") adds its proposed starter load, so it isn't empty.
   const proposes = !anything && proposeEquipmentLoads({ mark, description: row.description, mbh: null, coldWater: '', hotWater: '', waste: '' }).length > 0
-  if (!anything && !proposes && !load.problem && problems.length === 0) problems.push('Nothing to add up: give a load, gas MBH, water/waste, structural weight, or mechanical requirements.')
+  if (!anything && !proposes && !load.problem && problems.length === 0) problems.push('没有可汇总的数据：请填写负荷、燃气 MBH、给水/排水、结构重量或机械要求。')
 
   const extras: Record<string, ParamValue> = {}
   for (const [name, raw] of Object.entries(row.extras ?? {})) {
     const p = parameters.find((x) => x.name === name)
     if (!p) {
-      problems.push(`The column for ${name} isn't a parameter this list knows any more; choose another or Not used.`)
+      problems.push(`列 ${name} 对应的参数本清单已不再识别；请另选一项或选择"不使用"。`)
       continue
     }
     const read = parseParameterText(p, raw)
@@ -558,28 +558,28 @@ function categoryOf(check: DraftCheck, row: EquipmentDraftRow): PartCategory {
  */
 export function listedEquipmentType(category: PartCategory, extraParams: readonly ParamDef[] = []): PartTypeDefinition {
   const baseParams: ParamDef[] = [
-    txt('description', 'Description'),
-    num('voltage', 'Voltage', 'v'),
-    num('phases', 'Phases', 'none'),
-    num('load_va', 'Load', 'va'),
-    txt('load_class', 'Load class'),
-    num('input_mbh', 'Gas input (MBH)', 'none'),
-    txt('cw_size', 'Cold water'),
-    txt('hw_size', 'Hot water'),
-    txt('waste_size', 'Waste'),
-    txt('connection', 'Connection'),
+    txt('description', '描述'),
+    num('voltage', '电压', 'v'),
+    num('phases', '相数', 'none'),
+    num('load_va', '负荷', 'va'),
+    txt('load_class', '负荷等级'),
+    num('input_mbh', '燃气输入（MBH）', 'none'),
+    txt('cw_size', '冷水'),
+    txt('hw_size', '热水'),
+    txt('waste_size', '废水'),
+    txt('connection', '连接'),
     CONNECTION_TYPE_PARAM,
-    txt('circuit', 'Circuit'),
-    txt(EQUIPMENT_BASELINE_PARAM, 'Requirement baseline'),
+    txt('circuit', '回路'),
+    txt(EQUIPMENT_BASELINE_PARAM, '需求基线'),
     ...MULTI_DISCIPLINE_EXTRA_PARAM_DEFS,
   ]
   const seen = new Set(baseParams.map((p) => p.name))
   const dedupedExtra = extraParams.filter((p) => !seen.has(p.name))
   return {
-    familyName: category === 'plumbing_fixture' ? 'Fixture, from an equipment list' : 'Equipment, from an equipment list',
-    typeName: 'Listed item',
+    familyName: category === 'plumbing_fixture' ? '来自设备清单的洁具' : '来自设备清单的设备',
+    typeName: '清单项',
     category,
-    description: 'An item from a multi-discipline equipment requirements schedule. Set its values in its properties; draw it from Not placed yet.',
+    description: '来自多专业设备需求清单的条目。在其属性中设置数值；可从"尚未放置"中绘制。',
     typeParams: [],
     typeValues: {},
     instanceParams: [...baseParams, ...dedupedExtra],
@@ -708,7 +708,7 @@ function loadSpecFor(p: RowLoadProposal, partId: string, mark: string, id: strin
     ...(Object.keys(values).length > 0 ? { values } : {}),
     ...(p.load.kind === 'gas' ? { service: 'gas' as const } : {}),
     ...(p.description ? { note: p.description.slice(0, 200) } : {}),
-    source: p.load.fromStarter ? { kind: 'engineer', ref: `Starter connection type ${p.load.connectionType ?? ''}, to verify`.slice(0, 200) } : { kind: 'vendor_doc', ref: 'Pasted equipment list' },
+    source: p.load.fromStarter ? { kind: 'engineer', ref: `起始连接类型 ${p.load.connectionType ?? ''}，待核实`.slice(0, 200) } : { kind: 'vendor_doc', ref: '粘贴的设备清单' },
   }
 }
 
@@ -719,9 +719,9 @@ function loadSpecFor(p: RowLoadProposal, partId: string, mark: string, id: strin
  * Add disabled until there are none), so a half-read list never lands.
  */
 export function plannedEquipmentBatch(model: Pick<ModelState, 'elements'>, rows: readonly EquipmentDraftRow[], checks: readonly DraftCheck[], newId: (prefix: string) => string, accepted: readonly RowLoadProposal[] = [], parameters: readonly EquipmentParameter[] = []): PlannedEquipmentBatch | { readonly refused: string } {
-  if (rows.length === 0) return { refused: 'Paste a list first.' }
+  if (rows.length === 0) return { refused: '请先粘贴清单。' }
   const bad = checks.findIndex((c) => c.problems.length > 0)
-  if (bad >= 0) return { refused: `Row ${bad + 1} (${rows[bad]?.mark || 'no mark'}): ${checks[bad]?.problems[0] ?? ''}` }
+  if (bad >= 0) return { refused: `第 ${bad + 1} 行（${rows[bad]?.mark || '无编号'}）：${checks[bad]?.problems[0] ?? ''}` }
   const categoryAt = (i: number): 'plumbing_fixture' | 'mechanical_equipment' => {
     const check = checks[i]
     const row = rows[i]
@@ -759,7 +759,7 @@ export function plannedEquipmentBatch(model: Pick<ModelState, 'elements'>, rows:
         }
         declarations.push({
           type: 'save_part_types',
-          label: `Update ${existingEl.definition.typeName} parameters`,
+          label: `更新 ${existingEl.definition.typeName} 参数`,
           types: [{ typeId, definition }],
         })
       }
@@ -790,13 +790,13 @@ export function plannedEquipmentBatch(model: Pick<ModelState, 'elements'>, rows:
     for (const mark of unitMarks(row.mark.trim(), check.quantity)) {
       const partId = newId('part')
       partIds.push(partId)
-      commands.push({ type: 'plan_part', partId, typeId, ...(partType ? { partType } : {}), mark, values, note: 'From the equipment list' })
+      commands.push({ type: 'plan_part', partId, typeId, ...(partType ? { partType } : {}), mark, values, note: '来自设备清单' })
       for (const p of mine) loads.push(loadSpecFor(p, partId, mark, newId('load')))
     }
   })
   const items = partIds.length
   if (loads.length > 0) commands.push({ type: 'create_load', loads })
-  if (items > 500 || loads.length > 500) return { refused: `That is ${Math.max(items, loads.length)} ${items >= loads.length ? 'items' : 'loads'}; add up to 500 at a time.` }
-  const loadWords = loads.length > 0 ? ` with ${loads.length} plumbing and gas load${loads.length === 1 ? '' : 's'}` : ''
-  return { command: { type: 'batch_edits', label: `Add ${items} planned item${items === 1 ? '' : 's'} from the equipment list${loadWords}`, commands }, partIds, count: items }
+  if (items > 500 || loads.length > 500) return { refused: `共 ${Math.max(items, loads.length)} ${items >= loads.length ? '项' : '个负荷'}；每次最多添加 500。` }
+  const loadWords = loads.length > 0 ? `，含 ${loads.length} 个给排水和燃气负荷` : ''
+  return { command: { type: 'batch_edits', label: `从设备清单添加 ${items} 项计划设备${loadWords}`, commands }, partIds, count: items }
 }

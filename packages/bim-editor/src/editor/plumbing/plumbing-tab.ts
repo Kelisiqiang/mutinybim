@@ -80,12 +80,12 @@ const cmd = (id: string, label: string, icon: RibbonCommand['icon'], description
 function createGroup(p: PlumbingRibbon): RibbonGroup {
   return {
     id: 'plumbing-create',
-    label: 'Create',
+    label: '创建',
     commands: [
-      cmd('route-pipe', 'Route pipe', Route, 'Draw pipe: water, sanitary, vent, storm, gas. The fittings are placed as you turn and branch', p.routePipe, ['pipe', 'route', 'draw', 'sanitary', 'water', 'gas', 'vent']),
-      ...(p.placeLoadPoint ? [cmd('place-load-point', 'Load point', MapPin, 'Put a load on the selected open pipe end (a fixture’s WSFU, DFU, gas input) without placing the fixture', p.placeLoadPoint, ['load point', 'nub', 'connection point', 'stub out', 'fixture units', 'dfu', 'wsfu'])] : []),
-      cmd('place-fixture', 'Fixture', PackagePlus, 'Place a plumbing fixture or piece of equipment from the parts catalog', p.placeFixture, ['fixture', 'water closet', 'lavatory', 'sink', 'water heater', 'equipment']),
-      ...(p.breakOut ? [cmd('break-out', 'Break out', ListTree, 'Split the selected lump load point (a whole kitchen) across new load points; the totals stay the same', p.breakOut, ['split', 'lump', 'break out load'])] : []),
+      cmd('route-pipe', '绘制管道', Route, '绘制管道：给水、排水、通风、雨水、燃气。转弯与分支时自动放入管件', p.routePipe, ['pipe', 'route', 'draw', 'sanitary', 'water', 'gas', 'vent']),
+      ...(p.placeLoadPoint ? [cmd('place-load-point', '荷载点', MapPin, '在选中的管道开口端放置荷载点（洁具的 WSFU、DFU、燃气输入量），而无需放置洁具', p.placeLoadPoint, ['load point', 'nub', 'connection point', 'stub out', 'fixture units', 'dfu', 'wsfu'])] : []),
+      cmd('place-fixture', '放置洁具', PackagePlus, '从构件目录中放置管道洁具或设备', p.placeFixture, ['fixture', 'water closet', 'lavatory', 'sink', 'water heater', 'equipment']),
+      ...(p.breakOut ? [cmd('break-out', '拆分', ListTree, '把选中的整组荷载点（如一整间厨房）拆分为多个新荷载点；总量保持不变', p.breakOut, ['split', 'lump', 'break out load'])] : []),
     ],
   }
 }
@@ -96,13 +96,13 @@ function sizingGroup(s: PlumbingSizingRibbon): RibbonGroup {
   const curveNow = s.curve ? DEMAND_CURVE_LABEL[s.curve] : s.buildingType ? `from the building type (${BUILDING_TYPE_LABEL[s.buildingType]})` : 'not chosen yet'
   return {
     id: 'plumbing-sizing',
-    label: 'Sizing',
+    label: '定尺寸',
     commands: [
       {
         id: 'auto-size',
-        label: 'Auto-size',
+        label: '自动定尺寸',
         icon: Wand2,
-        description: on ? `On: suggested pipe sizes are applied as you model${others}. Press to go back to checking only` : `Off: every pipe is checked and sizes are suggested; nothing changes until you accept${others}. Press to let sizes apply as you model`,
+        description: on ? `开启：建模时即应用建议的管道尺寸${others}。再按一次回到仅检查模式` : `关闭：逐根管道检查并给出建议尺寸；接受前不做任何改动${others}。按一次让尺寸在建模时生效`,
         keywords: ['auto size', 'automatic sizing', 'sizing', 'check', 'audit', 'lint'],
         pressed: on,
         disabledReason: s.blocked,
@@ -111,9 +111,9 @@ function sizingGroup(s: PlumbingSizingRibbon): RibbonGroup {
       },
       {
         id: 'demand-curve',
-        label: 'Demand curve',
+        label: '需求曲线',
         icon: Gauge,
-        description: `Fixture units to gpm for water sizing: ${curveNow}`,
+        description: `水定尺寸的洁具单位到 gpm 换算：${curveNow}`,
         keywords: ['hunter curve', 'ashrae', 'curve a', 'wsfu', 'demand', 'appendix e', 'gpm'],
         disabledReason: s.blocked,
         children: [
@@ -121,17 +121,17 @@ function sizingGroup(s: PlumbingSizingRibbon): RibbonGroup {
             id: `demand-curve-${c}`,
             label: DEMAND_CURVE_LABEL[c],
             icon: s.curve === c ? Check : Square,
-            description: `Size water pipes on ${DEMAND_CURVE_LABEL[c]}`,
+            description: `按 ${DEMAND_CURVE_LABEL[c]} 定水管道尺寸`,
             pressed: s.curve === c,
             disabledReason: s.blocked,
             run: () => s.setCurve(c),
             testId: `ribbon-plumbing-demand-curve-${c}`,
           })),
-          { id: 'demand-curve-building', label: 'From the building type', icon: s.curve === null ? Check : Square, description: 'Use the curve the building type calls for (set it in Systems › Project)', pressed: s.curve === null, disabledReason: s.blocked, run: () => s.setCurve(null), testId: 'ribbon-plumbing-demand-curve-building' },
+          { id: 'demand-curve-building', label: '按建筑类型', icon: s.curve === null ? Check : Square, description: '使用建筑类型要求的曲线（在 系统 › 项目 中设置）', pressed: s.curve === null, disabledReason: s.blocked, run: () => s.setCurve(null), testId: 'ribbon-plumbing-demand-curve-building' },
         ],
         testId: 'ribbon-plumbing-demand-curve',
       },
-      ...(s.chart ? [cmd('hunter-curve', 'Hunter curve', ChartSpline, "The demand curves and where each water system's fixture units fall on its curve", s.chart, ['hunter curve', 'chart', 'graph', 'demand', 'gpm', 'wsfu', 'operating point', 'design point'])] : []),
+      ...(s.chart ? [cmd('hunter-curve', 'Hunter 曲线', ChartSpline, "各需求曲线以及每个水系统的洁具单位落在曲线上的位置", s.chart, ['hunter curve', 'chart', 'graph', 'demand', 'gpm', 'wsfu', 'operating point', 'design point'])] : []),
     ],
   }
 }
@@ -140,30 +140,30 @@ function sizingGroup(s: PlumbingSizingRibbon): RibbonGroup {
 export function plumbingTab(p: PlumbingRibbon, select: RibbonGroup): RibbonTab {
   return tradeTab({
     id: 'plumbing',
-    label: 'Plumbing',
+    label: '管道',
     select,
     create: [createGroup(p)],
     connect: {
       id: 'plumbing-systems',
-      label: 'Systems',
+      label: '系统',
       commands: [
         ...(p.connectFixtures ? [connectCommand(p.connectFixtures)] : []),
-        cmd('systems', 'Systems', Palette, 'Name each pipe system, its colour and line pattern (vents dashed in print), and whether it sizes itself', p.systems, ['system', 'rename', 'colour', 'color', 'line style', 'dashed', 'line weight', 'graphics', 'visibility']),
+        cmd('systems', '系统', Palette, '命名每个管道系统、其颜色与线型（打印时通风管为虚线），以及是否自动定尺寸', p.systems, ['system', 'rename', 'colour', 'color', 'line style', 'dashed', 'line weight', 'graphics', 'visibility']),
         ...(p.outfallConnection ? [cmd('outfall-connection', OUTFALL_CONNECTION_WORDS.label, CircleDot, OUTFALL_CONNECTION_WORDS.description, p.outfallConnection, [...OUTFALL_CONNECTION_WORDS.keywords])] : []),
         ...(p.proposeCleanouts ? [cmd('propose-cleanouts', CLEANOUT_PROPOSAL_WORDS.label, CirclePlus, CLEANOUT_PROPOSAL_WORDS.description, p.proposeCleanouts, [...CLEANOUT_PROPOSAL_WORDS.keywords])] : []),
-        ...(p.stacks ? [cmd('stacks', 'Stacks', Layers, 'Every sanitary, vent and storm stack: number them, see each floor’s size, DFU and offsets, and the tag they print (4"//S/K/L//19)', p.stacks, ['stack', 'stacks', 'riser', 'stack number', 'stack tag', 'offset', 'base of stack', '3 diameter', 'waste stack', 'vent stack'])] : []),
+        ...(p.stacks ? [cmd('stacks', '立管', Layers, '所有排水、通风与雨水立管：编号，查看每层尺寸、DFU 与层间偏移，以及打印标签 (4"//S/K/L//19)', p.stacks, ['stack', 'stacks', 'riser', 'stack number', 'stack tag', 'offset', 'base of stack', '3 diameter', 'waste stack', 'vent stack'])] : []),
       ],
     },
     analyze: sizingGroup(p.sizing),
     design: {
       id: 'plumbing-types',
-      label: 'Types',
+      label: '类型',
       commands: [
-        cmd('pipe-types', 'Pipe types', Library, 'DW-PEX, SAN-PVC, GAS-SCH40…: material, sizes and joints, and the fittings each material takes', p.pipeTypes, ['pipe type', 'material', 'pex', 'pvc', 'cast iron', 'copper', 'fittings', 'piping specifications']),
-        ...(p.connectionTypes ? [cmd('connection-types', 'Connection types', Droplets, 'P01, K07…: what a fixture or appliance connects with (WSFU, DFU, gas input, CFM), used by load points and fixtures', p.connectionTypes, ['connection type', 'fixture type', 'wsfu', 'dfu', 'mbh', 'cfm', 'designator'])] : []),
+        cmd('pipe-types', '管道类型', Library, 'DW-PEX、SAN-PVC、GAS-SCH40…：材料、尺寸与连接方式，以及各材料可用的管件', p.pipeTypes, ['pipe type', 'material', 'pex', 'pvc', 'cast iron', 'copper', 'fittings', 'piping specifications']),
+        ...(p.connectionTypes ? [cmd('connection-types', '连接类型', Droplets, 'P01、K07…：洁具或器具的连接方式（WSFU、DFU、燃气输入量、CFM），供荷载点与洁具使用', p.connectionTypes, ['connection type', 'fixture type', 'wsfu', 'dfu', 'mbh', 'cfm', 'designator'])] : []),
       ],
     },
-    documents: [p.riser ? { id: 'plumbing-diagrams', label: 'Diagrams', commands: [cmd('riser', 'Riser diagram', Network, 'The live plumbing riser drawn from the model, redrawn as it changes; place it on a sheet like any view', p.riser, ['riser', 'isometric', 'schematic', 'diagram'])] } : null],
+    documents: [p.riser ? { id: 'plumbing-diagrams', label: '图纸', commands: [cmd('riser', '立管图', Network, '由模型实时绘制的管道立管，随模型变化而重绘；可像普通视图一样放置到图纸上', p.riser, ['riser', 'isometric', 'schematic', 'diagram'])] } : null],
   })
 }
 

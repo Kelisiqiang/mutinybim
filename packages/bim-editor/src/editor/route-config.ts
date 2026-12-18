@@ -123,23 +123,23 @@ export function routeFittings(c: RouteChoices, pipeTypes: RoutePipeTypes | null 
 }
 
 const DUCT_SYSTEMS: readonly { kind: SystemKind; label: string }[] = [
-  { kind: 'supply_air', label: 'Supply air' },
-  { kind: 'return_air', label: 'Return air' },
-  { kind: 'exhaust_air', label: 'Exhaust air' },
-  { kind: 'outside_air', label: 'Outside air' },
+  { kind: 'supply_air', label: '送风' },
+  { kind: 'return_air', label: '回风' },
+  { kind: 'exhaust_air', label: '排风' },
+  { kind: 'outside_air', label: '新风' },
 ]
 
 const PIPE_SYSTEMS: readonly { kind: SystemKind; label: string }[] = [
-  { kind: 'domestic_cold_water', label: 'Domestic cold water' },
-  { kind: 'domestic_hot_water', label: 'Domestic hot water' },
-  { kind: 'sanitary', label: 'Sanitary' },
-  { kind: 'vent', label: 'Vent' },
-  { kind: 'grease_waste', label: 'Grease waste' },
-  { kind: 'indirect_waste', label: 'Indirect waste' },
-  { kind: 'storm', label: 'Storm' },
-  { kind: 'hydronic_supply', label: 'Hydronic supply' },
-  { kind: 'hydronic_return', label: 'Hydronic return' },
-  { kind: 'natural_gas', label: 'Natural gas' },
+  { kind: 'domestic_cold_water', label: '生活冷水' },
+  { kind: 'domestic_hot_water', label: '生活热水' },
+  { kind: 'sanitary', label: '污水' },
+  { kind: 'vent', label: '通气管' },
+  { kind: 'grease_waste', label: '油脂废水' },
+  { kind: 'indirect_waste', label: '间接排水' },
+  { kind: 'storm', label: '雨水' },
+  { kind: 'hydronic_supply', label: '水系统供水' },
+  { kind: 'hydronic_return', label: '水系统回水' },
+  { kind: 'natural_gas', label: '天然气' },
 ]
 
 export const MATERIAL_LABEL: Readonly<Record<PipeMaterial, string>> = {
@@ -149,10 +149,10 @@ export const MATERIAL_LABEL: Readonly<Record<PipeMaterial, string>> = {
   pp_r: 'PP-R',
   pvc: 'PVC',
   abs: 'ABS',
-  cast_iron: 'Cast iron',
-  black_steel: 'Black steel',
+  cast_iron: '铸铁',
+  black_steel: '黑钢',
   steel: 'Steel',
-  galvanized: 'Galvanized steel',
+  galvanized: '镀锌钢',
   csst: 'CSST',
   pe: 'Polyethylene (PE)',
 }
@@ -181,15 +181,15 @@ export function routeSize(c: RouteChoices): RunSize | string {
   const mm = (inches: number) => Math.round(inches * MM_PER_IN * 1000) / 1000
   if (c.kind === 'pipe') {
     const v = n(c.nominalIn)
-    return Number.isFinite(v) && v > 0 ? { shape: 'pipe', nominalMm: mm(v), material: c.material, ...(c.pipeSpec ? { spec: c.pipeSpec } : {}) } : 'Give the pipe size in inches.'
+    return Number.isFinite(v) && v > 0 ? { shape: 'pipe', nominalMm: mm(v), material: c.material, ...(c.pipeSpec ? { spec: c.pipeSpec } : {}) } : '请输入管道尺寸（英寸）。'
   }
   if (c.shape === 'round') {
     const d = n(c.diameterIn)
-    return Number.isFinite(d) && d > 0 ? { shape: 'round', diameter: mm(d) } : 'Give the duct diameter in inches.'
+    return Number.isFinite(d) && d > 0 ? { shape: 'round', diameter: mm(d) } : '请输入风管直径（英寸）。'
   }
   const w = n(c.widthIn)
   const h = n(c.heightIn)
-  return Number.isFinite(w) && w > 0 && Number.isFinite(h) && h > 0 ? { shape: 'rect', width: mm(w), height: mm(h) } : 'Give the duct width and height in inches.'
+  return Number.isFinite(w) && w > 0 && Number.isFinite(h) && h > 0 ? { shape: 'rect', width: mm(w), height: mm(h) } : '请输入风管宽度和高度（英寸）。'
 }
 
 export function systemKindsFor(kind: RouteKind): readonly { kind: SystemKind; label: string }[] {

@@ -6,7 +6,7 @@ const MM_PER_INCH = 25.4
 /** The kind's headline value with the label and unit its add-on gives it; `prefix` for a root kind's total. */
 function headlineRow(el: BimElement, prefix = ''): [string, string] {
   const h = headlineKindValue(el)
-  const label = h ? h.spec.label : 'Value'
+  const label = h ? h.spec.label : '数值'
   return [prefix ? `${prefix}${label.toLowerCase()}` : label, h ? `${Math.round(h.value)} ${h.spec.unit}` : '—']
 }
 
@@ -24,18 +24,18 @@ export function selectionRows(el: BimElement, units: UnitSystem = 'imperial'): {
   switch (el.kind) {
     case 'duct_segment': {
       const length = Math.hypot(el.end.x - el.start.x, el.end.y - el.start.y)
-      return { title: 'Supply air run', rows: [['Size', profileSizeText(el.profile, units)], ['Length', feetText(length, units)], headlineRow(el), ['Element', el.id]] }
+      return { title: '送风管路', rows: [['尺寸', profileSizeText(el.profile, units)], ['长度', feetText(length, units)], headlineRow(el), ['构件', el.id]] }
     }
     case 'tap':
-      return { title: 'Branch takeoff', rows: [['Position on trunk', `${feetText(el.s, units)} from start`], ['Element', el.id]] }
+      return { title: '支管接管点', rows: [['干管上的位置', `${feetText(el.s, units)}（距起点）`], ['构件', el.id]] }
     case 'elbow':
-      return { title: 'Elbow', rows: [['Element', el.id]] }
+      return { title: '弯头', rows: [['构件', el.id]] }
     case 'terminal':
-      return { title: `Diffuser ${el.mark}`, rows: [['Type', el.typeName], headlineRow(el), ['Element', el.id]] }
+      return { title: `散流器 ${el.mark}`, rows: [['类型', el.typeName], headlineRow(el), ['构件', el.id]] }
     case 'equipment':
-      return { title: `${el.mark} — ${el.typeName}`, rows: [headlineRow(el, 'Total '), ['Element', el.id]] }
+      return { title: `${el.mark} — ${el.typeName}`, rows: [headlineRow(el, '总计'), ['构件', el.id]] }
     default:
-      return { title: el.kind, rows: [['Element', el.id]] }
+      return { title: el.kind, rows: [['构件', el.id]] }
   }
 }
 

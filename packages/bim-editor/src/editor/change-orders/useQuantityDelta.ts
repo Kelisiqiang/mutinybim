@@ -58,6 +58,6 @@ export function useQuantityDelta(channel: BranchChannel | null, model: ModelStat
   }, [channel, key, head])
 
   const retry = useCallback(() => setNonce((n) => n + 1), [])
-  const state: QuantityDeltaState = !target ? { status: 'off' } : !channel ? { status: 'error', message: 'Not connected to the model server yet. Try again in a moment.' } : answer && answer.key === key ? answer.state : { status: 'loading' }
+  const state: QuantityDeltaState = !target ? { status: 'off' } : !channel ? { status: 'error', message: '尚未连接到模型服务器，请稍后重试。' } : answer && answer.key === key ? answer.state : { status: 'loading' }
   return { state, retry }
 }

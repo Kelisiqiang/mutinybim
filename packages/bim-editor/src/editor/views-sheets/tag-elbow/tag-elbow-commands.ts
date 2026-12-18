@@ -29,7 +29,7 @@ function paperDistance(view: ViewElement, a: Vec2, b: Vec2): number {
  * "auto"); near it, it just moves. A non-tag item just moves.
  */
 export function tagMoveCommand(model: ModelState, view: ViewElement | null, item: DrawingItem, head: Vec2): TagCommand {
-  const plain: TagCommand = { command: { type: 'update_drawing_item', itemId: item.id, points: [head] }, label: item.tag ? 'move the tag' : 'move it' }
+  const plain: TagCommand = { command: { type: 'update_drawing_item', itemId: item.id, points: [head] }, label: item.tag ? '移动标签' : '移动它' }
   const tag = item.tag
   if (!tag || !view) return plain
   // Rooms and spaces: auto-attach an elbow leader when dragged outside the room/space outline (plan or section),
@@ -40,14 +40,14 @@ export function tagMoveCommand(model: ModelState, view: ViewElement | null, item
       if (tagHasLeader(model, tag) && tag.elbow !== undefined) return plain
       return {
         command: { type: 'update_drawing_item', itemId: item.id, points: [head], tag: { ...tag, leader: true, elbow: tag.elbow ?? 'auto' } },
-        label: 'move the room tag out on an elbow leader',
+        label: '把房间标签移到肘形引线外',
       }
     }
     if (tag.leader || tag.elbow !== undefined) {
       const { elbow: _dropElbow, ...rest } = tag
       return {
         command: { type: 'update_drawing_item', itemId: item.id, points: [head], tag: { ...rest, leader: false } },
-        label: 'move the room tag back inside',
+        label: '把房间标签移回区域内',
       }
     }
     return plain
@@ -55,13 +55,13 @@ export function tagMoveCommand(model: ModelState, view: ViewElement | null, item
   const target = tagTarget(model, view, tag)
   if (!target || paperDistance(view, head, target) <= TAG_AWAY_MM) return plain
   if (tagHasLeader(model, tag) && tag.elbow !== undefined) return plain
-  return { command: { type: 'update_drawing_item', itemId: item.id, points: [head], tag: { ...tag, leader: true, elbow: tag.elbow ?? 'auto' } }, label: 'move the tag out on an elbow leader' }
+  return { command: { type: 'update_drawing_item', itemId: item.id, points: [head], tag: { ...tag, leader: true, elbow: tag.elbow ?? 'auto' } }, label: '把标签移到肘形引线外' }
 }
 
 /** The elbow grip dropped at `elbow` (stored model mm): a hand elbow, which always wins over Spread tags. */
 export function elbowGripCommand(item: DrawingItem, elbow: Vec2): TagCommand | null {
   if (!item.tag) return null
-  return { command: { type: 'update_drawing_item', itemId: item.id, tag: { ...item.tag, elbow } }, label: 'bend the leader' }
+  return { command: { type: 'update_drawing_item', itemId: item.id, tag: { ...item.tag, elbow } }, label: '弯折引线' }
 }
 
 /** The leader attachment dot dragged along its hosted pipe segment (`anchorT`) or element rim (`anchorPoint`), maintaining smart 90° orthogonal legs. */
@@ -80,35 +80,35 @@ export function leaderAnchorCommand(item: DrawingItem, anchor: { readonly anchor
       itemId: item.id,
       tag: { ...rest, leader: true, elbow: 'auto', ...nextAnchor },
     },
-    label: 'move the leader attachment point',
+    label: '移动引线附着点',
   }
 }
 
 /** Right-click › Straighten leader: back to the automatic elbow. Null when there is no hand elbow to take off. */
 export function straightenLeaderCommand(item: DrawingItem): TagCommand | null {
   if (!item.tag || item.tag.elbow === undefined || item.tag.elbow === 'auto') return null
-  return { command: { type: 'update_drawing_item', itemId: item.id, tag: { ...item.tag, elbow: 'auto' } }, label: 'straighten the leader' }
+  return { command: { type: 'update_drawing_item', itemId: item.id, tag: { ...item.tag, elbow: 'auto' } }, label: '拉直引线' }
 }
 
 export function straightenBlocked(item: DrawingItem | null, editBlocked: string | null): string | null {
   if (editBlocked) return editBlocked
-  if (!item?.tag) return 'Select a tag first.'
-  if (item.tag.elbow === undefined || item.tag.elbow === 'auto') return 'Its leader has no hand-placed bend to straighten.'
+  if (!item?.tag) return '先选择标签。'
+  if (item.tag.elbow === undefined || item.tag.elbow === 'auto') return '其引线没有手动布置的弯折可拉直。'
   return null
 }
 
 export function spreadBlocked(view: ViewElement | null, items: readonly DrawingItem[], selectedIds: readonly string[], editBlocked: string | null): string | null {
   if (editBlocked) return editBlocked
-  if (!view || (view.viewType !== 'floor_plan' && view.viewType !== 'ceiling_plan' && view.viewType !== 'section')) return 'Tags spread in plans and sections. Open one, or the view on the sheet.'
+  if (!view || (view.viewType !== 'floor_plan' && view.viewType !== 'ceiling_plan' && view.viewType !== 'section')) return '标签在平面和剖面中展开。打开一个，或在图纸上打开该视图。'
   const chosen = new Set(selectedIds)
   const tags = items.filter((i) => chosen.has(i.id) && i.tag && !i.deleted).length
-  return tags < 2 ? 'Select two or more tags' : null
+  return tags < 2 ? '至少选择两个标签' : null
 }
 
 export interface SpreadTags {
-  /** One `batch_documents` labelled "Spread tags" (one undo); null when nothing moves. */
+  /** One `batch_documents` labelled "展开标签" (one undo); null when nothing moves. */
   readonly command: Command | null
-  /** The toast: "Spread 12 tags", or "Spread 10 tags; 2 need a hand: no clear spot near them". */
+  /** The toast: "展开 12 个标签", or "展开 10 个标签；2 个需手动：附近没有清晰位置". */
   readonly message: string
   /** Why chosen tags were left alone ("its elbow was placed by hand"), for the toast detail. */
   readonly detail: string | null
@@ -124,13 +124,13 @@ export function planSpreadTags(model: ModelState, viewId: string, selectedIds: r
   const tags = (n: number) => `${n} tag${n === 1 ? '' : 's'}`
   const message =
     plan.updates.length === 0
-      ? 'Nothing to spread: every chosen tag is kept where it is'
+      ? '无需展开：所有所选标签保持原位'
       : needHand.length === 0
-        ? `Spread ${tags(placed)}`
-        : `Spread ${tags(placed)}; ${needHand.length} need${needHand.length === 1 ? 's' : ''} a hand: no clear spot near ${needHand.length === 1 ? 'it' : 'them'}`
+        ? `展开 ${tags(placed)}`
+        : `展开 ${tags(placed)}；${needHand.length} 个需手动：${needHand.length === 1 ? '其附近' : '它们附近'}没有清晰位置`
   const reasons = [...new Set(plan.kept.map((k) => k.reason))]
-  const detail = plan.kept.length > 0 ? `${plan.kept.length} kept as ${plan.kept.length === 1 ? 'it was' : 'they were'}: ${reasons.join('; ')}` : null
+  const detail = plan.kept.length > 0 ? `保留 ${plan.kept.length} 个保持${plan.kept.length === 1 ? '其原样' : '原样'}：${reasons.join('；')}` : null
   const command: Command | null =
-    plan.updates.length > 0 ? { type: 'batch_documents', label: 'Spread tags', commands: plan.updates.map((u) => ({ type: 'update_drawing_item' as const, itemId: u.itemId, points: [u.at], tag: u.tag })) } : null
+    plan.updates.length > 0 ? { type: 'batch_documents', label: '展开标签', commands: plan.updates.map((u) => ({ type: 'update_drawing_item' as const, itemId: u.itemId, points: [u.at], tag: u.tag })) } : null
   return { command, message, detail, needHand }
 }

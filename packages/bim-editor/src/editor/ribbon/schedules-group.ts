@@ -52,16 +52,16 @@ function tabStarts(): ReadonlyMap<string, ScheduleCategory> {
 function scheduleCommands(tabId: string, start: ScheduleCategory, s: RibbonSchedules): RibbonCommand[] {
   const open: RibbonCommand = {
     id: `${tabId}-open-schedule`,
-    label: 'Open a schedule',
+    label: '打开明细表',
     icon: FolderOpen,
-    description: 'Open one of the model’s schedules as a spreadsheet you can edit',
+    description: '将模型中的某个明细表作为可编辑的电子表格打开',
     keywords: ['schedule', 'spreadsheet', 'grid', 'table'],
-    disabledReason: s.views.length === 0 ? 'No schedules in this model yet. Make one with New schedule…' : null,
+    disabledReason: s.views.length === 0 ? '本模型中还没有明细表。请先用“新建明细表…”创建一个。' : null,
     children: s.views.map((v) => ({
       id: `${tabId}-open-schedule-${v.id}`,
       label: v.name,
       icon: TableProperties,
-      description: `Open ${v.name} as a spreadsheet`,
+      description: `以电子表格打开 ${v.name}`,
       run: () => s.open(v.id),
       testId: `ribbon-open-schedule-${v.id}`,
     })),
@@ -71,9 +71,9 @@ function scheduleCommands(tabId: string, start: ScheduleCategory, s: RibbonSched
     ? [
         {
           id: `${tabId}-load-schedules`,
-          label: 'Load schedules',
+          label: '负荷明细表',
           icon: Sigma,
-          description: 'A schedule with the Loads columns already chosen: estimate, devices so far and counted, per space or per panel',
+          description: '已选好 Loads 列的明细表：按空间或按配电箱给出估算、已放置设备与已计数设备',
           keywords: ['loads', 'load study', 'space loads', 'panel loads', 'estimate', 'devices so far', 'counted', 'va', 'wsfu', 'dfu', 'cfm'],
           children: s.loadSchedules.lists.map((l) => ({
             id: `${tabId}-load-schedule-${l.id}`,
@@ -91,9 +91,9 @@ function scheduleCommands(tabId: string, start: ScheduleCategory, s: RibbonSched
   return [
     {
       id: `${tabId}-new-schedule`,
-      label: 'New schedule…',
+      label: '新建明细表…',
       icon: TableProperties,
-      description: 'List items from the model in a spreadsheet: choose what to list, then the columns',
+      description: '在电子表格中列出模型构件：先选择要列出的内容，再选择列',
       keywords: ['schedule', 'list', 'spreadsheet', 'grid', 'table', 'takeoff'],
       disabledReason: s.editBlocked,
       run: () => s.newSchedule(start),
@@ -107,9 +107,9 @@ function scheduleCommands(tabId: string, start: ScheduleCategory, s: RibbonSched
 export function libraryCommand(s: RibbonSchedules): RibbonCommand {
   return {
     id: 'manage-library',
-    label: 'Library',
+    label: '资源库',
     icon: Library,
-    description: 'The firm’s shared calculations, fields and schedule templates',
+    description: '公司共享的计算、字段与明细表模板',
     keywords: ['library', 'formula', 'calculation', 'template', 'shared parameters'],
     run: s.openLibrary,
     testId: 'ribbon-manage-library',
@@ -121,17 +121,17 @@ export function withScheduleGroups(tabs: readonly RibbonTab[], s: RibbonSchedule
   if (!s) return [...tabs]
   const starts = tabStarts()
   return tabs.map((tab) => {
-    if (tab.id === 'manage') return { ...tab, groups: [...tab.groups, { id: 'manage-library', label: 'Library', commands: [libraryCommand(s)] }] }
+    if (tab.id === 'manage') return { ...tab, groups: [...tab.groups, { id: 'manage-library', label: '资源库', commands: [libraryCommand(s)] }] }
     const start = starts.get(tab.id)
     if (!start) return tab
     const commands = scheduleCommands(tab.id, start, s)
     // A trade's tab keeps them in its Documents section, first.
     if (isTradeTab(tab)) return withTradeSectionCommands(tab, 'documents', commands, true)
-    const existing = tab.groups.findIndex((g) => g.label === 'Schedules')
+    const existing = tab.groups.findIndex((g) => g.label === '明细表')
     if (existing >= 0) {
       const groups = tab.groups.map((g, i): RibbonGroup => (i === existing ? { ...g, commands: [...commands, ...g.commands] } : g))
       return { ...tab, groups }
     }
-    return { ...tab, groups: [...tab.groups, { id: `${tab.id}-schedules`, label: 'Schedules', commands }] }
+    return { ...tab, groups: [...tab.groups, { id: `${tab.id}-schedules`, label: '明细表', commands }] }
   })
 }

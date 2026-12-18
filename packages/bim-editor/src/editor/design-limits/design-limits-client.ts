@@ -3,7 +3,7 @@ import type { EditorDataHost } from '@permitzip/bim-editor-host'
 import { EditorServiceUnavailableError, unavailableWords } from '@permitzip/bim-editor/host/unavailable'
 
 type LibraryPort = EditorDataHost['firmLibrary']
-const LIBRARY = 'The firm library'
+const LIBRARY = '资源库'
 
 /** A limit the library holds in the scope being edited, with the revision a save starts from. */
 export interface LibraryLimit {
@@ -28,10 +28,10 @@ function isLimit(value: unknown): value is DesignLimit {
 async function listScope(port: LibraryPort, scope: string): Promise<LibraryLimit[]> {
   if (!port) throw new EditorServiceUnavailableError(LIBRARY)
   const res = await port.listOfType({ scope, type: 'design_limit' })
-  if (!res.ok) throw new Error(`the library answered ${res.status}`)
+  if (!res.ok) throw new Error(`资源库返回了 ${res.status}`)
   const body: unknown = await res.json()
   const items = typeof body === 'object' && body !== null && 'items' in body && Array.isArray(body.items) ? (body.items as unknown[]) : null
-  if (!items) throw new Error('the library sent no item list')
+  if (!items) throw new Error('资源库未返回项目列表')
   const out: LibraryLimit[] = []
   for (const item of items) {
     if (typeof item !== 'object' || item === null) continue
@@ -60,7 +60,7 @@ export type PublishOutcome = { readonly ok: true } | { readonly ok: false; reado
 
 /** Save one limit as a library item revision (`baseRevision` 0 for a new one); `deprecated` puts it back to the default. */
 export async function publishDesignLimitFrom(port: LibraryPort, scope: string, limit: DesignLimit, baseRevision: number, opts: { readonly deprecated?: boolean } = {}): Promise<PublishOutcome> {
-  if (!port) return { ok: false, message: `${limit.label} wasn't saved. ${unavailableWords(LIBRARY)}` }
+  if (!port) return { ok: false, message: `${limit.label} 未能保存。${unavailableWords(LIBRARY)}` }
   const { designLimitItemBody } = await import('@permitzip/bim-library')
   const { setBy: _shownOnly, ...toSave } = limit
   const body = { ...designLimitItemBody(toSave, baseRevision + 1), ...(opts.deprecated ? { deprecated: true } : {}) }
@@ -71,12 +71,12 @@ export async function publishDesignLimitFrom(port: LibraryPort, scope: string, l
       return null
     })
     if (res.ok) return { ok: true }
-    const message = typeof answer === 'object' && answer !== null && 'message' in answer && typeof answer.message === 'string' ? answer.message : `The library answered ${res.status}.`
-    if (res.status === 409) return { ok: false, message: `Someone changed ${limit.label} while you were editing. Reload and try again. (${message})` }
+    const message = typeof answer === 'object' && answer !== null && 'message' in answer && typeof answer.message === 'string' ? answer.message : `资源库返回了 ${res.status}。`
+    if (res.status === 409) return { ok: false, message: `你在编辑期间 ${limit.label} 被他人修改。请重新加载后重试。(${message})` }
     return { ok: false, message }
   } catch (err) {
     console.error('[design-limits] publishing a design limit failed', err)
-    return { ok: false, message: `${limit.label} wasn't saved: the library couldn't be reached. Check your connection and try again.` }
+    return { ok: false, message: `${limit.label} 未能保存：无法连接资源库。请检查网络连接后重试。` }
   }
 }
 
@@ -84,5 +84,5 @@ export async function publishDesignLimitFrom(port: LibraryPort, scope: string, l
 export function appliesToWords(limit: Pick<DesignLimit, 'appliesTo'>): string {
   const a = limit.appliesTo
   const parts = [a.discipline, ...(a.systems ?? []), ...(a.services ?? []), ...(a.materials ?? []), ...(a.elementClasses ?? [])].filter((p): p is string => typeof p === 'string' && p.length > 0)
-  return parts.length === 0 ? 'Everything' : parts.map((p) => p.replace(/^[a-z0-9]+\./, '').replace(/_/g, ' ')).join(' · ')
+  return parts.length === 0 ? '全部' : parts.map((p) => p.replace(/^[a-z0-9]+\./, '').replace(/_/g, ' ')).join(' · ')
 }

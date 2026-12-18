@@ -43,24 +43,24 @@ export interface ToolReadinessInput {
 }
 
 /** The first level a fresh project gets with one click: at grade. */
-export const FIRST_LEVEL = { name: 'Level 1', elevationMm: 0 } as const
+export const FIRST_LEVEL = { name: '1 层', elevationMm: 0 } as const
 
-const TOOL_WORDS: Readonly<Record<string, string>> = { place: 'place parts', route: 'route', move: 'move', split: 'split' }
+const TOOL_WORDS: Readonly<Record<string, string>> = { place: '放置构件', route: '敷设', move: '移动', split: '分割' }
 
 export function toolBlocker(input: ToolReadinessInput): ToolBlocker | null {
   const doing = TOOL_WORDS[input.tool]
   if (!doing) return null
   if (!input.canEdit) {
-    return { id: 'read-only', title: `Can't ${doing} here`, message: input.blockedReason ?? "Live editing isn't connected, so nothing can be added.", fixes: [] }
+    return { id: 'read-only', title: `此处无法${doing}`, message: input.blockedReason ?? '实时编辑未连接，因此无法添加任何内容。', fixes: [] }
   }
   if (input.editPaused) {
-    return { id: 'paused', title: `Can't ${doing} while reconnecting`, message: input.editPaused, fixes: [{ id: 'retry-now', label: 'Try now' }] }
+    return { id: 'paused', title: `重新连接期间无法${doing}`, message: input.editPaused, fixes: [{ id: 'retry-now', label: '立即重试' }] }
   }
   if (input.modelToolsOff) {
     return {
       id: 'no-model-view',
-      title: 'Open a plan on this sheet first',
-      message: `Double-click a plan or section on ${input.sheetLabel ?? 'this sheet'} to work in it. Until then your clicks won't ${doing} anything.`,
+      title: '请先打开本图纸上的平面图',
+      message: `双击 ${input.sheetLabel ?? '本图纸'} 上的平面图或剖面图以进入其中编辑。在那之前，您的点击无法${doing}任何内容。`,
       fixes: [],
     }
   }
@@ -68,23 +68,23 @@ export function toolBlocker(input: ToolReadinessInput): ToolBlocker | null {
   if (input.levelCount === 0) {
     return {
       id: 'no-level',
-      title: 'Add a level first',
-      message: `${input.tool === 'place' ? 'Parts' : 'Ducts and pipes'} sit on a level, and this model has none yet. Your clicks won't add anything until it has one. A linked model's storeys don't count until you add them.`,
+      title: '请先添加楼层',
+      message: `${input.tool === 'place' ? '构件' : '风管和管道'}需要放置在楼层上，而此模型尚无楼层。在添加楼层之前，您的点击不会添加任何内容。关联模型的楼层在将其添加之前不计入。`,
       fixes: [
-        ...(input.architectLevelsAvailable ? [{ id: 'use-architect-levels' as const, label: "Use the architect's levels" }] : []),
-        { id: 'add-first-level', label: `Add ${FIRST_LEVEL.name} at 0'-0"` },
-        { id: 'add-level', label: 'Add a level…' },
+        ...(input.architectLevelsAvailable ? [{ id: 'use-architect-levels' as const, label: '使用建筑师的楼层' }] : []),
+        { id: 'add-first-level', label: `在 0'-0" 处添加 ${FIRST_LEVEL.name}` },
+        { id: 'add-level', label: '添加楼层…' },
       ],
     }
   }
   if (input.tool === 'place' && !input.partChosen) {
-    return { id: 'no-part', title: 'Choose a part', message: 'Pick a part type on the left, then click on a floor, a roof or the model to place it.', fixes: [] }
+    return { id: 'no-part', title: '请选择构件', message: '请在左侧选择构件类型，然后点击楼板、屋顶或模型以放置。', fixes: [] }
   }
   if (input.tool === 'route' && input.routeSizeProblem) {
-    return { id: 'route-size', title: 'Fix the size first', message: `${input.routeSizeProblem} Clicks won't draw until the size on the left is valid.`, fixes: [] }
+    return { id: 'route-size', title: '请先修正尺寸', message: `${input.routeSizeProblem} 左侧尺寸有效之前，点击不会绘制管路。`, fixes: [] }
   }
   if (input.tool === 'route' && !input.routeSystemKnown) {
-    return { id: 'no-system', title: 'Choose a system', message: 'Pick the system this run belongs to on the left (or a new one), then click to start.', fixes: [] }
+    return { id: 'no-system', title: '请选择系统', message: '请在左侧选择此管路所属的系统（或新建一个），然后点击开始。', fixes: [] }
   }
   return null
 }

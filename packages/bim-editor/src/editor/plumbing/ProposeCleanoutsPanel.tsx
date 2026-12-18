@@ -122,7 +122,7 @@ export function ProposeCleanoutsPanel({ model, drainIds, editBlocked, insertBloc
         {error && (
           <Alert variant="destructive">
             <CircleAlert />
-            <AlertTitle>That didn&apos;t go through</AlertTitle>
+            <AlertTitle>操作未生效</AlertTitle>
             <AlertDescription>{error}</AlertDescription>
           </Alert>
         )}

@@ -8,10 +8,10 @@ import { useKitchenHeatTablesFrom, type KitchenHeatTables } from './kitchen-heat
 export function heatGainColumn(tables: KitchenHeatTables): ComputedEquipmentColumn {
   return {
     id: 'heat-gain',
-    label: 'Heat gain',
+    label: '热增益',
     cell: (row) => {
-      if (tables.status === 'loading') return { text: '…', title: 'Reading the kitchen heat table' }
-      if (tables.status === 'error') return { text: 'Not read', title: tables.error ?? "Couldn't read the kitchen heat tables" }
+      if (tables.status === 'loading') return { text: '…', title: '正在读取厨房热负荷表' }
+      if (tables.status === 'error') return { text: '未读取', title: tables.error ?? '无法读取厨房热负荷表' }
       return draftHeatGainCell(row.description, { firm: tables.firm, project: tables.project })
     },
   }

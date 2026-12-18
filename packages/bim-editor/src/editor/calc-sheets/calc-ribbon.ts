@@ -9,11 +9,11 @@ import type { RibbonCommand } from '../ribbon/types'
 export function calculationCommand(open: (() => void) | null | undefined, editBlocked: string | null): RibbonCommand {
   return {
     id: 'sheet-calculation',
-    label: 'Calculation',
+    label: '计算',
     icon: Calculator,
-    description: 'Put a live calculation sheet on the sheet: inputs read from the model, the table cell that decided the answer marked, checks against your design limits; updated with every edit and frozen when the set is issued',
+    description: '在图纸上放置实时计算表：输入取自模型、决定答案的表格单元格被标记、按设计限值校验；随每次编辑更新，图纸集发布时冻结',
     keywords: ['calculation', 'calc', 'sizing', 'table', 'governing', 'check', 'block'],
-    disabledReason: open ? editBlocked : 'Open a sheet to place a calculation: Views and sheets › a sheet.',
+    disabledReason: open ? editBlocked : '打开图纸以放置计算表：视图与图纸 › 一张图纸。',
     ...(open ? { run: open } : {}),
     testId: 'ribbon-sheet-calculation',
   }

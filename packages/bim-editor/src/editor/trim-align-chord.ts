@@ -262,7 +262,7 @@ export class AlignSession {
       return {
         status: 'need_target',
         referenceId: elementId,
-        hint: 'Reference picked. Now click the run, part, or wall to align to it. Esc to cancel.',
+        hint: '已选取参考点。现在点击要对齐的管路、构件或墙。Esc 取消。',
       }
     }
     if (elementId === this._referenceId) {
@@ -283,7 +283,7 @@ export class AlignSession {
       status: 'ready',
       command,
       undoLabel: 'align element',
-      hint: 'Aligned to reference. Click another reference, or Esc to stop.',
+      hint: '已对齐到参考点。点击另一个参考点，或按 Esc 停止。',
     }
   }
 

@@ -36,11 +36,11 @@ export type ProposeOutcome =
   | { readonly kind: 'empty'; readonly message: string }
   | { readonly kind: 'error'; readonly message: string }
 
-export const NO_ROOMS_FOUND = 'No closed rooms found on this page — check the scale.'
+export const NO_ROOMS_FOUND = '本页未找到封闭房间——请检查比例尺。'
 
 /** Rooms the drawing's lines enclose that have no space yet on this level. */
 export function proposeRooms(model: ModelState, levelId: ElementId, underlay: DrawingUnderlay, linework: readonly UnderlaySegment[]): ProposeOutcome {
-  if (!isCalibrated(underlay)) return { kind: 'error', message: `${underlay.source.name} has no scale yet. Set its scale, then propose rooms.` }
+  if (!isCalibrated(underlay)) return { kind: 'error', message: `${underlay.source.name} 尚无比例。请先设置比例，再生成房间。` }
   const cal = underlay.calibration
   const segments: LineworkSegment[] = linework.map(([x1, y1, x2, y2]) => ({ a: sourceToModel(cal, { x: x1, y: y1 }), b: sourceToModel(cal, { x: x2, y: y2 }) }))
   const found = detectRoomOutlines(segments)
@@ -48,7 +48,7 @@ export function proposeRooms(model: ModelState, levelId: ElementId, underlay: Dr
   const existing = spacesOnLevel(model.elements, levelId).flatMap((s) => spaceOutlines(model.elements, s))
   const fresh = found.rooms.filter((r) => !existing.some((o) => containsPoint(o, r.centre)))
   if (found.rooms.length === 0) return { kind: 'empty', message: NO_ROOMS_FOUND }
-  if (fresh.length === 0) return { kind: 'empty', message: `Every room found on this page (${found.rooms.length}) already has a space.` }
+  if (fresh.length === 0) return { kind: 'empty', message: `本页找到的房间（${found.rooms.length}）均已存在空间。` }
   return { kind: 'review', proposals: fresh.map((room) => ({ room, decision: 'pending' })), alreadySpaces: found.rooms.length - fresh.length }
 }
 

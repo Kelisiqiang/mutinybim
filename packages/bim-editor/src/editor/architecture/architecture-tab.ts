@@ -26,7 +26,7 @@ export interface ArchitectureRibbon {
  * sheet is in front or the surface has no level dialog.
  */
 export function levelButton(s: { readonly editBlocked: string | null; readonly modelToolsOff: boolean; readonly requestLevel?: () => void }): Pick<ArchitectureRibbon, 'addLevel' | 'levelWhy'> {
-  const why = s.editBlocked ?? (s.modelToolsOff ? 'Add levels from a plan or the 3D view: open one from the Views and sheets panel' : s.requestLevel ? null : 'Add levels from Model › Levels on this surface')
+  const why = s.editBlocked ?? (s.modelToolsOff ? '请从平面图或 3D 视图中添加楼层：在“视图和图纸”面板中打开一个' : s.requestLevel ? null : '请从本面板的“模型 › 楼层”添加楼层')
   return { addLevel: why === null && s.requestLevel ? s.requestLevel : null, levelWhy: why }
 }
 
@@ -50,7 +50,7 @@ const ICONS: Readonly<Record<ArchitectureToolId, ComponentType>> = {
 
 function toolCommand(r: ArchitectureRibbon, t: ArchitectureTool): RibbonCommand {
   if (t.mode === 'dialog') {
-    return { id: `architecture.${t.id}`, label: t.label, icon: ICONS[t.id], description: t.description, disabledReason: r.addLevel ? null : (r.levelWhy ?? r.blocked ?? 'Add levels from Model › Levels on this surface'), ...(r.addLevel ? { run: r.addLevel } : {}), testId: `architecture-${t.id}` }
+    return { id: `architecture.${t.id}`, label: t.label, icon: ICONS[t.id], description: t.description, disabledReason: r.addLevel ? null : (r.levelWhy ?? r.blocked ?? '请从本面板的“模型 › 楼层”添加楼层'), ...(r.addLevel ? { run: r.addLevel } : {}), testId: `architecture-${t.id}` }
   }
   return {
     id: `architecture.${t.id}`,
@@ -66,15 +66,15 @@ function toolCommand(r: ArchitectureRibbon, t: ArchitectureTool): RibbonCommand 
 }
 
 function architectureTab(r: ArchitectureRibbon, select: RibbonGroup): RibbonTab {
-  const datums: RibbonGroup = { id: 'architecture.datums', label: 'Datums', commands: DATUM_TOOLS.map((t) => toolCommand(r, t)) }
+  const datums: RibbonGroup = { id: 'architecture.datums', label: '基准', commands: DATUM_TOOLS.map((t) => toolCommand(r, t)) }
   // Nine tools: the ribbon shows the first four and folds the rest under More.
-  const build: RibbonGroup = { id: 'architecture.build', label: 'Build', commands: BUILD_TOOLS.map((t) => toolCommand(r, t)) }
+  const build: RibbonGroup = { id: 'architecture.build', label: '构建', commands: BUILD_TOOLS.map((t) => toolCommand(r, t)) }
   const types: RibbonGroup = {
     id: 'architecture.types',
-    label: 'Types',
-    commands: [{ id: 'architecture.edit_type', label: 'Edit type…', icon: Ruler, description: "Change the selection's type: layers, thickness, ratings", disabledReason: r.editType ? null : (r.editTypeWhy ?? r.blocked ?? 'Select one wall, door or window that has a type'), ...(r.editType ? { run: r.editType } : {}), testId: 'architecture-edit-type' }],
+    label: '类型',
+    commands: [{ id: 'architecture.edit_type', label: '编辑类型…', icon: Ruler, description: '更改所选构件的类型：图层、厚度、等级', disabledReason: r.editType ? null : (r.editTypeWhy ?? r.blocked ?? '请选择一个带类型的墙、门或窗'), ...(r.editType ? { run: r.editType } : {}), testId: 'architecture-edit-type' }],
   }
-  return tradeTab({ id: 'architecture', label: 'Architecture', select, create: [datums, build], design: types })
+  return tradeTab({ id: 'architecture', label: '建筑', select, create: [datums, build], design: types })
 }
 
 const NOTHING = (): void => {}

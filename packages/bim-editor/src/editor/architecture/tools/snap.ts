@@ -158,7 +158,7 @@ export function snapPoint(input: SnapInput): Snap {
 
   const first = corners[0]
   if (first && corners.length >= 2) {
-    const close = best([{ point: first, kind: 'close', label: 'First corner: closes the loop' }])
+    const close = best([{ point: first, kind: 'close', label: '首角：闭合回路' }])
     if (close) return close
   }
 
@@ -167,7 +167,7 @@ export function snapPoint(input: SnapInput): Snap {
   // A linked model's walls snap like ours, and the marker says they are the link's.
   const linkedLines: Line[] = (input.linked?.lines ?? []).map((l) => ({ start: l.start, end: l.end, label: l.label }))
   const linkedPoints: Snap[] = (input.linked?.points ?? []).map((p) => ({ point: p.at, kind: 'end' as const, label: p.label }))
-  const ends = best([...walls.flatMap((w) => [{ point: w.start, kind: 'end' as const, label: 'Wall end' }, { point: w.end, kind: 'end' as const, label: 'Wall end' }]), ...corners.slice(0, -1).map((c) => ({ point: c, kind: 'end' as const, label: 'Corner' })), ...linkedPoints])
+  const ends = best([...walls.flatMap((w) => [{ point: w.start, kind: 'end' as const, label: '墙端' }, { point: w.end, kind: 'end' as const, label: '墙端' }]), ...corners.slice(0, -1).map((c) => ({ point: c, kind: 'end' as const, label: '角点' })), ...linkedPoints])
   if (ends) return { ...ends, point: round(ends.point) }
 
   const datums: Line[] = datumSnapLines(model, levelId as ElementId).map((d) => ({ start: d.start, end: d.end, label: d.label }))
@@ -182,12 +182,12 @@ export function snapPoint(input: SnapInput): Snap {
   }
   for (const d of datums) for (const w of walls) {
     const x = crossing(d, { ...w, label: '' })
-    if (x && dist(closestOn(w, x, true), x) < 1) crossings.push({ point: x, kind: 'crossing', label: `${d.label} at the wall` })
+    if (x && dist(closestOn(w, x, true), x) < 1) crossings.push({ point: x, kind: 'crossing', label: `${d.label} 与墙相交` })
   }
   const cross = best(crossings)
   if (cross) return { ...cross, point: round(cross.point) }
 
-  const middle = best(walls.map((w) => ({ point: { x: (w.start.x + w.end.x) / 2, y: (w.start.y + w.end.y) / 2 }, kind: 'middle' as const, label: 'Wall midpoint' })))
+  const middle = best(walls.map((w) => ({ point: { x: (w.start.x + w.end.x) / 2, y: (w.start.y + w.end.y) / 2 }, kind: 'middle' as const, label: '墙中点' })))
   if (middle) return { ...middle, point: round(middle.point) }
 
   const last = corners[corners.length - 1]
@@ -197,11 +197,11 @@ export function snapPoint(input: SnapInput): Snap {
     // Square onto a wall: the foot of the perpendicular from the last corner, on the wall's run.
     const feet = walls.flatMap((w) => {
       const foot = closestOn(w, last, false)
-      return dist(foot, last) > 1 && onRun(w, foot) ? [{ point: foot, kind: 'perpendicular' as const, label: 'Perpendicular to the wall', guide: { start: last, end: foot } }] : []
+      return dist(foot, last) > 1 && onRun(w, foot) ? [{ point: foot, kind: 'perpendicular' as const, label: '垂直于墙', guide: { start: last, end: foot } }] : []
     })
     for (const l of linkedLines) {
       const foot = closestOn(l, last, false)
-      if (dist(foot, last) > 1 && onRun(l, foot)) feet.push({ point: foot, kind: 'perpendicular', label: `Perpendicular to the linked ${l.label.replace(/^On the linked /, '')}`, guide: { start: last, end: foot } })
+      if (dist(foot, last) > 1 && onRun(l, foot)) feet.push({ point: foot, kind: 'perpendicular', label: `垂直于关联模型的${l.label.replace(/^On the linked /, '')}`, guide: { start: last, end: foot } })
     }
     const perpendicular = best(feet)
     if (perpendicular) return { ...perpendicular, point: round(perpendicular.point) }
@@ -215,12 +215,12 @@ export function snapPoint(input: SnapInput): Snap {
         if (w.id === off.wallId) return []
         const x = crossing({ start: last, end: off.far, label: '' }, { ...w, label: '' })
         const ahead = x !== null && (x.x - last.x) * (off.far.x - last.x) + (x.y - last.y) * (off.far.y - last.y) > 0
-        return x && ahead && onRun(w, x) ? [{ point: x, kind: 'perpendicular' as const, label: 'Perpendicular to the wall, onto a wall', guide: { start: last, end: x } }] : []
+        return x && ahead && onRun(w, x) ? [{ point: x, kind: 'perpendicular' as const, label: '垂直于墙，落到墙面上', guide: { start: last, end: x } }] : []
       })
       const onto = best(hits)
       if (onto) return { ...onto, point: round(onto.point) }
       // Off a wall at any angle, square to it wins over the plan's 45° guide when the pointer is within a few degrees of it.
-      return { point: round(off.along), kind: 'perpendicular', label: 'Perpendicular to the wall', guide: { start: last, end: off.along } }
+      return { point: round(off.along), kind: 'perpendicular', label: '垂直于墙', guide: { start: last, end: off.along } }
     }
   }
 
@@ -229,28 +229,28 @@ export function snapPoint(input: SnapInput): Snap {
     const hits = walls.flatMap((w) => {
       const x = crossing({ start: last, end: square.far, label: '' }, { ...w, label: '' })
       const ahead = x !== null && (x.x - last.x) * (square.far.x - last.x) + (x.y - last.y) * (square.far.y - last.y) > 0
-      return x && ahead && onRun(w, x) && dist(x, last) > 1 ? [{ point: x, kind: 'square_on_wall' as const, label: `${square.deg}° on the wall`, guide: { start: last, end: x } }] : []
+      return x && ahead && onRun(w, x) && dist(x, last) > 1 ? [{ point: x, kind: 'square_on_wall' as const, label: `${square.deg}° 贴墙`, guide: { start: last, end: x } }] : []
     })
     for (const l of linkedLines) {
       const x = crossing({ start: last, end: square.far, label: '' }, l)
       const ahead = x !== null && (x.x - last.x) * (square.far.x - last.x) + (x.y - last.y) * (square.far.y - last.y) > 0
-      if (x && ahead && onRun(l, x) && dist(x, last) > 1) hits.push({ point: x, kind: 'square_on_wall', label: `${square.deg}° ${l.label.replace(/^On /, 'on ')}`, guide: { start: last, end: x } })
+      if (x && ahead && onRun(l, x) && dist(x, last) > 1) hits.push({ point: x, kind: 'square_on_wall', label: `${square.deg}° ${l.label.replace(/^On /, '在')}`, guide: { start: last, end: x } })
     }
     const hit = best(hits)
     if (hit) return { ...hit, point: round(hit.point) }
   }
 
-  const onDatum = best(datums.map((d) => ({ point: closestOn(d, raw, false), kind: 'datum' as const, label: `On ${d.label}`, guide: { start: d.start, end: d.end } })))
+  const onDatum = best(datums.map((d) => ({ point: closestOn(d, raw, false), kind: 'datum' as const, label: `在${d.label}上`, guide: { start: d.start, end: d.end } })))
   if (onDatum) return { ...onDatum, point: round(onDatum.point) }
 
-  const onWall = best([...walls.map((w) => ({ point: closestOn(w, raw, true), kind: 'along' as const, label: 'On the wall', guide: { start: w.start, end: w.end } })), ...linkedLines.map((l) => ({ point: closestOn(l, raw, true), kind: 'along' as const, label: l.label, guide: { start: l.start, end: l.end } }))])
+  const onWall = best([...walls.map((w) => ({ point: closestOn(w, raw, true), kind: 'along' as const, label: '在墙上', guide: { start: w.start, end: w.end } })), ...linkedLines.map((l) => ({ point: closestOn(l, raw, true), kind: 'along' as const, label: l.label, guide: { start: l.start, end: l.end } }))])
   if (onWall) return { ...onWall, point: round(onWall.point) }
 
   if (last && square) return { point: round(square.along), kind: 'square', label: `${square.deg}°`, guide: { start: last, end: square.along } }
 
   if (input.gridMm) {
     const g = input.gridMm
-    return { point: round({ x: Math.round(raw.x / g) * g, y: Math.round(raw.y / g) * g }), kind: 'grid', label: g === DRAFTING_GRID_MM ? '6" drafting grid' : `${Math.round(g)} mm drafting grid` }
+    return { point: round({ x: Math.round(raw.x / g) * g, y: Math.round(raw.y / g) * g }), kind: 'grid', label: g === DRAFTING_GRID_MM ? '6英寸绘图网格' : `${Math.round(g)} mm 绘图网格` }
   }
-  return { point: round(raw), kind: 'grid', label: 'Free' }
+  return { point: round(raw), kind: 'grid', label: '自由点' }
 }

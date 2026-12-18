@@ -47,7 +47,7 @@ export function useChangeSignificance(projectId: string, active: boolean) {
       .catch((err: unknown) => {
         if (controller.signal.aborted) return
         console.error('[ChangeKind] loading classifications failed', err)
-        setAnswer({ key, load: { state: 'error', message: err instanceof Error ? err.message : "What kind of changes these were didn't load." } })
+        setAnswer({ key, load: { state: 'error', message: err instanceof Error ? err.message : '变更类型未能加载。' } })
       })
     return () => controller.abort()
   }, [changeOrders, projectId, active, key])
@@ -92,14 +92,14 @@ export function ChangeKind({ projectId, target, load, onReload, channel, model }
       <p className="flex flex-wrap items-center gap-2 text-xs text-destructive">
         {load.message}
         <Button size="sm" variant="ghost" onClick={onReload}>
-          <RotateCwIcon aria-hidden /> Retry
+          <RotateCwIcon aria-hidden /> 重试
         </Button>
       </p>
     )
   }
 
   const noResponsibility = load.state === 'ready' && load.data.mine.length === 0
-  const disabledWhy = load.state === 'loading' ? 'Loading…' : noResponsibility ? CHANGE_WORDS.whoClassifies : null
+  const disabledWhy = load.state === 'loading' ? '加载中…' : noResponsibility ? CHANGE_WORDS.whoClassifies : null
 
   return (
     <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -111,14 +111,14 @@ export function ChangeKind({ projectId, target, load, onReload, channel, model }
           <span className="text-muted-foreground">
             {current.reason}
             {current.citation ? ` (${current.citation})` : ''} — {current.classifiedByLabel}
-            {current.historyCount > 1 ? `, changed ${current.historyCount - 1} time${current.historyCount === 2 ? '' : 's'}` : ''}
+            {current.historyCount > 1 ? `，共变更 ${current.historyCount - 1} 次` : ''}
           </span>
         </>
       ) : (
         <span className="text-muted-foreground">{CHANGE_WORDS.notAChangeOrder}</span>
       )}
       <Button size="sm" variant="ghost" disabled={disabledWhy !== null} title={disabledWhy ?? undefined} onClick={() => setOpen(true)}>
-        What kind of change was this?
+        这是什么类型的变更？
       </Button>
       {disabledWhy && noResponsibility ? <span className="basis-full text-muted-foreground">{disabledWhy}</span> : null}
       {open && load.state === 'ready' ? (
@@ -151,7 +151,7 @@ function ChangeKindBlocked({ message, onClose }: { readonly message: string; rea
     <p role="alert" className="flex basis-full flex-wrap items-center gap-2 text-muted-foreground">
       {message} {message === CHANGE_WORDS.noResponsibility ? CHANGE_WORDS.whoClassifies : ''}
       <Button size="sm" variant="ghost" onClick={onClose}>
-        Close
+        关闭
       </Button>
     </p>
   )
@@ -171,7 +171,7 @@ export function useChangeKindSlot(input: { readonly projectId: string; readonly 
       const at = entries.findIndex((e) => e.key === entry.key)
       const older = entries.slice(at + 1).find((e) => e.kind !== 'now' && e.revision < entry.revision)
       const target = versionRangeTarget(modelId, older?.revision ?? 0, entry.revision)
-      if (!target) return <span className="text-xs text-muted-foreground">Same version as the one below it: nothing to classify.</span>
+      if (!target) return <span className="text-xs text-muted-foreground">与下方版本相同，无可分类内容。</span>
       if (store) return <ModelFromStore store={store}>{(shown) => <ChangeKind projectId={projectId} target={target} load={load} onReload={reload} channel={channel} model={shown} />}</ModelFromStore>
       return <ChangeKind projectId={projectId} target={target} load={load} onReload={reload} channel={channel} model={model} />
     },

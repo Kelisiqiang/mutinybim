@@ -18,15 +18,15 @@ import { LinkedDisplayBeforeAfter, LinkedDisplayPreview } from './LinkedDisplayP
  */
 
 const PRESET_HINT: Record<ReferenceDisplayPreset | 'custom', string> = {
-  normal: 'Full colour and linework, as the architect drew it.',
-  halftone: 'Lighter grey linework; slightly see-through in 3D.',
-  transparent: 'Grey and well see-through in 3D, so your work shows behind it.',
-  underlay: 'Faint, and your work draws over it: lighter than halftone on paper, mostly see-through in 3D.',
-  hidden: 'Not drawn, printed or pickable in this view. The link stays; pick another look to bring it back.',
-  custom: 'Set by hand below (see-through amount or categories).',
+  normal: '完整色彩与线型，与建筑师绘制时一致。',
+  halftone: '较浅的灰色线型；在 3D 中略带透视。',
+  transparent: '灰色且 3D 中透视明显，其后可以看到你的工作。',
+  underlay: '极淡，你的图纸画在其上：纸面比灰度更浅，3D 中基本透视。',
+  hidden: '此视图中不绘制、不打印、不可拾取。链接仍在；另选视图即可恢复。',
+  custom: '在下方手动设置（透视程度或按类别）。',
 }
 
-const PEN_LABEL: Record<LineWeight, string> = { thin: 'Thin', medium: 'Medium', wide: 'Wide', heavy: 'Heavy' }
+const PEN_LABEL: Record<LineWeight, string> = { thin: '细', medium: '中', wide: '宽', heavy: '重' }
 
 function isPreset(value: string): value is ReferenceDisplayPreset {
   return (REFERENCE_DISPLAY_PRESETS as readonly string[]).includes(value)
@@ -47,7 +47,7 @@ export function LinkedModelDisplaySelect({ display, referenceId, label, disabled
   return (
     <Field orientation="horizontal" className="gap-2" data-testid="linked-model-display">
       <FieldLabel htmlFor={id} className="shrink-0 text-xs font-normal text-muted-foreground">
-        In {display.targetLabel}
+        在 {display.targetLabel}
       </FieldLabel>
       <Select
         value={preset}
@@ -56,7 +56,7 @@ export function LinkedModelDisplaySelect({ display, referenceId, label, disabled
           if (isPreset(value)) display.setPreset(referenceId, label, value)
         }}
       >
-        <SelectTrigger id={id} size="sm" className="h-7 min-w-32 text-xs" aria-label={`How ${label} draws in ${display.targetLabel}`} title={disabledReason ?? PRESET_HINT[preset]}>
+        <SelectTrigger id={id} size="sm" className="h-7 min-w-32 text-xs" aria-label={`${label} 在 ${display.targetLabel} 中的显示方式`} title={disabledReason ?? PRESET_HINT[preset]}>
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -81,19 +81,19 @@ export function LinkedModelDisplaySelect({ display, referenceId, label, disabled
 
 /** Common categories of an architect's model a person turns down or off. */
 export const LINKED_CATEGORY_CHOICES: readonly { readonly category: string; readonly label: string }[] = [
-  { category: 'IFCWALL', label: 'Walls' },
-  { category: 'IFCDOOR', label: 'Doors' },
-  { category: 'IFCWINDOW', label: 'Windows' },
-  { category: 'IFCSLAB', label: 'Floors' },
-  { category: 'IFCROOF', label: 'Roofs' },
-  { category: 'IFCCOVERING', label: 'Ceilings and finishes' },
-  { category: 'IFCCOLUMN', label: 'Columns' },
-  { category: 'IFCFURNISHINGELEMENT', label: 'Furniture' },
+  { category: 'IFCWALL', label: '墙体' },
+  { category: 'IFCDOOR', label: '门' },
+  { category: 'IFCWINDOW', label: '窗' },
+  { category: 'IFCSLAB', label: '楼板' },
+  { category: 'IFCROOF', label: '屋顶' },
+  { category: 'IFCCOVERING', label: '吊顶与饰面' },
+  { category: 'IFCCOLUMN', label: '柱' },
+  { category: 'IFCFURNISHINGELEMENT', label: '家具' },
 ]
 
 type CategoryChoice = 'follow' | 'halftone' | 'ink' | 'hidden'
 const CATEGORY_CHOICES: readonly CategoryChoice[] = ['follow', 'halftone', 'ink', 'hidden']
-const CATEGORY_CHOICE_LABEL: Record<CategoryChoice, string> = { follow: 'Like the model', halftone: 'Halftone', ink: 'Full colour', hidden: 'Hidden' }
+const CATEGORY_CHOICE_LABEL: Record<CategoryChoice, string> = { follow: '跟随模型', halftone: '灰度', ink: '全色', hidden: '隐藏' }
 
 function categoryChoice(c: ReferenceCategoryDisplay | undefined): CategoryChoice {
   if (!c) return 'follow'
@@ -148,7 +148,7 @@ export function LinkedModelDisplayFields({ display, references, canEdit, disable
                   return (
                     <Field key={kind}>
                       <FieldLabel htmlFor={`linked-pen-${kind}-${r.id}`} className="text-xs font-normal">
-                        {kind === 'cut' ? 'Cut lines (walls)' : 'Lines below the cut'}
+                        {kind === 'cut' ? '剖切线（墙体）' : '剖切线以下'}
                       </FieldLabel>
                       <Select
                         value={current ?? 'default'}
@@ -158,13 +158,13 @@ export function LinkedModelDisplayFields({ display, references, canEdit, disable
                           if (pen !== (current ?? null)) display.setPen(r.id, r.label, kind, pen)
                         }}
                       >
-                        <SelectTrigger id={`linked-pen-${kind}-${r.id}`} size="sm" className="h-7 text-xs" aria-label={`${r.label} ${kind === 'cut' ? 'cut' : 'below the cut'} line weight`}>
+                        <SelectTrigger id={`linked-pen-${kind}-${r.id}`} size="sm" className="h-7 text-xs" aria-label={`${r.label} ${kind === 'cut' ? '剖切' : '剖切以下'}线宽`}>
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
                           <SelectGroup>
                             <SelectItem value="default" className="text-xs">
-                              {kind === 'cut' ? 'Default (wide)' : 'Default (thin)'}
+                              {kind === 'cut' ? '默认（宽）' : '默认（细）'}
                             </SelectItem>
                             {LINE_WEIGHTS.map((w) => (
                               <SelectItem key={w} value={w} className="text-xs">
@@ -182,7 +182,7 @@ export function LinkedModelDisplayFields({ display, references, canEdit, disable
             {display.surface === '3d' && resolved.visible && (
               <Field>
                 <FieldLabel htmlFor={sliderId} className="text-xs font-normal">
-                  See-through in 3D: {resolved.transparencyPct}%
+                  3D 中透视度：{resolved.transparencyPct}%
                 </FieldLabel>
                 <Slider
                   id={sliderId}
@@ -191,7 +191,7 @@ export function LinkedModelDisplayFields({ display, references, canEdit, disable
                   step={5}
                   value={[resolved.transparencyPct]}
                   disabled={!canEdit}
-                  aria-label={`How see-through ${r.label} is in 3D`}
+                  aria-label={`${r.label} 在 3D 中的透视程度`}
                   onValueCommit={([pct]) => {
                     if (pct !== undefined && pct !== resolved.transparencyPct) display.setTransparency(r.id, r.label, pct)
                   }}
@@ -203,7 +203,7 @@ export function LinkedModelDisplayFields({ display, references, canEdit, disable
                 <CollapsibleTrigger asChild>
                   <Button variant="ghost" size="sm" className="h-7 w-fit px-1 text-xs">
                     <ChevronDown data-icon="inline-start" />
-                    By category{Object.keys(resolved.categories).length > 0 ? ` (${Object.keys(resolved.categories).length} changed)` : ''}
+                    按类别{Object.keys(resolved.categories).length > 0 ? `（${Object.keys(resolved.categories).length} 项已更改）` : ''}
                   </Button>
                 </CollapsibleTrigger>
                 <CollapsibleContent>
@@ -225,7 +225,7 @@ export function LinkedModelDisplayFields({ display, references, canEdit, disable
                               if (isCategoryChoice(value) && value !== choice) display.setCategory(r.id, r.label, c.category, categoryOverride(value))
                             }}
                           >
-                            <SelectTrigger id={id} size="sm" className="h-7 w-32 text-xs" aria-label={`${c.label} of ${r.label}`}>
+                            <SelectTrigger id={id} size="sm" className="h-7 w-32 text-xs" aria-label={`${c.label}（${r.label}）`}>
                               <SelectValue />
                             </SelectTrigger>
                             <SelectContent>

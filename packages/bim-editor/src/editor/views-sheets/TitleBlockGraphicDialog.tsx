@@ -236,7 +236,7 @@ export function createStarterGraphicTitleBlock(orientation: TitleBlockOrientatio
         {
           kind: 'graphic',
           widthMm: 180,
-          label: 'Firm banner',
+          label: '单位横幅',
           rects: [{ x: 0, y: 0, width: 180, height: 12, fill: '#F4F7E1' }],
           polygons: [{ points: [{ x: 6, y: 18 }, { x: 18, y: 18 }, { x: 12, y: 30 }], fill: '#9DB01C', stroke: '#1C1E1B', weightMm: 0.35 }],
           lines: [{ x1: 4, y1: 12, x2: 176, y2: 12, weightMm: 0.5, color: '#9DB01C' }],
@@ -248,7 +248,7 @@ export function createStarterGraphicTitleBlock(orientation: TitleBlockOrientatio
         },
         {
           kind: 'graphic',
-          label: 'Project & drawing info',
+          label: '项目与图纸信息',
           lines: [
             { x1: 4, y1: 26, x2: 390, y2: 26, weightMm: 0.18 },
             { x1: 160, y1: 26, x2: 160, y2: 52, weightMm: 0.18, dashed: true },
@@ -264,7 +264,7 @@ export function createStarterGraphicTitleBlock(orientation: TitleBlockOrientatio
         {
           kind: 'graphic',
           widthMm: 130,
-          label: 'Sheet number badge',
+          label: '图纸编号徽标',
           rects: [{ x: 6, y: 6, width: 118, height: 40, fill: '#F4F7E1', stroke: '#1C1E1B', weightMm: 0.45 }],
           texts: [
             { text: 'SHEET NO.', x: 65, y: 14, capMm: 2.4, anchor: 'middle', font: 'body', color: '#5B6157' },
@@ -282,7 +282,7 @@ export function createStarterGraphicTitleBlock(orientation: TitleBlockOrientatio
       {
         kind: 'graphic',
         heightMm: 42,
-        label: 'Firm banner',
+        label: '公司横幅',
         rects: [{ x: 0, y: 0, width: 92, height: 14, fill: '#F4F7E1' }],
         lines: [{ x1: 4, y1: 14, x2: 88, y2: 14, weightMm: 0.6, color: '#9DB01C' }],
         texts: [
@@ -296,7 +296,7 @@ export function createStarterGraphicTitleBlock(orientation: TitleBlockOrientatio
       {
         kind: 'graphic',
         heightMm: 56,
-        label: 'Sheet ID block',
+        label: '图纸编号块',
         rects: [{ x: 4, y: 22, width: 84, height: 28, fill: '#F4F7E1', stroke: '#1C1E1B', weightMm: 0.45 }],
         texts: [
           { text: 'SHEET TITLE', x: 4, y: 6, capMm: 1.8, font: 'body', color: '#5B6157' },
@@ -315,7 +315,7 @@ function defaultSlotForKind(kind: TitleBlockSlot['kind'], orientation: TitleBloc
       return {
         kind: 'graphic',
         ...size,
-        label: 'Graphic block',
+        label: '图形栏',
         lines: [{ x1: 4, y1: 12, x2: 80, y2: 12, weightMm: 0.25 }],
         rects: [{ x: 4, y: 4, width: 76, height: 28, stroke: '#1C1E1B', weightMm: 0.25 }],
         polygons: [],
@@ -343,7 +343,7 @@ function defaultSlotForKind(kind: TitleBlockSlot['kind'], orientation: TitleBloc
     case 'sheet_id':
       return { kind: 'sheet_id', ...(orientation === 'bottom' ? { widthMm: 120 } : { heightMm: 46 }), titleCapMm: 4, numberCapMm: 11 }
     case 'footer':
-      return { kind: 'footer', ...(orientation === 'bottom' ? { widthMm: 140 } : { heightMm: 12 }), text: 'Do not scale drawings; dimensions govern.' }
+      return { kind: 'footer', ...(orientation === 'bottom' ? { widthMm: 140 } : { heightMm: 12 }), text: '图纸不可按比例量测，以尺寸标注为准。' }
   }
 }
 

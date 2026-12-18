@@ -62,13 +62,13 @@ export interface LoadQuantity {
  * The quantities an area load can carry, from the shared quantity bag. Power
  * is VA in the kernel; people type kW, counted at unity power factor (kVA).
  */
-const POWER: LoadQuantity = { id: 'power', key: 'va', service: 'power', label: 'Electrical', lump: { unit: 'kVA', label: 'kW' }, density: { unit: 'VA/ft2', label: 'W/ft²' } }
+const POWER: LoadQuantity = { id: 'power', key: 'va', service: 'power', label: '电气', lump: { unit: 'kVA', label: 'kW' }, density: { unit: 'VA/ft2', label: 'W/ft²' } }
 
 export const LOAD_QUANTITIES: readonly LoadQuantity[] = [
   POWER,
-  { id: 'air', key: 'cfm', service: 'supply_air', label: 'Airflow', lump: { unit: 'cfm', label: 'CFM' }, density: { unit: 'cfm/ft2', label: 'CFM/ft²' } },
-  { id: 'gas', key: 'mbh', service: 'gas', label: 'Gas', lump: { unit: 'MBH', label: 'MBH' } },
-  { id: 'hot_water', key: 'gph_demand', service: 'hot_water', label: 'Hot water', lump: { unit: 'gph', label: 'gal/h' } },
+  { id: 'air', key: 'cfm', service: 'supply_air', label: '风量', lump: { unit: 'cfm', label: 'CFM' }, density: { unit: 'cfm/ft2', label: 'CFM/ft²' } },
+  { id: 'gas', key: 'mbh', service: 'gas', label: '燃气', lump: { unit: 'MBH', label: 'MBH' } },
+  { id: 'hot_water', key: 'gph_demand', service: 'hot_water', label: '热水', lump: { unit: 'gph', label: 'gal/h' } },
 ]
 
 export function loadQuantity(id: LoadQuantityId): LoadQuantity {
@@ -139,11 +139,11 @@ export function scopeLoads(model: ModelState, scope: Pick<LoadScope, 'kind' | 'i
     if (lp?.kind !== 'load_point') continue
     const q = quantityOf(lp)
     const value = loadValueOf(model.elements, lp, locator)[q.key]
-    const name = lp.mark || lp.connectionType || 'Load'
+    const name = lp.mark || lp.connectionType || '负荷'
     if (lp.basis === 'density' && q.density) {
       const rate = lp.rates?.find((r) => r.key === q.key && r.per === 'area')?.value ?? 0
       const typed = rateToDensity(q, rate)
-      out.push({ id: lp.id, name, quantity: q, basis: 'density', typed, text: `${round(typed)} ${q.density.label} over the ${scope.kind}: ${formatLoadAmount(q.key, value)}` })
+      out.push({ id: lp.id, name, quantity: q, basis: 'density', typed, text: `${round(typed)} ${q.density.label}，按 ${scope.kind === 'space' ? '空间' : '区域'}面积：${formatLoadAmount(q.key, value)}` })
     } else out.push({ id: lp.id, name, quantity: q, basis: 'lump', typed: bagToLump(q, lp.values[q.key] ?? value), text: formatLoadAmount(q.key, value) })
   }
   return out.sort((a, b) => a.name.localeCompare(b.name))
@@ -165,15 +165,15 @@ export function figuresLine(figures: AllocatedActual): string {
     const a = figures.allocated[q.key]
     const b = figures.actual[q.key]
     if (a === 0 && b === 0) return []
-    return [`${q.label}: ${a === 0 ? `no estimate, devices so far ${formatLoadAmount(q.key, b)}` : allocatedActualLine(figures, q.key, formatLoadAmount)}`]
+    return [`${q.label}：${a === 0 ? `暂无估算，已放置设备共 ${formatLoadAmount(q.key, b)}` : allocatedActualLine(figures, q.key, formatLoadAmount)}`]
   })
   return parts.join(' · ')
 }
 
 export const POLICY_WORDS: Readonly<Record<AllocationPolicy, string>> = {
-  max: 'Devices placed inside count against these estimates; the larger of the two counts.',
-  actual_only: 'Once any device is placed inside, the devices count and the estimate stops counting.',
-  allocation_only: 'Only the estimate counts (study mode); devices placed inside are shown, not added.',
+  max: '放置在内部的设备计入这些估算值；两者取较大者。',
+  actual_only: '一旦内部放置了设备，即按设备计数，估算值不再计入。',
+  allocation_only: '仅估算值计入（研究模式）；内部放置的设备仅显示，不计入。',
 }
 
 export function policyWords(model: ModelState): string {
@@ -191,20 +191,20 @@ const LIBRARY_RATE_OF: ReadonlyArray<readonly [RegExp, 'lighting' | 'receptacles
  * isn't one, in words.
  */
 export function libraryDensity(model: ModelState, scope: Pick<LoadScope, 'kind' | 'id'>, q: LoadQuantity, name: string): { readonly typed: number; readonly source: string } | string {
-  if (q.id !== 'power' || !q.density) return 'The space-use library has densities for lighting and receptacles only.'
-  if (scope.kind !== 'space') return 'A zone has no use of its own; type the density, or add it on each space.'
+  if (q.id !== 'power' || !q.density) return '空间用途库仅提供照明和插座的密度。'
+  if (scope.kind !== 'space') return '区域没有自身的用途；请直接输入密度，或在各自的空间上添加。'
   const space = model.elements[scope.id]
-  if (space?.kind !== 'space') return 'This space isn’t in the model any more.'
+  if (space?.kind !== 'space') return '该空间已不在模型中。'
   const useId = space.use?.useId
-  if (!useId) return 'Pick the space’s use first; the library density comes from it.'
+  if (!useId) return '请先选择该空间的用途；库密度来自用途。'
   const row = SPACE_USES.find((u) => u.id === useId)
-  if (!row) return `The use ${useId} isn’t in the library any more; type the density.`
+  if (!row) return `用途 ${useId} 已不在库中；请直接输入密度。`
   const which = LIBRARY_RATE_OF.find(([re]) => re.test(name))?.[1]
-  if (!which) return 'Name the load “Lighting” or “Receptacles” to use the library density, or type one.'
+  if (!which) return '请将负荷命名为“照明”或“插座”以使用库密度，或直接输入一个。'
   const rate = row.rates.find((r) => r.key === which)
-  if (!rate) return `${row.name} has no ${which} density in the library; type one.`
+  if (!rate) return `${row.name} 在库中没有 ${which} 密度；请直接输入一个。`
   const unit = findUnit(rate.unit, 'power_per_area')
-  if (!unit) return `${row.name}’s ${which} density is in ${rate.unit}, which isn’t a power density unit.`
+  if (!unit) return `${row.name} 的 ${which} 密度单位为 ${rate.unit}，不是功率密度单位。`
   const typed = fromSI(toSI(rate.value, unit), q.density.unit)
   return { typed, source: `${row.name}, ${rate.cite.code}${rate.cite.edition ? ` ${rate.cite.edition}` : ''} ${rate.cite.clause}${rate.cite.verified ? '' : ' (not verified)'}` }
 }
@@ -221,14 +221,14 @@ export interface LoadDraft {
 function amountOf(draft: LoadDraft, q: LoadQuantity): number | string {
   const n = Number(draft.amount.replace(/,/g, '').trim())
   const unit = draft.basis === 'density' ? q.density?.label : q.lump.label
-  if (draft.amount.trim() === '' || !Number.isFinite(n) || n <= 0) return `Type the load as a number above 0${unit ? ` (${unit})` : ''}.`
+  if (draft.amount.trim() === '' || !Number.isFinite(n) || n <= 0) return `请输入大于 0 的数值${unit ? `（${unit}）` : ''}。`
   return n
 }
 
 function nameOf(draft: LoadDraft): string | { readonly error: string } {
   const name = draft.name.trim()
-  if (name === '') return { error: 'Give the load a name, like Lighting or Receptacles.' }
-  if (name.length > 40) return { error: 'Keep the name to 40 characters.' }
+  if (name === '') return { error: '请为负荷命名，如“照明”或“插座”。' }
+  if (name.length > 40) return { error: '名称请保持在 40 个字符以内。' }
   return name
 }
 
@@ -241,7 +241,7 @@ export function addLoadCommand(scope: Pick<LoadScope, 'kind' | 'id'>, draft: Loa
   if (typeof amount === 'string') return amount
   const anchor = { kind: scope.kind, id: scope.id }
   if (draft.basis === 'density') {
-    if (!q.density) return `${q.label} loads are typed as a total, not per square foot.`
+    if (!q.density) return `${q.label}负荷只能按总量输入，不能按每平方英尺输入。`
     return { type: 'create_load', loads: [{ id, anchor, mark: name, service: q.service, basis: 'density', rates: [{ key: q.key, per: 'area', value: densityToRate(q, amount) }] }] }
   }
   return { type: 'create_load', loads: [{ id, anchor, mark: name, service: q.service, values: bagOf(q.key, lumpToBag(q, amount)) }] }
@@ -261,7 +261,7 @@ export function editLoadCommand(row: ScopeLoadRow, draft: LoadDraft): Command | 
   if (name === row.name && draft.basis === row.basis && Math.abs(amount - row.typed) < 1e-9) return null
   const mark = name === row.name ? {} : { mark: name }
   if (draft.basis === 'density') {
-    if (!q.density) return `${q.label} loads are typed as a total, not per square foot.`
+    if (!q.density) return `${q.label}负荷只能按总量输入，不能按每平方英尺输入。`
     return { type: 'edit_load_point', loadId: row.id, ...mark, basis: 'density', rates: [{ key: q.key, per: 'area', value: densityToRate(q, amount) }], ...(row.basis === 'lump' ? { reset: [q.key] } : {}) }
   }
   return { type: 'edit_load_point', loadId: row.id, ...mark, basis: 'lump', values: bagOf(q.key, lumpToBag(q, amount)) }

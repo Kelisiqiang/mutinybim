@@ -262,7 +262,7 @@ export function PrintedPdfLayer({
       deadline = setTimeout(() => {
         if (cancelled || finished) return
         console.error('[PrintedPdfLayer] rendering the printed PDF timed out', { revision: scene.revision, timeoutMs: RENDER_TIMEOUT_MS })
-        setRendered({ kind: 'failed', scene, message: `It was still drawing after ${RENDER_TIMEOUT_MS / 1000} seconds. Reload the page to try again.` })
+        setRendered({ kind: 'failed', scene, message: `绘制已超过 ${RENDER_TIMEOUT_MS / 1000} 秒。请重新加载页面后重试。` })
       }, RENDER_TIMEOUT_MS)
       void (async () => {
         const target = document.createElement('canvas')
@@ -335,7 +335,7 @@ export function PrintedPdfLayer({
           target.width = win.canvasW
           target.height = win.canvasH
           const context = target.getContext('2d')
-          if (!context) throw new Error('This browser has no 2D drawing surface.')
+          if (!context) throw new Error('该浏览器没有 2D 绘图表面。')
           // Print intent: display intent paces drawing on animation frames, which never come while the
           // browser pane is off screen, so a render started there hung until the timeout. Sheet PDFs
           // carry no annotations or optional layers, so the two intents draw the same page.
@@ -347,7 +347,7 @@ export function PrintedPdfLayer({
           shown.width = win.canvasW
           shown.height = win.canvasH
           const onScreen = shown.getContext('2d')
-          if (!onScreen) throw new Error('This browser has no 2D drawing surface.')
+          if (!onScreen) throw new Error('该浏览器没有 2D 绘图表面。')
           if (typeof onScreen.drawImage === 'function') onScreen.drawImage(target, 0, 0)
           lastWholeRef.current = whole ? { scene, widthPx } : null
           finished = true
@@ -379,12 +379,12 @@ export function PrintedPdfLayer({
   const box: CSSProperties = { left: `${placement.left * 100}%`, top: `${placement.top * 100}%`, width: `${placement.width * 100}%`, height: `${placement.height * 100}%` }
   const status = (
     <div className="flex items-center gap-1.5 text-xs text-muted-foreground" role="status" data-testid="printed-pdf-status">
-      {current && `Printed PDF, Rev ${scene.revision}`}
-      {failed && <span className="text-danger-600">The printed PDF couldn&apos;t be drawn: {failed} The preview underneath is the same drawing.</span>}
+      {current && `打印 PDF，第 ${scene.revision} 版`}
+      {failed && <span className="text-danger-600">打印 PDF 无法绘制：{failed} 下方预览为同一图纸。</span>}
       {!current && !failed && (
         <>
           <Spinner />
-          Updating the printed PDF…
+          正在更新打印 PDF…
         </>
       )}
     </div>

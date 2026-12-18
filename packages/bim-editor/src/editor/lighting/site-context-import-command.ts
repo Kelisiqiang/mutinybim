@@ -56,17 +56,17 @@ export function siteContextImportCommand(model: ModelState, payload: SiteContext
   if (payload.demGrid) {
     const origin = { ...location, trueNorthDeg, basePointMm: site.basePoint }
     const { points } = ingestDemGridToLocalPoints(payload.demGrid, origin, { maxGridDim: 20 })
-    if (points.length < 3) throw new Error('The terrain grid needs at least three valid elevation samples.')
+    if (points.length < 3) throw new Error('地形网格至少需要三个有效高程采样点。')
     commands.push({
       type: 'civil.build_grading_surface',
       id: 'dem-existing-ground',
-      name: 'Existing Ground (DEM)',
+      name: '现有地面（DEM）',
       role: 'existing',
       featureLineIds: [],
       spotPoints: points.map(({ id, xMm, yMm, elevationMm }) => ({ id, xMm, yMm, elevationMm })),
     } as unknown as SiteImport['commands'][number])
   }
-  if (!commands.length) throw new Error('No site changes to apply.')
+  if (!commands.length) throw new Error('没有可应用的场地修改。')
   // The coordinates are already projected. A rebase could retain another editor’s new origin.
-  return { type: 'batch_edits', label: 'Import georeferenced site context', expectedHeadRevision: model.revision, commands }
+  return { type: 'batch_edits', label: '导入地理参考场地信息', expectedHeadRevision: model.revision, commands }
 }

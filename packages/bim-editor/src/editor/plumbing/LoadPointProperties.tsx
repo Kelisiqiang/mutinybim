@@ -104,8 +104,8 @@ export function LoadPointProperties({ model, point, canEdit, onCommand }: { read
         </Alert>
       ))}
       <FieldDescription className="text-xs" data-testid="load-point-adds">
-        {adds ? `Adds ${formatQuantity(adds, loadPointLoad(model.elements, point))} to this pipe` : 'Adds nothing this pipe sizes on (vent)'}
-        {point.schematic ? ' · a lump to break out later' : ''}
+        {adds ? `为该管道增加 ${formatQuantity(adds, loadPointLoad(model.elements, point))}` : '该管道不据此定径（通气管）'}
+        {point.schematic ? ' · 稍后需单独拆出的汇总块' : ''}
       </FieldDescription>
       <Field>
         <FieldLabel htmlFor={`lp-type-${point.id}`} className="text-xs">
@@ -121,7 +121,7 @@ export function LoadPointProperties({ model, point, canEdit, onCommand }: { read
           testId="load-point-connection-type"
           onChange={(v) => send({ type: 'edit_load_point', loadPointId: point.id, connectionType: v === '__none__' ? '' : v })}
         />
-        {type && <FieldDescription className="text-xs">{type.comments ? `${type.comments}. ` : ''}Editing the type changes every point and fixture naming it.</FieldDescription>}
+        {type && <FieldDescription className="text-xs">{type.comments ? `${type.comments}. ` : ''}编辑连接类型会改变所有引用它的负荷点和洁具。</FieldDescription>}
       </Field>
       <form onSubmit={saveValues} className="flex flex-col gap-2" data-testid="load-point-values">
         <FieldGroup className="grid grid-cols-2 gap-2">
@@ -147,7 +147,7 @@ export function LoadPointProperties({ model, point, canEdit, onCommand }: { read
             <Input id={`lp-mark-${point.id}`} value={mark} placeholder="K01-2" onChange={(e) => setMark(e.target.value)} disabled={!canEdit} />
           </Field>
         </FieldGroup>
-        <FieldDescription className="text-xs">Blank uses the connection type&apos;s value. A fixture&apos;s cold and hot points share its mark, so the service counts its total units.</FieldDescription>
+        <FieldDescription className="text-xs">留空使用连接类型的值。洁具的冷热水点共用其标记，因此服务按总计量。</FieldDescription>
         <Button type="submit" size="sm" disabled={!canEdit} title={blocked ?? undefined} data-testid="load-point-save">
           Save loads
         </Button>
@@ -187,7 +187,7 @@ export function LoadPointProperties({ model, point, canEdit, onCommand }: { read
               Attach
             </Button>
           </div>
-          <FieldDescription className="text-xs">It takes this point&apos;s connection type and loads; totals don&apos;t change.</FieldDescription>
+          <FieldDescription className="text-xs">取此点的连接类型并加载；总量不变。</FieldDescription>
         </Field>
       )}
       {error && (

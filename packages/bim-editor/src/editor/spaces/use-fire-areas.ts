@@ -87,7 +87,7 @@ export function useFireAreas({ model, levelId, submit, currentModel, busyReason 
         .catch((err: unknown) => {
           if (ticket !== run.current) return
           console.error('[use-fire-areas] finding fire areas failed', { levelId, pick: wanted, err })
-          setRaw({ kind: 'error', message: `The fire areas couldn’t be found: ${err instanceof Error ? err.message : String(err)}` })
+          setRaw({ kind: 'error', message: `无法找到防火分区：${err instanceof Error ? err.message : String(err)}` })
         })
     },
     [model, levelId, currentModel],
@@ -108,16 +108,16 @@ export function useFireAreas({ model, levelId, submit, currentModel, busyReason 
     return () => window.removeEventListener('keydown', onKey)
   }, [open, close])
 
-  const reason = !levelId ? 'Open a floor plan to find the fire areas on its level.' : busyReason
+  const reason = !levelId ? '请打开楼层平面图以查找本层防火分区。' : busyReason
 
   const add = useCallback(
     (keys: ReadonlySet<string>, label: (n: number) => string): string | null => {
       const now = currentModel?.() ?? model
       const loaded = lib.current
-      if (state.kind !== 'review' || !now || !levelId || !loaded) return 'Nothing to add.'
+      if (state.kind !== 'review' || !now || !levelId || !loaded) return '没有可添加的内容。'
       const chosen = state.rows.filter((r) => r.decision === 'pending' && keys.has(r.proposal.key)).map((r) => r.proposal)
       const command = loaded.fireAreaZonesCommand(now, levelId, chosen)
-      if (!command) return 'Every fire area here is already added or dismissed.'
+      if (!command) return '此处的防火分区均已添加或忽略。'
       const refused = submit(command, label(chosen.length))
       if (refused === null) {
         const added = new Set(chosen.map((p) => p.key))
@@ -139,8 +139,8 @@ export function useFireAreas({ model, levelId, submit, currentModel, busyReason 
         if (state.kind !== 'idle') find(next)
       },
       start: () => find(pick),
-      accept: (key) => add(new Set([key]), () => 'Add fire area'),
-      acceptAll: () => add(new Set(state.kind === 'review' ? state.rows.map((r) => r.proposal.key) : []), (n) => (n === 1 ? 'Add fire area' : `Add ${n} fire areas`)),
+      accept: (key) => add(new Set([key]), () => '添加防火分区'),
+      acceptAll: () => add(new Set(state.kind === 'review' ? state.rows.map((r) => r.proposal.key) : []), (n) => (n === 1 ? '添加防火分区' : `添加 ${n} 个防火分区`)),
       dismiss: (key) => setRaw((s) => (s.kind === 'review' ? { ...s, rows: s.rows.map((r) => (r.proposal.key === key && r.decision !== 'added' ? { ...r, decision: r.decision === 'dismissed' ? 'pending' : 'dismissed' } : r)) } : s)),
       close,
     }),

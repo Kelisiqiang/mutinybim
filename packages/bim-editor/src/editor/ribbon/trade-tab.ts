@@ -34,11 +34,11 @@ export const TRADE_TAB_ORDER = ['select', 'create', 'connect', 'analyze', 'desig
 
 /** The words under each section, the same on every trade's tab. */
 export const TRADE_SECTION_LABEL: Readonly<Record<TradeSection, string>> = {
-  create: 'Create',
-  connect: 'Connect',
-  analyze: 'Analyze',
-  design: 'Design',
-  documents: 'Documents',
+  create: '创建',
+  connect: '连接',
+  analyze: '分析',
+  design: '设计',
+  documents: '文档',
 }
 
 const keep = (g: RibbonGroup | null | undefined): g is RibbonGroup => g !== null && g !== undefined && g.commands.length > 0

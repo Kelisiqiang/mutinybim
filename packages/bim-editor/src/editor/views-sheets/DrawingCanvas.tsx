@@ -280,54 +280,54 @@ export function drawingModelNudgeAxis(view: ViewOnPaper, key: ModelNudgeKey): Ru
 
 /** Detailing: drawn the same on a sheet, in a detail view and over a plan or section. */
 const DRAFT_EXTRA: ReadonlyArray<{ tool: Tool; label: string; icon: React.ReactNode }> = [
-  { tool: 'arc', label: 'Arc (centre)', icon: <Rainbow /> },
-  { tool: 'arc_radius', label: 'Arc (start-end-bulge)', icon: <Rainbow /> },
-  { tool: 'arc_tangent', label: 'Arc (tangent)', icon: <Rainbow /> },
-  { tool: 'circle', label: 'Circle', icon: <Circle /> },
-  { tool: 'polyline', label: 'Lines (chain)', icon: <Waypoints /> },
-  { tool: 'polygon', label: 'Polygon', icon: <Hexagon /> },
-  { tool: 'spline', label: 'Spline', icon: <Spline /> },
-  { tool: 'region', label: 'Filled or masking region', icon: <PaintBucket /> },
-  { tool: 'component', label: 'Detail component', icon: <Puzzle /> },
-  { tool: 'repeat', label: 'Repeating detail', icon: <Repeat /> },
-  { tool: 'batt', label: 'Insulation', icon: <Waves /> },
+  { tool: 'arc', label: '弧（圆心）', icon: <Rainbow /> },
+  { tool: 'arc_radius', label: '弧（起点-终点-凸度）', icon: <Rainbow /> },
+  { tool: 'arc_tangent', label: '弧（切线）', icon: <Rainbow /> },
+  { tool: 'circle', label: '圆', icon: <Circle /> },
+  { tool: 'polyline', label: '折线', icon: <Waypoints /> },
+  { tool: 'polygon', label: '多边形', icon: <Hexagon /> },
+  { tool: 'spline', label: '样条曲线', icon: <Spline /> },
+  { tool: 'region', label: '填充或遮蔽区域', icon: <PaintBucket /> },
+  { tool: 'component', label: '详图构件', icon: <Puzzle /> },
+  { tool: 'repeat', label: '重复详图', icon: <Repeat /> },
+  { tool: 'batt', label: '保温', icon: <Waves /> },
 ]
 
 const SHEET_TOOLS: ReadonlyArray<{ tool: Tool; label: string; icon: React.ReactNode }> = [
-  { tool: 'select', label: 'Select and move', icon: <MousePointer2 /> },
-  { tool: 'markup', label: 'Marker', icon: <PenTool /> },
-  { tool: 'text', label: 'Note', icon: <Type /> },
-  { tool: 'line', label: 'Line', icon: <Minus /> },
-  { tool: 'rect', label: 'Rectangle', icon: <Square /> },
-  { tool: 'cloud', label: 'Revision cloud', icon: <Cloud /> },
+  { tool: 'select', label: '选择并移动', icon: <MousePointer2 /> },
+  { tool: 'markup', label: '标记笔', icon: <PenTool /> },
+  { tool: 'text', label: '注释', icon: <Type /> },
+  { tool: 'line', label: '直线', icon: <Minus /> },
+  { tool: 'rect', label: '矩形', icon: <Square /> },
+  { tool: 'cloud', label: '修订云线', icon: <Cloud /> },
   ...DRAFT_EXTRA,
 ]
 
 const DETAIL_TOOLS: ReadonlyArray<{ tool: Tool; label: string; icon: React.ReactNode }> = [
-  { tool: 'select', label: 'Select', icon: <MousePointer2 /> },
-  { tool: 'line', label: 'Line', icon: <Minus /> },
-  { tool: 'rect', label: 'Rectangle', icon: <Square /> },
-  { tool: 'text', label: 'Text', icon: <Type /> },
-  { tool: 'dimension', label: 'Dimension', icon: <MoveHorizontal /> },
-  { tool: 'cloud', label: 'Revision cloud', icon: <Cloud /> },
+  { tool: 'select', label: '选择', icon: <MousePointer2 /> },
+  { tool: 'line', label: '直线', icon: <Minus /> },
+  { tool: 'rect', label: '矩形', icon: <Square /> },
+  { tool: 'text', label: '文字', icon: <Type /> },
+  { tool: 'dimension', label: '尺寸标注', icon: <MoveHorizontal /> },
+  { tool: 'cloud', label: '修订云线', icon: <Cloud /> },
   ...DRAFT_EXTRA,
 ]
 
 /** Annotating the model: notes, dimensions that snap to and follow elements, tags, linework and clouds. */
 const ANNOTATE_EXTRA: ReadonlyArray<{ tool: Tool; label: string; icon: React.ReactNode }> = [
-  { tool: 'text', label: 'Text', icon: <Type /> },
-  { tool: 'dimension', label: 'Dimension', icon: <MoveHorizontal /> },
-  { tool: 'tag', label: 'Tag', icon: <Tag /> },
-  { tool: 'keynote', label: 'Keynote', icon: <KeyRound /> },
-  { tool: 'callout', label: 'Callout', icon: <SquareDashed /> },
-  { tool: 'line', label: 'Line', icon: <Minus /> },
-  { tool: 'rect', label: 'Rectangle', icon: <Square /> },
-  { tool: 'cloud', label: 'Revision cloud', icon: <Cloud /> },
+  { tool: 'text', label: '文字', icon: <Type /> },
+  { tool: 'dimension', label: '尺寸标注', icon: <MoveHorizontal /> },
+  { tool: 'tag', label: '标签', icon: <Tag /> },
+  { tool: 'keynote', label: '索引标注', icon: <KeyRound /> },
+  { tool: 'callout', label: '视图框', icon: <SquareDashed /> },
+  { tool: 'line', label: '直线', icon: <Minus /> },
+  { tool: 'rect', label: '矩形', icon: <Square /> },
+  { tool: 'cloud', label: '修订云线', icon: <Cloud /> },
   ...DRAFT_EXTRA,
 ]
 
 /** A plan or section on a sheet: select and move parts, plus annotation. */
-const MODEL_VIEW_TOOLS: ReadonlyArray<{ tool: Tool; label: string; icon: React.ReactNode }> = [{ tool: 'select', label: 'Select and move', icon: <MousePointer2 /> }, ...ANNOTATE_EXTRA]
+const MODEL_VIEW_TOOLS: ReadonlyArray<{ tool: Tool; label: string; icon: React.ReactNode }> = [{ tool: 'select', label: '选择并移动', icon: <MousePointer2 /> }, ...ANNOTATE_EXTRA]
 
 /** A plan or section drawing opened on its own: the same tools as on a sheet. */
 const VIEW_DRAWING_TOOLS = MODEL_VIEW_TOOLS
@@ -990,7 +990,7 @@ export function DrawingCanvas({ target, model, privatePartPositionPreview, histo
       const ok =
         cmds.length === 1 && cmds[0]
           ? send(cmds[0], 'reset callout to rectangle')
-          : send({ type: 'batch_documents', label: 'Reset callout boundary to rectangle', commands: cmds }, 'reset callout to rectangle')
+          : send({ type: 'batch_documents', label: '重置引出详图边界为矩形', commands: cmds }, 'reset callout to rectangle')
       if (ok) {
         setBoundary(null)
         setSelection({ kind: 'item', id: item.id })
@@ -1083,7 +1083,7 @@ export function DrawingCanvas({ target, model, privatePartPositionPreview, histo
       const ok =
         cmds.length === 1 && cmds[0]
           ? send(cmds[0], 'update callout boundary')
-          : send({ type: 'batch_documents', label: 'Update callout P-line boundary and sync enlarged plan crop', commands: cmds }, 'update callout boundary')
+          : send({ type: 'batch_documents', label: '更新引出详图 P 线边界并同步放大平面裁剪', commands: cmds }, 'update callout boundary')
       if (ok) {
         setBoundary(null)
         setSelection({ kind: 'item', id: boundary.itemId })
@@ -1131,7 +1131,7 @@ export function DrawingCanvas({ target, model, privatePartPositionPreview, histo
         const ok =
           cmds.length === 1 && cmds[0]
             ? send(cmds[0], 'update callout P-line boundary')
-            : send({ type: 'batch_documents', label: 'Sketch custom P-line callout boundary and sync enlarged plan crop', commands: cmds }, 'update callout P-line boundary')
+            : send({ type: 'batch_documents', label: '草绘自定义引出详图 P 线边界并同步放大平面裁剪', commands: cmds }, 'update callout P-line boundary')
         if (ok) {
           setPlineSketch(null)
           setSelection({ kind: 'item', id: sketch.itemId })
@@ -1264,16 +1264,16 @@ export function DrawingCanvas({ target, model, privatePartPositionPreview, histo
             setMarkupBrush(markupNext.brush)
             setTool(markupNext.nextTool)
           } else if (active) {
-            toast.info('Markups live on the sheet. Press Esc or double-click outside the viewport to exit in-place editing first.')
+            toast.info('批注在图纸上。先按 Esc 或在视口外双击退出原地编辑。')
           } else {
             const hostViewport = targetViewId ? documentIndex(model).viewportByView.get(targetViewId) : undefined
             const hostSheet = hostViewport ? model.elements[hostViewport.sheetId] : undefined
             if (hostSheet?.kind === 'sheet' && !hostSheet.deleted && onOpenSheet) {
-              toast.info(`Markups live on sheets — open ${hostSheet.number} to redline this view.`, {
-                action: { label: `Open ${hostSheet.number}`, onClick: () => onOpenSheet(hostSheet.id) },
+              toast.info(`批注在图纸上——打开 ${hostSheet.number} 对该视图圈画。`, {
+                action: { label: `打开 ${hostSheet.number}`, onClick: () => onOpenSheet(hostSheet.id) },
               })
             } else {
-              toast.info('Markups live on sheets — open a sheet from the Project Browser to redline this view.')
+              toast.info('批注在图纸上——从项目浏览器打开一张图纸，对该视图圈画。')
             }
           }
           return
@@ -1988,7 +1988,7 @@ export function DrawingCanvas({ target, model, privatePartPositionPreview, histo
           const cmds = calloutSyncCommands(model, lone, shiftedPoly, shiftedHead)
           if (typeof cmds === 'string') toast.error(cmds)
           else if (cmds.length === 1 && cmds[0]) send(cmds[0], 'move the callout')
-          else send({ type: 'batch_documents', label: 'Move callout and sync enlarged plan crop', commands: cmds }, 'move the callout')
+          else send({ type: 'batch_documents', label: '移动引出详图并同步放大平面裁剪', commands: cmds }, 'move the callout')
           return
         }
       }
@@ -2069,7 +2069,7 @@ export function DrawingCanvas({ target, model, privatePartPositionPreview, histo
       if (d.shape === 'rect') {
         // A rectangle is four detail lines joined at the corners; the whole chain stays picked.
         const sides = rectangleLines(toStored(d.a), toStored(b)).map(([p, q], k) => ({ type: 'add_drawing_item' as const, itemId: `${id}-${k}`, ownerId, shape: 'line' as const, points: [p, q] }))
-        if (send({ type: 'batch_documents', label: 'Draw a rectangle', commands: sides }, 'draw a rectangle')) {
+        if (send({ type: 'batch_documents', label: '绘制矩形', commands: sides }, 'draw a rectangle')) {
           setSelection({ kind: 'item', id: `${id}-0` })
           setAlsoPicked(sides.slice(1).map((c) => c.itemId))
         }
@@ -4815,7 +4815,7 @@ function ItemProperties({
   onMask: (mask: boolean) => void
   onDelete: () => void
 }) {
-  const label = item.shape === 'text' ? 'Note' : item.shape === 'cloud' ? 'Revision cloud' : item.shape === 'rect' ? 'Rectangle' : item.shape === 'dimension' ? 'Dimension' : 'Line'
+  const label = item.shape === 'text' ? '注释' : item.shape === 'cloud' ? '修订云线' : item.shape === 'rect' ? '矩形' : item.shape === 'dimension' ? '尺寸标注' : '直线'
   const resolved = item.shape === 'text' ? resolveNote(item) : null
   return (
     <div className="flex flex-col gap-3" data-testid="item-properties">
@@ -4823,7 +4823,7 @@ function ItemProperties({
       {resolved && (
         <>
           <span className="line-clamp-3 text-sm" data-testid="note-summary">
-            {noteLabel(resolved.note.paragraphs, 140) || 'Empty note'}
+            {noteLabel(resolved.note.paragraphs, 140) || '空注释'}
           </span>
           {lockedBy && (
             <span className="rounded-md bg-warning-50 px-2 py-1 text-xs text-warning-800 ring-1 ring-warning-300" role="status" data-testid="note-locked">

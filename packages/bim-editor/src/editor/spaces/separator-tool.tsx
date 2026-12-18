@@ -46,7 +46,7 @@ export function SeparatorTool({ model, levelId, view, z, toPaper, paperOf, hint,
   const [shift, setShift] = useState(false)
 
   useEffect(() => {
-    hint('Separation line: click on one wall, then on the wall across the room. Shift keeps it square. Esc stops.')
+    hint('分隔线：点击一面墙，再点击对面墙上。按住 Shift 保持水平。按 Esc 停止。')
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Shift') setShift(e.type === 'keydown')
       if (e.type !== 'keydown' || e.key !== 'Escape') return
@@ -107,7 +107,7 @@ export function SeparatorTool({ model, levelId, view, z, toPaper, paperOf, hint,
         onPointerLeave={() => setAt(null)}
         data-testid="separator-hit"
       >
-        <title>Separation line: click on one wall, then on the wall across the room. Esc stops.</title>
+        <title>分隔线：点击一面墙，再点击对面墙。Esc 停止。</title>
       </rect>
     </g>
   )

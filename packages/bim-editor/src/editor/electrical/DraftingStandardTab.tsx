@@ -68,7 +68,7 @@ export function DraftingStandardTab({ model, canEdit, editBlocked, submit }: Pro
   return (
     <FieldGroup className="pt-3" data-testid="electrical-drafting-tab">
       <Field>
-        <FieldLabel>Label for a typical’s repeated home run</FieldLabel>
+        <FieldLabel>典型干线回路的标签</FieldLabel>
         <FieldDescription>
           When units fed from one shared panel are drawn on all copies, the first copy’s home run carries this label and the others draw the arrow only. Now in use: “{typLabelFrom(inUse, 'P2-1', 3)}”.
         </FieldDescription>

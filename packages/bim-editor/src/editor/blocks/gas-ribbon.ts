@@ -13,11 +13,11 @@ import type { RibbonCommand } from '../ribbon/types'
 export function gasScheduleCommand(place: (() => void) | null | undefined, editBlocked: string | null): RibbonCommand {
   return {
     id: 'sheet-gas-schedule',
-    label: 'Gas schedule',
+    label: '燃气明细表',
     icon: Flame,
-    description: 'Put the live gas schedule on the sheet: every gas load and appliance with its input in MBH, what it adds to the project total, cfh at the gas heating value, and the counted total the meter is sized for; updated with every edit and frozen when the set is issued',
+    description: '在图纸上放置实时燃气明细表：每个燃气负荷与器具及其 MBH 输入、对项目总和的贡献、按燃气热值计的 cfh，以及电表选型所用的计入总计；随每次编辑更新，图纸集发布时冻结',
     keywords: ['gas', 'mbh', 'cfh', 'gas load', 'meter', 'appliance', 'schedule', 'table', 'block'],
-    disabledReason: place ? editBlocked : 'Open a sheet to place a gas schedule: Views and sheets › a sheet.',
+    disabledReason: place ? editBlocked : '打开图纸以放置燃气明细表：视图与图纸 › 一张图纸。',
     ...(place ? { run: place } : {}),
     testId: 'ribbon-sheet-gas-schedule',
   }

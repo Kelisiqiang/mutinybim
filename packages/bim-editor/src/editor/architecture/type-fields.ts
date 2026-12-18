@@ -36,12 +36,12 @@ function noun(el: BimElement, many: boolean): string {
   return many ? `${one}s` : one
 }
 
-/** "Used by 14 doors", "Used by 1 wall", "Not used by anything yet". */
+/** "被 14 扇门使用"，"被 1 堵墙使用"，"尚未被任何构件使用". */
 export function usedByWords(users: readonly BimElement[]): string {
   const first = users[0]
-  if (!first) return 'Not used by anything yet'
+  if (!first) return '尚未被任何构件使用'
   const same = users.every((u) => noun(u, false) === noun(first, false))
-  return `Used by ${users.length} ${same ? noun(first, users.length !== 1) : users.length === 1 ? 'element' : 'elements'}`
+  return `被 ${users.length} ${same ? noun(first, users.length !== 1) : users.length === 1 ? '个构件' : '个构件'}使用`
 }
 
 /** Every class an element of these kinds is recognised as, in the registry in force. */
@@ -101,12 +101,13 @@ export function fieldsForClasses(classes: readonly string[], type: TypeValues): 
       if (key === null || seen.has(key) || f.valueType === 'element') continue
       seen.add(key)
       const control = f.valueType === 'quantity' ? 'number' : f.valueType === 'boolean' ? 'boolean' : f.valueType === 'choice' && f.choices ? 'choice' : 'text'
-      out.push({ key, label: f.label, group: ratingKeys.has(key) ? 'Ratings' : f.group ?? 'Other', control, ...(f.unit ? { unit: f.unit } : {}), ...(f.choices ? { choices: f.choices } : {}), ...(f.description ? { description: f.description } : {}) })
+      out.push({ key, label: f.label, group: ratingKeys.has(key) ? '耐火等级' : f.group ?? '其他', control, ...(f.unit ? { unit: f.unit } : {}), ...(f.choices ? { choices: f.choices } : {}), ...(f.description ? { description: f.description } : {}) })
     }
   }
   const rating = ratingField(type, ratingKeys, seen)
   if (rating) out.push(rating)
-  const rank = (g: string) => (g === 'Ratings' ? 0 : g === 'Identity' ? 1 : 2)
+  const rank = (g: string) => (g === '耐火等级' ? 0 : g === '标识' ? 1 : 2)
+  // 中文分组排序：耐火等级优先，其次 Identity（保持英文数据值），其余按拼音。
   return out.sort((a, b) => rank(a.group) - rank(b.group))
 }
 
@@ -121,9 +122,9 @@ function ratingField(type: TypeValues, keys: ReadonlySet<string>, seen: Readonly
   if (all.length === 0 || all.some((k) => seen.has(k))) return null
   const held = all.find((k) => type.values?.[k] !== undefined)
   const heldValue = held === undefined ? undefined : type.values?.[held]
-  if (held !== undefined && typeof heldValue === 'number') return { key: held, label: 'Fire resistance', group: 'Ratings', control: 'number', unit: 'h' }
+  if (held !== undefined && typeof heldValue === 'number') return { key: held, label: '耐火等级', group: '耐火等级', control: 'number', unit: 'h' }
   const key = held ?? all[all.length - 1]
-  return key === undefined ? null : { key, label: 'Fire rating', group: 'Ratings', control: 'text', description: 'Hours or minutes: 1 hr, 90 min. Leave it empty when the type is not rated.' }
+  return key === undefined ? null : { key, label: '耐火等级', group: '耐火等级', control: 'text', description: '以小时或分钟输入，如：1 hr、90 min。类型未评级时请留空。' }
 }
 
 export type DraftValue = string | boolean

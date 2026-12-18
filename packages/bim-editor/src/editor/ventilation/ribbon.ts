@@ -14,11 +14,11 @@ import { VENTILATION_TABLE_TITLE, ZONE_VENTILATION_TEMPLATE, ZONE_VENTILATION_TI
 export function ventilationPanelCommand(tabId: string, open: (() => void) | null, blocked: string | null): RibbonCommand {
   return {
     id: `${tabId}-ventilation`,
-    label: 'Ventilation',
+    label: '通风',
     icon: Fan,
-    description: 'Outdoor air and exhaust for every space (Vbz, Voz) under IMC and ASHRAE 62.1 side by side, the adopted code marked governing, and each zone against the unit that serves it',
+    description: '并排展示每个空间在 IMC 与 ASHRAE 62.1 下的新风与排风量 (Vbz, Voz)，采用规范标记为 governing，并以服务各区域的机组对照各区域',
     keywords: ['outdoor air', 'oa', 'vbz', 'voz', 'imc 403', 'ashrae 62.1', 'exhaust', 'ventilation schedule', 'fresh air'],
-    disabledReason: open ? blocked : 'The model is still loading.',
+    disabledReason: open ? blocked : '模型仍在加载中。',
     ...(open ? { run: open } : {}),
     testId: `ribbon-${tabId}-ventilation`,
   }
@@ -27,11 +27,11 @@ export function ventilationPanelCommand(tabId: string, open: (() => void) | null
 export function thermalLoadsPanelCommand(open: (() => void) | null, blocked: string | null): RibbonCommand {
   return {
     id: 'model-thermal-loads',
-    label: 'Thermal & loads',
+    label: '热工与负荷',
     icon: Thermometer,
-    description: 'Site design days with live ASHRAE psychrometrics, 3D envelope & convexity audit, space/zone HVAC cooling & heating loads, and multi-zone ASHRAE 62.1 Ev',
+    description: '场地设计日结合实时 ASHRAE 湿空气计算，3D 围护与凸性审查，空间/区域 HVAC 冷负荷与热负荷，以及多区域 ASHRAE 62.1 Ev',
     keywords: ['thermal', 'hvac loads', 'cooling', 'heating', 'energyplus', 'psychrometrics', 'design day', 'wwr', 'envelope', 'convex'],
-    disabledReason: open ? blocked : 'The model is still loading.',
+    disabledReason: open ? blocked : '模型仍在加载中。',
     ...(open ? { run: open } : {}),
     testId: 'ribbon-model-thermal-loads',
   }
@@ -40,11 +40,11 @@ export function thermalLoadsPanelCommand(open: (() => void) | null, blocked: str
 export function kitchenHeatPanelCommand(open: (() => void) | null, blocked: string | null): RibbonCommand {
   return {
     id: 'model-kitchen-heat',
-    label: 'Kitchen heat…',
+    label: '厨房热负荷…',
     icon: Flame,
-    description: 'Heat each space gains from its kitchen equipment, from the firm’s or the project’s kitchen heat table with its citation, or where to add the table',
+    description: '各空间因厨房设备获得的热量，来自公司或项目的厨房热表（附引用），或添加该表的入口',
     keywords: ['kitchen', 'heat gain', 'fryer', 'range', 'appliance', 'sensible', 'latent', 'btu', 'lookup table', 'loads'],
-    disabledReason: open ? blocked : 'The model is still loading.',
+    disabledReason: open ? blocked : '模型仍在加载中。',
     ...(open ? { run: open } : {}),
     testId: 'ribbon-model-kitchen-heat',
   }
@@ -53,11 +53,11 @@ export function kitchenHeatPanelCommand(open: (() => void) | null, blocked: stri
 export function ventilationTableCommand(place: (() => void) | null | undefined, editBlocked: string | null): RibbonCommand {
   return {
     id: 'sheet-ventilation-table',
-    label: 'Ventilation table',
+    label: '通风明细表',
     icon: TableProperties,
-    description: 'Put the live ventilation table on the sheet: outdoor air and exhaust per space and zone under the governing code, updated with every edit and frozen when the set is issued',
+    description: '将实时通风明细表放到图纸上：按 governing 规范列出各空间与区域的新风与排风量，随每次编辑更新，图纸签发后冻结',
     keywords: ['ventilation schedule', 'outdoor air', 'imc', 'ashrae 62.1', 'block', 'table', 'oa'],
-    disabledReason: place ? editBlocked : 'Open a sheet to place a ventilation table: Views and sheets › a sheet.',
+    disabledReason: place ? editBlocked : '请先打开一张图纸放置通风明细表：「视图与图纸 › 某张图纸」。',
     ...(place ? { run: place } : {}),
     testId: 'ribbon-sheet-ventilation-table',
   }

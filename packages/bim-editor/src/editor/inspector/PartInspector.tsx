@@ -324,7 +324,7 @@ function PartInspectorFields(props: PartInspectorProps) {
               <Input id="bm-part-mark" value={texts[MARK] ?? ''} onChange={(e) => setTexts({ ...texts, [MARK]: e.target.value })} disabled={!canEdit} />
             </Field>
             <Field>
-              <FieldLabel className="text-xs" htmlFor="bm-part-height">Height above level ({units === 'metric' ? 'mm' : 'ft'})</FieldLabel>
+              <FieldLabel className="text-xs" htmlFor="bm-part-height">楼层以上高度（{units === 'metric' ? 'mm' : 'ft'}）</FieldLabel>
               <Input id="bm-part-height" inputMode="decimal" value={texts[HEIGHT] ?? ''} onChange={(e) => setTexts({ ...texts, [HEIGHT]: e.target.value })} disabled={!canEdit} />
             </Field>
           </FieldGroup>

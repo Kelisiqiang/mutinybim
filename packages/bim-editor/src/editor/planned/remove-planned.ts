@@ -35,7 +35,7 @@ function words(model: ModelState, el: BimElement): string {
  * Nothing is sent; the person confirms first.
  */
 export function planPlannedRemoval(model: ModelState, ids: readonly string[]): PlannedRemoval {
-  if (ids.length === 0) return { kind: 'refused', message: 'Pick at least one item to remove.' }
+  if (ids.length === 0) return { kind: 'refused', message: '请至少选择一个要移除的项目。' }
   const parts = ids.map((id) => model.elements[id])
   const notPlanned = parts.findIndex((el) => el?.kind !== 'part' || el.planned === undefined)
   if (notPlanned >= 0) {

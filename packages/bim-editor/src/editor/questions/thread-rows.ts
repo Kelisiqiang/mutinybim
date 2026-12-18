@@ -18,11 +18,11 @@ export interface ThreadLine {
 export type AnswerChoice = 'clarification' | 'judgment_recorded' | 'design_revision' | 'not_in_scope' | 'decline'
 
 export const ANSWER_CHOICES: readonly { readonly id: AnswerChoice; readonly label: string; readonly hint: string }[] = [
-  { id: 'clarification', label: 'Clarify', hint: 'Explain; nothing in the design changes.' },
-  { id: 'judgment_recorded', label: 'Record a decision', hint: 'A judgment call the model can cite later.' },
-  { id: 'design_revision', label: 'Revise the design (opens a branch)', hint: 'Record that the design will change, then open a branch to change it. Main is not changed.' },
-  { id: 'not_in_scope', label: 'Not in scope', hint: "It isn't yours to answer. The pin leaves the plan; the asker can ask again." },
-  { id: 'decline', label: 'Decline', hint: 'You choose not to answer. The pin leaves the plan; the asker can ask again.' },
+  { id: 'clarification', label: '要求澄清', hint: '进行说明；设计不做任何更改。' },
+  { id: 'judgment_recorded', label: '记录一个决定', hint: '这是一个可由模型日后引用的判断。' },
+  { id: 'design_revision', label: '修订设计（打开分支）', hint: '记录设计将更改，然后打开分支进行更改。主线不更改。' },
+  { id: 'not_in_scope', label: '不在范围内', hint: '此事不属于你的回答范围，图钉将从图纸上移除；提问者可再次提问。' },
+  { id: 'decline', label: '拒绝回答', hint: '你不回答此事。图钉将从图纸上移除；提问者可再次提问。' },
 ]
 
 export function whenWords(iso: string): string {
@@ -43,11 +43,11 @@ export function threadLines(model: ModelState, questionId: string): ThreadLine[]
     if (e.kind === 'answer') {
       const a = e.record.answer
       const v = recordValidity(model.elements, e.id)
-      return { id: e.id, who: personWords(a.author, a.by), when: whenWords(a.at), act: `Answered: ${questionOutcomeLabel(a.outcome)}`, text: a.text, ...(v.state === 'may_not_hold' ? { stale: v.words } : {}) }
+      return { id: e.id, who: personWords(a.author, a.by), when: whenWords(a.at), act: `已答复：${questionOutcomeLabel(a.outcome)}`, text: a.text, ...(v.state === 'may_not_hold' ? { stale: v.words } : {}) }
     }
     const r = e.record.reply
     const to = r.statusChange?.to
-    const acts = [to ? (STATUS_ACT[to] ?? 'Changed it') : '', r.event ? eventWords(r.event) : ''].filter(Boolean)
+    const acts = [to ? (STATUS_ACT[to] ?? '已更改') : '', r.event ? eventWords(r.event) : ''].filter(Boolean)
     return { id: e.id, who: authorWords(r.author), when: whenWords(r.at), act: acts.join(' · '), text: r.text }
   })
 }
@@ -61,10 +61,10 @@ export function askedByLine(model: ModelState, questionId: string): string | nul
   const before = q.formerAddressees?.length ? ` (before: ${q.formerAddressees.map((p) => p.label).join(', ')})` : ''
   const prior = q.askedBefore ? questionAt(model.elements, q.askedBefore) : undefined
   const parts = [
-    who ? `Asked by ${who}` : null,
-    owner ? `Carried by ${owner}` : null,
-    q.formerAddressees?.length ? `Asked of ${q.askOf}${before}` : null,
-    prior ? `Asked before: ${prior.number}, closed: ${prior.status.replace(/_/g, ' ')}` : null,
+    who ? `提问人：${who}` : null,
+    owner ? `当前负责人：${owner}` : null,
+    q.formerAddressees?.length ? `询问对象：${q.askOf}${before}` : null,
+    prior ? `此前提问：${prior.number}，已关闭：${prior.status.replace(/_/g, ' ')}` : null,
   ].filter((x): x is string => x !== null)
   return parts.length > 0 ? parts.join(' · ') : null
 }
@@ -74,7 +74,7 @@ export function askedBeforeWords(model: ModelState, questionId: string): string 
   const q = questionAt(model.elements, questionId)
   if (!q) return null
   const t = q.text.length > 50 ? `${q.text.slice(0, 47)}...` : q.text
-  return `${q.number} '${t}', closed: ${q.status.replace(/_/g, ' ')}`
+  return `${q.number} '${t}'，已关闭：${q.status.replace(/_/g, ' ')}`
 }
 
 /** Whether the question is closed and kept closed (Ask again is refused; ask a new question instead). */
@@ -97,7 +97,7 @@ export function askAgainBlocked(model: ModelState, questionId: string, me: Autho
   const q = questionThread(model.elements, questionId)?.question
   if (!q) return null
   const may = mayAskAgain(q, me)
-  return may.ok ? null : q.keptClosed ? `${may.reason}.` : `${may.reason}. You can reply instead.`
+  return may.ok ? null : q.keptClosed ? `${may.reason}。` : `${may.reason}。你可以直接回复。`
 }
 
 /** Whether the signed-in person asked this question (the bell and the thread say "you"). */

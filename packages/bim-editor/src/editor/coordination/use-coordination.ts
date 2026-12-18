@@ -71,7 +71,7 @@ const COORDINATION = 'Coordination (lint settings, accepted findings and linked 
 export function useCoordinationFrom(port: EditorDataHost['coordination'], projectId: string, modelId: string, model: ModelState | null) {
   const capabilities = useOptionalEditorHost()?.capabilities ?? null
   const [server, setServer] = useState<ServerState | null>(null)
-  const [state, setState] = useState<CoordinationState>({ status: 'loading', message: 'Loading coordination settings and linked models (the first time a linked model is read takes a few seconds)…' })
+  const [state, setState] = useState<CoordinationState>({ status: 'loading', message: '加载协调设置与关联模型（首次读取关联模型需要几秒）…' })
   const [config, setConfig] = useState<LintConfig | null>(null)
   const engineRef = useRef<{ engine: LintEngine; linked: readonly LinkedModelIndex[] } | null>(null)
   const [reload, setReload] = useState(0)
@@ -182,7 +182,7 @@ export function useCoordinationFrom(port: EditorDataHost['coordination'], projec
   )
 
   const retry = useCallback(() => {
-    setState({ status: 'loading', message: 'Loading coordination settings and linked models…' })
+    setState({ status: 'loading', message: '加载协调设置与关联模型…' })
     setReload((n) => n + 1)
   }, [])
 

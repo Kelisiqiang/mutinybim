@@ -15,11 +15,11 @@ import { ventilationTableCorner } from '../ventilation/ribbon'
 export function pressurizationTableCommand(place: (() => void) | null | undefined, editBlocked: string | null): RibbonCommand {
   return {
     id: 'sheet-pressurization-table',
-    label: 'Pressurization table',
+    label: '正压表',
     icon: Wind,
-    description: 'Put the live building pressurization table on the sheet: exhaust fans, makeup air and unit outdoor air per zone and for the building, positive or negative against the target, and the untempered makeup air load; updated with every edit and frozen when the set is issued',
+    description: '在图纸上放置实时建筑正压表：按区域和整栋建筑列出排风机、补风量及机组新风量，相对于目标值的正/负值，以及未处理补风负荷；随每次编辑更新，图纸集发布时冻结',
     keywords: ['pressurization', 'air balance', 'exhaust', 'makeup air', 'mua', 'kef', 'positive', 'negative', 'building pressure', 'table', 'block'],
-    disabledReason: place ? editBlocked : 'Open a sheet to place a pressurization table: Views and sheets › a sheet.',
+    disabledReason: place ? editBlocked : '打开图纸以放置正压表：视图与图纸 › 一张图纸。',
     ...(place ? { run: place } : {}),
     testId: 'ribbon-sheet-pressurization-table',
   }

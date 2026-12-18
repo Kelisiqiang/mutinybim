@@ -2084,7 +2084,7 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
     const res = session.previewSlide(current.drag, e.clientX, e.clientY)
     if (!res) return
     current.s = res.s
-    setDragHint(res.limited && res.reason ? `Stopped: ${res.reason}` : `${(res.s / 304.8).toFixed(1)} ft from the start of the trunk`)
+    setDragHint(res.limited && res.reason ? `已停止：${res.reason}` : `距主干起点 ${(res.s / 304.8).toFixed(1)} ft`)
   }, [arbiter, tool, previewPlanned])
 
 
@@ -2511,7 +2511,7 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
       chooseTool('select')
       plannedPlacingRef.current = next
       setPlannedPlacing(next)
-      setToolHint(`Click in ${placeSurface.label} to place ${next.label}. R turns it, Esc stops.`)
+      setToolHint(`点击 ${placeSurface.label} 放置 ${next.label}。按 R 旋转，按 Esc 停止。`)
     },
     [currentModel, placeSurface, planOpen, viewLevelId, activeLevel, chooseTool],
   )
@@ -2521,7 +2521,7 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
   useEffect(() => {
     if (!plannedPlacing) return
     const el = plannedPart ?? undefined
-    if (!placeSurface.canPlace) stopPlannedPlacing(`Stopped placing ${plannedPlacing.label}: ${placeSurface.reason ?? 'this view cannot take parts.'}`)
+    if (!placeSurface.canPlace) stopPlannedPlacing(`已停止放置 ${plannedPlacing.label}：${placeSurface.reason ?? '此视图无法放置构件。'}`)
     else if (model && el?.kind !== 'part') stopPlannedPlacing(`${plannedPlacing.label} is no longer in the model.`)
     else if (el?.kind === 'part' && el.planned === undefined) stopPlannedPlacing(`${plannedPlacing.label} is placed.`)
   }, [plannedPlacing, placeSurface, model, plannedPart, stopPlannedPlacing])
@@ -2590,7 +2590,7 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
       setPlaceLevel(resolved.levelId)
       const view = sessionRef.current?.currentView()
       const label = view ? runLabel(view.elements, el) : 'piece'
-      setToolHint(`Routing another like the ${label}: same size, insulation and system, at ${feetInches(resolved.elevationMm)}. Click where it starts.`)
+      setToolHint(`像 ${label} 一样另绘一段：相同尺寸、保温与系统，高度为 ${feetInches(resolved.elevationMm)}。点击起点处。`)
     },
     [routeChoices, chooseTool, chooseRoute],
   )
@@ -2604,7 +2604,7 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
     const slope = pick.slopeInPerFt !== undefined ? slopeChoiceOf(pick.slopeInPerFt) : ''
     chooseRoute({ ...base, elevationFt: String(Math.round((pick.elevationMm / MM_PER_FT) * 10000) / 10000), ...(slope ? { slopeInPerFt: slope } : {}) })
     setPlaceLevel(pick.levelId)
-    setToolHint(`Inherited from the ${pick.label}: ${feetInches(pick.elevationMm)}${pick.element ? ', its size and system' : ''}${slope ? ` and ${slope}" per ft` : ''}. Click where the route starts.`)
+    setToolHint(`继承自 ${pick.label}：高度 ${feetInches(pick.elevationMm)}${pick.element ? '，并继承其尺寸与系统' : ''}${slope ? `，坡度为每英尺 ${slope}"` : ''}。点击管路起点。`)
   }, [routeChoices, chooseRoute])
   useEffect(() => {
     applyInheritRef.current = applyInherit
@@ -2618,7 +2618,7 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
       setPlaceHeightFt(String(Math.round((part.offsetMm / MM_PER_FT) * 100) / 100))
       setPlaceLevel(part.levelId)
       chooseTool('place')
-      setToolHint(`Placing another ${entry.definition.typeName} at ${feetInches(part.offsetMm)} on its level. Click where it goes; R or Space rotates, Esc stops.`)
+      setToolHint(`在其楼层 ${feetInches(part.offsetMm)} 处再放置一个 ${entry.definition.typeName}。点击放置位置；按 R 或空格旋转，按 Esc 停止。`)
       return null
     },
     [chooseTool],
@@ -3008,7 +3008,7 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
       if (e.key !== 'Escape' || e.defaultPrevented || showDrawing || drawingSection) return
       arbiter.cancel()
       if (plannedPlacingRef.current) {
-        stopPlannedPlacing(`Stopped placing ${plannedPlacingRef.current.label}; nothing changed.`)
+        stopPlannedPlacing(`已停止放置 ${plannedPlacingRef.current.label}；未做任何更改。`)
         return
       }
       if (session?.cancelNudge()) setToolHint('微调已取消；未保存任何内容。')
@@ -3081,12 +3081,12 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
           ? submitWithUndo(
               {
                 type: 'batch_documents',
-                label: `Create ${input.name}`,
+                label: `创建 ${input.name}`,
                 commands: [createCmd, { type: 'set_view_properties', viewId: id, props: { discipline: input.discipline } }],
               },
-              `create ${input.name}`,
+              `创建 ${input.name}`,
             )
-          : submitWithUndo(createCmd, `create ${input.name}`)
+          : submitWithUndo(createCmd, `创建 ${input.name}`)
         if (!refusal) openItem({ kind: 'view', id })
         return refusal
       }
@@ -3145,7 +3145,7 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
       )
       if (!refusal) {
         setVerticalViewTool(null)
-        toast(kind === 'elevation' ? `${name} created. It's in the Views browser under Elevations; click its mark to open it.` : `${name} created. It's in the Views browser under Sections; click its cut line to open it.`)
+        toast(kind === 'elevation' ? `${name} 已创建，可在视图浏览器的立面图中找到；点击其标记打开。` : `${name} 已创建，可在视图浏览器的剖面图中找到；点击其剖切线打开。`)
       }
       return refusal
     },
@@ -3210,7 +3210,7 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
         return null
       } catch (err) {
         console.error('[BuildingModelSurface] printing the sheet failed', { sheetId: openSheet.id, err })
-        return err instanceof Error ? `The PDF couldn't be drawn: ${err.message}` : "The PDF couldn't be drawn. Try again."
+        return err instanceof Error ? `PDF 无法绘制：${err.message}` : 'PDF 绘制失败，请重试。'
       }
     },
     [openSheet, sheetTitle, backgrounds, sheetImages.source],
@@ -3251,12 +3251,12 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
   const openTitle =
     open.kind === 'model'
       ? open.mode === 'plan'
-        ? 'Top-down plan'
-        : '3D model'
+        ? '自上而下平面图'
+        : '3D 模型'
       : openSheet
         ? `${openSheet.number} · ${openSheet.title}`
         : openView
-          ? `${openView.name} · ${openView.viewType === 'profile' ? 'Profile' : VIEW_TYPE_LABEL[openView.viewType]}`
+          ? `${openView.name} · ${openView.viewType === 'profile' ? '立面图' : VIEW_TYPE_LABEL[openView.viewType]}`
           : ''
 
   useEffect(() => {
@@ -3451,7 +3451,7 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
       placeHeightTyped.current = next.typed
       setPlaceHeightFt(next.heightFt)
       chooseTool('place')
-      setToolHint(`Click in the view to place ${entry.definition.familyName.toLowerCase()}. R rotates, Esc stops.`)
+      setToolHint(`在视图中点击放置 ${entry.definition.familyName.toLowerCase()}。按 R 旋转，按 Esc 停止。`)
       return null
     },
     activeTab: ribbonMemory.picked ?? '',
@@ -4193,10 +4193,10 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
             surface: placeSurface,
             placingId: plannedPlacing?.partId ?? null,
             onPlace: startPlannedPlacement,
-            onStopPlacing: () => stopPlannedPlacing(plannedPlacing ? `Stopped placing ${plannedPlacing.label}; nothing changed.` : null),
+            onStopPlacing: () => stopPlannedPlacing(plannedPlacing ? `已停止放置 ${plannedPlacing.label}；未做任何更改。` : null),
             submit: submitWithUndo,
             onClose: () => {
-              if (plannedPlacing) stopPlannedPlacing(`Stopped placing ${plannedPlacing.label}; nothing changed.`)
+              if (plannedPlacing) stopPlannedPlacing(`已停止放置 ${plannedPlacing.label}；未做任何更改。`)
               setNotPlacedFor(null)
             },
           }
@@ -4209,7 +4209,7 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
             selectedTypeId: placeType?.typeId ?? null,
             onSelectType: (entry) => {
               setPlaceType(entry)
-              setToolHint(`Click in the view to place ${entry.definition.typeName}. R rotates, Esc stops.`)
+              setToolHint(`在视图中点击放置 ${entry.definition.typeName}。按 R 旋转，按 Esc 停止。`)
               const next = heightAfterChoosingPart(placeHeightFt, placeHeightTyped.current, entry.definition.category)
               placeHeightTyped.current = next.typed
               setPlaceHeightFt(next.heightFt)
@@ -4875,11 +4875,11 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
                 placing={drawingPlacing}
                 onPlaced={() => {
                   // A new part stays armed for the next click; a part from the list is placed once.
-                  if (!placingNewOnDrawing) stopPlannedPlacing(plannedPlacing ? `Placed ${plannedPlacing.label} on ${placeSurface.label}. Undo takes it back.` : null)
+                  if (!placingNewOnDrawing) stopPlannedPlacing(plannedPlacing ? `已在 ${placeSurface.label} 上放置 ${plannedPlacing.label}。撤销可将其撤回。` : null)
                 }}
                 onPlacingCancel={() => {
                   if (placingNewOnDrawing) chooseTool('select')
-                  else stopPlannedPlacing(plannedPlacing ? `Stopped placing ${plannedPlacing.label}; nothing changed.` : null)
+                  else stopPlannedPlacing(plannedPlacing ? `已停止放置 ${plannedPlacing.label}；未做任何更改。` : null)
                 }}
                 spaces={{ projectId, mode: spacesTool.mode, drawerOpen: spacesOpen, onDrawn: spacesTool.onDrawn, onCancel: spacesTool.stop, onSeparatorLine: spacesTool.onSeparatorLine }}
                 ceilings={ceilingTool.canvas}
@@ -4893,7 +4893,7 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
                       setHubFocusRecordId(id)
                       openItem({ kind: 'hub', section })
                     }}
-                    onFocus={(ids) => focusElementsIn3d(ids, `Sheet ${openSheet.number} linked items`, { kind: 'sheet', sheetId: openSheet.id })}
+                    onFocus={(ids) => focusElementsIn3d(ids, `图纸 ${openSheet.number} 的关联项`, { kind: 'sheet', sheetId: openSheet.id })}
                   />
                 )}
                 onActiveViewChange={setSheetModelView}
@@ -4996,7 +4996,7 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
                 {(hubModel) => (
                   <ProjectHubSurface
                     projectId={projectId}
-                    projectName={projectName ?? 'Building Model'}
+                    projectName={projectName ?? '建筑模型'}
                     model={hubModel}
                     section={open.section}
                     onSectionChange={(section) => {
@@ -5247,7 +5247,7 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
           {dragHint && (
             <ToolHintBar
               text={dragHint}
-              tone={dragHint.startsWith('Stopped:') ? 'warning' : 'info'}
+              tone={dragHint.startsWith('已停止：') ? 'warning' : 'info'}
               testId="building-model-drag-hint"
               style={propertiesOpen ? { right: propertiesWidth + 24 } : undefined}
             />
@@ -5517,7 +5517,7 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
                     modelId={mainModelId(config?.authority?.modelId ?? shown.modelId)}
                     model={shown}
                     canEdit={canEdit}
-                    blockedReason={blockedReason ?? "Changing the checklist needs edit access to this project's model; ask a project lead."}
+                    blockedReason={blockedReason ?? '修改清单需要对此项目模型的编辑权限；请向项目负责人申请。'}
                     actorName={userName}
                     submit={(command, label) => submitWithUndo(command, label)}
                     onSelect={(ids) => void sessionRef.current?.selectGroup('box', ids, null)}
@@ -5526,7 +5526,7 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
                       model: shown,
                       projectName,
                       canEdit,
-                      blockedReason: blockedReason ?? "Asking questions needs edit access to this project's model; ask a project lead.",
+                      blockedReason: blockedReason ?? '提问需要对此项目模型的编辑权限；请向项目负责人申请。',
                       submit: (command: QuestionCommand, label: string) => submitWithUndo(command, label),
                       selection: selectedIds.map(asElementId),
                       selectionLabel: questionSelectionLabel(shown, selectedIds),
@@ -5542,7 +5542,7 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
                     submittals={{
                       model: shown,
                       canEdit,
-                      blockedReason: blockedReason ?? "Recording submittals needs edit access to this project's model; ask a project lead.",
+                      blockedReason: blockedReason ?? '记录投标文件需要对此项目模型的编辑权限；请向项目负责人申请。',
                       submit: (command: SubmittalCommand, label: string) => submitWithUndo(command, label),
                       selection: selectedIds.map(asElementId),
                       selectionLabel: questionSelectionLabel(shown, selectedIds),
@@ -5555,7 +5555,7 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
         </div>
       </div>
       <div className="flex h-9 shrink-0 items-center border-t bg-(--mutiny-field) px-2 text-xs">
-        <ScrollStrip label="view settings" rowClassName="justify-between gap-2 px-1 [&_button]:px-1.5 [&_button]:text-xs [&_button[data-variant=outline]]:border-transparent [&_button[data-variant=outline]]:bg-transparent [&_button[data-variant=outline]]:hover:bg-muted">
+        <ScrollStrip label="视图设置" rowClassName="justify-between gap-2 px-1 [&_button]:px-1.5 [&_button]:text-xs [&_button[data-variant=outline]]:border-transparent [&_button[data-variant=outline]]:bg-transparent [&_button[data-variant=outline]]:hover:bg-muted">
           <ModelFromStore store={modelStore} zones={ORGANIZATION_ZONES}>
             {(shown) => <OrganizationStatusBar model={shown} canEdit={canEdit} blockedReason={blockedReason} submit={submitWithUndo} onRefused={(message) => toast.error(message)} />}
           </ModelFromStore>
@@ -5621,7 +5621,7 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
                 onLockCategory={(category, locked) => {
                   const refusal = submitWithUndo({ type: 'lock_category', category, locked }, `${locked ? 'lock' : 'unlock'} ${category.replace(/_/g, ' ')}`)
                   if (refusal) toast.error(refusal)
-                  else toast.success(`${locked ? 'Locked' : 'Unlocked'} ${category.replace(/_/g, ' ')}.`)
+                  else toast.success(`${locked ? '已锁定' : '已解锁'} ${category.replace(/_/g, ' ')}。`)
                 }}
                 onTogglePin={() => {
                   if (!model || selectedIds.length === 0) return
@@ -5670,9 +5670,9 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
                                 viewId: openView.id,
                                 props: { atmosphere: nextAtmosphere },
                               },
-                              `save atmosphere onto ${openView.name}`,
+                              `保存 ${openView.name} 的氛围设置`,
                             )
-                            toast.success(`Saved atmosphere to "${openView.name}"`)
+                            toast.success(`已将氛围设置保存到「${openView.name}」`)
                           }
                         : undefined
                     }
@@ -5699,8 +5699,8 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
                     className="bg-background/95 shadow-xs"
                     onApply={(payload) => {
                       const live = currentModel()
-                      if (!canEdit || !live) throw new Error('You need edit access to import site context.')
-                      if (siteOf(live) !== site) throw new Error('The site changed. Preview the import again.')
+                      if (!canEdit || !live) throw new Error('导入场地上下文需要编辑权限。')
+                      if (siteOf(live) !== site) throw new Error('场地已变更，请重新预览导入。')
                       const command = siteContextImportCommand(live, payload)
                       const err = submitWithUndo(command, command.label)
                       if (err) throw new Error(err)
@@ -5771,21 +5771,21 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
             disabledReason={!canEdit ? (blockedReason ?? '只读视图') : null}
             onApplyMaterial={(material) => {
               if (!canEdit || selectedIds.length === 0) return
-              const label = `Apply material ${material.name}`
+              const label = `应用材质 ${material.name}`
               const err = submitWithUndo({ type: 'set_element_values', elementIds: [...selectedIds], values: { 'material.id': material.id } }, label)
               if (err) toast.error(err)
               else toast.success(`已应用材质 ${material.name}。`)
             }}
             onApplyLayerSet={(layerSet) => {
               if (!canEdit || selectedIds.length === 0) return
-              const label = `Apply assembly ${layerSet.name}`
+              const label = `应用材料组合 ${layerSet.name}`
               const err = submitWithUndo({ type: 'set_element_values', elementIds: [...selectedIds], values: { 'material.layer_set': layerSet.id } }, label)
               if (err) toast.error(err)
               else toast.success(`已应用材料组合 ${layerSet.name}。`)
             }}
             onAttachVisualAsset={(asset) => {
               if (!canEdit || !selectedPartType) return
-              const label = `Attach visual asset ${asset.name} to ${selectedPartType.definition.typeName}`
+              const label = `将视觉资产 ${asset.name} 附加到 ${selectedPartType.definition.typeName}`
               const err = submitWithUndo(
                 {
                   type: 'save_part_types',
@@ -5834,7 +5834,7 @@ export function BuildingModelSurface({ projectId, projectName, projectNumber, us
                     instances: [...g.instances],
                   })),
                 },
-                `Scatter ${asset.name} on site`,
+                `在场地散布 ${asset.name}`,
               )
               if (err) toast.error(err)
               else toast.success(`在场地散布了 ${count} 个 ${asset.name} 实例。`)

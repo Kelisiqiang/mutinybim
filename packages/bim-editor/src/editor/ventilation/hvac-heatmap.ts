@@ -240,7 +240,7 @@ function buildLoadDensityHeatmap(
   kind: 'cooling' | 'heating',
   levelId: ElementId | null,
 ): HvacHeatmapResult {
-  const label = kind === 'cooling' ? 'Cooling load density' : 'Heating load density'
+  const label = kind === 'cooling' ? '冷负荷密度' : '热负荷密度'
   const extracted = extractModelAnalyticalBoundaries(model)
   const scopedSpaces = levelId
     ? extracted.spaces.filter((sp) => sp.levelId === levelId)
@@ -281,7 +281,7 @@ function buildLoadDensityHeatmap(
   if (cells.length === 0) {
     return {
       overlay: null,
-      summary: `${label}: no footprinted spaces with ${kind} load points${levelId ? ' on this level' : ''}.`,
+      summary: `${label}：范围内没有带${kind === 'cooling' ? '冷' : '热'}负荷点的有足迹空间${levelId ? '（本层）' : ''}。`,
       legend: null,
       stats: { spaceCount: 0, cellCount: 0, nonConvexSpaces: 0 },
     }
@@ -297,13 +297,13 @@ function buildLoadDensityHeatmap(
       : ''
 
   const legend: HvacHeatmapLegend = {
-    title: kind === 'cooling' ? 'Cooling Load Density' : 'Heating Load Density',
+    title: kind === 'cooling' ? '冷负荷密度' : '热负荷密度',
     unit: 'Btu/h·ft²',
     min: minVal,
     max: maxVal,
     ...(nonConvexSpaces > 0
       ? {
-          note: `${nonConvexSpaces} non-convex space${nonConvexSpaces === 1 ? '' : 's'} detected in scope`,
+          note: `范围内检测到 ${nonConvexSpaces} 个非凸空间`,
         }
       : {}),
   }
@@ -329,8 +329,8 @@ function buildLoadDensityHeatmap(
       : `${fmtInt(totalBtuh)} Btu/h`
 
   const summary =
-    `${label}: ${loadedSpaces} space${loadedSpaces === 1 ? '' : 's'} — ${totalText}, ` +
-    `avg ${avgDensity.toFixed(1)} / peak ${peakDensity.toFixed(1)} Btu/h·ft² (${peakSpace})${nonConvexSuffix}.`
+    `${label}：${loadedSpaces} 个空间 — ${totalText}，` +
+    `平均 ${avgDensity.toFixed(1)} / 峰值 ${peakDensity.toFixed(1)} Btu/h·ft²（${peakSpace}）${nonConvexSuffix}。`
 
   const stats: Record<string, number | string> = {
     spaceCount: loadedSpaces,
@@ -415,7 +415,7 @@ function buildPressurizationHeatmap(model: ModelState, levelId: ElementId | null
   if (scopedSpaces.length === 0) {
     return {
       overlay: null,
-      summary: `Pressurization balance: no footprinted spaces${levelId ? ' on this level' : ''}.`,
+      summary: `静压平衡：没有带足迹的空间${levelId ? '（本层）' : ''}。`,
       legend: null,
       stats: { spaceCount: 0, cellCount: 0, zoneCount: 0 },
     }
@@ -514,7 +514,7 @@ function buildPressurizationHeatmap(model: ModelState, levelId: ElementId | null
   if (cells.length === 0) {
     return {
       overlay: null,
-      summary: `Pressurization balance: no rasterizable spaces${levelId ? ' on this level' : ''}.`,
+      summary: `静压平衡：没有可栅格化的空间${levelId ? '（本层）' : ''}。`,
       legend: null,
       stats: { spaceCount: 0, cellCount: 0, zoneCount: scopedZones.zones.length },
     }
@@ -522,11 +522,11 @@ function buildPressurizationHeatmap(model: ModelState, levelId: ElementId | null
 
   const maxAbs = Math.max(0.25, Math.ceil(peakAbsCfmPerFt2 * 4) / 4)
   const legend: HvacHeatmapLegend = {
-    title: 'Space Pressurization',
+    title: '空间静压',
     unit: 'CFM/ft²',
     min: -maxAbs,
     max: maxAbs,
-    note: 'Blue = negative (−), yellow = neutral (0), warm orange/red = positive (+); red outline = target mismatch',
+    note: '蓝色 = 负压（−），黄色 = 中性（0），暖橙/红色 = 正压（+）；红色边框 = 目标不匹配',
   }
 
   const overlay: ScalarHeatmapOverlay = {
@@ -541,7 +541,7 @@ function buildPressurizationHeatmap(model: ModelState, levelId: ElementId | null
       minLabel: `-${maxAbs.toFixed(2)}`,
       thresholdLabel: '0.00',
       maxLabel: `+${maxAbs.toFixed(2)}`,
-      note: 'Blue = neg (−), Red = pos (+)',
+      note: '蓝色 = 负压（−），红色 = 正压（+）',
     },
   }
 
@@ -553,13 +553,13 @@ function buildPressurizationHeatmap(model: ModelState, levelId: ElementId | null
   const zoneMisses = scopedZones.zones.filter((z) => z.meetsTarget === false).length
   const zoneSegment =
     scopedZones.zones.length > 0
-      ? `${scopedZones.zones.length} zone${scopedZones.zones.length === 1 ? '' : 's'}${zoneMisses > 0 ? ` (${zoneMisses} target mismatch)` : ''}`
-      : '0 zones'
+      ? `${scopedZones.zones.length} 个区域${zoneMisses > 0 ? `（${zoneMisses} 个目标不匹配）` : ''}`
+      : '0 个区域'
 
   const summary =
-    `Pressurization balance: ${buildingSegment} · ${zoneSegment} · ` +
-    `${positiveSpaces} positive, ${neutralSpaces} neutral, ${negativeSpaces} negative spaces` +
-    `${conflictSpaces > 0 ? ` (${conflictSpaces} target conflict${conflictSpaces === 1 ? '' : 's'})` : ''}.`
+    `静压平衡：${buildingSegment} · ${zoneSegment} · ` +
+    `${positiveSpaces} 个正压、${neutralSpaces} 个中性、${negativeSpaces} 个负压空间` +
+    `${conflictSpaces > 0 ? `（${conflictSpaces} 个目标冲突）` : ''}。`
 
   const stats: Record<string, number | string> = {
     spaceCount: evaluated.length,
@@ -727,7 +727,7 @@ function buildDuctVelocityHeatmap(model: ModelState, levelId: ElementId | null):
   if (segments.length === 0) {
     return {
       overlay: null,
-      summary: `Duct velocity: no duct segments found${levelId ? ' on this level' : ''}.`,
+      summary: `风管风速：未找到风管段${levelId ? '（本层）' : ''}。`,
       legend: null,
       stats: { segmentCount: 0, cellCount: 0, systemCount: 0 },
     }
@@ -868,11 +868,11 @@ function buildDuctVelocityHeatmap(model: ModelState, levelId: ElementId | null):
   const maxVal = Math.max(DUCT_HIGH_VELOCITY_FPM, Math.ceil(maxVelocityFpm / 100) * 100)
 
   const legend: HvacHeatmapLegend = {
-    title: 'Duct Air Velocity',
+    title: '风管风速',
     unit: 'FPM',
     min: 0,
     max: maxVal,
-    note: `Red outline flags high-velocity noisy runs (> ${fmtInt(DUCT_HIGH_VELOCITY_FPM)} FPM)`,
+    note: `红色边框标记高速噪声管路（> ${fmtInt(DUCT_HIGH_VELOCITY_FPM)} FPM）`,
   }
 
   const overlay: ScalarHeatmapOverlay = {
@@ -887,15 +887,15 @@ function buildDuctVelocityHeatmap(model: ModelState, levelId: ElementId | null):
       minLabel: '0',
       thresholdLabel: `${fmtInt(DUCT_HIGH_VELOCITY_FPM)}`,
       maxLabel: `${fmtInt(maxVal)}`,
-      note: `Red outline > ${fmtInt(DUCT_HIGH_VELOCITY_FPM)} FPM`,
+      note: `红色边框 > ${fmtInt(DUCT_HIGH_VELOCITY_FPM)} FPM`,
     },
   }
 
   const summary =
-    `Duct velocity: ${segments.length} segment${segments.length === 1 ? '' : 's'} ` +
-    `(${flowingSegmentCount} flowing across ${seenSystemIds.size} system${seenSystemIds.size === 1 ? '' : 's'}) — ` +
-    `peak ${fmtInt(maxVelocityFpm)} FPM${peakSystemName ? ` (${peakSystemName})` : ''}, ` +
-    `avg ${fmtInt(avgVelocityFpm)} FPM (${highVelocityCount} run${highVelocityCount === 1 ? '' : 's'} > ${fmtInt(DUCT_HIGH_VELOCITY_FPM)} FPM).`
+    `风管风速：${segments.length} 段风管` +
+    `（${flowingSegmentCount} 段有气流，分布在 ${seenSystemIds.size} 个系统）— ` +
+    `峰值 ${fmtInt(maxVelocityFpm)} FPM${peakSystemName ? `（${peakSystemName}）` : ''}，` +
+    `平均 ${fmtInt(avgVelocityFpm)} FPM（${highVelocityCount} 段管路 > ${fmtInt(DUCT_HIGH_VELOCITY_FPM)} FPM）。`
 
   return {
     overlay,
@@ -921,7 +921,7 @@ function buildDuctCriticalPathHeatmap(model: ModelState, levelId: ElementId | nu
   if (segments.length === 0) {
     return {
       overlay: null,
-      summary: `Duct critical path: no duct segments found${levelId ? ' on this level' : ''}.`,
+      summary: `风管关键路径：未找到风管段${levelId ? '（本层）' : ''}。`,
       legend: null,
       stats: { segmentCount: 0, cellCount: 0, criticalSegmentCount: 0, systemCount: 0 },
     }
@@ -1078,11 +1078,11 @@ function buildDuctCriticalPathHeatmap(model: ModelState, levelId: ElementId | nu
     '—'
 
   const legend: HvacHeatmapLegend = {
-    title: 'Duct Critical Path',
+    title: '风管关键路径',
     unit: 'in. w.g.',
     min: 0,
     max: governingEspInWc,
-    note: 'Highlighted runs lie on each duct system’s governing static-pressure critical path',
+    note: '高亮管路位于各风管系统的控制性静压关键路径上',
   }
 
   const overlay: ScalarHeatmapOverlay = {
@@ -1093,14 +1093,14 @@ function buildDuctCriticalPathHeatmap(model: ModelState, levelId: ElementId | nu
     palette: 'pass_fail',
     opacity: 0.92,
     legend: {
-      title: 'Duct Critical Path',
+      title: '风管关键路径',
       unit: 'in. w.g.',
       note: governing
-        ? `Governing: ${governing.rootLabel || governing.systemName} ${governing.systemName} (${governingEspInWc.toFixed(2)} in. w.g.)`
-        : 'Static-pressure critical path',
+        ? `控制系统：${governing.rootLabel || governing.systemName} ${governing.systemName}（${governingEspInWc.toFixed(2)} in. w.g.）`
+        : '静压关键路径',
       swatches: [
-        { color: '#dc2626', label: 'Critical Path (Governing ESP)' },
-        { color: '#16a34a', label: 'Non-Critical Branch / Trunk' },
+        { color: '#dc2626', label: '关键路径（控制静压）' },
+        { color: '#16a34a', label: '非关键支管 / 干管' },
       ],
     },
   }
@@ -1110,11 +1110,11 @@ function buildDuctCriticalPathHeatmap(model: ModelState, levelId: ElementId | nu
     .join(', ')
 
   const summary = governing
-    ? `Duct critical path: Required ESP ${governing.requiredEspInWc.toFixed(2)} in. w.g. ` +
-      `(${governing.rootLabel || governing.systemName} · ${governing.systemName} → ${criticalTerminal}) · ` +
-      `${criticalSegmentCount}/${segments.length} segments on critical path` +
-      `${calculableReports.length > 1 ? ` [${perSystemText}]` : ''}.`
-    : `Duct critical path: no calculable duct pressure paths${levelId ? ' on this level' : ''} (${segments.length} segments).`
+    ? `风管关键路径：所需静压 ${governing.requiredEspInWc.toFixed(2)} in. w.g. ` +
+      `（${governing.rootLabel || governing.systemName} · ${governing.systemName} → ${criticalTerminal}）· ` +
+      `关键路径上 ${criticalSegmentCount}/${segments.length} 段风管` +
+      `${calculableReports.length > 1 ? ` [${perSystemText}]` : ''}。`
+    : `风管关键路径：没有可计算的风管压力路径${levelId ? '（本层）' : ''}（${segments.length} 段风管）。`
 
   return {
     overlay,
@@ -1154,7 +1154,7 @@ export function buildHvacHeatmap(
     case 'off':
       return {
         overlay: null,
-        summary: '3D HVAC overlay off.',
+        summary: '3D HVAC 叠加已关闭。',
         legend: null,
         stats: {},
       }

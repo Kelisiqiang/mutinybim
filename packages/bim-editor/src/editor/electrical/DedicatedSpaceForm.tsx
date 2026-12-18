@@ -79,7 +79,7 @@ export function DedicatedSpaceForm({ model, part, canEdit, editBlocked, submit }
           <Input id={`bm-ded-structure-${part.id}`} inputMode="decimal" placeholder="from the model" value={structure} onChange={(e) => setStructure(e.target.value)} disabled={!canEdit} data-testid="dedicated-space-structure" />
         </Field>
       </FieldGroup>
-      {bad && <FieldDescription className="text-xs text-danger-600">Heights are feet above the floor, numbers above 0.</FieldDescription>}
+      {bad && <FieldDescription className="text-xs text-danger-600">标高为楼层以上英尺数，大于 0 的数字。</FieldDescription>}
       <div className="flex gap-2">
         <Button type="submit" size="sm" variant="outline" disabled={!canEdit || bad} title={canEdit ? undefined : (editBlocked ?? undefined)} data-testid="dedicated-space-save">
           <Save data-icon="inline-start" />

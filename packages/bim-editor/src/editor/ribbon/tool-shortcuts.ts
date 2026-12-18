@@ -34,15 +34,15 @@ export interface ToolShortcutEntry {
 
 /** Keyboard shortcuts reference for the Building Model editor. */
 export const KEYBOARD_SHORTCUT_REFERENCE: readonly ToolShortcutEntry[] = [
-  { id: 'select', label: 'Select', shortcut: TOOL_SHORTCUTS.select, description: 'Cancel active tool or clear selection' },
-  { id: 'place', label: 'Place part', shortcut: TOOL_SHORTCUTS.place, description: 'Place equipment, fixtures, or devices' },
-  { id: 'route', label: 'Route', shortcut: TOOL_SHORTCUTS.route, description: 'Route duct or pipe runs' },
-  { id: 'move', label: 'Move', shortcut: TOOL_SHORTCUTS.move, description: 'Move selected elements' },
-  { id: 'measure', label: 'Measure', shortcut: TOOL_SHORTCUTS.measure, description: 'Measure distance between two points' },
-  { id: 'box', label: 'Box select', shortcut: TOOL_SHORTCUTS.box, description: 'Drag window or crossing selection box' },
-  { id: 'split', label: 'Split', shortcut: TOOL_SHORTCUTS.split, description: 'Split a straight duct or pipe run' },
-  { id: 'trim_extend_corner', label: 'Trim/Extend to Corner', shortcut: TOOL_SHORTCUTS.trim_extend_corner, description: 'Click two pipe or duct runs to trim or extend them to a corner' },
-  { id: 'align', label: 'Align', shortcut: TOOL_SHORTCUTS.align, description: 'Click a reference run, wall, grid, or part, then an element to align to it' },
-  { id: 'create_similar', label: 'Create similar', shortcut: 'CS', description: 'Start routing or placing another like the selected element' },
-  { id: 'copy', label: 'Copy', shortcut: 'CC', description: 'Copy selected elements' },
+  { id: 'select', label: '选择', shortcut: TOOL_SHORTCUTS.select, description: '取消当前工具或清除选择' },
+  { id: 'place', label: '放置构件', shortcut: TOOL_SHORTCUTS.place, description: '放置设备、洁具或装置' },
+  { id: 'route', label: '布管', shortcut: TOOL_SHORTCUTS.route, description: '敷设风管或管路' },
+  { id: 'move', label: '移动', shortcut: TOOL_SHORTCUTS.move, description: '移动所选构件' },
+  { id: 'measure', label: '测量', shortcut: TOOL_SHORTCUTS.measure, description: '测量两点间距离' },
+  { id: 'box', label: '框选', shortcut: TOOL_SHORTCUTS.box, description: '拖出窗选或交叉选框' },
+  { id: 'split', label: '分割', shortcut: TOOL_SHORTCUTS.split, description: '分割一段直风管或直管路' },
+  { id: 'trim_extend_corner', label: '修剪/延伸到角', shortcut: TOOL_SHORTCUTS.trim_extend_corner, description: '点击两段风管或管路，修剪或延伸使它们在角处相交' },
+  { id: 'align', label: '对齐', shortcut: TOOL_SHORTCUTS.align, description: '点击参照管路、墙、网格或构件，再点击要对齐的构件' },
+  { id: 'create_similar', label: '创建相似', shortcut: 'CS', description: '继续布管或放置一个与所选构件相同的构件' },
+  { id: 'copy', label: '复制', shortcut: 'CC', description: '复制所选构件' },
 ]

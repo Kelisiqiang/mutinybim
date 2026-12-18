@@ -50,9 +50,9 @@ function decisionCommand(model: ModelState, key: string, decision: { readonly va
 }
 
 function toldWords(olderApprovals: number, written: number): string {
-  if (olderApprovals === 0) return 'Saved. No approvals relied on the old code.'
-  const approvals = `${olderApprovals} approval${olderApprovals === 1 ? '' : 's'} now read “checked against an older rule”`
-  return written === 0 ? `Saved. ${approvals}; their signers already heard about this change.` : `Saved. ${approvals}; ${written} ${written === 1 ? 'person was' : 'people were'} told.`
+  if (olderApprovals === 0) return '已保存。没有审批依赖旧规范。'
+  const approvals = `${olderApprovals} 项审批现在显示“对照旧规范检查”`
+  return written === 0 ? `已保存。${approvals}；其签署人已得知此变更。` : `已保存。${approvals}；${written} 人已被告知。`
 }
 
 /**
@@ -130,7 +130,7 @@ export function CodesOfRecordDialog({
       <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl" data-testid="codes-of-record-dialog">
         <DialogHeader>
           <DialogTitle>Codes</DialogTitle>
-          <DialogDescription>The code the project is checked against, per discipline, and where the project is. Approvals record the code they were checked against; changing it here tells their signers once.</DialogDescription>
+          <DialogDescription>各专业对照的规范条文，以及项目所在地。审批会记录其对照的规范；在此修改后，签署人会收到通知。</DialogDescription>
         </DialogHeader>
         <CodesOfRecordForm codes={codes} jurisdiction={projectJurisdiction(model.elements)} canEdit={canEdit} onSaveCode={saveCode} onSaveJurisdiction={saveJurisdiction} />
       </DialogContent>
