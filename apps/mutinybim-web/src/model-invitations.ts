@@ -97,10 +97,10 @@ function field(r: Record<string, unknown>, key: string): string {
 }
 
 export function invitationRow(value: unknown): Invitation {
-  if (!value || typeof value !== "object") throw new Error("Missing model invitation");
+  if (!value || typeof value !== "object") throw new Error("缺少模型邀请");
   const r = value as Record<string, unknown>;
   const role = r.role;
-  if (role !== "view" && role !== "edit") throw new Error("Invalid invitation role");
+  if (role !== "view" && role !== "edit") throw new Error("无效的邀请角色");
   return { id: field(r, "id"), model_id: field(r, "model_id"), email: field(r, "email"), role,
     invited_by: field(r, "invited_by"), created_at: field(r, "created_at"), expires_at: field(r, "expires_at") };
 }

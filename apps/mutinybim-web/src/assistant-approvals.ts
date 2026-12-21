@@ -27,7 +27,7 @@ import type { AssistantApprovalRow, AssistantApprovalState, Db } from "./db";
 export const APPROVAL_WAIT_MS = 50_000;
 export const APPROVAL_KEEP_MS = 30 * 60_000;
 const PROGRESS_EVERY_MS = 10_000;
-const EXPIRED_WORDS = "Nobody approved it within 30 minutes, so it was dropped. Nothing changed.";
+const EXPIRED_WORDS = "30 分钟内无人批准，请求已被放弃。没有任何更改。";
 
 export type ApprovalState = AssistantApprovalState;
 
@@ -233,26 +233,26 @@ export class ApprovalBook {
     const waiter = this.waiters.get(id);
     let next: PendingApproval;
     if (!approve) {
-      next = { ...item, state: "declined", outcome: "You declined it. Nothing changed.", landing: null };
+      next = { ...item, state: "declined", outcome: "您已拒绝。未做任何更改。", landing: null };
       if (!await this.db.updateAssistantApproval(toRow(next), "waiting")) return this.get(userId, id);
       waiter?.("declined");
     } else if (waiter) {
-      next = { ...item, state: "approved", outcome: "Approved. Your assistant is applying it now.", landing: null };
+      next = { ...item, state: "approved", outcome: "已批准。您的助手正在应用中。", landing: null };
       if (!await this.db.updateAssistantApproval(toRow(next), "waiting")) return this.get(userId, id);
       this.applying.add(id);
       waiter("approved");
     } else if (item.kind === "edit" && item.landing !== null && this.lander) {
       // Marked first, so a second press while it lands doesn't land it twice.
-      if (!await this.db.updateAssistantApproval(toRow({ ...item, state: "approved", outcome: "Approved. Applying it now." }), "waiting")) return this.get(userId, id);
+      if (!await this.db.updateAssistantApproval(toRow({ ...item, state: "approved", outcome: "已批准。正在应用中。" }), "waiting")) return this.get(userId, id);
       try {
         const ended = await this.lander(item);
         next = await this.save({ ...item, state: ended.applied ? "landed" : "failed", outcome: ended.words, landing: null });
       } catch (err) {
         console.error("[mutinybim-web] an approved change couldn't be applied", { id, err });
-        next = await this.save({ ...item, state: "failed", outcome: `Approved, but it couldn't be applied: ${err instanceof Error ? err.message : String(err)}. Nothing changed; ask your assistant again.`, landing: null });
+        next = await this.save({ ...item, state: "failed", outcome: `已批准，但无法应用：${err instanceof Error ? err.message : String(err)}。未做任何更改；请再次让助手尝试。`, landing: null });
       }
     } else {
-      next = { ...item, state: "approved", outcome: "Approved. Tell your assistant to send it again; it lands then.", landing: null };
+      next = { ...item, state: "approved", outcome: "已批准。请让助手再次发送；发送后即生效。", landing: null };
       if (!await this.db.updateAssistantApproval(toRow(next), "waiting")) return this.get(userId, id);
     }
     await this.waiting(userId);
@@ -266,7 +266,7 @@ export class ApprovalBook {
     const review = item?.kind === "retry" && item.state === "waiting" ? requestedPlanReview(item.landing) : undefined;
     if (!item || !review || feedback.approval_id !== id || feedback.model_id !== item.modelId || feedback.base_revision !== review.baseRevision) return null;
     const landing: ReturnedPlanReview = { format: "script-plan-returned/v1", recipientGrant: review.recipientGrant, feedback };
-    const next = { ...item, state: "declined" as const, outcome: "Returned for changes. Only the requesting assistant connection can read your note. Nothing changed in the model and no files were saved.", landing };
+    const next = { ...item, state: "declined" as const, outcome: "已退回修改。只有发起请求的助手连接才能读取您的备注。模型未被更改，也未保存任何文件。", landing };
     if (!await this.db.updateAssistantApproval(toRow(next), "waiting")) return null;
     this.waiters.get(id)?.("declined");
     await this.waiting(userId);
@@ -308,7 +308,7 @@ export class ApprovalBook {
           // Consume the approval now, but say it landed only when the model confirms it.
           this.applying.add(item.id);
         } else {
-          if (!await this.db.updateAssistantApproval(toRow({ ...item, state: "landed", outcome: "Approved and sent again by your assistant." }), "approved")) continue;
+          if (!await this.db.updateAssistantApproval(toRow({ ...item, state: "landed", outcome: "已批准并由您的助手再次发送。" }), "approved")) continue;
           this.changed(userId);
         }
         return item;

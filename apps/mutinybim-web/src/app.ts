@@ -91,7 +91,7 @@ function safeDecodeUriComponent(value: string): string | null {
 /** Short, non-PII device/browser label derived from User-Agent for the active-sessions list. */
 function browserLabel(req?: IncomingMessage): string {
   const ua = typeof req?.headers["user-agent"] === "string" ? req.headers["user-agent"] : "";
-  if (!ua) return "Browser";
+  if (!ua) return "浏览器";
   const browser = /Edg\//.test(ua)
     ? "Edge"
     : /OPR\/|Opera/.test(ua)
@@ -102,7 +102,7 @@ function browserLabel(req?: IncomingMessage): string {
           ? "Chrome"
           : /Safari\//.test(ua)
             ? "Safari"
-            : "Browser";
+            : "浏览器";
   const osName = /iPhone|iPad|iPod/.test(ua)
     ? "iOS"
     : /Android/.test(ua)
@@ -114,7 +114,7 @@ function browserLabel(req?: IncomingMessage): string {
           : /Linux/.test(ua)
             ? "Linux"
             : "";
-  return osName ? `${browser} on ${osName}` : browser;
+  return osName ? `${browser}（${osName}）` : browser;
 }
 
 /** Resolves the caller's IP for rate limiting, trusting Fly-Client-IP / X-Forwarded-For only behind a trusted proxy. */
@@ -167,7 +167,7 @@ export interface AppOptions<Models extends WebModels = ModelStore> {
 /** The scripts setting as a runner: the sealed box (default), off, or this computer's own runner (loopback servers only). */
 function scriptsFor(config: WebConfig): HostedScripts {
   const chosen = config.scripts ?? { mode: "sealed" };
-  if (chosen.mode === "off") return scriptsOff("Scripts are off on this server. Turn on a tool family with bim_enable_pack and use its tools, or run the script with the open-source kit on your own computer and send its output to bim_apply_output.");
+  if (chosen.mode === "off") return scriptsOff("本服务器未启用脚本。请使用 bim_enable_pack 开启某个工具族并使用其工具，或在你自己的电脑上用开源工具包运行脚本，并将输出发送到 bim_apply_output。");
   if (chosen.mode === "local") {
     console.warn("[mutinybim-web] scripts run in plain local processes (MUTINYBIM_WEB_SCRIPTS=local): for one person's own computer only");
     return localScripts(new LocalScriptRunner({ repoRoot: path.resolve(APP_DIR, "../..") }));
@@ -198,7 +198,7 @@ function openedOrRefuse<T>(opened: Result<T, ObjectStoreError>, fileId: string):
   console.error("[mutinybim-web] a stored file couldn't be opened", {
     fileId, error: error._tag, ...(error._tag === "ObjectStoreUnavailable" ? { operation: error.operation, backend: error.backend, detail: error.detail } : {}),
   });
-  throw new Refusal(503, "The file store isn't answering right now. Try the download again in a minute.");
+  throw new Refusal(503, "文件存储暂时无法响应，请稍后再试下载。");
 }
 
 /** Send an opened stored file as a private download. Its stream is cancelled when the response can't start. */
@@ -258,7 +258,7 @@ async function readBody(req: IncomingMessage): Promise<string> {
   for await (const chunk of req) {
     const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk));
     size += buf.length;
-    if (size > BODY_LIMIT) throw new Refusal(413, "That form was too large.");
+    if (size > BODY_LIMIT) throw new Refusal(413, "表单过大。");
     chunks.push(buf);
   }
   return Buffer.concat(chunks).toString("utf8");
@@ -400,7 +400,7 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
           // The image's sources never change: don't stat every input on each editor request.
           watchSources: process.env.NODE_ENV !== "production",
           mainModelId: async () => "unused",
-          authority: async () => ({ error: "Open the model from My models." }),
+          authority: async () => ({ error: "请从「我的模型」中打开模型。" }),
         });
 
   let settingsJs: Promise<string> | null = null;
@@ -517,9 +517,9 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
     return origin === `${config.secure ? "https" : "http"}://${host}`;
   };
 
-  const NOT_YOURS = "That model isn't in your account or shared with you. It may have been deleted, or its owner stopped sharing it.";
+  const NOT_YOURS = "该模型不在你的账户中，也未与你共享。它可能已被删除，或所有者已停止共享。";
   // The same words whether the file never existed or its model isn't the person's to see.
-  const NO_FILE = "That file isn't here. It may have been deleted with its model, or the model is no longer shared with you.";
+  const NO_FILE = "该文件不存在。它可能已随模型一起删除，或该模型已不再与你共享。";
   /** A model the person owns or that was shared with them. */
   async function copyExportAccess(personId: string, modelId: string) {
     const baseId = parseBranchModelId(modelId)?.baseModelId;
@@ -538,7 +538,7 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
   async function redirectDownload(res: ServerResponse, fileId: string, key: string, name: string, contentType: string,
     stillAllowed: () => Promise<boolean>, expectedBytes?: number): Promise<void> {
     const store = fileStore.remoteDownloads;
-    if (!store?.signReadUrl) throw new Refusal(503, "This store cannot sign download links.");
+    if (!store?.signReadUrl) throw new Refusal(503, "该存储服务无法生成下载链接。");
     const info = openedOrRefuse(await store.head(key), fileId);
     if (!info || (expectedBytes !== undefined && info.sizeBytes !== expectedBytes)) throw new Refusal(404, NO_FILE);
     const url = openedOrRefuse(await store.signReadUrl(key, { expiresInSeconds: 300, downloadName: name, contentType }), fileId);
@@ -568,13 +568,13 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
   /** Renaming, deleting and sharing are the owner's alone. */
   const ownModel = async (user: UserRow, modelId: string): Promise<ModelRow> => {
     const found = await reachableModel(user, modelId);
-    if (found.access !== "owner") throw new Refusal(403, `Only the owner can do that. You can ${found.access === "edit" ? "edit" : "view"} “${found.model.name}”.`);
+    if (found.access !== "owner") throw new Refusal(403, `仅所有者可以执行该操作。你可以${found.access === "edit" ? "编辑" : "查看"}“${found.model.name}”。`);
     return found.model;
   };
 
   const providerOf = (id: string): OAuthProviderConfig => {
     const provider = config.providers.find((p) => p.id === id);
-    if (!provider) throw new Refusal(404, "That way of signing in isn't set up on this server.");
+    if (!provider) throw new Refusal(404, "该登录方式未在此服务器上配置。");
     return provider;
   };
 
@@ -583,7 +583,7 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
 
   const linkedProviderOf = (id: string): LinkedProvider => {
     const provider = linkedHosts.provider(id);
-    if (!provider) throw new Refusal(404, "Projects from that sign-in aren't set up on this server.");
+    if (!provider) throw new Refusal(404, "该登录方式对应的项目未在此服务器上配置。");
     return provider;
   };
 
@@ -752,7 +752,7 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
     const clearBind = makeCookie(OAUTH_BIND_COOKIE, "", 0, `/auth/${provider.id}/callback`);
     const error = url.searchParams.get("error");
     if (error) {
-      const words = error === "access_denied" ? `You didn't allow MutinyBIM on ${provider.label.replace(/^Log in with /i, "")}. Nothing changed.` : `${provider.label} sign-in stopped (${error}). Try again, or sign in with email.`;
+      const words = error === "access_denied" ? `你没有在 ${provider.label.replace(/^Log in with /i, "")} 上允许 MutinyBIM。设置未变。` : `${provider.label} 登录中断（${error}）。请重试，或改用邮箱登录。`;
       return html(res, 400, loginPage(config, { returnTo: "/models", flash: { kind: "error", text: words } }), { "set-cookie": clearBind });
     }
     const code = url.searchParams.get("code");
@@ -760,7 +760,7 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
     const browserNonce = cookies(req).get(OAUTH_BIND_COOKIE) ?? null;
     const state = stateParam && browserNonce ? await db.takeOAuthState(bindOAuthState(stateParam, browserNonce)) : null;
     if (!code || !state || state.provider !== provider.id || state.return_to.startsWith(LINK_STATE_PREFIX)) {
-      return html(res, 400, loginPage(config, { returnTo: "/models", flash: { kind: "error", text: "That sign-in link expired, was already used, or was opened in a different browser. Start again." } }), { "set-cookie": clearBind });
+      return html(res, 400, loginPage(config, { returnTo: "/models", flash: { kind: "error", text: "该登录链接已过期、已被使用，或是在其他浏览器中打开的。请重新开始。" } }), { "set-cookie": clearBind });
     }
     const person = await finishSignIn({ provider, redirectUri: callbackUri(provider), code, codeVerifier: state.code_verifier, db, ...(options.fetchImpl ? { fetchImpl: options.fetchImpl } : {}) });
     const linking = state.return_to.startsWith("link:");
@@ -775,7 +775,7 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
       const current = await sessionUser(req);
       if (!current) return redirect(res, "/login?return_to=%2Fsettings", { "set-cookie": clearBind });
       if (known && known.id !== current.id) {
-        return html(res, 409, await renderSettings(current, req, { flash: { kind: "error", text: `That ${provider.label.replace(/^Log in with /i, "")} account is already linked to another MutinyBIM account.` } }), { "set-cookie": clearBind });
+        return html(res, 409, await renderSettings(current, req, { flash: { kind: "error", text: `该 ${provider.label.replace(/^Log in with /i, "")} 账户已关联到另一个 MutinyBIM 账户。` } }), { "set-cookie": clearBind });
       }
       await db.linkIdentity(provider.id, person.subject, current.id);
       await confirmProviderEmail(current);
@@ -787,13 +787,13 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
       console.log("[mutinybim-web] signed in", { provider: provider.id, userId: known.id });
       return redirect(res, await afterSignIn(known.id, provider, returnTo), { "set-cookie": [clearBind, await startSession(known.id, provider.id, req)] });
     }
-    if (!person.email) return html(res, 400, loginPage(config, { returnTo, flash: { kind: "error", text: `${provider.label} didn't share an email address, which a MutinyBIM account needs. Sign up with email instead.` } }), { "set-cookie": clearBind });
+    if (!person.email) return html(res, 400, loginPage(config, { returnTo, flash: { kind: "error", text: `${provider.label} 未提供电子邮箱地址，而 MutinyBIM 账户需要邮箱。请改用邮箱注册。` } }), { "set-cookie": clearBind });
     const sameEmail = await db.userByEmail(person.email);
     if (sameEmail) {
-      const how = config.supabase?.google ? "Google or your password" : "its password";
-      return html(res, 409, loginPage(config, { email: person.email, returnTo: "/settings", flash: { kind: "error", text: `A MutinyBIM account with ${person.email} already exists. Log in with ${how}, then link ${provider.label.replace(/^Log in with /i, "")} under Settings → Ways to log in.` } }), { "set-cookie": clearBind });
+      const how = config.supabase?.google ? "Google 或你的 password" : "其 password";
+      return html(res, 409, loginPage(config, { email: person.email, returnTo: "/settings", flash: { kind: "error", text: `已存在使用 ${person.email} 的 MutinyBIM 账户。请使用${how}登录，然后在「设置 → 登录方式」中关联 ${provider.label.replace(/^Log in with /i, "")}。` } }), { "set-cookie": clearBind });
     }
-    if (!config.signupOpen) return html(res, 403, loginPage(config, { returnTo, flash: { kind: "error", text: "New accounts can't be made on this server right now." } }), { "set-cookie": clearBind });
+    if (!config.signupOpen) return html(res, 403, loginPage(config, { returnTo, flash: { kind: "error", text: "此服务器当前无法创建新账户。" } }), { "set-cookie": clearBind });
     const user = await db.createUser({ id: randomUUID(), email: person.email, displayName: person.name ?? person.email.split("@")[0] ?? "You", passwordHash: null });
     await db.linkIdentity(provider.id, person.subject, user.id);
     await confirmProviderEmail(user);
@@ -804,12 +804,12 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
   /** Finishes a Supabase Auth callback (Google OAuth PKCE, email confirmation, or password recovery). */
   async function handleSupabaseCallback(req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> {
     const sb = config.supabase;
-    if (!sb) throw new Refusal(404, "Supabase sign-in isn't set up on this server.");
+    if (!sb) throw new Refusal(404, "此服务器未配置 Supabase 登录。");
     const clearPkce = makeCookie(SUPABASE_PKCE_COOKIE, "", 0, "/auth/supabase/callback");
     const error = url.searchParams.get("error");
     if (error) {
       const desc = url.searchParams.get("error_description");
-      const words = error === "access_denied" ? "You didn't allow Google sign-in. Nothing changed." : desc ? `Sign-in stopped: ${desc}` : `Sign-in stopped (${error}). Try again, or sign in with email.`;
+      const words = error === "access_denied" ? "您未授权 Google 登录。未发生任何更改。" : desc ? `登录中断：${desc}` : `登录中断（${error}）。请重试，或使用邮箱登录。`;
       return html(res, 400, loginPage(config, { returnTo: "/models", flash: { kind: "error", text: words } }), { "set-cookie": clearPkce });
     }
     const code = url.searchParams.get("code");
@@ -824,7 +824,7 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
     try {
       if (code) {
         if (!state || !state.provider.startsWith("supabase-")) {
-          return html(res, 400, loginPage(config, { returnTo: "/models", flash: { kind: "error", text: "That sign-in link expired or was opened in a different browser. Start again." } }), { "set-cookie": clearPkce });
+          return html(res, 400, loginPage(config, { returnTo: "/models", flash: { kind: "error", text: "登录链接已过期或在不同浏览器中打开。请重新开始。" } }), { "set-cookie": clearPkce });
         }
         verified = await exchangePkceCode(sb, { code, codeVerifier: state.code_verifier }, options.fetchImpl);
         viaPkce = true;
@@ -837,7 +837,7 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
         flow = rawType === "recovery" ? "recovery" : rawType === "signup" ? "signup" : "email";
         if (state) returnTo = safeReturn(state.return_to);
       } else {
-        return html(res, 400, loginPage(config, { returnTo: "/models", flash: { kind: "error", text: "That sign-in link was incomplete or expired. Start again." } }), { "set-cookie": clearPkce });
+        return html(res, 400, loginPage(config, { returnTo: "/models", flash: { kind: "error", text: "登录链接不完整或已过期。请重新开始。" } }), { "set-cookie": clearPkce });
       }
     } catch (err) {
       if (!(err instanceof SupabaseAuthError)) throw err;
@@ -846,10 +846,10 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
     }
     const synced = await syncSupabaseUser(verified.user, flow === "google" ? { provenBy: "google" } : {});
     if (synced === "email_in_use") {
-      return html(res, 409, loginPage(config, { returnTo: "/models", flash: { kind: "error", text: "That email belongs to an existing MutinyBIM account. Log in with that account's password, or reset it." } }), { "set-cookie": clearPkce });
+      return html(res, 409, loginPage(config, { returnTo: "/models", flash: { kind: "error", text: "该邮箱属于现有 MutinyBIM 账户。请使用该账户的密码登录，或重置密码。" } }), { "set-cookie": clearPkce });
     }
     if (!synced) {
-      return html(res, 403, loginPage(config, { returnTo: "/models", flash: { kind: "error", text: "New accounts can't be made on this server right now." } }), { "set-cookie": clearPkce });
+      return html(res, 403, loginPage(config, { returnTo: "/models", flash: { kind: "error", text: "此服务器目前无法创建新账户。" } }), { "set-cookie": clearPkce });
     }
     // Record a confirmed address only when the proof belongs to this browser's own sign-in: Google with no
     // password on the Supabase user and Google's own word for this address (the proof that attaches an
@@ -882,7 +882,7 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
     const host = provider.label.replace(/^Log in with /i, "");
     const error = url.searchParams.get("error");
     if (error) {
-      const words = error === "access_denied" ? `You didn't allow it on ${host}. Nothing changed; you can turn it on later under Settings.` : `${host} stopped (${error}${url.searchParams.get("error_description") ? `: ${url.searchParams.get("error_description")}` : ""}). Try again.`;
+      const words = error === "access_denied" ? `您未授权在 ${host} 上登录。未发生任何更改；您稍后可在“设置”中开启。` : `${host} 中断（${error}${url.searchParams.get("error_description") ? `：${url.searchParams.get("error_description")}` : ""}）。请重试。`;
       const view = await modelsView(current, { kind: "error", text: words }, 400);
       return html(res, view.status, view.body, { "set-cookie": clearBind });
     }
@@ -892,7 +892,7 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
     const state = stateParam && browserNonce ? await db.takeOAuthState(bindOAuthState(stateParam, browserNonce)) : null;
     const linkedReturn = state ? linkedReturnFor(current, state.return_to) : null;
     if (!code || !state || state.provider !== provider.id || linkedReturn === null) {
-      const view = await modelsView(current, { kind: "error", text: "That link expired, was already used, or was opened in a different browser. Start again." }, 400);
+      const view = await modelsView(current, { kind: "error", text: "链接已过期、已使用或在不同浏览器中打开。请重新开始。" }, 400);
       return html(res, view.status, view.body, { "set-cookie": clearBind });
     }
     await linkedHosts.finish(provider, current, code, state.code_verifier);
@@ -912,7 +912,7 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
     // The tool server and its sign-in addresses take requests from assistants (other origins, bearer tokens, no cookies).
     if (!options.withVerifiedSession && await assistantTools.handle(req, res, url)) return;
 
-    if (method === "POST" && !sameOrigin(req)) throw new Refusal(403, "That form came from another site, so it was not accepted. Reload this app and try again.");
+    if (method === "POST" && !sameOrigin(req)) throw new Refusal(403, "该表单来自其他站点，未被接受。请重新加载本应用后重试。");
 
     if (method === "GET" && pathname === "/healthz") return json(res, 200, { ok: true });
     if (method === "GET" && pathname === "/static/app.css") return send(res, 200, "text/css; charset=utf-8", await bundleCss(), { "cache-control": "public, max-age=300" });
@@ -934,7 +934,7 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
         const email = (form.get("email") ?? "").trim().toLowerCase();
         const password = form.get("password") ?? "";
         const returnTo = safeReturn(form.get("return_to"));
-        if (!throttle.allow(`login:${ipOf(req)}`)) return html(res, 429, loginPage(config, { email, returnTo, flash: { kind: "error", text: "Too many tries from here. Wait ten minutes, then try again." } }));
+        if (!throttle.allow(`login:${ipOf(req)}`)) return html(res, 429, loginPage(config, { email, returnTo, flash: { kind: "error", text: "尝试次数过多。请等待十分钟后重试。" } }));
         if (config.supabase) {
           // Pre-migration local accounts still hold an scrypt hash; the right password opens them without linking anything.
           const localAccount = async (): Promise<UserRow | null> => {
@@ -948,9 +948,9 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
               // The Supabase user stays unattached, but whoever knows this account's own password is its owner.
               const legacy = await localAccount();
               if (legacy) return redirect(res, returnTo, { "set-cookie": await startSession(legacy.id, "password", req) });
-              return html(res, 409, loginPage(config, { email, returnTo, flash: { kind: "error", text: "That email belongs to an existing MutinyBIM account. Log in with that account's password, or reset it." } }));
+              return html(res, 409, loginPage(config, { email, returnTo, flash: { kind: "error", text: "该邮箱属于现有 MutinyBIM 账户。请使用该账户的密码登录，或重置密码。" } }));
             }
-            if (!synced) return html(res, 403, loginPage(config, { email, returnTo, flash: { kind: "error", text: "New accounts can't be made on this server right now." } }));
+            if (!synced) return html(res, 403, loginPage(config, { email, returnTo, flash: { kind: "error", text: "此服务器目前无法创建新账户。" } }));
             return redirect(res, returnTo, { "set-cookie": await startSession(synced.user.id, "password", req) });
           } catch (err) {
             if (!(err instanceof SupabaseAuthError)) throw err;
@@ -964,7 +964,7 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
         const found = email ? await db.userByEmail(email) : null;
         const ok = found?.password_hash ? await verifyPassword(password, found.password_hash) : false;
         if (!found || !ok) {
-          const words = found && !found.password_hash ? "This account signs in through a linked account (no password). Use the button below." : "That email and password don't match an account. Check both and try again.";
+          const words = found && !found.password_hash ? "此账户通过关联账户登录（无密码）。请使用下方按钮。" : "邮箱和密码与账户不匹配。请检查后重试。";
           return html(res, 401, loginPage(config, { email, returnTo, flash: { kind: "error", text: words } }));
         }
         return redirect(res, returnTo, { "set-cookie": await startSession(found.id, "password", req) });
@@ -977,9 +977,9 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
       if (method === "POST" && (config.supabase || mail)) {
         const form = await readForm(req);
         const email = (form.get("email") ?? "").trim().toLowerCase();
-        if (!throttle.allow(`forgot:${ipOf(req)}`)) return html(res, 429, forgotPage(config, { email, mail, flash: { kind: "error", text: "Too many reset requests from here. Wait ten minutes, then try again." } }));
-        if (!EMAIL_SHAPE.test(email)) return html(res, 400, forgotPage(config, { email, mail, flash: { kind: "error", text: "Enter a full email address, like name@example.com." } }));
-        const sent = `If an account uses ${email}, we sent a password reset link. Check your inbox.`;
+        if (!throttle.allow(`forgot:${ipOf(req)}`)) return html(res, 429, forgotPage(config, { email, mail, flash: { kind: "error", text: "重置请求次数过多。请等待十分钟后重试。" } }));
+        if (!EMAIL_SHAPE.test(email)) return html(res, 400, forgotPage(config, { email, mail, flash: { kind: "error", text: "请输入完整的电子邮箱地址，如 name@example.com。" } }));
+        const sent = `如果账户使用 ${email}，我们已发送密码重置链接。请查看收件箱。`;
         if (!config.supabase) {
           // Reply before the lookup, so the time it takes can't tell anyone whether the account exists.
           html(res, 200, forgotPage(config, { email, mail, flash: { kind: "ok", text: sent } }));
@@ -1008,7 +1008,7 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
       if (method === "GET") return html(res, 200, supabaseResetPage({ email: user.email }));
       if (method === "POST") {
         const password = (await readForm(req)).get("password") ?? "";
-        if (password.length < 8) return html(res, 400, supabaseResetPage({ email: user.email, flash: { kind: "error", text: "Use a password of at least 8 characters." } }));
+        if (password.length < 8) return html(res, 400, supabaseResetPage({ email: user.email, flash: { kind: "error", text: "密码至少需要 8 个字符。" } }));
         try {
           await updatePassword(config.supabase, { accessToken: recoveryToken, password }, options.fetchImpl);
         } catch (err) {
@@ -1031,7 +1031,7 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
       if (method === "POST") {
         if (!person) return html(res, 410, resetPage({ token: reset[1], email: null }), TOKEN_PAGE);
         const password = (await readForm(req)).get("password") ?? "";
-        if (password.length < 8) return html(res, 400, resetPage({ token: reset[1], email: person.email, flash: { kind: "error", text: "Use a password of at least 8 characters." } }), TOKEN_PAGE);
+        if (password.length < 8) return html(res, 400, resetPage({ token: reset[1], email: person.email, flash: { kind: "error", text: "密码至少需要 8 个字符。" } }), TOKEN_PAGE);
         // The link is checked again where it is used up: of two uses at once, only one saves a password.
         const redeemed = await db.redeemPasswordReset(tokenHash, await hashPassword(password));
         if (!redeemed) return html(res, 410, resetPage({ token: reset[1], email: null }), TOKEN_PAGE);
@@ -1060,31 +1060,31 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
         const name = (form.get("name") ?? "").trim().slice(0, 80);
         const password = form.get("password") ?? "";
         const fail = (text: string, status = 400) => html(res, status, signupPage(config, { email, name, returnTo, flash: { kind: "error", text } }), headers);
-        if (!throttle.allow(`signup:${ipOf(req)}`)) return fail("Too many sign-ups from here. Wait ten minutes, then try again.", 429);
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail("Enter a full email address, like name@example.com.");
-        if (!name) return fail("Enter your name; it's what people editing with you see.");
-        if (password.length < 8) return fail("Use a password of at least 8 characters.");
+        if (!throttle.allow(`signup:${ipOf(req)}`)) return fail("注册次数过多。请等待十分钟后重试。", 429);
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail("请输入完整的电子邮箱地址，如 name@example.com。");
+        if (!name) return fail("请输入姓名；这是与您协作的人看到的称呼。");
+        if (password.length < 8) return fail("密码至少需要 8 个字符。");
         // The sign-up page requires the agreement box (HTML `required`, so a
         // browser can't submit without it). A post that sends no `agree` field
         // at all, such as the app's own tests, is accepted; an explicit "no"
         // is refused.
-        if (form.has("agree") && form.get("agree") !== "1") return fail("Tick the box to agree to the Terms of use and the Privacy notice.");
+        if (form.has("agree") && form.get("agree") !== "1") return fail("请勾选同意使用条款和隐私声明。");
         if (config.supabase) {
           const { verifier, challenge } = pkcePair();
           const state = randomToken();
           await db.saveOAuthState({ state, provider: "supabase-signup", codeVerifier: verifier, returnTo });
           try {
             const signedUp = await signUpWithPassword(config.supabase, { email, password, displayName: name, redirectTo: supabaseCallbackUri(), codeChallenge: challenge }, options.fetchImpl);
-            if (signedUp.alreadyExists) return fail("An account with that email already exists. Log in instead.", 409);
+            if (signedUp.alreadyExists) return fail("该邮箱已存在账户。请直接登录。", 409);
             if (signedUp.needsConfirmation) {
-              return html(res, 200, loginPage(config, { email, returnTo, flash: { kind: "ok", text: `Check your email — we sent a confirmation link to ${email}. Open it to finish creating your account.` } }), {
+              return html(res, 200, loginPage(config, { email, returnTo, flash: { kind: "ok", text: `请查看邮箱——我们已向 ${email} 发送确认链接。打开该链接以完成账户创建。` } }), {
                 ...headers,
                 "set-cookie": makeCookie(SUPABASE_PKCE_COOKIE, state, 900, "/auth/supabase/callback"),
               });
             }
             const synced = await syncSupabaseUser({ ...signedUp.user, displayName: name });
-            if (synced === "email_in_use") return fail("An account with that email already exists. Log in instead.", 409);
-            if (!synced) return fail("New accounts can't be made on this server right now.", 403);
+            if (synced === "email_in_use") return fail("该邮箱已存在账户。请直接登录。", 409);
+            if (!synced) return fail("此服务器目前无法创建新账户。", 403);
             console.log("[mutinybim-web] account made", { userId: synced.user.id, auth: "supabase" });
             return redirect(res, destination, { "set-cookie": await startSession(synced.user.id, "password", req) });
           } catch (err) {
@@ -1092,7 +1092,7 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
             return fail(err.words, err.status);
           }
         }
-        if (await db.userByEmail(email)) return fail("An account with that email already exists. Log in instead.", 409);
+        if (await db.userByEmail(email)) return fail("该邮箱已存在账户。请直接登录。", 409);
         const created = await db.createUser({ id: randomUUID(), email, displayName: name, passwordHash: await hashPassword(password) });
         console.log("[mutinybim-web] account made", { userId: created.id });
         redirect(res, destination, { "set-cookie": await startSession(created.id, "password", req) });
@@ -1112,7 +1112,7 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
     }
 
     if (method === "GET" && pathname === "/auth/supabase/google/start") {
-      if (!config.supabase?.google) throw new Refusal(404, "Google sign-in isn't set up on this server.");
+      if (!config.supabase?.google) throw new Refusal(404, "此服务器未配置 Google 登录。");
       const returnTo = safeReturn(url.searchParams.get("return_to"));
       const { verifier, challenge } = pkcePair();
       const state = randomToken();
@@ -1187,7 +1187,7 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
 
     // Everything below needs a signed-in person.
     if (!user) {
-      if (pathname.startsWith("/api/")) return json(res, 401, { error: "You are signed out. Log in again." });
+      if (pathname.startsWith("/api/")) return json(res, 401, { error: "您已退出登录。请重新登录。" });
       if (method === "GET" && (pathname.startsWith("/m/") || pathname.startsWith("/models/") || pathname.startsWith("/files/") || ["/models", "/settings", "/connect", "/quote", "/approvals"].includes(pathname) || pathname.startsWith("/approvals/") || pathname === "/oauth/authorize")) {
         return redirect(res, `/login?return_to=${encodeURIComponent(pathname + url.search)}`);
       }
@@ -1207,11 +1207,11 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
         await creator.recover(user.id);
         const deleted = url.searchParams.get("deleted");
         const joined = url.searchParams.get("joined");
-        const flash = welcome ? { kind: "ok" as const, text: `Welcome, ${user.display_name}. Make your first model below.` }
-          : deleted ? { kind: "ok" as const, text: `Deleted “${deleted}”.` }
-          : joined ? { kind: "ok" as const, text: `Accepted. “${joined.slice(0, 120)}” is under Shared with you.` }
-          : url.searchParams.get("invitation") === "declined" ? { kind: "ok" as const, text: "Invitation declined. Nothing was shared." }
-          : url.searchParams.get("reset") === "1" ? { kind: "ok" as const, text: "Your new password is saved. You were signed out everywhere else." }
+        const flash = welcome ? { kind: "ok" as const, text: `欢迎，${user.display_name}。请在下方创建您的第一个模型。` }
+          : deleted ? { kind: "ok" as const, text: `已删除“${deleted}”。` }
+          : joined ? { kind: "ok" as const, text: `已接受。“${joined.slice(0, 120)}”位于“共享给我的模型”下。` }
+          : url.searchParams.get("invitation") === "declined" ? { kind: "ok" as const, text: "已拒绝邀请。未共享任何内容。" }
+          : url.searchParams.get("reset") === "1" ? { kind: "ok" as const, text: "您的新密码已保存。其他设备均已退出登录。" }
           : null;
         const linkedId = url.searchParams.get("linked_models");
         const linkedProvider = linkedId ? linkedHosts.provider(linkedId) : null;
@@ -1221,9 +1221,9 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
           user,
           flash ??
             (linkedProvider
-              ? { kind: "ok", text: `Done. Your ${linkedProvider.models.label} are below.` }
+              ? { kind: "ok", text: `完成。您的 ${linkedProvider.models.label} 在下方。` }
               : linkedSignIn
-                ? { kind: "ok", text: `Linked. You can now log in with ${linkedSignIn.label.replace(/^Log in with /i, "")}.` }
+                ? { kind: "ok", text: `已关联。现在可以使用 ${linkedSignIn.label.replace(/^Log in with /i, "")} 登录。` }
                 : null),
           200,
           url.searchParams.get("fresh") === "1" || Boolean(linkedProvider),
@@ -1235,35 +1235,35 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
         const name = (form.get("name") ?? "").trim().slice(0, 120);
         const start = form.get("start") ?? DEFAULT_STARTER;
         if (!name) {
-          const view = await modelsView(user, { kind: "error", text: "Give the model a name." }, 400);
+          const view = await modelsView(user, { kind: "error", text: "请为模型命名。" }, 400);
           return html(res, view.status, view.body);
         }
         if (!isStarterKind(start) || !previewOfStarter(start)) {
-          const view = await modelsView(user, { kind: "error", text: "That model starter is not available. Choose one of the starters below." }, 400);
+          const view = await modelsView(user, { kind: "error", text: "该模型模板不可用。请选择下方的模板。" }, 400);
           return html(res, view.status, view.body);
         }
         const key = form.get("creation_key") ?? randomUUID();
         if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(key)) {
-          const view = await modelsView(user, { kind: "error", text: "Open My models and submit a fresh creation form." }, 400);
+          const view = await modelsView(user, { kind: "error", text: "请打开“我的模型”并提交新的创建表单。" }, 400);
           return html(res, view.status, view.body);
         }
         const result = await creator.create(user.id, key, name, start, config.modelLimit);
         if (result === "quota") {
-          const unit = config.modelLimit === 1 ? "model" : "models";
-          const view = await modelsView(user, { kind: "error", text: `A free account keeps up to ${config.modelLimit} ${unit}. Free a slot to make another.` }, 409);
+          const unit = config.modelLimit === 1 ? "个模型" : "个模型";
+          const view = await modelsView(user, { kind: "error", text: `免费账户最多可保留 ${config.modelLimit} ${unit}。请释放一个名额以创建更多。` }, 409);
           return html(res, view.status, view.body);
         }
         if (result === "conflict") {
-          const view = await modelsView(user, { kind: "error", text: "This form already requested a different model. Use a fresh form to make another." }, 409);
+          const view = await modelsView(user, { kind: "error", text: "此表单已请求创建不同的模型。请使用新表单创建。" }, 409);
           return html(res, view.status, view.body);
         }
         if (result === "busy") {
           res.setHeader("retry-after", "1");
-          const view = await modelsView(user, { kind: "error", text: "Your model is being created. Reopen My models to see it." }, 503);
+          const view = await modelsView(user, { kind: "error", text: "模型正在创建中。请重新打开“我的模型”查看。" }, 503);
           return html(res, view.status, view.body);
         }
         if (result.state === "abandoned") {
-          const view = await modelsView(user, { kind: "error", text: "The starter could not be published. Use a fresh form to create the model." }, 410);
+          const view = await modelsView(user, { kind: "error", text: "模板无法发布。请使用新表单创建模型。" }, 410);
           return html(res, view.status, view.body);
         }
         return redirect(res, `/m/${result.model_id}?view=plan`);
@@ -1273,7 +1273,7 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
       const form = await readForm(req);
       const result = await creator.cancel(user.id, form.get("creation_key") ?? "");
       if (result === "busy") {
-        const view = await modelsView(user, { kind: "error", text: "This model is being saved. Reopen My models to check its status." }, 409);
+        const view = await modelsView(user, { kind: "error", text: "模型正在保存。请重新打开“我的模型”查看状态。" }, 409);
         return html(res, view.status, view.body);
       }
       return redirect(res, "/models");
@@ -1289,18 +1289,18 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
       const rawRevision = form.get("source_revision") ?? "";
       const revision = Number(rawRevision);
       if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(nonce) || !name || name.length > 120 || !/^\d+$/.test(rawRevision) || !Number.isSafeInteger(revision)) {
-        throw new Refusal(400, "Open the fork form again, name the copy and confirm the source revision.");
+        throw new Refusal(400, "请重新打开分叉表单，为副本命名并确认源版本。");
       }
       const prior = await creator.forkReceipt(user.id, nonce, source.id, revision);
       if (prior?.state === "ready" && prior.name === name) return redirect(res, `/m/${prior.model_id}?view=plan`);
       const model = await models.head(source.id);
-      if (model.revision !== revision) throw new Refusal(409, "The original changed. Open the fork form again to review the saved revision.");
+      if (model.revision !== revision) throw new Refusal(409, "原始模型已更改。请重新打开分叉表单以查看保存的版本。");
       await ownModel(user, source.id);
       const result = await creator.fork(user.id, nonce, name, model, config.modelLimit);
-      if (result === "quota") throw new Refusal(409, "Your account has no free model slot for this fork.");
-      if (result === "conflict") throw new Refusal(409, "This form already requested a different model. Use a fresh fork form.");
-      if (result === "busy") throw new Refusal(503, "This fork is still being created. Reopen My models or submit the same form again.");
-      if (result.state === "abandoned") throw new Refusal(410, "The fork could not be saved. Reopen the original and use a fresh form.");
+      if (result === "quota") throw new Refusal(409, "您的账户没有空闲模型名额来执行此次分叉。");
+      if (result === "conflict") throw new Refusal(409, "此表单已请求创建不同的模型。请使用新的分叉表单。");
+      if (result === "busy") throw new Refusal(503, "此分叉仍在创建中。请重新打开“我的模型”或再次提交相同表单。");
+      if (result.state === "abandoned") throw new Refusal(410, "分叉无法保存。请重新打开原始模型并使用新表单。");
       return redirect(res, `/m/${result.model_id}?view=plan`);
     }
     const modelAction = pathname.match(/^\/models\/([a-z0-9-]+)\/(rename|delete)$/);
@@ -1309,7 +1309,7 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
       if (modelAction[2] === "rename") {
         const name = ((await readForm(req)).get("name") ?? "").trim().slice(0, 120);
         if (!name) {
-          const view = await modelsView(user, { kind: "error", text: "A model needs a name." }, 400);
+          const view = await modelsView(user, { kind: "error", text: "模型需要一个名称。" }, 400);
           return html(res, view.status, view.body);
         }
         if (!(await db.renameModel(model.id, name, user.id))) throw new Refusal(404, NOT_YOURS);
@@ -1331,20 +1331,20 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
       const model = await ownModel(user, offerRoute[1]);
       const form = await readForm(req);
       const retained = form.get("retained") ?? "edit";
-      if (retained !== "edit" && retained !== "view" && retained !== "none") throw new Refusal(400, "Choose your access after the transfer.");
+      if (retained !== "edit" && retained !== "view" && retained !== "none") throw new Refusal(400, "请选择转移后的访问权限。");
       const result = await db.transfers.offer(randomUUID(), model.id, user.id, form.get("recipient") ?? "", retained);
       if (result === "unavailable") throw new Refusal(404, NOT_YOURS);
-      if (result === "exists") throw new Refusal(409, "An offer is already open. Cancel it before sending another.");
-      if (typeof result === "string") throw new Refusal(409, "Choose someone who has a direct share on this model.");
+      if (result === "exists") throw new Refusal(409, "已有一个未处理的转移请求。请先取消它再发送新的。");
+      if (typeof result === "string") throw new Refusal(409, "请选择在此模型上有直接共享关系的人。");
       return redirect(res, `/models/${model.id}/share`);
     }
     const receiptRoute = pathname.match(/^\/transfers\/([a-f0-9-]{36})\/receipt$/);
     if (user && method === "GET" && receiptRoute?.[1]) {
       const receipt = await db.transfers.forRecipient(receiptRoute[1], user.id);
-      if (receipt?.state !== "accepted" || !receipt.accepted_at) throw new Refusal(404, "This transfer receipt is unavailable.");
-      return html(res, 200, messagePage(config, user, "Ownership transfer accepted",
-        `You accepted “${receipt.model_name}” from ${receipt.sender_name} on ${formatWhen(receipt.accepted_at)}.`,
-        { href: "/models", label: "My models" }));
+      if (receipt?.state !== "accepted" || !receipt.accepted_at) throw new Refusal(404, "此转移凭证不可用。");
+      return html(res, 200, messagePage(config, user, "所有权转移已接受",
+        `您于 ${formatWhen(receipt.accepted_at)} 接受了来自 ${receipt.sender_name} 的“${receipt.model_name}”。`,
+        { href: "/models", label: "我的模型" }));
     }
     const answerRoute = pathname.match(/^\/transfers\/([a-f0-9-]{36})\/(accept|decline|cancel)$/);
     if (user && method === "POST" && answerRoute?.[1]) {
@@ -1363,16 +1363,16 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
         throw err;
       }
       if (result === "quota") {
-        const view = await modelsView(user, { kind: "error", text: "Your account has no free model slot. Free a slot and accept this offer again before it expires." }, 409);
+        const view = await modelsView(user, { kind: "error", text: "您的账户没有空闲模型名额。请在过期前释放一个名额并重新接受此邀请。" }, 409);
         return html(res, view.status, view.body);
       }
-      if (typeof result === "string") throw new Refusal(404, "This transfer offer is unavailable.");
+      if (typeof result === "string") throw new Refusal(404, "此转移邀请不可用。");
       const expected = action === "accept" ? "accepted" : action === "decline" ? "declined" : "cancelled";
       if (result.state !== expected) {
         const message = action === "accept"
-          ? "Check My models for a newer offer. If you still need one, ask the model owner to send a new offer."
-          : "Check My models for current offers.";
-        return html(res, 409, messagePage(config, user, "Ownership offer ended", message, { href: "/models", label: "My models" }));
+          ? "请查看“我的模型”是否有更新的邀请。如仍需邀请，请联系模型所有者重新发送。"
+          : "请查看“我的模型”中的当前邀请。"
+        return html(res, 409, messagePage(config, user, "所有权邀请已结束", message, { href: "/models", label: "我的模型" }));
       }
       if (action === "accept") {
         if (candidate?.state === "open") {
@@ -1389,15 +1389,15 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
       if (method === "GET") return html(res, 200, await shareView(user, model));
       if (method === "POST") {
         if (!user.email_confirmed_at) {
-          return html(res, 403, await shareView(user, model, { flash: { kind: "error", text: "Confirm your email before sending invitations." } }));
+          return html(res, 403, await shareView(user, model, { flash: { kind: "error", text: "发送邀请前请先确认您的邮箱。" } }));
         }
         const form = await readForm(req);
         const email = normalizeInviteEmail(form.get("email") ?? "");
         const role: ShareRole = form.get("role") === "view" ? "view" : "edit";
         const fail = async (status: number, text: string) => html(res, status, await shareView(user, model, { email, flash: { kind: "error", text } }));
-        if (email.length > 254 || !EMAIL_SHAPE.test(email)) return fail(400, "Enter one email address, like colleague@example.com.");
-        if (email === normalizeInviteEmail(user.email)) return fail(400, "That's your own address; you already own this model.");
-        if (!inviteLimit.allow(user.id)) return fail(429, "You've sent a lot of invitations this hour. Wait a while, then try again.");
+        if (email.length > 254 || !EMAIL_SHAPE.test(email)) return fail(400, "请输入一个电子邮箱地址，如 colleague@example.com。");
+        if (email === normalizeInviteEmail(user.email)) return fail(400, "这是您自己的邮箱地址；您已经是此模型的所有者。");
+        if (!inviteLimit.allow(user.id)) return fail(429, "您一小时内的邀请发送次数过多。请稍候再试。");
         // Nothing here asks whether an account uses this address, so the reply is the same either way (#27).
         const id = randomUUID();
         const token = randomToken();
@@ -1406,11 +1406,11 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
         if (!saved) throw new Refusal(404, NOT_YOURS);
         console.log("[mutinybim-web] model invitation saved", { modelId: model.id, ownerId: user.id, invitationId: id, role });
         if (mailer) {
-          html(res, 200, await shareView(user, model, { flash: { kind: "ok", text: `Invitation saved. We're emailing a link to ${email}. Nothing is shared until they accept.` } }));
+          html(res, 200, await shareView(user, model, { flash: { kind: "ok", text: `邀请已保存。我们将向 ${email} 发送链接。在对方接受之前不会共享任何内容。` } }));
           return afterReplying(() => mailInvitation(id, email, token, { inviter: user.display_name, model: model.name, role }));
         }
         // With mail off the owner sends the link. It's shown this once; only its digest is kept.
-        return html(res, 200, await shareView(user, model, { flash: { kind: "ok", text: `Invitation saved for ${email}. Nothing is shared until they accept.` },
+        return html(res, 200, await shareView(user, model, { flash: { kind: "ok", text: `已为 ${email} 保存邀请。在对方接受之前不会共享任何内容。` },
           link: { email, url: `${config.origin}/invitations/${token}` } }));
       }
     }
@@ -1418,16 +1418,16 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
     if (user && method === "POST" && roleRoute?.[1] && roleRoute[2]) {
       const model = await ownModel(user, roleRoute[1]);
       const person = (await db.sharesOf(model.id)).find((s) => s.user_id === roleRoute[2]);
-      if (!person) return html(res, 404, await shareView(user, model, { flash: { kind: "error", text: "That personal share was removed. Invite them again to give them access." } }));
+      if (!person) return html(res, 404, await shareView(user, model, { flash: { kind: "error", text: "该个人共享已被移除。请重新邀请以授予访问权限。" } }));
       const form = await readForm(req);
       const role = form.get("role");
-      if (role !== "view" && role !== "edit") throw new Refusal(400, "Choose View only or Can edit.");
+      if (role !== "view" && role !== "edit") throw new Refusal(400, "请选择“仅查看”或“可编辑”。");
       if (!(await db.changeShareRole(model.id, person.user_id, user.id, form.get("grant_id") ?? "", role))) {
-        return html(res, 409, await shareView(user, model, { flash: { kind: "error", text: "That share changed. Check the current access before editing it again." } }));
+        return html(res, 409, await shareView(user, model, { flash: { kind: "error", text: "该共享已更改。请检查当前访问权限后再编辑。" } }));
       }
       await refreshMemberAccess(model.id, person.user_id);
       console.log("[mutinybim-web] model share changed", { modelId: model.id, ownerId: user.id, userId: person.user_id, role });
-      return html(res, 200, await shareView(user, model, { flash: { kind: "ok", text: `Saved ${person.display_name}’s personal share as ${role === "edit" ? "Can edit" : "View only"}.` } }));
+      return html(res, 200, await shareView(user, model, { flash: { kind: "ok", text: `已将 ${person.display_name} 的个人共享保存为 ${role === "edit" ? "可编辑" : "仅查看"}。` } }));
     }
     const cancelInvite = pathname.match(/^\/models\/([a-z0-9-]+)\/invitations\/([0-9a-f-]{36})\/cancel$/);
     if (user && method === "POST" && cancelInvite?.[1] && cancelInvite[2]) {
@@ -1435,7 +1435,7 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
       const cancelled = await db.invitations.cancel(cancelInvite[2], model.id, user.id);
       if (cancelled) console.log("[mutinybim-web] model invitation cancelled", { modelId: model.id, ownerId: user.id, invitationId: cancelInvite[2] });
       return html(res, 200, await shareView(user, model, { flash: { kind: "ok",
-        text: cancelled ? "Invitation cancelled. Its link no longer works." : "That invitation was already answered, replaced or cancelled." } }));
+        text: cancelled ? "邀请已取消。其链接不再有效。" : "该邀请已被回答、替换或取消。" } }));
     }
     const unshareRoute = pathname.match(/^\/models\/([a-z0-9-]+)\/share\/([0-9a-f-]{36})\/delete$/);
     if (user && method === "POST" && unshareRoute?.[1] && unshareRoute[2]) {
@@ -1444,10 +1444,10 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
       if (!(await db.unshare(model.id, unshareRoute[2], user.id))) throw new Refusal(404, NOT_YOURS);
       const access = await refreshMemberAccess(model.id, unshareRoute[2]);
       console.log("[mutinybim-web] model unshared", { modelId: model.id, ownerId: user.id, userId: unshareRoute[2] });
-      const remaining = access === "edit" ? "They can still edit it." : access === "view" ? "They can still view it."
-        : access === "owner" ? "They now own it." : "They no longer have access.";
+      const remaining = access === "edit" ? "他们仍然可以编辑。" : access === "view" ? "他们仍然可以查看。"
+        : access === "owner" ? "他们现在是所有者。" : "他们不再拥有访问权限。";
       return html(res, 200, await shareView(user, model, {
-        flash: { kind: "ok", text: removed ? `Removed ${removed.display_name}’s personal share. ${remaining}` : "There was no personal share to remove." } }));
+        flash: { kind: "ok", text: removed ? `已移除 ${removed.display_name} 的个人共享。${remaining}` : "没有可移除的个人共享。" } }));
     }
 
     // A model's stored files (#30): anyone who can open the model can list and download them, view-only included.
@@ -1463,24 +1463,24 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
       if (method === "POST" && copyAccessRoute[2]) {
         const copyId = copyAccessRoute[2];
         const copy = copies.find((item) => item.id === copyId);
-        if (!copy) throw new Refusal(404, "There is no private working copy you created at that address.");
+        if (!copy) throw new Refusal(404, "该地址下没有您创建的私有工作副本。");
         const form = await readForm(req);
         const decision = form.get("copy_access");
         let target: string;
         if (decision === "remove") {
           target = form.get("recipient") ?? "";
-          if (!copy.shares.some((share) => share.userId === target)) throw new Refusal(404, "There is no such copy share.");
+          if (!copy.shares.some((share) => share.userId === target)) throw new Refusal(404, "不存在该副本共享。");
         } else {
-          if (decision !== "read" && decision !== "edit") throw new Refusal(400, "Choose whether this person can view or edit the copy.");
+          if (decision !== "read" && decision !== "edit") throw new Refusal(400, "请选择此人员可以查看还是编辑副本。");
           const email = normalizeInviteEmail(form.get("email") ?? "");
           const recipient = EMAIL_SHAPE.test(email) ? await db.userByEmail(email) : null;
           if (!recipient || recipient.id === user.id || !recipient.email_confirmed_at || !await db.accessTo(recipient.id, model.id)) {
-            throw new Refusal(400, "Choose another person with a confirmed email address and existing model access.");
+            throw new Refusal(400, "请选择有已确认邮箱和现有模型访问权限的人员。");
           }
           target = recipient.id;
         }
         if (!await models.changeCopyShare(model.id, { copyId, creatorId: user.id, userId: target, capability: decision === "remove" ? null : decision })) {
-          throw new Refusal(409, "That copy is no longer available for this sharing change.");
+          throw new Refusal(409, "该副本已无法进行此次共享更改。");
         }
         await refreshCopyAccess(model.id, target);
         return redirect(res, `/models/${model.id}/copy-access?saved=1`);
@@ -1490,18 +1490,18 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
     const noteRoute = pathname.match(/^\/models\/([a-z0-9-]+)\/publish-notes$/);
     if (user && noteRoute?.[1] && (method === "GET" || method === "POST")) {
       const owned = await db.accessTo(user.id, noteRoute[1]);
-      if (owned?.access !== "owner") throw new Refusal(404, "You cannot publish notes on this model.");
+      if (owned?.access !== "owner") throw new Refusal(404, "您无法为此模型发布备注。");
       const notes = await notePublication.notes(owned.model.id, user.id);
       if (method === "GET") return html(res, 200, notePublicationPage(config, user, owned.model, notes), { "cache-control": "private, no-store" });
       const form = await readForm(req);
       const note = notes.find((row) => row.id === form.get("note_id") && row.digest === form.get("note_digest"));
-      if (!note) throw new Refusal(409, "That note is not yours to publish at this revision. Review the current notes and try again.");
+      if (!note) throw new Refusal(409, "此修订版本下该备注不属于您。请查看当前备注后重试。");
       const publicNote = form.get("public_note")?.trim() ?? "";
-      if (!publicNote || publicNote.length > 1000) throw new Refusal(400, "Write the exact public wording, from 1 to 1000 characters.");
+      if (!publicNote || publicNote.length > 1000) throw new Refusal(400, "请输入确切的公开措辞，1 至 1000 个字符。");
       const approval = await approvals.create({
-        userId: user.id, clientName: "Your note review", modelId: owned.model.id, modelName: owned.model.name,
-        summary: `Publish the reviewed wording for “${note.title}” on Main at Rev ${note.revision}`,
-        details: [`Public wording (visible to everyone who can read the model): ${publicNote}`],
+        userId: user.id, clientName: "您的备注审阅", modelId: owned.model.id, modelName: owned.model.name,
+        summary: `发布“${note.title}”在 Main 版本 Rev ${note.revision} 的审阅措辞`,
+        details: [`公开措辞（对所有可阅读模型的人可见）：${publicNote}`],
         kind: "edit", key: null, landing: { format: "mutiny-note-publication/v1", noteId: note.id, revision: note.revision, digest: note.digest, publicNote },
       });
       return redirect(res, `/approvals/${approval.id}`);
@@ -1570,7 +1570,7 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
       const stored = openedOrRefuse(await fileStore.open({ storage_key: key }), file.id);
       if (!stored) {
         console.error("[mutinybim-web] a listed file's contents are missing from storage", { fileId: file.id, modelId: file.model_id });
-        throw new Refusal(404, "That file's contents are no longer stored on this server. Print or issue the set again.");
+        throw new Refusal(404, "该文件的内容不再存储在服务器上。请重新打印或发布该集合。");
       }
       if (fileStore.remoteDownloads) {
         // A share may have changed while opening the remote object.
@@ -1602,9 +1602,9 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
       const card = user.email_confirmed_at ? (await db.invitations.inbox(user.email)).find((c) => c.id === inviteAnswer[1]) : undefined;
       const answer = card ? await db.invitations.respond(card.id, user.id, action) : "unavailable";
       if (!card || answer === "unavailable") {
-        return html(res, 410, messagePage(config, user, "Invitation unavailable",
-          "It may have been cancelled, replaced by a newer invitation, already answered or expired, or it's for a different address. Ask the model's owner to invite you again.",
-          { href: "/models", label: "My models" }));
+        return html(res, 410, messagePage(config, user, "邀请不可用",
+          "该邀请可能已被取消、被更新的邀请替代、已回答或已过期，或者属于另一个地址。请联系模型所有者重新邀请您。",
+          { href: "/models", label: "我的模型" }));
       }
       console.log("[mutinybim-web] model invitation answered", { modelId: card.model_id, userId: user.id, invitationId: card.id, answer });
       if (answer === "declined") return redirect(res, "/models?invitation=declined");
@@ -1620,7 +1620,7 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
       const session = token && await db.session(digest(token));
       if (!session || session.via !== "password") {
         return html(res, 403, loginPage(config, { email: user.email, returnTo: confirmLink ? pathname : "/settings",
-          flash: { kind: "error", text: "Log in with your account password to confirm your email address. If you need a new password, log out and use Forgot your password." } }), TOKEN_PAGE);
+          flash: { kind: "error", text: "请使用您的账户密码登录以确认您的邮箱地址。如果需要新密码，请退出登录并在登录页面使用“忘记密码”。" } }), TOKEN_PAGE);
       }
     }
     if (confirmLink?.[1]) {
@@ -1638,9 +1638,9 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
     }
     if (user && requestConfirmation) {
       const options = { passwordFree: await recentProviderSignIn(req) };
-      if (!mailer) return html(res, 404, await renderSettings(user, req, { ...options, flash: { kind: "error", text: "This server sends no email." } }));
-      if (user.email_confirmed_at) return html(res, 200, await renderSettings(user, req, { ...options, flash: { kind: "ok", text: "Your email is already confirmed." } }));
-      html(res, 200, await renderSettings(user, req, { ...options, flash: { kind: "ok", text: `Check ${user.email} for your confirmation link. Open the latest link within ${CONFIRM_LINK_HOURS} hours while logged in to this account.` } }));
+      if (!mailer) return html(res, 404, await renderSettings(user, req, { ...options, flash: { kind: "error", text: "此服务器不发送邮件。" } }));
+      if (user.email_confirmed_at) return html(res, 200, await renderSettings(user, req, { ...options, flash: { kind: "ok", text: "您的邮箱已确认。" } }));
+      html(res, 200, await renderSettings(user, req, { ...options, flash: { kind: "ok", text: `请查看 ${user.email} 中的确认链接。在登录此账户的 ${CONFIRM_LINK_HOURS} 小时内打开最新链接。` } }));
       return afterReplying(() => mailConfirmation(user));
     }
 
@@ -1648,7 +1648,7 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
       const linked = url.searchParams.get("linked");
       const provider = linked ? config.providers.find((p) => p.id === linked) : undefined;
       const linkedProvider = url.searchParams.get("linked_models") ? linkedHosts.provider(url.searchParams.get("linked_models") ?? "") : null;
-      const flash: Flash | null = provider ? { kind: "ok", text: `Linked. You can now log in with ${provider.label.replace(/^Log in with /i, "")}.` } : linkedProvider ? { kind: "ok", text: `On. Your ${linkedProvider.models.label} show on My models.` } : url.searchParams.get("confirmed") === "1" && user.email_confirmed_at ? { kind: "ok", text: "Your email is confirmed." } : null;
+      const flash: Flash | null = provider ? { kind: "ok", text: `已关联。现在可以使用 ${provider.label.replace(/^Log in with /i, "")} 登录。` } : linkedProvider ? { kind: "ok", text: `已开启。您的 ${linkedProvider.models.label} 显示在“我的模型”上。` } : url.searchParams.get("confirmed") === "1" && user.email_confirmed_at ? { kind: "ok", text: "您的邮箱已确认。" } : null;
       return html(res, 200, await renderSettings(user, req, { passwordFree: await recentProviderSignIn(req), flash }));
     }
     const unlinkIdentityRoute = pathname.match(/^\/settings\/identities\/([a-z0-9-]+)\/unlink$/);
@@ -1657,10 +1657,10 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
       const name = provider.label.replace(/^Log in with /i, "");
       const outcome = await db.unlinkIdentity(user.id, provider.id);
       if (outcome === "last_auth_method") {
-        return html(res, 409, await renderSettings(user, req, { passwordFree: await recentProviderSignIn(req), flash: { kind: "error", text: `Can't unlink ${name}: it is your only way to log in. Set a password or link another account first.` } }));
+        return html(res, 409, await renderSettings(user, req, { passwordFree: await recentProviderSignIn(req), flash: { kind: "error", text: `无法取消关联 ${name}：这是您唯一的登录方式。请先设置密码或关联其他账户。` } }));
       }
       if (outcome === "not_found") {
-        return html(res, 404, await renderSettings(user, req, { passwordFree: await recentProviderSignIn(req), flash: { kind: "error", text: `${name} isn't linked to your account.` } }));
+        return html(res, 404, await renderSettings(user, req, { passwordFree: await recentProviderSignIn(req), flash: { kind: "error", text: `${name} 未关联到您的账户。` } }));
       }
       const host = linkedHosts.provider(provider.id);
       if (host) await linkedHosts.unlink(user, host);
@@ -1673,7 +1673,7 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
       await db.deleteSessionsOf(user.id, currentHash);
       disconnectOtherSessions(user.id, currentHash);
       console.log("[mutinybim-web] signed out all other sessions", { userId: user.id });
-      return html(res, 200, await renderSettings(user, req, { passwordFree: await recentProviderSignIn(req), flash: { kind: "ok", text: "Signed out all other browsers and closed their open model tabs." } }));
+      return html(res, 200, await renderSettings(user, req, { passwordFree: await recentProviderSignIn(req), flash: { kind: "ok", text: "已登出所有其他浏览器并关闭其打开的模型标签页。" } }));
     }
     const revokeSessionRoute = pathname.match(/^\/settings\/sessions\/([0-9a-f-]{36})\/revoke$/);
     if (user && method === "POST" && revokeSessionRoute?.[1]) {
@@ -1682,66 +1682,66 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
       const currentInfo = token ? await db.session(digest(token)) : null;
       const revoked = await db.deleteSessionById(targetId, user.id);
       if (!revoked) {
-        return html(res, 404, await renderSettings(user, req, { passwordFree: await recentProviderSignIn(req), flash: { kind: "error", text: "That session is already signed out." } }));
+        return html(res, 404, await renderSettings(user, req, { passwordFree: await recentProviderSignIn(req), flash: { kind: "error", text: "该会话已登出。" } }));
       }
       disconnectSessionById(targetId);
       console.log("[mutinybim-web] revoked a browser session", { userId: user.id, sessionId: targetId });
       if (currentInfo?.id === targetId) {
         return redirect(res, "/login", { "set-cookie": sessionCookie("", 0) });
       }
-      return html(res, 200, await renderSettings(user, req, { passwordFree: await recentProviderSignIn(req), flash: { kind: "ok", text: "Session revoked. That browser was signed out and its open model tabs were closed." } }));
+      return html(res, 200, await renderSettings(user, req, { passwordFree: await recentProviderSignIn(req), flash: { kind: "ok", text: "会话已撤销。该浏览器已登出，其打开的模型标签页已关闭。" } }));
     }
     const linkedOff = pathname.match(/^\/settings\/linked\/([a-z0-9-]+)\/off$/);
     if (user && method === "POST" && linkedOff?.[1]) {
       const provider = linkedProviderOf(linkedOff[1]);
       await linkedHosts.unlink(user, provider);
-      return html(res, 200, await renderSettings(user, req, { flash: { kind: "ok", text: `Off. ${provider.models.label} no longer show here, and your assistants can't reach them through this app.` } }));
+      return html(res, 200, await renderSettings(user, req, { flash: { kind: "ok", text: `已关闭。${provider.models.label} 不再显示在此处，您的助手也无法通过本应用访问它们。` } }));
     }
     if (user && pathname === "/settings/profile" && method === "POST") {
       const name = ((await readForm(req)).get("name") ?? "").trim().slice(0, 80);
-      if (!name) return html(res, 400, await renderSettings(user, req, { flash: { kind: "error", text: "Your name can't be empty." } }));
+      if (!name) return html(res, 400, await renderSettings(user, req, { flash: { kind: "error", text: "姓名不能为空。" } }));
       await db.renameUser(user.id, name);
       const fresh = (await db.userById(user.id)) ?? user;
-      return html(res, 200, await renderSettings(fresh, req, { flash: { kind: "ok", text: "Saved." } }));
+      return html(res, 200, await renderSettings(fresh, req, { flash: { kind: "ok", text: "已保存。" } }));
     }
     if (user && pathname === "/settings/password" && method === "POST") {
       const form = await readForm(req);
       const password = form.get("password") ?? "";
       const passwordFree = await recentProviderSignIn(req);
       const fail = async (status: number, text: string) => html(res, status, await renderSettings(user, req, { passwordFree, flash: { kind: "error", text } }));
-      if (!throttle.allow(`password:${user.id}`)) return fail(429, "Too many tries. Wait ten minutes, then try again.");
-      if (password.length < 8) return fail(400, "Use a new password of at least 8 characters.");
+      if (!throttle.allow(`password:${user.id}`)) return fail(429, "尝试次数过多。请等待十分钟后再试。");
+      if (password.length < 8) return fail(400, "请使用至少 8 个字符的新密码。");
       if (config.supabase) {
         const current = form.get("current") ?? "";
-        if (!current) return fail(400, "Enter your current password. Signed up with Google? Log out and use Forgot your password to set an email password.");
+        if (!current) return fail(400, "请输入当前密码。使用 Google 注册？请先退出登录，然后使用“忘记密码”设置邮箱密码。");
         try {
           const verified = await signInWithPassword(config.supabase, { email: user.email, password: current }, options.fetchImpl);
           await updatePassword(config.supabase, { accessToken: verified.accessToken, password }, options.fetchImpl);
         } catch (err) {
           if (!(err instanceof SupabaseAuthError)) throw err;
-          const words = err.code === "invalid_credentials" ? "Your current password isn't right. Forgot it? Log out, then use “Forgot your password?” on the log-in page." : err.words;
+          const words = err.code === "invalid_credentials" ? "当前密码不正确。忘记了？请先退出登录，然后在登录页面使用“忘记密码”。" : err.words;
           return fail(err.status, words);
         }
         const token = sessionToken(req);
         await revokeUserCredentials(user.id, token ? digest(token) : null);
         console.log("[mutinybim-web] password updated in supabase", { userId: user.id });
         const fresh = (await db.userById(user.id)) ?? user;
-        return html(res, 200, await renderSettings(fresh, req, { flash: { kind: "ok", text: "Password saved. All other browsers, agent keys, and AI assistant connections were signed out." } }));
+        return html(res, 200, await renderSettings(fresh, req, { flash: { kind: "ok", text: "密码已保存。其他浏览器、代理密钥和 AI 助手连接均已退出登录。" } }));
       }
-      if (user.password_hash && !passwordFree && !(await verifyPassword(form.get("current") ?? "", user.password_hash))) return fail(401, "Your current password isn't right. Forgot it? Log out, then use “Forgot your password?” on the log-in page.");
+      if (user.password_hash && !passwordFree && !(await verifyPassword(form.get(“current”) ?? “”, user.password_hash))) return fail(401, “当前密码不正确。忘记了？请先退出登录，然后在登录页面使用“忘记密码”。”);
       await db.setPassword(user.id, await hashPassword(password));
       const token = sessionToken(req);
       await revokeUserCredentials(user.id, token ? digest(token) : null);
       console.log("[mutinybim-web] password set", { userId: user.id, recovery: passwordFree });
       const fresh = (await db.userById(user.id)) ?? user;
-      return html(res, 200, await renderSettings(fresh, req, { flash: { kind: "ok", text: "Password saved. All other browsers, agent keys, and AI assistant connections were signed out." } }));
+      return html(res, 200, await renderSettings(fresh, req, { flash: { kind: "ok", text: "密码已保存。其他浏览器、代理密钥和 AI 助手连接均已退出登录。" } }));
     }
     if (user && pathname === "/settings/scheme" && method === "POST") {
       const json = (req.headers["content-type"] ?? "").startsWith("application/json");
       const raw = json ? await readJson(req) : (await readForm(req)).get("scheme");
       if (!isColorScheme(raw)) {
-        if (json) return send(res, 400, "application/json", JSON.stringify({ error: "Pick light, dark or system." }));
-        throw new Refusal(400, "Pick light, dark or auto.");
+        if (json) return send(res, 400, "application/json", JSON.stringify({ error: "请选择浅色、深色或跟随系统。" }));
+        throw new Refusal(400, "请选择浅色、深色或自动。");
       }
       await db.setColorScheme(user.id, raw);
       if (json) return send(res, 204, "text/plain", "");
@@ -1754,14 +1754,14 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
       await db.deleteAssistantGrant(assistantDelete[1], user.id);
       assistantTools.endGrant(assistantDelete[1]);
       console.log("[mutinybim-web] an assistant was signed out", { userId: user.id });
-      return html(res, 200, await connectView(user, null, { kind: "ok", text: "Signed out. That assistant can no longer reach your models; it asks you to sign in again next time." }));
+      return html(res, 200, await connectView(user, null, { kind: "ok", text: "已退出登录。该助手无法再访问您的模型，下次访问时它会要求您重新登录。" }));
     }
 
     if (pathname === "/oauth/authorize" && user && (method === "GET" || method === "POST")) {
       const form = method === "POST" ? await readForm(req) : null;
       const params = form ? new URLSearchParams(form.get("request") ?? "") : url.searchParams;
       const checked = await checkAuthorize(params, assistantAuth);
-      if (!checked.ok && "show" in checked) return html(res, 400, messagePage(config, user, "This assistant can't connect", checked.show, { href: "/connect", label: "Connect an assistant" }));
+      if (!checked.ok && "show" in checked) return html(res, 400, messagePage(config, user, "此助手无法连接", checked.show, { href: "/connect", label: "连接助手" }));
       if (!checked.ok) return redirect(res, checked.redirect);
       const back = new URL(checked.request.redirectUri);
       const web = back.protocol === "https:" || back.protocol === "http:";
@@ -1775,7 +1775,7 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
       }
       if (form.get("decision") !== "allow") {
         console.log("[mutinybim-web] a person declined an assistant", { userId: user.id, clientId: checked.request.client.client_id });
-        return redirect(res, errorRedirect(config.origin, checked.request.redirectUri, checked.request.state, "access_denied", "The person declined."));
+        return redirect(res, errorRedirect(config.origin, checked.request.redirectUri, checked.request.state, "access_denied", "对方拒绝了。"));
       }
       return redirect(res, await approveAuthorize(checked.request, user, assistantAuth));
     }
@@ -1809,17 +1809,17 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
         await login.recheck();
         return html(res, 200, approvalsPage(config, user, pending, hosted.filter(item => !pending.some(existing => existing.id === item.id))), { "cache-control": "no-store" });
       } catch {
-        return html(res, 503, messagePage(config, user, "Approvals unavailable", "Your project checkpoints could not be read. Reload this page to try again.", { href: "/approvals", label: "Reload approvals" }), { "cache-control": "no-store" });
+        return html(res, 503, messagePage(config, user, "审批不可用", "无法读取您的项目检查点。请重新加载本页再试。", { href: "/approvals", label: "重新加载审批" }), { "cache-control": "no-store" });
       }
     }
     const approvalRoute = pathname.match(/^\/approvals\/([0-9a-fA-F-]{36})$/);
     if (user && approvalRoute?.[1]) {
       const id = approvalRoute[1];
-      const hidden = "That approval request isn't yours, or you no longer have access to review it. Nothing changed.";
+      const hidden = "该审批请求不属于您，或您已不再有权审阅。此次未做任何更改。";
       const headers = { "cache-control": "no-store" };
       const mode = approvalPlanMode(url.searchParams.get("view"));
       const wantsJson = method === "POST" && (req.headers.accept ?? "").includes("application/json");
-      const notFound = () => wantsJson ? json(res, 404, { error: hidden }) : html(res, 404, messagePage(config, user, "Not found", hidden, { href: "/approvals", label: "Approvals" }), headers);
+      const notFound = () => wantsJson ? json(res, 404, { error: hidden }) : html(res, 404, messagePage(config, user, "未找到", hidden, { href: "/approvals", label: "审批" }), headers);
       if (method === "GET" || method === "POST") {
         const pending = await approvals.get(user.id, id);
         if (!pending) {
@@ -1831,7 +1831,7 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
           try {
             login = await checkpointSession();
             if (method === "POST" && (req.headers.origin !== config.origin || !sameOrigin(req) || req.headers["content-type"]?.split(";")[0] !== "application/x-www-form-urlencoded")) {
-              return html(res, 403, messagePage(config, user, "Request unavailable", "Open this request in the app before submitting it.", { href: "/approvals", label: "Approvals" }), headers);
+              return html(res, 403, messagePage(config, user, "请求不可用", "请先在应用内打开此请求再进行提交。", { href: "/approvals", label: "审批" }), headers);
             }
             if (method === "POST") {
               const parsed = parseHostedApprovalSubmission(await readForm(req));
@@ -1841,7 +1841,7 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
             const detail = submission
               ? await options.approvalProvider.act(login.target, id, submission)
               : await options.approvalProvider.read(login.target, id);
-            if (!detail) return html(res, 404, messagePage(config, user, "Request unavailable", "This request is unavailable in your current sign-in.", { href: "/approvals", label: "Approvals" }), headers);
+            if (!detail) return html(res, 404, messagePage(config, user, "请求不可用", "在您当前的登录状态下，此请求不可用。", { href: "/approvals", label: "审批" }), headers);
             const checked = parseHostedApprovalDetail(detail, id);
             await login.recheck();
             return html(res, 200, hostedApprovalPage(config, user, checked), headers);
@@ -1868,18 +1868,18 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
         if (!form) return html(res, 200, approvalPage(config, user, pending, mode, stale), headers);
         // The editor's notice answers in the background and reads the result as JSON; a page form gets the page.
         const decision = form.get("decision");
-        if (decision !== "approve" && decision !== "decline" && decision !== "return") throw new Refusal(400, "Choose Approve, Decline or Return for changes. Nothing changed.");
+        if (decision !== "approve" && decision !== "decline" && decision !== "return") throw new Refusal(400, "请选择“批准”、“拒绝”或“退回修改”。此次未做任何更改。");
         if (decision !== "decline" && stale) {
-          const words = "The saved revision changed since this proposal. Nothing changed from this request. Ask your assistant to preview it again.";
+          const words = "自本提案提出以来，已保存的修订已发生变化。本次请求未做任何更改。请让您的助手重新预览。";
           return wantsJson ? json(res, 409, { error: words }) : html(res, 409, approvalPage(config, user, pending, mode, true), headers);
         }
         if (decision === "return") {
           const recipient = requestedPlanReview(pending.landing)?.recipientGrant;
-          if (!recipient || !await db.assistantGrantExists(recipient)) throw new Refusal(409, "The requesting assistant cannot receive feedback for this request. Nothing changed.");
+          if (!recipient || !await db.assistantGrantExists(recipient)) throw new Refusal(409, "发起请求的助手无法接收此请求的反馈。此次未做任何更改。");
           const feedback = readReviewFeedback(pending, form);
           if (typeof feedback === "string") throw new Refusal(400, feedback);
           const item = await approvals.returnForChanges(user.id, id, feedback);
-          if (!item) throw new Refusal(409, "This request is not waiting for feedback. Nothing changed.");
+          if (!item) throw new Refusal(409, "此请求未在等待反馈。此次未做任何更改。");
           return wantsJson ? json(res, 200, { id: item.id, state: "returned", outcome: item.outcome, title: approvalTitle(item) }) : html(res, 200, approvalPage(config, user, item), headers);
         }
         const item = await approvals.answer(user.id, id, decision === "approve");
@@ -1891,23 +1891,23 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
     }
 
     if (user && pathname === "/connect/keys" && method === "POST") {
-      const label = ((await readForm(req)).get("label") ?? "").trim().slice(0, 60) || "Assistant";
-      if ((await db.agentKeysOf(user.id)).length >= 10) return html(res, 409, await connectView(user, null, { kind: "error", text: "You have 10 agent keys, the most one account keeps. Turn one off first." }));
+      const label = ((await readForm(req)).get("label") ?? "").trim().slice(0, 60) || "助手";
+      if ((await db.agentKeysOf(user.id)).length >= 10) return html(res, 409, await connectView(user, null, { kind: "error", text: "您有 10 个代理密钥，这是一个账户允许的最大数量。请先关闭一个。" }));
       const key = randomToken("mbk_");
       await db.createAgentKey({ id: randomUUID(), userId: user.id, keyHash: digest(key), label, last4: key.slice(-4) });
       console.log("[mutinybim-web] agent key made", { userId: user.id });
-      return html(res, 200, await connectView(user, key, { kind: "ok", text: `Made “${label}”.` }));
+      return html(res, 200, await connectView(user, key, { kind: “ok”, text: `已创建“${label}”。` }));
     }
     const keyDelete = pathname.match(/^\/connect\/keys\/([0-9a-f-]{36})\/delete$/);
     if (user && method === "POST" && keyDelete?.[1]) {
       await db.deleteAgentKey(keyDelete[1], user.id);
       disconnectAgentKey(keyDelete[1]);
-      return html(res, 200, await connectView(user, null, { kind: "ok", text: "Turned off. Assistants using that key can no longer reach your models." }));
+      return html(res, 200, await connectView(user, null, { kind: "ok", text: "已关闭。使用该密钥的助手将无法再访问您的模型。" }));
     }
 
     if (user && pathname === "/quote" && method === "GET") {
       // Off unless the deployment sets MUTINYBIM_WEB_QUOTE: then this page is an ordinary "not here".
-      if (!config.quote) return html(res, 404, messagePage(config, user, "Not here", "There's no page at this address.", { href: "/models", label: "Back to my models" }));
+      if (!config.quote) return html(res, 404, messagePage(config, user, "无此页面", "此地址没有页面。", { href: "/models", label: "返回我的模型" }));
       const list = await db.modelsOf(user.id);
       const wanted = url.searchParams.get("model");
       const chosen = (wanted ? list.find((m) => m.id === wanted) : undefined) ?? list[0] ?? null;
@@ -1927,47 +1927,47 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
 
     const reviewRoute = pathname.match(/^\/api\/hosted\/models\/([a-z0-9-]+)\/reviews(\/detail|\/watch|\/list|\/alternative|\/publication)?$/);
     if (user && reviewRoute?.[1]) {
-      if (!reviews) return json(res, 404, { error: "Reviews are not enabled." });
+      if (!reviews) return json(res, 404, { error: "未启用审阅。" });
       if (reviews.listWatch && (!reviews.context || !reviews.detail || !reviews.watch ||
           !reviews.listWatch.read || !reviews.listWatch.watch)) {
-        return json(res, 503, { error: "Live access checks are unavailable." });
+        return json(res, 503, { error: "实时访问检查不可用。" });
       }
       const subroute = reviewRoute[2];
       const publishing = subroute === "/publication";
-      if (publishing && (!reviews.publication || !reviews.context)) return json(res, 404, { error: "Publication is not enabled." });
+      if (publishing && (!reviews.publication || !reviews.context)) return json(res, 404, { error: "未启用发布。" });
       const responding = subroute === "/alternative";
-      if (responding && (!reviews.alternative || !reviews.watch)) return json(res, 404, { error: "Responses are not enabled." });
+      if (responding && (!reviews.alternative || !reviews.watch)) return json(res, 404, { error: "未启用响应。" });
       const listing = subroute === "/list";
-      if (listing && !reviews.listWatch) return json(res, 404, { error: "Live access checks are not enabled." });
+      if (listing && !reviews.listWatch) return json(res, 404, { error: "未启用实时访问检查。" });
       const watching = reviewRoute[2] === "/watch";
-      if (watching && !reviews.watch) return json(res, 404, { error: "Live access checks are not enabled." });
-      if (subroute && !publishing && (!reviews.context || !reviews.detail)) return json(res, 404, { error: "Shared markups are not enabled." });
-      if (subroute ? method !== "POST" : method !== "GET" && !(method === "POST" && reviews.context)) return json(res, 405, { error: "Method not allowed." });
+      if (watching && !reviews.watch) return json(res, 404, { error: "未启用实时访问检查。" });
+      if (subroute && !publishing && (!reviews.context || !reviews.detail)) return json(res, 404, { error: "未启用共享标记。" });
+      if (subroute ? method !== "POST" : method !== "GET" && !(method === "POST" && reviews.context)) return json(res, 405, { error: "方法不允许。" });
       // The page ID only detects an account switch. The session owns the identity.
       if (!sameOrigin(req) || req.headers["x-review-user"] !== user.id) {
-        return json(res, 403, { error: "Reload the editor before reading reviews." });
+        return json(res, 403, { error: "读取审阅前请重新加载编辑器。" });
       }
       const modelId = reviewRoute[1];
       const branch = url.searchParams.get("branch");
-      if (url.searchParams.size !== (branch === null ? 0 : 1)) return json(res, 400, { error: "Invalid review request." });
+      if (url.searchParams.size !== (branch === null ? 0 : 1)) return json(res, 400, { error: "无效的审阅请求。" });
       // Two sign-ins for one account may have different review permissions.
       // Legacy sessions can have a shortened token hash in place of an ID.
       const token = sessionToken(req);
       const loginHash = token ? digest(token) : null;
       const login = loginHash ? await db.session(loginHash) : null;
       if (!login || login.user.id !== user.id || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(login.id)) {
-        return json(res, 401, { error: "Sign in again to read reviews." });
+        return json(res, 401, { error: "请重新登录以读取审阅。" });
       }
       let selection, requested, responseRequest, publicationRequest;
       if (method === "POST") {
         if (!req.headers.origin || req.headers["content-type"]?.split(";")[0] !== "application/json") {
-          return json(res, 400, { error: "Use the review controls in this editor." });
+          return json(res, 400, { error: "请使用此编辑器中的审阅控件。" });
         }
         const body = await readBody(req);
         try {
           const input: unknown = JSON.parse(body);
           if (listing || (watching && input && typeof input === "object" && "listKey" in input)) {
-            if (!reviews.listWatch) return json(res, 404, { error: "Live access checks are not enabled." });
+            if (!reviews.listWatch) return json(res, 404, { error: "未启用实时访问检查。" });
             requested = parseReviewListRequest(input);
           } else if (publishing) {
             publicationRequest = parseReviewPublicationRequest(input);
@@ -1977,7 +1977,7 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
           } else if (subroute) requested = parseReviewDetailRequest(input);
           else selection = parseReviewSelection(input);
         }
-        catch { return json(res, 400, { error: "Refresh and try again." }); }
+        catch { return json(res, 400, { error: "请刷新后重试。" }); }
       }
       const revision = await reviewRevision(user, modelId, branch);
       const target = { userId: user.id, sessionId: login.id, modelId, branch, revision };
@@ -1989,9 +1989,9 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
       // A provider call may outlast the sign-in, a share, or the revision it described.
       const recheck = async () => {
         const current = loginHash ? await db.session(loginHash) : null;
-        if (current?.user.id !== user.id || current.id !== login.id) throw new Refusal(401, "You are signed out. Log in again.");
+        if (current?.user.id !== user.id || current.id !== login.id) throw new Refusal(401, "您已登出，请重新登录。");
         if (await reviewRevision(current.user, modelId, branch) !== revision || items.some(item => item.revision !== revision)) {
-          throw new Refusal(409, "The reviews do not match this revision.");
+          throw new Refusal(409, "审阅与此版本不匹配。");
         }
       };
       // A deferred write can outlive a share. Let the provider check again
@@ -2007,7 +2007,7 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
       // The publishing firm may have no recipient access. Do not read its
       // incoming reviews or infer permission to publish from that list.
       if (publishing) {
-        if (!publicationRequest || !reviews.publication || !reviews.context) return json(res, 404, { error: "Publication is not enabled." });
+        if (!publicationRequest || !reviews.publication || !reviews.context) return json(res, 404, { error: "未启用发布。" });
         try {
           const active = parseReviewContext(await reviews.context(target));
           // The displayed name may change without a selection change. It
@@ -2032,9 +2032,9 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
           return json(res, 200, result);
         } catch (error) {
           if (error instanceof Refusal) throw error;
-          if (error instanceof ReviewContextChanged) return json(res, 409, { error: "Refresh and check the recorded review." });
-          if (error instanceof ReviewAccessDenied) return json(res, 403, { error: "Check your access and reopen the model." });
-          return json(res, 503, { error: "Reopen the model to check the review." });
+          if (error instanceof ReviewContextChanged) return json(res, 409, { error: "请刷新并核对已记录的审阅。" });
+          if (error instanceof ReviewAccessDenied) return json(res, 403, { error: "请检查访问权限并重新打开模型。" });
+          return json(res, 503, { error: "请重新打开模型以核对审阅。" });
         }
       }
       try {
@@ -2074,10 +2074,10 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
               "content-type": "application/octet-stream", "cache-control": "private, no-store, no-transform",
               "x-content-type-options": "nosniff", "x-accel-buffering": "no",
             });
-            if (!res.write(Uint8Array.of(1))) throw new Error("Review connection stalled");
+            if (!res.write(Uint8Array.of(1))) throw new Error("审阅连接停滞");
           }, () => {
             if (res.headersSent) res.end();
-            else json(res, 403, { error: "Check your access and reopen the model." });
+            else json(res, 403, { error: "请检查访问权限并重新打开模型。" });
           });
         }
         if (requested && "detailKey" in requested) {
@@ -2102,20 +2102,20 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
           if (responseFirm !== selectedName(latest)) responseFirm = undefined;
         }
       } catch (error) {
-        if (error instanceof ReviewContextChanged) return json(res, 409, { error: "Refresh and check the current firm." });
-        if (!(error instanceof ReviewAccessDenied)) return json(res, 503, { error: "Reviews are unavailable right now." });
+        if (error instanceof ReviewContextChanged) return json(res, 409, { error: "请刷新并核对当前公司。" });
+        if (!(error instanceof ReviewAccessDenied)) return json(res, 503, { error: "审阅功能当前不可用。" });
         denied = true;
       }
       await recheck();
       const publication = reviews.publication && context?.selected && (!subroute || listing) ? { publication: true } : {};
-      if (denied) return json(res, 403, { context, ...publication, error: "Check your access and reopen the model." });
+      if (denied) return json(res, 403, { context, ...publication, error: "请检查访问权限并重新打开模型。" });
       if (responding) {
         if (!responseFirm || !responseRequest || !detail || !reviews.alternative || !reviews.context || !reviews.watch) {
-          return json(res, 409, { error: "Reopen the sheet before responding." });
+          return json(res, 409, { error: "回复前请重新打开图纸。" });
         }
         if (responseRequest.method !== "read") {
           try { parseReviewProposal(responseRequest.proposal, detail.sheet); }
-          catch { return json(res, 400, { error: "Check the marks against this sheet." }); }
+          catch { return json(res, 400, { error: "请核对此图纸上的标注。" }); }
         }
         try {
           const result = parseReviewAlternativeResponse(await reviews.alternative(target, responseRequest, current), responseRequest, detail.sheet);
@@ -2126,9 +2126,9 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
           return json(res, 200, result);
         } catch (error) {
           if (error instanceof Refusal) throw error;
-          if (error instanceof ReviewContextChanged) return json(res, 409, { error: "Refresh and check the current response." });
-          if (error instanceof ReviewAccessDenied) return json(res, 403, { error: "Check your access and reopen the model." });
-          return json(res, 503, { error: "Reopen the sheet to check the current response." });
+          if (error instanceof ReviewContextChanged) return json(res, 409, { error: "请刷新并核对当前回复。" });
+          if (error instanceof ReviewAccessDenied) return json(res, 403, { error: "请检查访问权限并重新打开模型。" });
+          return json(res, 503, { error: "请重新打开图纸以核对当前回复。" });
         }
       }
       // Start a list subscription with the opaque snapshot only. The browser
@@ -2146,25 +2146,25 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
     const buildingModel = pathname.match(/^\/api\/projects\/([^/]+)\/building-model$/);
     if (user && method === "GET" && buildingModel?.[1]) {
       const decodedModelId = safeDecodeUriComponent(buildingModel[1]);
-      if (!decodedModelId) return json(res, 400, { error: "Invalid model id." });
+      if (!decodedModelId) return json(res, 400, { error: "无效的模型 ID。" });
       const { model, access } = await reachableModel(user, decodedModelId);
       const branch = url.searchParams.get("branch");
       if (branch && !await models.copyAdmission(model.id, `${model.id}~${branch}`, user.id, access !== "view")) {
-        return json(res, 404, { error: "No such branch on this model." });
+        return json(res, 404, { error: "此模型上不存在该分支。" });
       }
       return json(res, 200, { projectNumber: "", references: [], authority: branch ? { url: syncUrl, modelId: `${model.id}~${branch}`, mainModelId: model.id, branchId: branch } : { url: syncUrl, modelId: model.id } });
     }
 
     // Authenticated thermal simulation, ASHRAE 90.1/183 envelope summary, and EnergyPlus 26.1 epJSON export.
     if (pathname === "/api/thermal/run" || pathname === "/api/thermal/envelope" || pathname === "/api/thermal/epjson") {
-      if (!user) return json(res, 401, { error: "You are signed out. Log in again." });
+      if (!user) return json(res, 401, { error: "您已登出，请重新登录。" });
       const rawModelId = (url.searchParams.get("model") ?? "").trim();
-      if (!rawModelId) return json(res, 400, { error: "Pass ?model=<model id>." });
+      if (!rawModelId) return json(res, 400, { error: "请在 URL 中传入 ?model=<模型 ID>。" });
       const baseModelId = parseBranchModelId(rawModelId)?.baseModelId ?? rawModelId;
       const { model, access } = await reachableModel(user, baseModelId);
-      if (!await models.copyAdmission(model.id, rawModelId, user.id, access !== "view")) return json(res, 404, { error: "No such branch on this model." });
+      if (!await models.copyAdmission(model.id, rawModelId, user.id, access !== "view")) return json(res, 404, { error: "此模型上不存在该分支。" });
       const head = await models.headFor(model.id, rawModelId);
-      if (!head) return json(res, 404, { error: "No such branch on this model." });
+      if (!head) return json(res, 404, { error: "此模型上不存在该分支。" });
 
       if (method === "POST" && pathname === "/api/thermal/run") {
         const compiled = compileModelToEpJson(head);
@@ -2219,7 +2219,7 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
           warnings: report.warnings,
         });
       }
-      return json(res, 405, { error: "Method not allowed." });
+      return json(res, 405, { error: "方法不允许。" });
     }
 
     const editorPage = pathname.match(/^\/m\/([a-z0-9-]+)\/?$/);
@@ -2227,16 +2227,16 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
       const { model, access } = await reachableModel(user, editorPage[1]);
       const branch = url.searchParams.get("branch");
       const copy = branch ? await models.copyAdmission(model.id, `${model.id}~${branch}`, user.id, access !== "view") : undefined;
-      if (copy === null) return html(res, 404, messagePage(config, user, "Copy not found", "Switch back to Main, or open a copy shared with you."));
-      if (!editor) return html(res, 503, messagePage(config, user, "The editor is off", "This server was started without the editor."));
-      const owner = access === "owner" ? null : ((await db.userById(model.owner_id))?.display_name ?? "its owner");
+      if (copy === null) return html(res, 404, messagePage(config, user, "未找到副本", "请切换回主线，或打开与您共享的副本。"));
+      if (!editor) return html(res, 503, messagePage(config, user, "编辑器未启用", "此服务器未启用编辑器。"));
+      const owner = access === "owner" ? null : ((await db.userById(model.owner_id))?.display_name ?? "所有者");
       const pageAccess = copy ? (copy.canWrite ? (access === "owner" ? "owner" : "edit") : "view") : access;
       const pageData = JSON.stringify({ modelId: model.id, modelName: model.name, userId: user.id, displayName: user.display_name, quoteLabel: config.quote?.label ?? null, access: pageAccess, owner, colorScheme: user.color_scheme, ...(reviews && { reviewsEnabled: true }) }).replace(/</g, "\\u003c");
       return html(res, 200, editorHtml(model.name, pageData, user.color_scheme));
     }
 
     if (editor && (pathname.startsWith("/dist/") || pathname.startsWith("/assets/") || (pathname.startsWith("/mutinybim/") && !/^\/mutinybim\/[^/]+\/?$/.test(pathname)) || pathname.startsWith("/pdfjs/") || pathname.startsWith("/api/") || /\.(wasm|mjs)$/.test(pathname))) {
-      if (pathname.startsWith("/api/") && !user) return json(res, 401, { error: "You are signed out. Log in again." });
+      if (pathname.startsWith("/api/") && !user) return json(res, 401, { error: "您已登出，请重新登录。" });
       if (await editor.handle(req, res, url)) return;
     }
     if (pathname.startsWith("/assets/bim-ui/")) {
@@ -2250,7 +2250,7 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
         }
       }
     }
-    html(res, 404, messagePage(config, user, "Not here", "There's no page at this address.", { href: user ? "/models" : "/", label: user ? "Back to my models" : "Home" }));
+    html(res, 404, messagePage(config, user, "无此页面", "此地址没有页面。", { href: user ? "/models" : "/", label: user ? "返回我的模型" : "首页" }));
   }
 
   function editorHtml(modelName: string, pageData: string, scheme: string): string {
@@ -2260,7 +2260,7 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
 <link rel="icon" type="image/svg+xml" href="/assets/bim-ui/mutiny-icon.svg">
 <link rel="stylesheet" href="/dist/styles.css">
 <script type="application/json" id="mutinybim-page">${pageData}</script>
-</head><body><div id="app"><p style="font:15px system-ui,sans-serif;padding:24px;color:#5d6670" id="loading">Opening the editor…</p></div>
+</head><body><div id="app"><p style="font:15px system-ui,sans-serif;padding:24px;color:#5d6670" id="loading">正在打开编辑器…</p></div>
 <script type="module" src="/dist/app.js"></script></body></html>`;
   }
 
@@ -2279,14 +2279,14 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
       if (err instanceof Refusal) {
         const user = await sessionUser(req).catch(() => null);
         if ((req.url ?? "").startsWith("/api/")) return json(res, err.status, { error: err.words });
-        return html(res, err.status, messagePage(config, user, err.status === 404 ? "Not found" : "That didn't work", err.words, { href: user ? "/models" : "/", label: user ? "Back to my models" : "Home" }));
+        return html(res, err.status, messagePage(config, user, err.status === 404 ? "未找到" : "操作未成功", err.words, { href: user ? "/models" : "/", label: user ? "返回我的模型" : "首页" }));
       }
       // Paths and return URLs may contain a live confirmation or reset token.
       console.error("[mutinybim-web] request failed", { method: req.method, route: req.url?.split(/[/?]/, 2)[1], code: errorCode(err) });
       if (res.headersSent) return res.end();
-      const words = "The server hit an error it didn't expect. Try again; if it keeps happening, the server log has the details.";
+      const words = "服务器遇到未预期的错误。请重试；若持续出现，服务器日志中有详细信息。";
       try {
-        html(res, 500, messagePage(config, null, "Something broke", words, { href: "/", label: "Home" }));
+        html(res, 500, messagePage(config, null, "出错了", words, { href: "/", label: "首页" }));
       } catch (pageErr) {
         console.error("[mutinybim-web] the error page itself failed; answering in plain text", { pageErr });
         send(res, 500, "text/plain; charset=utf-8", words);
@@ -2332,7 +2332,7 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
       } else {
         if (!sameOrigin(req)) {
           console.warn("[mutinybim-web] a browser model connection was refused: foreign origin");
-          rejectUpgrade(403, "Forbidden", "Cross-origin WebSocket connections are not allowed.");
+          rejectUpgrade(403, "Forbidden", "不允许跨源的 WebSocket 连接。");
           return;
         }
         const token = sessionToken(req);
@@ -2348,7 +2348,7 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
       }
       if (!person || !auth) {
         console.warn("[mutinybim-web] a model connection was refused: not signed in", { agentKey: Boolean(key) });
-        rejectUpgrade(401, "Unauthorized", "Sign in (or use an agent key from Connect an assistant) to open this model.");
+        rejectUpgrade(401, "Unauthorized", "请登录（或使用来自连接助手的代理密钥）以打开此模型。");
         return;
       }
       if (socket.destroyed || closing) { socket.destroy(); return; }
@@ -2387,7 +2387,7 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
     entry.endpoint.close(code, reason);
   }
   function closeChanged(entry: LiveModelConnection): void {
-    closeWith(entry, 4403, "Your access to this model changed. Reopen it from My models.");
+    closeWith(entry, 4403, "您对此模型的访问已变更。请从我的模型重新打开。");
   }
   function closeMatching(predicate: (userId: string, auth: ConnectionAuth) => boolean, code: number, reason: string): void {
     for (const set of live.values()) {
@@ -2407,20 +2407,20 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
   }
   function disconnectSession(tokenHash: string): void {
     sessionTouchAt.delete(tokenHash);
-    closeMatching((_, auth) => auth.kind === "session" && auth.tokenHash === tokenHash, 4401, "You signed out.");
+    closeMatching((_, auth) => auth.kind === "session" && auth.tokenHash === tokenHash, 4401, "您已登出。");
   }
   function disconnectSessionById(sessionId: string): void {
-    closeMatching((_, auth) => auth.kind === "session" && auth.sessionId === sessionId, 4401, "This session was signed out.");
+    closeMatching((_, auth) => auth.kind === "session" && auth.sessionId === sessionId, 4401, "此会话已登出。");
   }
   function disconnectOtherSessions(userId: string, exceptTokenHash: string | null): void {
     closeMatching(
       (uid, auth) => uid === userId && auth.kind === "session" && (!exceptTokenHash || auth.tokenHash !== exceptTokenHash),
       4401,
-      "This session was signed out from another browser.",
+      "此会话已从另一浏览器登出。",
     );
   }
   function disconnectAgentKey(keyId: string): void {
-    closeMatching((_, auth) => auth.kind === "agentKey" && auth.keyId === keyId, 4401, "This agent key was turned off.");
+    closeMatching((_, auth) => auth.kind === "agentKey" && auth.keyId === keyId, 4401, "此代理密钥已关闭。");
   }
   async function revokeUserCredentials(userId: string, exceptSessionHash: string | null): Promise<void> {
     await db.revokeAccountCredentials(userId, exceptSessionHash);
@@ -2428,7 +2428,7 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
     closeMatching(
       (uid, auth) => uid === userId && !(auth.kind === "session" && exceptSessionHash && auth.tokenHash === exceptSessionHash),
       4401,
-      "Your password changed. Sign in again to continue.",
+      "您的password已变更，请重新登录以继续。",
     );
   }
 
@@ -2496,12 +2496,12 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
     async function authStillValid(binding: LiveModelConnection): Promise<boolean> {
       if (binding.auth.kind === "session") {
         if (!(await db.session(binding.auth.tokenHash))) {
-          closeWith(binding, 4401, "This session was signed out.");
+          closeWith(binding, 4401, "此会话已登出。");
           return false;
         }
       } else if (binding.auth.kind === "agentKey") {
         if (!(await db.agentKeyByHash(binding.auth.keyHash))) {
-          closeWith(binding, 4401, "This agent key was turned off.");
+          closeWith(binding, 4401, "此代理密钥已关闭。");
           return false;
         }
       }
@@ -2529,23 +2529,23 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
         if (entry?.active === false) return;
         if (!joined) {
           if (Buffer.byteLength(raw) > PRE_AUTH_WS_BYTES) {
-            endpoint.close(1009, "Initial hello message is too large.");
+            endpoint.close(1009, "初始 hello 消息过大。");
             return;
           }
           if (!raw.startsWith('{"type":"hello"')) {
-            conn.send(JSON.stringify({ type: "error", message: "Say hello first: this connection has not named a model yet." }));
+            conn.send(JSON.stringify({ type: "error", message: "请先发送 hello：此连接尚未指定模型。" }));
             return;
           }
           let parsed: unknown;
           try {
             parsed = JSON.parse(raw);
           } catch {
-            conn.send(JSON.stringify({ type: "error", message: "Malformed hello message." }));
+            conn.send(JSON.stringify({ type: "error", message: "hello 消息格式错误。" }));
             return;
           }
           const helloModel = typeof parsed === "object" && parsed !== null && "modelId" in parsed && typeof parsed.modelId === "string" ? parsed.modelId : null;
           const requested = helloModel ?? modelFromUrl;
-          if (!requested) return deny("Name a model: this server keeps many.");
+          if (!requested) return deny("请指定模型：此服务器保存多个模型。");
           let resolvedActorId = actorId;
           let resolvedActorKind: "human" | "agent" = auth.kind === "session" ? "human" : parseAgentSubject(actorId) ? "agent" : "human";
           let canonicalActor: import("@permitzip/bim-kernel").Actor | undefined;
@@ -2558,7 +2558,7 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
               typeof (rawActor as { name?: unknown }).name !== "string" ||
               ((rawActor as { kind?: unknown }).kind !== "human" && (rawActor as { kind?: unknown }).kind !== "agent")
             ) {
-              return deny("Agent keys must send a valid actor in hello.");
+              return deny("代理密钥在 hello 中必须发送有效的 actor。");
             }
             const decision = principalForAgentKey(rawActor as import("@permitzip/bim-kernel").Actor, person.id, { allowLocalPlaceholder: true });
             if (!decision.ok) {
@@ -2576,9 +2576,9 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
             return deny(NOT_YOURS);
           }
           const admitted = await models.copyAdmission(base, requested, person.id, found.access !== "view");
-          if (!admitted) return deny("That branch was closed or no longer exists. Switch back to Main.");
+          if (!admitted) return deny("该分支已关闭或不存在。请切回 Main。");
           const hub = await models.hubFor(base, requested);
-          if (!hub) return deny("That branch was closed or no longer exists. Switch back to Main.");
+          if (!hub) return deny("该分支已关闭或不存在。请切回 Main。");
           entry = { base, modelId: requested, userId: person.id, access: found.access, canWrite: admitted.canWrite, auth, active: true, endpoint };
           const set = live.get(base) ?? new Set();
           set.add(entry);
@@ -2648,7 +2648,7 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
     liveSockets.add(tracked);
     let helloTimer: ReturnType<typeof setTimeout> | null = setTimeout(() => {
       helloTimer = null;
-      socket.close(4408, "Timed out waiting for hello.");
+      socket.close(4408, "等待 hello 超时。");
     }, PRE_AUTH_WS_TIMEOUT_MS);
     helloTimer.unref?.();
     const clearHelloTimer = () => {
@@ -2683,13 +2683,13 @@ function buildApp(config: WebConfig, options: AppOptions<WebModels>, db: Db, sto
           try { session = await db.session(auth.tokenHash); }
           catch (err) {
             sessionFailed = true;
-            socket.close(1011, "Could not verify this session.");
+            socket.close(1011, "无法验证此会话。");
             console.error("[mutinybim-web] socket session lookup failed", { code: errorCode(err) });
             return;
           }
           if (!session || session.id !== auth.sessionId || session.user.id !== person.id) {
             sessionFailed = true;
-            socket.close(4401, "This session was signed out.");
+            socket.close(4401, "此会话已登出。");
             return;
           }
           verified = { id: session.id, userId: session.user.id };

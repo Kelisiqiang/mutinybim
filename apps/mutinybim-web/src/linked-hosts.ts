@@ -227,15 +227,15 @@ export function createLinkedHosts(options: { readonly config: WebConfig; readonl
     await db.markLinkedReconnect(user.id, provider.id, why);
     cache.delete(cacheKey(user.id, provider.id));
     console.warn("[mutinybim-web linked] a linked host refused the pass; the person must reconnect", { provider: provider.id, userId: user.id, why });
-    return new HostAnswer("reconnect", `${hostName(provider)} needs you to reconnect.`, why);
+    return new HostAnswer("reconnect", `${hostName(provider)} 需要您重新连接。`, why);
   }
 
   /** A pass good for another minute: the stored one, or a refreshed one (one refresh at a time per person and host). */
   async function accessFor(user: UserRow, provider: LinkedProvider, force = false): Promise<string> {
-    if (!keys) throw new HostAnswer("down", "Linked projects are off on this server.");
+    if (!keys) throw new HostAnswer("down", "此服务器上未启用关联项目。");
     const grant = await db.linkedGrant(user.id, provider.id);
-    if (!grant) throw new HostAnswer("reconnect", `Connect ${hostName(provider)} to see these projects.`);
-    if (grant.state === "reconnect") throw new HostAnswer("reconnect", `${hostName(provider)} needs you to reconnect.`);
+    if (!grant) throw new HostAnswer("reconnect", `请连接 ${hostName(provider)} 以查看这些项目。`);
+    if (grant.state === "reconnect") throw new HostAnswer("reconnect", `${hostName(provider)} 需要您重新连接。`);
     const access = openWith(keys, grant.access_cipher);
     const refresh = openWith(keys, grant.refresh_cipher);
     if (!access || !refresh) throw await reconnect(user, provider, "the stored pass couldn't be opened with this server's key");
@@ -257,14 +257,14 @@ export function createLinkedHosts(options: { readonly config: WebConfig; readonl
         });
       } catch (err) {
         console.error("[mutinybim-web linked] refreshing a pass failed: host unreachable", { provider: provider.id, err });
-        throw new HostAnswer("down", `${hostName(provider)} can't be reached right now.`);
+        throw new HostAnswer("down", `${hostName(provider)} 目前无法访问。`);
       }
       const body = await readJsonBody(response);
       if (response.status === 400 || response.status === 401) throw await reconnect(user, provider, typeof body.error_description === "string" ? body.error_description : `refresh ${response.status}`);
       const pass = response.ok ? passFromTokens(body) : null;
       if (!pass) {
         console.error("[mutinybim-web linked] refreshing a pass failed", { provider: provider.id, status: response.status });
-        throw new HostAnswer("down", `${hostName(provider)} isn't answering right now.`);
+        throw new HostAnswer("down", `${hostName(provider)} 目前未响应。`);
       }
       const source = await readList(user, provider, pass.access);
       if (source === "wrong_account") throw await reconnect(user, provider, differentAccountWords(provider));
@@ -294,7 +294,7 @@ export function createLinkedHosts(options: { readonly config: WebConfig; readonl
   type ListedRows = Parameters<Db["replaceLinkedModels"]>[2];
 
   function differentAccountWords(provider: LinkedProvider): string {
-    return `That ${hostName(provider)} sign-in isn't the one linked to this account. Connect again with the same ${hostName(provider)} account.`;
+    return `此账户关联的并非该 ${hostName(provider)} 登录。请使用同一 ${hostName(provider)} 账户重新连接。`;
   }
 
   async function readList(user: UserRow, provider: LinkedProvider, access: string): Promise<ListedRows | "unauthorized" | "wrong_account"> {
@@ -303,12 +303,12 @@ export function createLinkedHosts(options: { readonly config: WebConfig; readonl
       response = await fetchImpl(provider.models.list, { headers: { authorization: `Bearer ${access}`, accept: "application/json" }, signal: AbortSignal.timeout(HOST_TIMEOUT_MS) });
     } catch (err) {
       console.error("[mutinybim-web linked] the host's model list is unreachable", { provider: provider.id, err });
-      throw new HostAnswer("down", `${hostName(provider)} can't be reached right now.`);
+      throw new HostAnswer("down", `${hostName(provider)} 目前无法访问。`);
     }
     if (response.status === 401) return "unauthorized";
     if (!response.ok) {
       console.error("[mutinybim-web linked] the host's model list failed", { provider: provider.id, status: response.status });
-      throw new HostAnswer("down", `${hostName(provider)} isn't answering right now.`);
+      throw new HostAnswer("down", `${hostName(provider)} 目前未响应。`);
     }
     const body = await readJsonBody(response);
     const subject = typeof body.subject === "string" ? body.subject : null;
@@ -467,7 +467,7 @@ export function createLinkedHosts(options: { readonly config: WebConfig; readonl
 
     async call(user, row, tool, args, who) {
       const provider = providers.find((p) => p.id === row.provider);
-      if (!provider) throw new HostAnswer("down", "That linked host isn't set up on this server any more.");
+      if (!provider) throw new HostAnswer("down", "该关联主机已不再在此服务器上配置。");
       const parsed = typeof args.model_id === "string" ? parseBranchModelId(args.model_id) : null;
       const remoteModel = parsed ? `${row.remote_model_id}~${parsed.branchId}` : row.remote_model_id;
       const sent = { ...args, model_id: remoteModel, project_id: row.remote_project_id };
@@ -492,14 +492,14 @@ export function createLinkedHosts(options: { readonly config: WebConfig; readonl
         if (err instanceof HostAnswer) throw err;
         if (!unauthorized(err)) {
           console.error("[mutinybim-web linked] a forwarded tool call failed", { provider: provider.id, tool, err });
-          throw new HostAnswer("down", `${hostName(provider)} didn't answer that call (${err instanceof Error ? err.message.slice(0, 160) : String(err)}).`);
+          throw new HostAnswer("down", `${hostName(provider)} 未响应该调用（${err instanceof Error ? err.message.slice(0, 160) : String(err)}）。`);
         }
         try {
           return await once(await accessFor(user, provider, true));
         } catch (again) {
           if (again instanceof HostAnswer) throw again;
           if (unauthorized(again)) throw await reconnect(user, provider, "the host refused the pass on a tool call");
-          throw new HostAnswer("down", `${hostName(provider)} didn't answer that call.`);
+          throw new HostAnswer("down", `${hostName(provider)} 未响应该调用。`);
         }
       }
     },
@@ -508,7 +508,7 @@ export function createLinkedHosts(options: { readonly config: WebConfig; readonl
 
 /** A tool answer for a linked call that didn't reach the host, in the words a person can act on. */
 export function linkedRefusal(err: unknown, modelId: string): CallToolResult {
-  const words = err instanceof HostAnswer ? err.words : "That call to the linked host failed. Try again in a minute.";
+  const words = err instanceof HostAnswer ? err.words : "对关联主机的调用失败。请一分钟后再试。";
   if (!(err instanceof HostAnswer)) console.error("[mutinybim-web linked] a linked call failed unexpectedly", { err });
   return { isError: true, content: [{ type: "text", text: JSON.stringify({ status: "refused", code: err instanceof HostAnswer && err.state === "reconnect" ? "reconnect" : "host_unavailable", message: words, element_ids: [], model_id: modelId }) }] };
 }

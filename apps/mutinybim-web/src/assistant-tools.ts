@@ -125,10 +125,10 @@ function isForwardLanding(value: unknown): value is ForwardLanding {
 }
 
 function linkedChangeSummary(tool: string, args: Record<string, unknown>): string {
-  if (tool === "bim_save_part_type") return "Save the script's part types to the firm library";
-  const label = typeof args.label === "string" ? args.label.slice(0, 120) : "the script's result";
-  const steps = typeof args.steps === "number" ? ` (${args.steps} step${args.steps === 1 ? "" : "s"})` : "";
-  return `Apply “${label}”${steps}`;
+  if (tool === "bim_save_part_type") return "将脚本的部件类型保存到公司库";
+  const label = typeof args.label === "string" ? args.label.slice(0, 120) : "脚本的结果";
+  const steps = typeof args.steps === "number" ? `（${args.steps} 步）` : "";
+  return `应用“${label}”${steps}`;
 }
 
 function linkedChangeDetails(args: Record<string, unknown>): string[] {
@@ -168,12 +168,12 @@ const HOSTED_SCHEMAS: CoreSchemas = {
 const LIBRARY_NAME = "your script library";
 
 function hostedExportDestinationIssue(modelId: string | undefined): string | undefined {
-  if (!modelId) return "Give a saved model to receive these hosted files.";
-  if (modelId.includes("~") && !parseBranchModelId(modelId)) return "Give the exact copy to receive these hosted files.";
+  if (!modelId) return "请提供已保存的模型以接收这些托管文件。";
+  if (modelId.includes("~") && !parseBranchModelId(modelId)) return "请提供确切的副本以接收这些托管文件。";
   return undefined;
 }
-const NOT_YOURS = "That model isn't in your account or shared with you. It may have been deleted, or its owner stopped sharing it.";
-const viewOnlyWords = (name: string) => `You can only view “${name}”: its owner shared it with you as view-only, so nothing was changed. Ask the owner for edit access.`;
+const NOT_YOURS = "该模型不在你的账户中，也没有与你共享。它可能已被删除，或其所有者已停止共享。";
+const viewOnlyWords = (name: string) => `你只能查看“${name}”：其所有者以只读方式与你共享，因此没有任何内容被修改。请向所有者请求编辑权限。`;
 
 function baseModelOf(modelId: string): string {
   return parseBranchModelId(modelId)?.baseModelId ?? modelId;
@@ -264,10 +264,10 @@ function editOutcome(result: AgentEditResult): LandingOutcome {
 }
 
 function editWords(result: AgentEditResult): string {
-  if (result.status === "saved") return `Approved and applied (model revision ${result.revision}).`;
-  if (result.status === "conflict") return `Approved, but someone changed the same part of the model first (${result.message}). Nothing changed; ask your assistant again.`;
-  if (result.status === "not_saved_yet") return `Approved, but the model server hasn't confirmed it yet (${result.message}).`;
-  return `Approved, but the model refused it: ${result.message}`;
+  if (result.status === "saved") return `已批准并应用（模型修订版本 ${result.revision}）。`;
+  if (result.status === "conflict") return `已批准，但模型的其他部分已被他人先修改（${result.message}）。没有任何内容被更改；请再次让助手执行。`;
+  if (result.status === "not_saved_yet") return `已批准，但模型服务器尚未确认（${result.message}）。`;
+  return `已批准，但模型拒绝了它：${result.message}`;
 }
 
 interface Session {
@@ -446,7 +446,7 @@ export function createAssistantTools(options: AssistantToolsOptions): AssistantT
       socketFactory,
       models: () => ownModelIds,
       async seed() {
-        throw new Error("Make models from My models in the app.");
+        throw new Error("请在应用中的“我的模型”里创建模型。");
       },
       async head() {
         return null;
@@ -463,7 +463,7 @@ export function createAssistantTools(options: AssistantToolsOptions): AssistantT
       return `${m.name} (model_id ${m.id}, ${m.role === "view" ? "view only" : "you can edit"}, shared by ${m.owner_name}${via})`;
     });
     const all = [...own, ...shared];
-    return all.length > 0 ? `${person.display_name}'s models: ${all.slice(0, 40).join("; ")}.` : `${person.display_name} has no models yet; they make one under My models at ${origin}/models.`;
+    return all.length > 0 ? `${person.display_name} 的模型：${all.slice(0, 40).join("；")}。` : `${person.display_name} 还没有模型；在 ${origin}/models 下的“我的模型”里创建一个。`;
   }
 
   /**
@@ -479,7 +479,7 @@ export function createAssistantTools(options: AssistantToolsOptions): AssistantT
       try {
         const askedAt = Date.now();
         const extraLines = spec.includeDetailsInPrompt ? spec.details : (spec.elicitationDetails ?? []);
-        const said = await approvalIoFromRequest(extraValue).confirm([`MutinyBIM: ${clientName} wants to make this change in “${spec.modelName}”: ${spec.summary}.`, ...extraLines, "Approve?"].join("\n"));
+        const said = await approvalIoFromRequest(extraValue).confirm([`MutinyBIM：${clientName} 想在“${spec.modelName}”中做出此更改：${spec.summary}。`, ...extraLines, "批准？"].join("\n"));
         if (said === "approved") return { answer: "approved" };
         // A "no" faster than anyone can read came from the assistant, not the person (some never show the box): ask on the approvals page.
         if (said === "declined" && Date.now() - askedAt >= INSTANT_DECLINE_MS) return { answer: "declined" };
@@ -495,7 +495,7 @@ export function createAssistantTools(options: AssistantToolsOptions): AssistantT
     const link = `${origin}/approvals/${item.id}`;
     if (elicitation?.url && extra.sendRequest) {
       extra
-        .sendRequest({ method: "elicitation/create", params: { mode: "url", elicitationId: item.id, url: link, message: `Approve or decline ${clientName}'s change to “${spec.modelName}” in MutinyBIM.` } }, ElicitResultSchema)
+        .sendRequest({ method: "elicitation/create", params: { mode: "url", elicitationId: item.id, url: link, message: `在 MutinyBIM 中批准或拒绝 ${clientName} 对“${spec.modelName}”的更改。` } }, ElicitResultSchema)
         .catch((err: unknown) => console.error("[mutinybim-web] asking the assistant to open the approval link failed", { err }));
     }
     const progressToken = extra._meta?.progressToken;
@@ -503,7 +503,7 @@ export function createAssistantTools(options: AssistantToolsOptions): AssistantT
     const answer = await approvals.wait(item, waitMs, (waitedMs) => {
       if (progressToken === undefined || !extra.sendNotification) return;
       extra
-        .sendNotification({ method: "notifications/progress", params: { progressToken, progress: Math.round(waitedMs / 1000), total: Math.round(waitMs / 1000), message: `Waiting for ${person.display_name} to approve at ${link}` } })
+        .sendNotification({ method: "notifications/progress", params: { progressToken, progress: Math.round(waitedMs / 1000), total: Math.round(waitMs / 1000), message: `等待 ${person.display_name} 在 ${link} 批准` } })
         .catch((err: unknown) => console.error("[mutinybim-web] sending approval progress failed", { err }));
     });
     if (elicitation?.url && extra.sendNotification && answer !== "timeout") {
@@ -515,7 +515,7 @@ export function createAssistantTools(options: AssistantToolsOptions): AssistantT
     if (inCall) inCall.add(item.id);
     else {
       console.warn("[mutinybim-web] a change was approved outside a tool call, so its end can't be followed", { userId: person.id });
-      await approvals.settle(person.id, item.id, true, "Approved. Your assistant went on to apply it.");
+      await approvals.settle(person.id, item.id, true, "已批准。你的助手已继续应用更改。");
     }
     return { answer: "approved", item };
   }
@@ -595,10 +595,10 @@ export function createAssistantTools(options: AssistantToolsOptions): AssistantT
               }
               return result;
             }
-            if (asked.answer === "declined") return no("not_approved", `${person.display_name} declined it`);
+            if (asked.answer === "declined") return no("not_approved", `${person.display_name} 拒绝了该更改`);
             const landing: Landing = { command, idempotencyKey: opts.idempotencyKey, ...(opts.baseRevision !== undefined ? { baseRevision: opts.baseRevision } : {}) };
             await approvals.setLanding(asked.item, landing);
-            return no("awaiting_approval", `waiting for ${person.display_name} to approve it at ${origin}/approvals/${asked.item.id}. Tell them to open that link: it lands the moment they press Approve (within 30 minutes), so don't send it again`);
+            return no("awaiting_approval", `正在等待 ${person.display_name} 在 ${origin}/approvals/${asked.item.id} 批准。请告知他们打开该链接：按下“批准”后更改即刻生效（30 分钟内），因此不要重复发送。`);
           };
           return session;
         },
@@ -611,7 +611,7 @@ export function createAssistantTools(options: AssistantToolsOptions): AssistantT
       async decide(extra, proposal) {
         const modelId = proposal.modelId ?? "";
         if (cli && (!await db.assistantGrantExists(grant.grantId) || cli.kind === "read" || modelId !== cli.target || !proposal.outputEvidence || proposal.exportDetails)) {
-          return { approved: false, message: "This grant cannot approve that output." };
+          return { approved: false, message: "此授权无法批准该输出。" };
         }
         // A library save (a script's part types) changes no model: only the person's own library.
         const found = modelId ? await accessTo(modelId) : null;
@@ -634,7 +634,7 @@ export function createAssistantTools(options: AssistantToolsOptions): AssistantT
           if (!proposal.outputEvidence) return undefined;
           const returned = await approvals.returnedReview(person.id, key);
           if (!returned) return undefined;
-          const message = "Not applied: the person returned this checked proposal for changes. Preview a revised script for a new approval.";
+          const message = "未应用：人员已退回此待审阅的更改提案。请为新的审批预览修订后的脚本。"
           if (returned.recipientGrant !== grant.grantId) return { approved: false, message };
           if (!await db.assistantGrantExists(grant.grantId) || (await options.modelHead?.(modelId))?.revision !== returned.feedback.base_revision) return { approved: false, message };
           const still = await accessTo(modelId);
@@ -655,13 +655,13 @@ export function createAssistantTools(options: AssistantToolsOptions): AssistantT
           includeDetailsInPrompt: Boolean(proposal.previewBinding), browserOnly: !!cli,
         });
         if (cli && !await db.assistantGrantExists(grant.grantId)) {
-          return { approved: false, message: "This CLI grant ended while awaiting approval." };
+          return { approved: false, message: "此 CLI 授权在等待审批期间已结束。" };
         }
         const returned = await reviewReturned();
         if (returned) return returned;
         if (asked.answer === "approved") return { approved: true, by: "person" };
-        if (asked.answer === "declined") return { approved: false, message: `Not applied: ${person.display_name} declined it. Nothing changed.` };
-        return { approved: false, message: `Not applied yet: waiting for ${person.display_name} to approve it at ${origin}/approvals/${asked.item.id}. Tell them to open that link and press Approve, then send exactly the same request again. Nothing changed.` };
+        if (asked.answer === "declined") return { approved: false, message: `未应用：${person.display_name} 拒绝了该更改。没有任何内容被更改。` };
+        return { approved: false, message: `尚未应用：正在等待 ${person.display_name} 在 ${origin}/approvals/${asked.item.id} 批准。请告知他们打开该链接并点击“批准”，然后完全按请求再次发送。没有任何内容被更改。` };
       },
     };
 
@@ -674,7 +674,7 @@ export function createAssistantTools(options: AssistantToolsOptions): AssistantT
           const output = result.output;
           if (!output || typeof output !== "object" || !("kind" in output) || output.kind !== "edits" ||
               ("reviewActions" in output && output.reviewActions) || ("exports" in output && output.exports) || ("analyses" in output && output.analyses)) {
-            return { ok: false, code: "script_error", ms: result.ms, message: "Only ordinary model edits are allowed on this copy." };
+            return { ok: false, code: "script_error", ms: result.ms, message: "此副本仅允许普通模型编辑。" };
           }
         }
         return result;
@@ -717,7 +717,7 @@ export function createAssistantTools(options: AssistantToolsOptions): AssistantT
               const modelId = args.model_id;
               const issue = hostedExportDestinationIssue(modelId);
               if (!modelId || issue) throw new Error(issue);
-              if (modelId !== model.modelId) throw new Error("The generated file's source is not the selected model or copy.");
+              if (modelId !== model.modelId) throw new Error("生成的文件来源不是所选模型或副本。");
               const authorizeDownload = async () => {
                 const found = await accessTo(modelId);
                 if (!found) throw new Error(NOT_YOURS);
@@ -725,7 +725,7 @@ export function createAssistantTools(options: AssistantToolsOptions): AssistantT
               };
               await authorizeDownload();
               if (parseBranchModelId(modelId) && !await options.keepCopyExportBasis?.(modelId, model.revision)) {
-                throw new Error("The copy's exact saved revision is no longer available. Preview the export again.");
+                throw new Error("该副本的精确保存修订版本已不可用。请重新预览导出。");
               }
               return exportScriptRequests(model, requests, {
                 async persist(artifact) {
@@ -755,21 +755,21 @@ export function createAssistantTools(options: AssistantToolsOptions): AssistantT
   approvals.setLander(async (item) => {
     const person = await db.userById(item.userId);
     const no = (words: string): LandingOutcome => ({ applied: false, words });
-    if (!person) return no("That account is gone, so nothing changed.");
+    if (!person) return no("该账户已不存在，因此没有任何内容被更改。");
     const noteResult = await options.landNotePublication?.(item, person);
     if (noteResult) return noteResult;
     if (isForwardLanding(item.landing)) {
       const { alias, tool, args } = item.landing.forward;
       const row = options.linked ? await options.linked.byAlias(person.id, alias) : null;
       const provider = row ? options.linked?.provider(row.provider) : null;
-      if (!row || !provider || !options.linked) return no("That linked model isn't available to you any more, so nothing changed.");
+      if (!row || !provider || !options.linked) return no("该关联模型已不再对你可用，因此没有任何内容被更改。");
       const hostName = provider.label.replace(/^Log in with /i, "");
-      if (!row.can_edit) return no(`You can only view “${row.label}” in ${hostName}, so nothing changed.`);
+      if (!row.can_edit) return no(`你只能在 ${hostName} 中查看“${row.label}”，因此没有任何内容被更改。`);
       const linked = options.linked;
       const result = await inTurn(person.id, () => linked.call(person, row, tool, args, { agentName: item.clientName, runId: `web-approved-${randomUUID().slice(0, 8)}` }).catch((err: unknown) => linkedRefusal(err, alias)));
-      return result.isError ? no(`Approved, but ${hostName} didn't apply it: ${resultText(result)}`) : { applied: true, words: `Approved and applied in ${hostName}.` };
+      return result.isError ? no(`已批准，但 ${hostName} 未应用它：${resultText(result)}`) : { applied: true, words: `已在 ${hostName} 中批准并应用。` };
     }
-    if (!isLanding(item.landing)) throw new Error("the approved change wasn't kept in a form that can be applied");
+    if (!isLanding(item.landing)) throw new Error("已批准的更改未以可应用的格式保留");
     const found = await accessToCopy(person.id, item.modelId);
     if (!found) return no(NOT_YOURS);
     if (found.access === "view") return no(viewOnlyWords(found.model.name));
@@ -792,7 +792,7 @@ export function createAssistantTools(options: AssistantToolsOptions): AssistantT
       return await options.linked.assistantLine(person);
     } catch (err) {
       console.error("[mutinybim-web] listing linked models for an assistant failed", { userId: person.id, err });
-      return "Linked projects couldn't be listed just now.";
+      return "关联项目暂时无法列出。"
     }
   }
 
@@ -810,20 +810,20 @@ export function createAssistantTools(options: AssistantToolsOptions): AssistantT
         const row = await linked.byAlias(person.id, modelId);
         const provider = row ? linked.provider(row.provider) : null;
         const hostName = provider ? provider.label.replace(/^Log in with /i, "") : "the linked host";
-        if (!row || !provider) return refusedLinked("forbidden", `That ${provider?.models.label ?? "linked"} model isn't available to you any more. ${person.display_name} may have lost access, or turned linked projects off on ${origin}/models.`, modelId);
+        if (!row || !provider) return refusedLinked("forbidden", `该${provider?.models.label ?? "关联"}模型已不再对你可用。${person.display_name} 可能已失去访问权限，或在 ${origin}/models 中关闭了关联项目。`, modelId);
         if (!LINKED_FORWARDED.has(name) && !LINKED_GATED.has(name)) {
-          return refusedLinked("not_here", `${name} doesn't reach ${hostName} models from here. Use the core tools (a script does almost everything), or open “${row.label}” in ${hostName}${row.open_url ? ` at ${row.open_url}` : ""} for that.`, modelId);
+          return refusedLinked("not_here", `${name} 无法从此处访问 ${hostName} 的模型。请使用核心工具（脚本几乎可以做所有事情），或在 ${hostName} 中打开“${row.label}”${row.open_url ? `（地址：${row.open_url}）` : ""}。`, modelId);
         }
         const who = { agentName: grant.clientName, runId };
         const forward = () => linked.call(person, row, name, given, who).catch((err: unknown) => linkedRefusal(err, modelId));
         if (LINKED_FORWARDED.has(name)) return name === "bim_run_script" || name === "bim_check_output" ? inTurn(person.id, forward) : forward();
-        if (!row.can_edit) return refusedLinked("forbidden", `You can only view “${row.label}” in ${hostName}, so nothing was changed. Ask a project lead there for edit access.`, modelId);
+        if (!row.can_edit) return refusedLinked("forbidden", `你只能在 ${hostName} 中查看“${row.label}”，因此没有任何内容被更改。请向那里的项目负责人请求编辑权限。`, modelId);
         const asked = await askPerson(server(), extra, person, grant.clientName, { modelId, modelName: row.label, summary: linkedChangeSummary(name, given), details: linkedChangeDetails(given), kind: "edit", key: null });
-        if (asked.answer === "declined") return refusedLinked("not_approved", `${person.display_name} declined it. Nothing changed.`, modelId);
+        if (asked.answer === "declined") return refusedLinked("not_approved", `${person.display_name} 拒绝了该更改。没有任何内容被更改。`, modelId);
         if (asked.answer === "waiting") {
           const landing: ForwardLanding = { forward: { alias: row.alias_id, tool: name, args: given } };
           await approvals.setLanding(asked.item, landing);
-          return refusedLinked("awaiting_approval", `Waiting for ${person.display_name} to approve it at ${origin}/approvals/${asked.item.id}. Tell them to open that link: it lands the moment they press Approve (within 30 minutes), so don't send it again. Nothing changed yet.`, modelId);
+          return refusedLinked("awaiting_approval", `正在等待 ${person.display_name} 在 ${origin}/approvals/${asked.item.id} 批准。请告知他们打开该链接：按下“批准”后更改即刻生效（30 分钟内），因此不要重复发送。尚未更改任何内容。`, modelId);
         }
         return inTurn(person.id, forward);
       }) as never;
@@ -841,10 +841,10 @@ export function createAssistantTools(options: AssistantToolsOptions): AssistantT
       return made;
     });
     const { cli } = grant;
-    const instructions = cli ? "Use the authorized model ID. Script edits require approval in the browser." :
-      `Hosted MutinyBIM at ${origin}, signed in as ${person.display_name}. ${await modelsLine(person)}${linkedWords ? ` ${linkedWords}` : ""} This app has no projects: leave project_id out where you can, and where a tool needs one pass ${HOSTED_PROJECT_ID}. ` +
-      `Scripts run ${options.scripts.where}: preview with bim_run_script, then land the result with bim_apply_output. ` +
-      `Every change asks ${person.display_name} first: in your approval box if you have one, otherwise on ${origin}/approvals. Models shared view-only can be read, never changed.`;
+    const instructions = cli ? "使用被授权的模型 ID。脚本编辑需要在浏览器中审批。" :
+      `托管 MutinyBIM 运行于 ${origin}，登录身份为 ${person.display_name}。${await modelsLine(person)}${linkedWords ? ` ${linkedWords}` : ""} 本应用没有项目：能不填 project_id 时就不填，需要使用时传入 ${HOSTED_PROJECT_ID}。` +
+      `脚本运行于 ${options.scripts.where}：先用 bim_run_script 预览，再用 bim_apply_output 应用结果。` +
+      `每次更改都会先征询 ${person.display_name}：有审批框时通过审批框，否则在 ${origin}/approvals 上。只读共享的模型可以读取，但永远不能更改。`;
     const linkedTool = aroundTool;
     // Not every assistant shows its model the instructions above, so the model list is also one call away.
     const withModelList: ToolCallWrapper = (name, next) => {
@@ -854,10 +854,10 @@ export function createAssistantTools(options: AssistantToolsOptions): AssistantT
         const approved = new Set<string>();
         const settle = async (why: ReturnType<typeof notApplied>) => {
           const words = why === null
-            ? "Approved and applied by your assistant."
+            ? "已由你的助手批准并应用。"
             : why.unconfirmed
-              ? "Approved, but the model server hasn't confirmed it yet. Check the model before asking again."
-              : `Approved, but it wasn't applied: ${why.reason.replace(/\.$/, "")}. Ask your assistant again.`;
+              ? "已批准，但模型服务器尚未确认。再次询问前请先检查模型。"
+              : `已批准，但未应用：${why.reason.replace(/\.$/, "")}。请让助手再次执行。`;
           for (const id of approved) await approvals.settle(person.id, id, why === null, words);
         };
         try {
@@ -872,18 +872,18 @@ export function createAssistantTools(options: AssistantToolsOptions): AssistantT
       };
       // The SDK hands back an event stream before the actual tool finishes.
       const run = async (args: unknown, extra: unknown) => {
-        if (closing) throw new Error("The server is restarting. Please reconnect.");
+        if (closing) throw new Error("服务器正在重启，请重新连接。");
         const given = typeof args === "object" && args !== null ? (args as Record<string, unknown>) : null;
         if (cli) {
           if (!given || !permitsTool(cli, name, given) || !await accessToCopy(person.id, String(given.model_id), cli.kind === "branch")) {
-            return { isError: true, content: [{ type: "text", text: "Outside the access granted to this CLI." }] };
+            return { isError: true, content: [{ type: "text", text: "超出此 CLI 已被授权的访问范围。" }] };
           }
           return inner(args, extra);
         }
         const asked = given && typeof given.model_id === "string" ? given.model_id.trim().toLowerCase() : null;
         if (asked !== LIST_MODELS_WORD) return inner(args, extra);
         const linkedNow = await linkedLine(person);
-        return { content: [{ type: "text" as const, text: `${await modelsLine(person)}${linkedNow ? ` ${linkedNow}` : ""} Call again with one of these model ids. New models are made under My models at ${origin}/models.` }] };
+        return { content: [{ type: "text" as const, text: `${await modelsLine(person)}${linkedNow ? ` ${linkedNow}` : ""} 请再次调用并传入其中一个模型 ID。新模型在 ${origin}/models 下的“我的模型”里创建。` }] };
       };
       return (args: unknown, extra: unknown) => track(run(args, extra));
     };
@@ -894,7 +894,7 @@ export function createAssistantTools(options: AssistantToolsOptions): AssistantT
       setFilesRefusal: async (_extra, _projectId, modelId) => {
         if (!await accessToCopy(person.id, modelId)) return NOT_YOURS;
         if (options.canPublishFilesFrom && !await options.canPublishFilesFrom(modelId)) {
-          return "This copy does not publish to the model's shared Files page. Use an approved shared copy to publish files.";
+          return "此副本不会发布到模型的共享“文件”页面。请使用已获批准的共享副本来发布文件。"
         }
         return null;
       },
@@ -977,26 +977,26 @@ export function createAssistantTools(options: AssistantToolsOptions): AssistantT
       res.writeHead(204, CORS);
       return void res.end();
     }
-    if (closing) return rpcError(res, 503, -32000, "This server is restarting. Try again in a moment; your session carries on.", { "retry-after": "5" });
+    if (closing) return rpcError(res, 503, -32000, "服务器正在重启。请稍后重试；你的会话会继续保留。", { "retry-after": "5" });
     const signedIn = await verifyAccessToken(req.headers.authorization, auth);
     if (!signedIn) {
       const hadToken = typeof req.headers.authorization === "string" && req.headers.authorization.length > 0;
-      return rpcError(res, 401, -32001, "Sign in first: this MutinyBIM tool server needs you to sign in through your assistant.", { "www-authenticate": bearerChallenge(origin, family, hadToken ? "invalid_token" : undefined) });
+      return rpcError(res, 401, -32001, "请先登录：此 MutinyBIM 工具服务器需要通过助手登录。", { "www-authenticate": bearerChallenge(origin, family, hadToken ? "invalid_token" : undefined) });
     }
     for (const [name, value] of Object.entries(CORS)) res.setHeader(name, value);
-    if (method !== "POST" && method !== "GET" && method !== "DELETE") return rpcError(res, 405, -32000, "Use POST, GET or DELETE.");
+    if (method !== "POST" && method !== "GET" && method !== "DELETE") return rpcError(res, 405, -32000, "请使用 POST、GET 或 DELETE。");
     const sessionId = typeof req.headers["mcp-session-id"] === "string" ? req.headers["mcp-session-id"] : undefined;
     let raw: string | undefined;
     let body: unknown;
     if (method === "POST") {
       const read = await readRaw(req, BODY_LIMIT);
-      if (read === null) return rpcError(res, 413, -32000, "That request is larger than 4 MB.");
+      if (read === null) return rpcError(res, 413, -32000, "该请求大于 4 MB。");
       raw = read;
       try {
         body = raw.length > 0 ? JSON.parse(raw) : undefined;
       } catch (err) {
         console.error("[mutinybim-web] an assistant sent JSON that didn't parse", { err });
-        return rpcError(res, 400, -32700, "That request isn't JSON.");
+        return rpcError(res, 400, -32700, "该请求不是 JSON。");
       }
     }
     const abort = new AbortController();
@@ -1022,12 +1022,12 @@ export function createAssistantTools(options: AssistantToolsOptions): AssistantT
         }
         return session;
       });
-      if (!known) return rpcError(res, 404, -32001, "That session ended or isn't yours. Start a new one.");
+      if (!known) return rpcError(res, 404, -32001, "该会话已结束或不属于你。请新建一个。");
       // An approval response must be able to reach a tool call that is still running.
       return sendWeb(res, await known.transport.handleRequest(webRequest(req, raw, abort.signal), { parsedBody: body }), abort);
     }
-    if (method !== "POST") return rpcError(res, 400, -32000, "No session: start with an initialize request.");
-    if (!isInitializeRequest(body)) return rpcError(res, 400, -32000, "No session: start with an initialize request (or the session ended; reconnect).");
+    if (method !== "POST") return rpcError(res, 400, -32000, "没有会话：请从 initialize 请求开始。");
+    if (!isInitializeRequest(body)) return rpcError(res, 400, -32000, "没有会话：请从 initialize 请求开始（或会话已结束，请重新连接）。");
     await roomFor(signedIn.user.id);
     const runId = `web-${randomUUID().slice(0, 12)}`;
     const server = await newServer(signedIn.user, signedIn, family, runId, [], await linkedLine(signedIn.user));
@@ -1075,14 +1075,14 @@ export function createAssistantTools(options: AssistantToolsOptions): AssistantT
       const method = req.method ?? "GET";
       if ((pathname === "/cli/account" || pathname === "/cli/snapshot") && method === "GET") {
         const signed = await verifyAccessToken(req.headers.authorization, auth);
-        if (!signed) return (sendJson(res, 401, { error: "Sign in again." }), true);
+        if (!signed) return (sendJson(res, 401, { error: "请重新登录。" }), true);
         const { user, scope, cli } = signed;
-        if (!cli) return (sendJson(res, 403, { error: "Use a CLI grant." }), true);
+        if (!cli) return (sendJson(res, 403, { error: "请使用 CLI 授权。" }), true);
         if (pathname === "/cli/snapshot") {
           const id = url.searchParams.get("model");
           const allowed = () => id && (!cli.target || cli.target === id) && accessToCopy(user.id, id, cli.kind === "branch");
           const head = id && await allowed() ? await options.modelHead?.(id) : null;
-          if (!head || !await allowed() || !await db.assistantGrantExists(signed.grantId)) return (sendJson(res, 403, { error: "Model unavailable." }), true);
+          if (!head || !await allowed() || !await db.assistantGrantExists(signed.grantId)) return (sendJson(res, 403, { error: "模型不可用。" }), true);
           res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" });
           res.end(withoutInternalNotesOnWire(JSON.stringify(head)));
           return true;
@@ -1113,11 +1113,11 @@ export function createAssistantTools(options: AssistantToolsOptions): AssistantT
       }
       if (pathname === "/oauth/register" || pathname === "/oauth/token" || pathname === "/oauth/revoke") {
         if (method === "OPTIONS") return (res.writeHead(204, CORS), res.end(), true);
-        if (method !== "POST") return (sendJson(res, 405, { error: "invalid_request", error_description: "Use POST." }), true);
+        if (method !== "POST") return (sendJson(res, 405, { error: "invalid_request", error_description: "请使用 POST。" }), true);
         const raw = await readRaw(req, 64 * 1024);
-        if (raw === null) return (sendJson(res, 413, { error: "invalid_request", error_description: "That request is too large." }), true);
+        if (raw === null) return (sendJson(res, 413, { error: "invalid_request", error_description: "该请求过大。" }), true);
         if (pathname === "/oauth/register") {
-          if (!allowRegistration(req)) return (sendJson(res, 429, { error: "temporarily_unavailable", error_description: "Too many registrations from here. Try again in an hour." }), true);
+          if (!allowRegistration(req)) return (sendJson(res, 429, { error: "temporarily_unavailable", error_description: "来自此处的注册过多。请一小时后重试。" }), true);
           let body: unknown = null;
           try {
             body = JSON.parse(raw);

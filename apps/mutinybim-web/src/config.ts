@@ -52,7 +52,7 @@ export interface SupabaseConfig {
 export interface OAuthProviderConfig {
   /** Short id used in addresses (`/auth/<id>/start`) and stored with each linked account. */
   readonly id: string;
-  /** Button text, e.g. "Log in with Example". */
+  /** 按钮文字，例如"使用 Example 登录"。 */
   readonly label: string;
   /** The authorization server's address; its `/.well-known/oauth-authorization-server` (or `openid-configuration`) is read. */
   readonly issuer: string;
@@ -85,7 +85,7 @@ export interface LinkedModelsConfig {
 }
 
 export interface QuoteConfig {
-  /** Button text, e.g. "Get an engineering quote". */
+  /** 按钮文字，例如"获取工程报价"。 */
   readonly label: string;
   /** Who the quote comes from, in the page's words ("Example Engineering"). */
   readonly provider: string;

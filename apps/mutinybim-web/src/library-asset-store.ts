@@ -280,7 +280,7 @@ function extensionForContentType(normalizedContentType: string): string {
     case "image/webp":
       return "webp";
     default:
-      throw new LibraryValidationError(`Unsupported library blob content type "${normalizedContentType}".`);
+      throw new LibraryValidationError(`不支持的库二进制大对象内容类型“${normalizedContentType}”。`);
   }
 }
 
@@ -311,14 +311,14 @@ function contentTypeForExtension(ext: string): string | null {
 export function validateLibraryBlobUpload(bytes: Uint8Array, contentType: string): LibraryBlobValidationResult {
   const normalized = normalizeMimeType(contentType);
   if (bytes.byteLength === 0) {
-    return { ok: false, error: "Blob upload is empty." };
+    return { ok: false, error: "二进制大对象上传内容为空。" };
   }
 
   if (normalized === "model/gltf-binary") {
     if (bytes.byteLength > MAX_GLB_UPLOAD_BYTES) {
       return {
         ok: false,
-        error: `GLB upload exceeds maximum size of ${MAX_GLB_UPLOAD_BYTES} bytes (got ${bytes.byteLength}).`,
+        error: `GLB 上传超过最大大小限制：${MAX_GLB_UPLOAD_BYTES} 字节（实际 ${bytes.byteLength} 字节）。`,
       };
     }
     const isGlb =
@@ -328,7 +328,7 @@ export function validateLibraryBlobUpload(bytes: Uint8Array, contentType: string
       bytes[2] === 0x54 &&
       bytes[3] === 0x46;
     if (!isGlb) {
-      return { ok: false, error: "Invalid GLB file: missing ASCII glTF magic header." };
+      return { ok: false, error: "无效的 GLB 文件：缺少 ASCII glTF 魔术头。" };
     }
     return { ok: true, normalizedContentType: normalized };
   }
@@ -337,7 +337,7 @@ export function validateLibraryBlobUpload(bytes: Uint8Array, contentType: string
     if (bytes.byteLength > MAX_TEXTURE_UPLOAD_BYTES) {
       return {
         ok: false,
-        error: `Texture upload exceeds maximum size of ${MAX_TEXTURE_UPLOAD_BYTES} bytes (got ${bytes.byteLength}).`,
+        error: `纹理上传超过最大大小限制：${MAX_TEXTURE_UPLOAD_BYTES} 字节（实际 ${bytes.byteLength} 字节）。`,
       };
     }
     const isPng =
@@ -347,7 +347,7 @@ export function validateLibraryBlobUpload(bytes: Uint8Array, contentType: string
       bytes[2] === 0x4e &&
       bytes[3] === 0x47;
     if (!isPng) {
-      return { ok: false, error: "Invalid PNG texture: missing PNG magic header." };
+      return { ok: false, error: "无效的 PNG 纹理：缺少 PNG 魔术头。" };
     }
     return { ok: true, normalizedContentType: normalized };
   }
@@ -356,12 +356,12 @@ export function validateLibraryBlobUpload(bytes: Uint8Array, contentType: string
     if (bytes.byteLength > MAX_TEXTURE_UPLOAD_BYTES) {
       return {
         ok: false,
-        error: `Texture upload exceeds maximum size of ${MAX_TEXTURE_UPLOAD_BYTES} bytes (got ${bytes.byteLength}).`,
+        error: `纹理上传超过最大大小限制：${MAX_TEXTURE_UPLOAD_BYTES} 字节（实际 ${bytes.byteLength} 字节）。`,
       };
     }
     const isJpeg = bytes.byteLength >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
     if (!isJpeg) {
-      return { ok: false, error: "Invalid JPEG texture: missing JPEG SOI magic header." };
+      return { ok: false, error: "无效的 JPEG 纹理：缺少 JPEG SOI 魔术头。" };
     }
     return { ok: true, normalizedContentType: normalized };
   }
@@ -370,7 +370,7 @@ export function validateLibraryBlobUpload(bytes: Uint8Array, contentType: string
     if (bytes.byteLength > MAX_TEXTURE_UPLOAD_BYTES) {
       return {
         ok: false,
-        error: `Texture upload exceeds maximum size of ${MAX_TEXTURE_UPLOAD_BYTES} bytes (got ${bytes.byteLength}).`,
+        error: `纹理上传超过最大大小限制：${MAX_TEXTURE_UPLOAD_BYTES} 字节（实际 ${bytes.byteLength} 字节）。`,
       };
     }
     const isWebp =
@@ -384,14 +384,14 @@ export function validateLibraryBlobUpload(bytes: Uint8Array, contentType: string
       bytes[10] === 0x42 &&
       bytes[11] === 0x50;
     if (!isWebp) {
-      return { ok: false, error: "Invalid WebP texture: missing RIFF/WEBP magic header." };
+      return { ok: false, error: "无效的 WebP 纹理：缺少 RIFF/WEBP 魔术头。" };
     }
     return { ok: true, normalizedContentType: normalized };
   }
 
   return {
     ok: false,
-    error: `Unsupported library blob content type "${contentType}". Expected model/gltf-binary, image/png, image/jpeg, or image/webp.`,
+    error: `不支持的库二进制大对象内容类型“${contentType}”。应为 model/gltf-binary、image/png、image/jpeg 或 image/webp。`,
   };
 }
 
@@ -828,7 +828,7 @@ async function readRequestBytes(req: IncomingMessage, maxBytes: number): Promise
     const buf = typeof chunk === "string" ? new TextEncoder().encode(chunk) : new Uint8Array(chunk as Uint8Array);
     total += buf.byteLength;
     if (total > maxBytes) {
-      throw new LibraryValidationError(`Request body exceeds maximum allowed size of ${maxBytes} bytes.`, 413);
+      throw new LibraryValidationError(`请求体超过最大允许大小：${maxBytes} 字节。`, 413);
     }
     chunks.push(buf);
   }
@@ -844,16 +844,16 @@ async function readRequestBytes(req: IncomingMessage, maxBytes: number): Promise
 async function readJsonBody(req: IncomingMessage, maxBytes = MAX_JSON_BODY_BYTES): Promise<Record<string, unknown>> {
   const bytes = await readRequestBytes(req, maxBytes);
   if (bytes.byteLength === 0) {
-    throw new LibraryValidationError("Expected a JSON request body.");
+    throw new LibraryValidationError("需要 JSON 请求体。");
   }
   let parsed: unknown;
   try {
     parsed = JSON.parse(new TextDecoder().decode(bytes));
   } catch {
-    throw new LibraryValidationError("Invalid JSON request body.");
+    throw new LibraryValidationError("无效的 JSON 请求体。");
   }
   if (!isRecord(parsed)) {
-    throw new LibraryValidationError("JSON request body must be an object.");
+    throw new LibraryValidationError("JSON 请求体必须是对象。");
   }
   return parsed;
 }
@@ -879,7 +879,7 @@ function parseScopesParam(raw: string | null): LibraryScope | readonly LibrarySc
   const valid: LibraryScope[] = [];
   for (const part of parts) {
     if (!isLibraryScope(part)) {
-      throw new LibraryValidationError(`Invalid scope "${part}". Expected personal, firm, or community.`);
+      throw new LibraryValidationError(`无效的库范围“${part}”。应为 personal、firm 或 community。`);
     }
     valid.push(part);
   }
@@ -890,7 +890,7 @@ function parseLimitParam(raw: string | null): number | undefined {
   if (!raw || raw.trim() === "") return undefined;
   const n = Number(raw);
   if (!Number.isInteger(n) || n < 0 || n > 1000) {
-    throw new LibraryValidationError(`Invalid limit "${raw}". Expected an integer between 0 and 1000.`);
+    throw new LibraryValidationError(`无效的 limit“${raw}”。应为 0 到 1000 之间的整数。`);
   }
   return n;
 }
@@ -1032,11 +1032,11 @@ export function createLibraryAssetStore(opts: LibraryAssetStoreOptions): Library
   async function saveVisualAsset(input: SaveLibraryVisualAssetInput): Promise<StoredLibraryVisualAsset> {
     const scope = input.scope ?? "personal";
     if (!isLibraryScope(scope)) {
-      throw new LibraryValidationError(`Invalid scope "${String(input.scope)}". Expected personal, firm, or community.`);
+      throw new LibraryValidationError(`无效的库范围“${String(input.scope)}”。应为 personal、firm 或 community。`);
     }
     const name = typeof input.name === "string" ? input.name.trim() : "";
     if (!name) {
-      throw new LibraryValidationError("Visual asset name is required.");
+      throw new LibraryValidationError("必须提供视觉资产名称。");
     }
 
     const id = input.id?.trim() || `asset-${randomUUID()}`;
@@ -1047,7 +1047,7 @@ export function createLibraryAssetStore(opts: LibraryAssetStoreOptions): Library
     const author = input.author?.trim() ? input.author.trim() : null;
     const blobSha256 = input.blobSha256?.trim() ? input.blobSha256.trim().toLowerCase() : null;
     if (blobSha256 !== null && !SHA256_RE.test(blobSha256)) {
-      throw new LibraryValidationError("blobSha256 must be a 64-character lowercase hex SHA-256 digest.");
+      throw new LibraryValidationError("blobSha256 必须是 64 位小写十六进制 SHA-256 摘要。");
     }
 
     let uri = input.uri?.trim() ?? "";
@@ -1056,7 +1056,7 @@ export function createLibraryAssetStore(opts: LibraryAssetStoreOptions): Library
       if (blob) uri = urlForStorageKey(blob.storageKey);
     }
     if (!uri) {
-      throw new LibraryValidationError("Visual asset uri is required (or provide a stored blobSha256).");
+      throw new LibraryValidationError("必须提供视觉资产 URI（或提供已存储的 blobSha256）。");
     }
 
     const now = new Date().toISOString();
@@ -1100,17 +1100,17 @@ export function createLibraryAssetStore(opts: LibraryAssetStoreOptions): Library
   async function saveMaterial(input: SaveLibraryMaterialInput): Promise<StoredLibraryMaterial> {
     const scope = input.scope ?? "personal";
     if (!isLibraryScope(scope)) {
-      throw new LibraryValidationError(`Invalid scope "${String(input.scope)}". Expected personal, firm, or community.`);
+      throw new LibraryValidationError(`无效的库范围“${String(input.scope)}”。应为 personal、firm 或 community。`);
     }
     const name = typeof input.name === "string" ? input.name.trim() : "";
     if (!name) {
-      throw new LibraryValidationError("Material name is required.");
+      throw new LibraryValidationError("必须提供材料名称。");
     }
 
     const baseColor = (input.baseColor ?? input.color ?? "").trim();
     const pattern = input.pattern ?? "solid";
     if (!isMaterialPattern(pattern)) {
-      throw new LibraryValidationError(`Unknown material pattern "${String(input.pattern)}".`);
+      throw new LibraryValidationError(`未知的材料图案“${String(input.pattern)}”。`);
     }
     const roughness = input.roughness ?? 0.8;
     const metalness = input.metalness ?? 0;
@@ -1186,7 +1186,7 @@ export function createLibraryAssetStore(opts: LibraryAssetStoreOptions): Library
       // POST /api/library/blobs
       if (subPath === "/blobs") {
         if (method !== "POST") {
-          sendJson(res, 405, { error: "Method not allowed." });
+          sendJson(res, 405, { error: "方法不允许。" });
           return true;
         }
         if (reqOpts?.authorizeWrite) {
@@ -1205,7 +1205,7 @@ export function createLibraryAssetStore(opts: LibraryAssetStoreOptions): Library
         if (normalizedHeader === "application/json") {
           const body = await readJsonBody(req, MAX_BASE64_BLOB_JSON_BYTES);
           if (typeof body.dataBase64 !== "string" || body.dataBase64.trim() === "") {
-            throw new LibraryValidationError("JSON blob upload requires a non-empty dataBase64 string.");
+            throw new LibraryValidationError("JSON 二进制大对象上传需要非空的 dataBase64 字符串。");
           }
           bytes = new Uint8Array(Buffer.from(body.dataBase64, "base64"));
           contentType = typeof body.contentType === "string" ? body.contentType : "";
@@ -1234,21 +1234,21 @@ export function createLibraryAssetStore(opts: LibraryAssetStoreOptions): Library
       if (subPath.startsWith("/blobs/")) {
         const rawSegment = subPath.slice("/blobs/".length);
         if (!rawSegment || rawSegment.includes("/")) {
-          sendJson(res, 404, { error: "Blob not found." });
+          sendJson(res, 404, { error: "未找到二进制大对象。" });
           return true;
         }
         if (method !== "GET" && method !== "HEAD") {
-          sendJson(res, 405, { error: "Method not allowed." });
+          sendJson(res, 405, { error: "方法不允许。" });
           return true;
         }
         const decoded = safeDecode(rawSegment);
         if (!decoded) {
-          sendJson(res, 400, { error: "Invalid blob key." });
+          sendJson(res, 400, { error: "无效的二进制大对象键。" });
           return true;
         }
         const blob = await readBlob(decoded);
         if (!blob) {
-          sendJson(res, 404, { error: "Blob not found." });
+          sendJson(res, 404, { error: "未找到二进制大对象。" });
           return true;
         }
         res.writeHead(200, {
@@ -1288,7 +1288,7 @@ export function createLibraryAssetStore(opts: LibraryAssetStoreOptions): Library
           const body = await readJsonBody(req);
           const requestedScope = body.scope === undefined ? "personal" : body.scope;
           if (!isLibraryScope(requestedScope)) {
-            throw new LibraryValidationError(`Invalid scope "${String(requestedScope)}".`);
+            throw new LibraryValidationError(`无效的库范围“${String(requestedScope)}”。`);
           }
           if (reqOpts?.authorizeWrite) {
             const auth = await reqOpts.authorizeWrite(req, requestedScope);
@@ -1325,7 +1325,7 @@ export function createLibraryAssetStore(opts: LibraryAssetStoreOptions): Library
           sendJson(res, 201, { asset });
           return true;
         }
-        sendJson(res, 405, { error: "Method not allowed." });
+        sendJson(res, 405, { error: "方法不允许。" });
         return true;
       }
 
@@ -1333,17 +1333,17 @@ export function createLibraryAssetStore(opts: LibraryAssetStoreOptions): Library
       const assetDownloadMatch = /^\/assets\/([^/]+)\/download$/.exec(subPath);
       if (assetDownloadMatch?.[1]) {
         if (method !== "POST") {
-          sendJson(res, 405, { error: "Method not allowed." });
+          sendJson(res, 405, { error: "方法不允许。" });
           return true;
         }
         const id = safeDecode(assetDownloadMatch[1]);
         if (!id) {
-          sendJson(res, 400, { error: "Invalid asset id." });
+          sendJson(res, 400, { error: "无效的资产 ID。" });
           return true;
         }
         const downloadCount = await recordVisualAssetDownload(id);
         if (downloadCount === null) {
-          sendJson(res, 404, { error: "Visual asset not found." });
+          sendJson(res, 404, { error: "未找到视觉资产。" });
           return true;
         }
         sendJson(res, 200, { id, downloadCount });
@@ -1358,7 +1358,7 @@ export function createLibraryAssetStore(opts: LibraryAssetStoreOptions): Library
           let pattern: MaterialPattern | undefined;
           if (rawPattern !== null && rawPattern.trim() !== "") {
             if (!isMaterialPattern(rawPattern.trim())) {
-              throw new LibraryValidationError(`Unknown material pattern "${rawPattern}".`);
+              throw new LibraryValidationError(`未知的材料图案“${rawPattern}”。`);
             }
             pattern = rawPattern.trim() as MaterialPattern;
           }
@@ -1380,7 +1380,7 @@ export function createLibraryAssetStore(opts: LibraryAssetStoreOptions): Library
           const body = await readJsonBody(req);
           const requestedScope = body.scope === undefined ? "personal" : body.scope;
           if (!isLibraryScope(requestedScope)) {
-            throw new LibraryValidationError(`Invalid scope "${String(requestedScope)}".`);
+            throw new LibraryValidationError(`无效的库范围“${String(requestedScope)}”。`);
           }
           if (reqOpts?.authorizeWrite) {
             const auth = await reqOpts.authorizeWrite(req, requestedScope);
@@ -1419,7 +1419,7 @@ export function createLibraryAssetStore(opts: LibraryAssetStoreOptions): Library
           sendJson(res, 201, { material });
           return true;
         }
-        sendJson(res, 405, { error: "Method not allowed." });
+        sendJson(res, 405, { error: "方法不允许。" });
         return true;
       }
 
@@ -1427,17 +1427,17 @@ export function createLibraryAssetStore(opts: LibraryAssetStoreOptions): Library
       const materialDownloadMatch = /^\/materials\/([^/]+)\/download$/.exec(subPath);
       if (materialDownloadMatch?.[1]) {
         if (method !== "POST") {
-          sendJson(res, 405, { error: "Method not allowed." });
+          sendJson(res, 405, { error: "方法不允许。" });
           return true;
         }
         const id = safeDecode(materialDownloadMatch[1]);
         if (!id) {
-          sendJson(res, 400, { error: "Invalid material id." });
+          sendJson(res, 400, { error: "无效的材料 ID。" });
           return true;
         }
         const downloadCount = await recordMaterialDownload(id);
         if (downloadCount === null) {
-          sendJson(res, 404, { error: "Material not found." });
+          sendJson(res, 404, { error: "未找到材料。" });
           return true;
         }
         sendJson(res, 200, { id, downloadCount });

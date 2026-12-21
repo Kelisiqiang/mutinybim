@@ -31,40 +31,40 @@ export const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** The message that carries a password reset link to the account's own address. */
 export function resetMail(origin: string, to: string, token: string): Mail {
-  if (!EMAIL_SHAPE.test(to)) throw new Error("[mutinybim-web mail] a message needs one plain recipient address");
+  if (!EMAIL_SHAPE.test(to)) throw new Error("[mutinybim-web mail] 消息需要一个纯文本的收件人地址");
   return {
     to,
     purpose: "reset",
-    subject: "Reset your MutinyBIM password",
+    subject: "重置您的 MutinyBIM password",
     text: [
-      `Someone asked to reset the password for the MutinyBIM account that uses ${to}.`,
+      `有人要求重置使用 ${to} 的 MutinyBIM 账户的 password。`,
       "",
-      `To choose a new password, open this link within ${RESET_LINK_HOURS} hour:`,
+      `要设置新 password，请在 ${RESET_LINK_HOURS} 小时内打开此链接：`,
       `${origin}/reset/${token}`,
       "",
-      "The link works once. Saving a new password signs you out everywhere else.",
+      "此链接只能使用一次。保存新 password 会使您在其他所有设备退出登录。",
       "",
-      "If you didn't ask for this, ignore this email. Your password stays the same.",
+      "如果您没有发起此操作，请忽略此邮件。您的 password 保持不变。",
     ].join("\n"),
   };
 }
 
 /** The message that asks the account's owner to confirm its address. */
 export function confirmMail(origin: string, to: string, token: string): Mail {
-  if (!EMAIL_SHAPE.test(to)) throw new Error("[mutinybim-web mail] a message needs one plain recipient address");
+  if (!EMAIL_SHAPE.test(to)) throw new Error("[mutinybim-web mail] 消息需要一个纯文本的收件人地址");
   return {
     to,
     purpose: "confirm",
-    subject: "Confirm your email for MutinyBIM",
+    subject: "确认 MutinyBIM 的 {{EMAIL}},",
     text: [
-      `Someone asked to confirm ${to} for a MutinyBIM account.`,
+      `有人要求确认用于 MutinyBIM 账户的 ${to}。`,
       "",
-      `To confirm it, open this link within ${CONFIRM_LINK_HOURS} hours while logged in to that account:`,
+      `要确认，请在登录该账户后的 ${CONFIRM_LINK_HOURS} 小时内打开此链接：`,
       `${origin}/confirm/${token}`,
       "",
-      "Once it's confirmed, you can accept invitations to models sent to this address.",
+      "确认完成后，您可以接受发送到此地址的模型邀请。",
       "",
-      "If you didn't ask for this, ignore this email.",
+      "如果您没有发起此操作，请忽略此邮件。",
     ].join("\n"),
   };
 }
@@ -76,21 +76,21 @@ export function oneLine(text: string, max: number): string {
 
 /** The message that invites an address to a model. Names stay in the body, never the subject. */
 export function invitationMail(origin: string, to: string, token: string, invite: { readonly inviter: string; readonly model: string; readonly role: "view" | "edit" }): Mail {
-  if (!EMAIL_SHAPE.test(to)) throw new Error("[mutinybim-web mail] a message needs one plain recipient address");
+  if (!EMAIL_SHAPE.test(to)) throw new Error("[mutinybim-web mail] 消息需要一个纯文本的收件人地址");
   return {
     to,
     purpose: "invite",
-    subject: "You're invited to a model on MutinyBIM",
+    subject: "您受邀在 MutinyBIM 上查看模型",
     text: [
-      `${oneLine(invite.inviter, 80)} invited ${to} to ${invite.role === "edit" ? "edit" : "view"} the model "${oneLine(invite.model, 120)}" on MutinyBIM.`,
+      `${oneLine(invite.inviter, 80)} 邀请 ${to} 到 MutinyBIM 上${invite.role === "edit" ? "编辑" : "查看"}模型「${oneLine(invite.model, 120)}」。`,
       "",
-      `To accept, open this link within ${INVITATION_DAYS} days while logged in to an account that uses ${to}:`,
+      `要接受，请在登录使用 ${to} 的账户后的 ${INVITATION_DAYS} 天内打开此链接：`,
       `${origin}/invitations/${token}`,
       "",
-      "No account yet? Sign up with this address and confirm it in Settings, then open the link again.",
-      "The invitation also waits on your My models page once your address is confirmed.",
+      "还没有账户？使用该地址注册并在“设置”中确认，然后再次打开此链接。",
+      "地址确认后，邀请也会出现在您的“我的模型”页面上。",
       "",
-      "If you don't know the sender, ignore this email. Nothing is shared until you accept.",
+      "如果您不认识发件人，请忽略此邮件。在您接受之前不会共享任何内容。",
     ].join("\n"),
   };
 }
@@ -127,7 +127,7 @@ export function smtpMailer(config: MailConfig, timeouts: SmtpTimeouts = SMTP_TIM
   );
   return {
     async send(mail) {
-      if (!EMAIL_SHAPE.test(mail.to)) throw new Error("[mutinybim-web mail] a message needs one plain recipient address");
+      if (!EMAIL_SHAPE.test(mail.to)) throw new Error("[mutinybim-web mail] 消息需要一个纯文本的收件人地址");
       await transport.sendMail({ to: mail.to, subject: mail.subject, text: mail.text, disableFileAccess: true, disableUrlAccess: true });
     },
   };

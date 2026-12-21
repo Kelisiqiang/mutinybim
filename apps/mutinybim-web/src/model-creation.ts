@@ -84,7 +84,7 @@ export class ModelCreator {
       if (typeof result === "string") return result;
       return this.resume(result, result.model_id === id ? initial : undefined);
     }
-    throw new Error("Could not allocate a unique model ID");
+    throw new Error("无法分配唯一的模型 ID");
   }
 
   async recover(owner: string): Promise<void> {
@@ -103,7 +103,7 @@ export class ModelCreator {
   }
 
   private async resume(row: ModelCreation, initial?: string, cancel = false): Promise<ModelCreation | "busy"> {
-    if (!/^m-[a-f0-9]{20}$/.test(row.model_id)) throw new Error("Invalid reserved model ID");
+    if (!/^m-[a-f0-9]{20}$/.test(row.model_id)) throw new Error("无效的预留模型 ID");
     const stage = path.join(this.work, row.model_id + ".stage");
     let receipt = row.state === "reserved" ? undefined : row;
     let guard: DatabaseSync | undefined;
@@ -124,7 +124,7 @@ export class ModelCreator {
       }
       if (!receipt) {
         const current = await this.db.creationByKey(row.owner_id, row.creation_key);
-        if (!current || current.model_id !== row.model_id) throw new Error("Model creation request no longer exists");
+        if (!current || current.model_id !== row.model_id) throw new Error("模型创建请求已不存在");
         if (current.state === "reserved") {
           const published = !cancel && await this.publish(current, stage, initial);
           receipt = await this.db.finishCreation(current.owner_id, current.creation_key, published ? "ready" : "abandoned");
@@ -157,7 +157,7 @@ export class ModelCreator {
     if (final) {
       // A matching hash alone cannot establish ownership of a historical file.
       if (!staged || staged.dev !== final.dev || staged.ino !== final.ino) return false;
-      if (hash(await readFile(stage)) !== row.starter_hash) throw new Error("The published starter failed its integrity check");
+      if (hash(await readFile(stage)) !== row.starter_hash) throw new Error("已发布的起始模板完整性检查失败");
     } else {
       if (!staged || hash(await readFile(stage)) !== row.starter_hash) {
         const bytes = initial ?? canonicalJson(starterModel(row.model_id, row.starter));

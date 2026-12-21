@@ -56,7 +56,7 @@ function parseUser(raw: unknown): SupabaseUser | null {
   const email = str(raw.email)?.toLowerCase();
   if (!id || !email) return null;
   const meta = isRecord(raw.user_metadata) ? raw.user_metadata : {};
-  const displayName = (str(meta.display_name) ?? str(meta.full_name) ?? str(meta.name) ?? email.split("@")[0] ?? "You").slice(0, 80);
+  const displayName = (str(meta.display_name) ?? str(meta.full_name) ?? str(meta.name) ?? email.split("@")[0] ?? "您").slice(0, 80);
   const appMeta = isRecord(raw.app_metadata) ? raw.app_metadata : {};
   const providers = Array.isArray(appMeta.providers)
     ? appMeta.providers.filter((p): p is string => typeof p === "string")
@@ -86,27 +86,27 @@ function friendlyError(code: string | null, message: string, status: number): Su
   const lowerCode = (code ?? "").toLowerCase();
   const lowerMsg = message.toLowerCase();
   if (lowerCode === "email_not_confirmed" || lowerMsg.includes("email not confirmed")) {
-    return new SupabaseAuthError(401, "Confirm your email first — check your inbox for the confirmation link, then log in.", "email_not_confirmed");
+    return new SupabaseAuthError(401, "请先确认邮件 —— 查看收件箱中的确认链接，然后登录。", "email_not_confirmed");
   }
   if (lowerCode === "invalid_credentials" || lowerCode === "invalid_grant" || lowerMsg.includes("invalid login credentials")) {
-    return new SupabaseAuthError(401, "That email and password don't match an account. Check both and try again.", "invalid_credentials");
+    return new SupabaseAuthError(401, "该邮箱和 password 不匹配任何账户。请检查两者后重试。", "invalid_credentials");
   }
   if (lowerCode === "user_already_exists" || lowerCode === "email_exists" || lowerMsg.includes("already registered")) {
-    return new SupabaseAuthError(409, "An account with that email already exists. Log in instead.", "user_already_exists");
+    return new SupabaseAuthError(409, "该邮箱已存在账户。请直接登录。", "user_already_exists");
   }
   if (lowerCode === "weak_password" || lowerMsg.includes("password should be at least")) {
-    return new SupabaseAuthError(400, "Use a password of at least 8 characters.", "weak_password");
+    return new SupabaseAuthError(400, "password 至少需要 8 个字符。", "weak_password");
   }
   if (lowerCode === "over_request_rate_limit" || lowerCode === "over_email_send_rate_limit" || status === 429) {
-    return new SupabaseAuthError(429, "Too many tries right now. Wait a few minutes, then try again.", "rate_limited");
+    return new SupabaseAuthError(429, "当前尝试次数过多。请等待几分钟后再试。", "rate_limited");
   }
   if (lowerCode === "otp_expired" || lowerMsg.includes("expired") || lowerMsg.includes("invalid token")) {
-    return new SupabaseAuthError(400, "That sign-in or reset link expired or was already used. Request a new one.", "otp_expired");
+    return new SupabaseAuthError(400, "该登录或重置链接已过期或已被使用。请重新申请。", "otp_expired");
   }
   if (lowerCode === "same_password" || lowerMsg.includes("different from the old password")) {
-    return new SupabaseAuthError(400, "Pick a new password that is different from your current one.", "same_password");
+    return new SupabaseAuthError(400, "请选择一个与当前 password 不同的新 password。", "same_password");
   }
-  return new SupabaseAuthError(status >= 400 && status < 500 ? status : 502, "Sign-in didn't go through right now. Try again in a minute.", code);
+  return new SupabaseAuthError(status >= 400 && status < 500 ? status : 502, "当前登录未成功。请一分钟后重试。", code);
 }
 
 async function authRequest(
@@ -131,7 +131,7 @@ async function authRequest(
     });
   } catch (err) {
     console.error("[mutinybim-web supabase-auth] request failed", { endpoint, err });
-    throw new SupabaseAuthError(502, "Our sign-in service can't be reached right now. Try again in a minute.", "network_error");
+    throw new SupabaseAuthError(502, "当前无法连接登录服务。请一分钟后重试。", "network_error");
   }
   const text = await response.text();
   let data: unknown = null;
@@ -178,7 +178,7 @@ export async function signUpWithPassword(
   const data = isRecord(res.data) ? res.data : {};
   const rawUser = isRecord(data.user) ? data.user : data;
   const user = parseUser(rawUser);
-  if (!user) throw new SupabaseAuthError(502, "Account creation returned an unexpected answer. Try again.", "bad_response");
+  if (!user) throw new SupabaseAuthError(502, "账户创建返回了意外结果。请重试。", "bad_response");
   const accessToken = str(data.access_token);
   const refreshToken = str(data.refresh_token);
   // Supabase hides duplicate signups when confirmation is on by returning a user with an empty identities array.
@@ -203,7 +203,7 @@ export async function signInWithPassword(
   const data = isRecord(res.data) ? res.data : {};
   const user = parseUser(data.user);
   const accessToken = str(data.access_token);
-  if (!user || !accessToken) throw new SupabaseAuthError(502, "Sign-in returned an unexpected answer. Try again.", "bad_response");
+  if (!user || !accessToken) throw new SupabaseAuthError(502, "登录返回了意外结果。请重试。", "bad_response");
   return { user, accessToken, refreshToken: str(data.refresh_token) };
 }
 
@@ -223,7 +223,7 @@ export async function exchangePkceCode(
   const data = isRecord(res.data) ? res.data : {};
   const user = parseUser(data.user);
   const accessToken = str(data.access_token);
-  if (!user || !accessToken) throw new SupabaseAuthError(502, "Sign-in returned an unexpected answer. Try again.", "bad_response");
+  if (!user || !accessToken) throw new SupabaseAuthError(502, "登录返回了意外结果。请重试。", "bad_response");
   return { user, accessToken, refreshToken: str(data.refresh_token) };
 }
 
@@ -243,7 +243,7 @@ export async function verifyTokenHash(
   const data = isRecord(res.data) ? res.data : {};
   const user = parseUser(data.user);
   const accessToken = str(data.access_token);
-  if (!user || !accessToken) throw new SupabaseAuthError(502, "Verification returned an unexpected answer. Try again.", "bad_response");
+  if (!user || !accessToken) throw new SupabaseAuthError(502, "验证返回了意外结果。请重试。", "bad_response");
   return { user, accessToken, refreshToken: str(data.refresh_token) };
 }
 
@@ -281,6 +281,6 @@ export async function updatePassword(
     throw friendlyError(err.code, err.message, res.status);
   }
   const user = parseUser(res.data);
-  if (!user) throw new SupabaseAuthError(502, "Password update returned an unexpected answer. Try again.", "bad_response");
+  if (!user) throw new SupabaseAuthError(502, "password 更新返回了意外结果。请重试。", "bad_response");
   return user;
 }

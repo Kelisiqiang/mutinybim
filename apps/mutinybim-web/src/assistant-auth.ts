@@ -81,7 +81,7 @@ export function protectedResourceMetadata(origin: string, family: string): Recor
     authorization_servers: [origin],
     scopes_supported: [MCP_SCOPE],
     bearer_methods_supported: ["header"],
-    resource_name: family ? `MutinyBIM (${family} tools)` : "MutinyBIM",
+    resource_name: family ? `MutinyBIM (${family} 工具)` : "MutinyBIM",
     resource_documentation: `${origin}/connect`,
   };
 }
@@ -109,7 +109,7 @@ export function authorizationServerMetadata(origin: string): Record<string, unkn
 /** The WWW-Authenticate challenge for a tool request with no usable token. */
 export function bearerChallenge(origin: string, family: string, error?: "invalid_token"): string {
   const parts = [`resource_metadata="${resourceMetadataUrl(origin, family)}"`, `scope="${MCP_SCOPE}"`];
-  if (error) parts.unshift(`error="${error}"`, `error_description="The sign-in expired or was ended. Sign in again."`);
+  if (error) parts.unshift(`error="${error}"`, `error_description="登录已过期或被终止。请重新登录。"`);
   return `Bearer ${parts.join(", ")}`;
 }
 
@@ -122,18 +122,18 @@ const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
  * (`cursor://…`). Never a fragment, never a script address.
  */
 export function redirectUriProblem(value: string): string | null {
-  if (value.length > 2000) return "is too long";
+  if (value.length > 2000) return "过长";
   let url: URL;
   try {
     url = new URL(value);
   } catch {
-    return "is not an address";
+    return "不是有效地址";
   }
-  if (url.hash) return "has a # part";
-  if (BLOCKED_SCHEMES.has(url.protocol)) return `uses ${url.protocol}, which is not allowed`;
+  if (url.hash) return "带有 # 部分";
+  if (BLOCKED_SCHEMES.has(url.protocol)) return `使用 ${url.protocol}，这是不允许的`;
   if (url.protocol === "https:") return null;
-  if (url.protocol === "http:") return LOOPBACK_HOSTS.has(url.hostname) ? null : "uses plain http to another computer (use https)";
-  return /^[a-z][a-z0-9+.-]*:$/.test(url.protocol) ? null : "has a scheme that isn't allowed";
+  if (url.protocol === "http:") return LOOPBACK_HOSTS.has(url.hostname) ? null : "使用明文 HTTP 访问其他计算机（请使用 HTTPS）";
+  return /^[a-z][a-z0-9+.-]*:$/.test(url.protocol) ? null : "包含不允许的协议";
 }
 
 /**
@@ -177,26 +177,26 @@ function isTokenAuthMethod(value: unknown): value is AssistantTokenAuthMethod {
  * shown once here and kept only as its digest. PKCE is required either way.
  */
 export async function registerClient(db: Db, body: unknown): Promise<OAuthAnswer> {
-  if (typeof body !== "object" || body === null || Array.isArray(body)) return oauthError(400, "invalid_client_metadata", "Send the client's metadata as a JSON object.");
+  if (typeof body !== "object" || body === null || Array.isArray(body)) return oauthError(400, "invalid_client_metadata", "请以 JSON 对象的形式发送客户端的元数据。");
   const meta = body as Record<string, unknown>;
   const uris = stringList(meta.redirect_uris);
-  if (!uris || uris.length === 0 || uris.length > 10) return oauthError(400, "invalid_redirect_uri", "Give one to ten redirect_uris.");
+  if (!uris || uris.length === 0 || uris.length > 10) return oauthError(400, "invalid_redirect_uri", "请提供 1 到 10 个 redirect_uris。");
   for (const uri of uris) {
     const problem = redirectUriProblem(uri);
-    if (problem) return oauthError(400, "invalid_redirect_uri", `The redirect address ${uri.slice(0, 200)} ${problem}.`);
+    if (problem) return oauthError(400, "invalid_redirect_uri", `重定向地址 ${uri.slice(0, 200)} ${problem}。`);
   }
   const method = meta.token_endpoint_auth_method ?? "none";
-  if (!isTokenAuthMethod(method)) return oauthError(400, "invalid_client_metadata", `token_endpoint_auth_method must be one of ${TOKEN_AUTH_METHODS.join(", ")}.`);
+  if (!isTokenAuthMethod(method)) return oauthError(400, "invalid_client_metadata", `token_endpoint_auth_method 必须是以下之一：${TOKEN_AUTH_METHODS.join(", ")}。`);
   const grants = stringList(meta.grant_types) ?? ["authorization_code", "refresh_token"];
-  if (grants.some((g) => g !== "authorization_code" && g !== "refresh_token")) return oauthError(400, "invalid_client_metadata", "Only authorization_code and refresh_token grants are offered.");
+  if (grants.some((g) => g !== "authorization_code" && g !== "refresh_token")) return oauthError(400, "invalid_client_metadata", "仅支持 authorization_code 和 refresh_token 授权类型。");
   const responseTypes = stringList(meta.response_types) ?? ["code"];
-  if (responseTypes.some((t) => t !== "code")) return oauthError(400, "invalid_client_metadata", "Only the code response type is offered.");
+  if (responseTypes.some((t) => t !== "code")) return oauthError(400, "invalid_client_metadata", "仅支持 code 响应类型。");
   if ((await db.countAssistantClients()) >= MAX_REGISTERED_CLIENTS) {
     console.error("[mutinybim-web] assistant registration refused: the client table is full", { max: MAX_REGISTERED_CLIENTS });
-    return oauthError(503, "temporarily_unavailable", "Registration is full on this server right now. Try again later.");
+    return oauthError(503, "temporarily_unavailable", "当前服务器的注册已满。请稍后重试。");
   }
   const clientId = `mbc_${randomUUID()}`;
-  const clientName = cleanName(meta.client_name, "An assistant");
+  const clientName = cleanName(meta.client_name, "一个助手");
   const secret = method === "none" ? null : randomToken("mbs_");
   await db.saveAssistantClient({ clientId, clientName, redirectUris: uris, kind: "registered", tokenAuthMethod: method, secretHash: secret ? digest(secret) : null });
   console.log("[mutinybim-web] an assistant registered", { clientId, clientName, tokenAuthMethod: method });
@@ -288,16 +288,16 @@ async function metadataClient(clientId: string, options: AssistantAuthOptions): 
   try {
     url = new URL(clientId);
   } catch {
-    return "The assistant's client_id is not an address this server knows.";
+    return "该助手的 client_id 不是本服务器所知的地址。";
   }
-  if (url.protocol !== "https:" || url.pathname === "/" || url.hash || url.username || url.password) return "The assistant's client_id must be an https address with a path.";
+  if (url.protocol !== "https:" || url.pathname === "/" || url.hash || url.username || url.password) return "该助手的 client_id 必须是带路径的有效 HTTPS 地址。";
   const host = url.hostname.replace(/^\[|\]$/g, "");
   try {
     const addresses = isIP(host) ? [host] : await (options.resolveHost ?? defaultResolve)(host);
-    if (addresses.length === 0 || addresses.some(isPrivateAddress)) return "The assistant's client_id points at a private address, so it was not fetched.";
+    if (addresses.length === 0 || addresses.some(isPrivateAddress)) return "该助手的 client_id 指向私有地址，因此未获取。";
   } catch (err) {
     console.error("[mutinybim-web] an assistant's metadata address didn't resolve", { clientId, err });
-    return "The assistant's client_id address couldn't be found.";
+    return "找不到该助手的 client_id 地址。";
   }
   // The maker's site didn't hand the document over (some refuse fetches from
   // cloud hosting IPs): use the copy kept from an earlier live fetch, then
@@ -315,27 +315,27 @@ async function metadataClient(clientId: string, options: AssistantAuthOptions): 
   let doc: unknown;
   try {
     const response = await (options.fetchImpl ?? fetch)(url.href, { redirect: "error", signal: AbortSignal.timeout(5_000), headers: { accept: "application/json" } });
-    if (!response.ok) return unreachable(`The assistant's metadata answered ${response.status}.`);
+    if (!response.ok) return unreachable(`该助手的元数据返回了 ${response.status}。`);
     const text = await response.text();
-    if (text.length > METADATA_DOCUMENT_MAX_BYTES) return "The assistant's metadata is larger than 5 KB.";
+    if (text.length > METADATA_DOCUMENT_MAX_BYTES) return "该助手的元数据超过 5 KB。";
     doc = JSON.parse(text);
   } catch (err) {
     console.error("[mutinybim-web] fetching an assistant's metadata failed", { clientId, err });
-    return unreachable("The assistant's metadata couldn't be read.");
+    return unreachable("无法读取该助手的元数据。");
   }
-  if (typeof doc !== "object" || doc === null) return "The assistant's metadata is not a JSON object.";
+  if (typeof doc !== "object" || doc === null) return "该助手的元数据不是 JSON 对象。";
   const meta = doc as Record<string, unknown>;
-  if (meta.client_id !== clientId) return "The assistant's metadata names a different client_id.";
+  if (meta.client_id !== clientId) return "该助手的元数据中的 client_id 与请求的不同。";
   const uris = stringList(meta.redirect_uris);
-  if (!uris || uris.length === 0 || uris.some((u) => redirectUriProblem(u) !== null)) return "The assistant's metadata has no usable redirect_uris.";
+  if (!uris || uris.length === 0 || uris.some((u) => redirectUriProblem(u) !== null)) return "该助手的元数据中没有可用的 redirect_uris。";
   if (!metadataClientCanUseNone(meta)) {
     console.warn("[mutinybim-web] an assistant's metadata offers no public sign-in", { clientId, method: meta.token_endpoint_auth_method, methods: meta.token_endpoint_auth_methods_supported });
-    return "This assistant can only sign in with a key this server doesn't check (it doesn't offer the public, no-secret sign-in).";
+    return "该助手只能使用本服务器不校验的密钥登录（它不提供无需密钥的公开登录方式）。";
   }
   const clientName = cleanName(meta.client_name, url.hostname);
   await options.db.saveAssistantClient({ clientId, clientName, redirectUris: uris, kind: "metadata" });
   const saved = await options.db.assistantClient(clientId);
-  return saved ?? "The assistant's metadata couldn't be kept.";
+  return saved ?? "无法保存该助手的元数据。";
 }
 
 /** Who is asking, where they go back to, and what for. */
@@ -386,28 +386,28 @@ export function errorRedirect(origin: string, redirectUri: string, state: string
 
 export async function checkAuthorize(params: URLSearchParams, options: AssistantAuthOptions): Promise<AuthorizeCheck> {
   const clientId = params.get("client_id") ?? "";
-  if (!clientId) return { ok: false, show: "The assistant didn't say who it is (no client_id). Start connecting again from the assistant." };
+  if (!clientId) return { ok: false, show: "该助手未说明自己的身份（缺少 client_id）。请从助手端重新发起连接。" };
   const found = clientId.startsWith("https://")
     ? await metadataClient(clientId, options)
     : pinnedMetadataClient(clientId) ?? await options.db.assistantClient(clientId);
   if (typeof found === "string") return { ok: false, show: found };
-  if (!found) return { ok: false, show: "This server doesn't know that assistant. Remove MutinyBIM from the assistant and add it again, so it registers afresh." };
+  if (!found) return { ok: false, show: "本服务器不认识该助手。请从助手中移除 MutinyBIM 并重新添加，以便重新注册。" };
   const redirectUri = params.get("redirect_uri") ?? (found.redirect_uris.length === 1 ? found.redirect_uris[0] ?? "" : "");
   if (!redirectUri || redirectUriProblem(redirectUri) !== null || !found.redirect_uris.some((u) => redirectUriMatches(u, redirectUri))) {
-    return { ok: false, show: "The assistant asked to send you back to an address it didn't register, so this was stopped." };
+    return { ok: false, show: "该助手要求将您重定向到其未注册的地址，因此已停止。" };
   }
   const state = params.get("state");
   const back = (error: string, description: string): AuthorizeCheck => ({ ok: false, redirect: errorRedirect(options.origin, redirectUri, state, error, description) });
-  if (params.get("response_type") !== "code") return back("unsupported_response_type", "Only response_type=code is offered.");
+  if (params.get("response_type") !== "code") return back("unsupported_response_type", "仅支持 response_type=code。");
   const codeChallenge = params.get("code_challenge") ?? "";
-  if (params.get("code_challenge_method") !== "S256" || !/^[A-Za-z0-9_-]{43,128}$/.test(codeChallenge)) return back("invalid_request", "PKCE with code_challenge_method=S256 is required.");
+  if (params.get("code_challenge_method") !== "S256" || !/^[A-Za-z0-9_-]{43,128}$/.test(codeChallenge)) return back("invalid_request", "必须使用 code_challenge_method=S256 的 PKCE。");
   const resource = canonicalResource(options.origin, options.families, params.get("resource"));
-  if (!resource) return back("invalid_target", "The resource is not this MutinyBIM tool server.");
+  if (!resource) return back("invalid_target", "该资源不是本 MutinyBIM 工具服务器。");
   const requested = (params.get("scope") ?? MCP_SCOPE).split(/\s+/).filter(Boolean);
   const scopes = requested.filter((s) => !IGNORED_SCOPES.has(s));
   const scope = scopes[0] ?? MCP_SCOPE;
   const allowModels = scope === MCP_SCOPE && clientId !== "mutiny-cli";
-  if (scopes.length > 1 || (!allowModels && !cliGrant(scope))) return back("invalid_scope", "Choose one supported model scope.");
+  if (scopes.length > 1 || (!allowModels && !cliGrant(scope))) return back("invalid_scope", "请选择一个受支持的模型范围。");
   return { ok: true, request: { client: found, redirectUri, state, codeChallenge, resource, scope } };
 }
 
@@ -463,23 +463,23 @@ function basicCredentials(authorization: string | undefined): { id: string; secr
  */
 async function authenticateClient(form: URLSearchParams, authorization: string | undefined, options: AssistantAuthOptions): Promise<{ clientId: string } | OAuthAnswer> {
   const basic = basicCredentials(authorization);
-  if (basic === "bad") return oauthError(401, "invalid_client", "The Basic credentials couldn't be read.");
+  if (basic === "bad") return oauthError(401, "invalid_client", "无法读取 Basic 凭据。");
   const formId = form.get("client_id");
   const formSecret = form.get("client_secret");
-  if (basic && formSecret) return oauthError(400, "invalid_request", "Send the client secret one way only: Basic or client_secret, not both.");
-  if (basic && formId && formId !== basic.id) return oauthError(401, "invalid_client", "The client_id doesn't match the Basic credentials.");
+  if (basic && formSecret) return oauthError(400, "invalid_request", "客户端密钥只能通过一种方式发送：Basic 或 client_secret，不能同时使用两种。");
+  if (basic && formId && formId !== basic.id) return oauthError(401, "invalid_client", "client_id 与 Basic 凭据不匹配。");
   const clientId = basic?.id ?? formId ?? "";
-  if (!clientId) return oauthError(401, "invalid_client", "Send client_id (public clients authenticate with PKCE, not a secret).");
+  if (!clientId) return oauthError(401, "invalid_client", "请发送 client_id（公开客户端使用 PKCE 而非密钥进行身份验证）。");
   const secret = basic?.secret ?? formSecret ?? "";
   const client = await options.db.assistantClient(clientId);
   if (client && client.token_auth_method !== "none") {
     if (!secret || !client.secret_hash || !sameSecret(secret, client.secret_hash)) {
       console.warn("[mutinybim-web] an assistant's client secret was missing or wrong", { clientId, via: basic ? "basic" : formSecret ? "post" : "none" });
-      return oauthError(401, "invalid_client", "The client secret is missing or wrong.");
+      return oauthError(401, "invalid_client", "客户端密钥缺失或错误。");
     }
     return { clientId };
   }
-  if (secret) return oauthError(401, "invalid_client", "This client registered without a secret; sign in with PKCE only.");
+  if (secret) return oauthError(401, "invalid_client", "该客户端注册时未设置密钥；请仅使用 PKCE 登录。");
   return { clientId };
 }
 
@@ -492,19 +492,19 @@ export async function exchangeToken(form: URLSearchParams, options: AssistantAut
   if (grantType === "authorization_code") {
     const code = form.get("code") ?? "";
     const found = code ? await options.db.takeAssistantCode(digest(code)) : null;
-    if (!found || found.client_id !== clientId) return oauthError(400, "invalid_grant", "That sign-in code is unknown, used or expired. Sign in again.");
-    if ((form.get("redirect_uri") ?? found.redirect_uri) !== found.redirect_uri) return oauthError(400, "invalid_grant", "The redirect_uri doesn't match the sign-in.");
+    if (!found || found.client_id !== clientId) return oauthError(400, "invalid_grant", "该登录代码未知、已使用或已过期。请重新登录。");
+    if ((form.get("redirect_uri") ?? found.redirect_uri) !== found.redirect_uri) return oauthError(400, "invalid_grant", "redirect_uri 与登录不匹配。");
     const verifier = form.get("code_verifier") ?? "";
-    if (!/^[A-Za-z0-9._~-]{43,128}$/.test(verifier) || s256(verifier) !== found.code_challenge) return oauthError(400, "invalid_grant", "The PKCE code_verifier doesn't match.");
+    if (!/^[A-Za-z0-9._~-]{43,128}$/.test(verifier) || s256(verifier) !== found.code_challenge) return oauthError(400, "invalid_grant", "PKCE code_verifier 不匹配。");
     const resource = form.get("resource");
-    if (resource !== null && canonicalResource(options.origin, options.families, resource) !== found.resource) return oauthError(400, "invalid_target", "The resource doesn't match the sign-in.");
+    if (resource !== null && canonicalResource(options.origin, options.families, resource) !== found.resource) return oauthError(400, "invalid_target", "该资源与登录不匹配。");
     const client = (await options.db.assistantClient(clientId)) ?? pinnedMetadataClient(clientId);
     const tokens = issueTokens();
     await options.db.createAssistantGrant({
       id: randomUUID(),
       userId: found.user_id,
       clientId,
-      clientName: client?.client_name ?? "An assistant",
+      clientName: client?.client_name ?? "一个助手",
       resource: found.resource,
       scope: found.scope,
       accessHash: digest(tokens.access),
@@ -520,12 +520,12 @@ export async function exchangeToken(form: URLSearchParams, options: AssistantAut
     const rotated = refresh ? await options.db.rotateAssistantRefresh(digest(refresh), clientId, { accessHash: digest(tokens.access), accessExpiresAt: tokens.accessExpiresAt, refreshHash: digest(tokens.refresh), refreshExpiresAt: tokens.refreshExpiresAt }) : null;
     if (rotated && "reused" in rotated) {
       console.warn("[mutinybim-web] a refresh token was used twice; the assistant's access was ended", { clientId });
-      return oauthError(400, "invalid_grant", "That refresh token was already used, so this sign-in was ended. Sign in again.");
+      return oauthError(400, "invalid_grant", "该刷新令牌已被使用，因此本次登录已终止。请重新登录。");
     }
-    if (!rotated) return oauthError(400, "invalid_grant", "That refresh token is unknown or expired. Sign in again.");
+    if (!rotated) return oauthError(400, "invalid_grant", "该刷新令牌未知或已过期。请重新登录。");
     return { status: 200, body: tokenBody(tokens, rotated.grant.scope) };
   }
-  return oauthError(400, "unsupported_grant_type", "Use authorization_code or refresh_token.");
+  return oauthError(400, "unsupported_grant_type", "请使用 authorization_code 或 refresh_token。");
 }
 
 export interface AssistantGrant {

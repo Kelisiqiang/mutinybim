@@ -64,17 +64,17 @@ export interface Transfers {
 }
 
 export function transferRow(value: unknown): Transfer {
-  if (!value || typeof value !== "object") throw new Error("Missing model transfer");
+  if (!value || typeof value !== "object") throw new Error("缺少模型转移");
   const r = value as Record<string, unknown>;
   const field = (key: string): string => {
     const v = r[key];
-    if (typeof v !== "string") throw new Error(`Invalid model transfer field ${key}`);
+    if (typeof v !== "string") throw new Error(`无效的模型转移字段 ${key}`);
     return v;
   };
   const state = r.state;
   const retained = r.retained;
-  if (state !== "open" && state !== "accepted" && state !== "declined" && state !== "cancelled" && state !== "expired" && state !== "invalidated") throw new Error("Invalid transfer state");
-  if (retained !== "view" && retained !== "edit" && retained !== "none") throw new Error("Invalid retained access");
+  if (state !== "open" && state !== "accepted" && state !== "declined" && state !== "cancelled" && state !== "expired" && state !== "invalidated") throw new Error("无效的转移状态");
+  if (retained !== "view" && retained !== "edit" && retained !== "none") throw new Error("无效的保留访问权限");
   return { id: field("id"), model_id: field("model_id"), model_name: field("model_name"), sender_id: field("sender_id"),
     sender_name: field("sender_name"), recipient_id: field("recipient_id"), recipient_name: field("recipient_name"),
     share_id: field("share_id"), retained, state, expires_at: field("expires_at"),
@@ -89,7 +89,7 @@ export function transferResult(value: unknown): TransferResult {
 export function occupiedSlots(db: DatabaseSync, owner: string): number {
   const row = db.prepare(`SELECT (SELECT count(*) FROM models WHERE owner_id = ?)
     + (SELECT count(*) FROM model_creations WHERE owner_id = ? AND state = 'reserved') AS used`).get(owner, owner);
-  if (typeof row?.used !== "number") throw new Error("Missing account model count");
+  if (typeof row?.used !== "number") throw new Error("缺少账户模型数量");
   return row.used;
 }
 

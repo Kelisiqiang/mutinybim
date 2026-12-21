@@ -51,7 +51,7 @@ export function configuredReviews(origin: string, env: NodeJS.ProcessEnv = proce
       await response.body?.cancel();
       if (response.status === 403 || response.status === 404) throw new ReviewAccessDenied();
       if (response.status === 409) throw new ReviewContextChanged();
-      throw new Error("Reviews unavailable");
+      throw new Error("审阅不可用");
     }
     const reader = response.body.getReader();
     const chunks: Uint8Array[] = [];
@@ -61,7 +61,7 @@ export function configuredReviews(origin: string, env: NodeJS.ProcessEnv = proce
         const { value, done } = await reader.read();
         if (done) break;
         length += value.length;
-        if (length > MAX_RESPONSE) throw new Error("Review response too large");
+        if (length > MAX_RESPONSE) throw new Error("审阅响应过大");
         chunks.push(value);
       }
     } finally {
@@ -71,7 +71,7 @@ export function configuredReviews(origin: string, env: NodeJS.ProcessEnv = proce
   };
   const read: ModelReviewProvider = async (target, version) => {
     const body = await request(url, target, { contextVersion: version });
-    if (!body || typeof body !== "object" || !("reviews" in body)) throw new Error("Invalid review response");
+    if (!body || typeof body !== "object" || !("reviews" in body)) throw new Error("无效的审阅响应");
     return parseModelReviews(body.reviews, details && !!version);
   };
   if (env.MUTINYBIM_WEB_REVIEW_CONTEXT === "1") {

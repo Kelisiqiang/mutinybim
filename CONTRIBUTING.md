@@ -1,216 +1,138 @@
-# Contributing to MutinyBIM
+# 为 MutinyBIM 做贡献
 
-Thank you for helping. MutinyBIM is built by software people and by licensed
-professionals in every building trade. You do not need to be both.
+感谢你的参与。MutinyBIM 由软件开发者和各专业工种（每支建筑专业）的持证专业人士共同构建。你不需要同时是两者。
 
-This guide covers sign-off, setup, tests, the rules every change follows, how
-issues are claimed, and how pull requests are reviewed.
+本指南涵盖签署（DCO）、环境搭建、测试、每项变更必须遵循的规则、如何认领 issue，以及如何评审 pull request。
 
-## Review skills for contributors
+## 贡献者的评审技能
 
-Read these guides directly or use them with a coding agent in this checkout.
+你可以直接阅读这些指南，也可以在本 checkout 中与编码代理（coding agent）配合使用。
 
-- [Kernel Lens](.agents/skills/kernel-lens/SKILL.md) helps you decide where
-  a rule belongs before you write code. Start with the
-  [MutinyBIM layer guide](.agents/skills/kernel-lens/references/mutiny-os.md).
-- [Feature QC](.agents/skills/feature-qc/SKILL.md) walks you through
-  [local MCP, Showcase and editor checks](.agents/skills/feature-qc/references/mutiny-bim.md).
-  Use the [evidence template](.agents/skills/feature-qc/references/evidence.md)
-  to link what you actually tested on the reviewed commit.
+- [Kernel Lens](.agents/skills/kernel-lens/SKILL.md) 帮助你在写代码之前判断一条规则应该归属哪一层。从 [MutinyBIM 分层指南](.agents/skills/kernel-lens/references/mutiny-os.md) 开始。
+- [Feature QC](.agents/skills/feature-qc/SKILL.md) 带你完成 [本地 MCP、Showcase 与编辑器检查](.agents/skills/feature-qc/references/mutiny-bim.md)。使用 [证据模板](.agents/skills/feature-qc/references/evidence.md) 把你在所评审 commit 上实际测过的内容链接起来。
 
-In Codex CLI or the IDE, invoke `$kernel-lens` or `$feature-qc`. Other
-clients can read the linked files. These guides work without a plugin.
+在 Codex CLI 或 IDE 中，调用 `$kernel-lens` 或 `$feature-qc`。其他客户端可以直接阅读这些链接的文件。这些指南无需插件即可工作。
 
-[MutinyBIM Review](plugins/mutinybim-review/plugin.json) loads these two
-guides from a single commit on main at the start of a connected review.
-The plugin adds no model connection. Only the entry points are packaged.
-Build the archive from a reviewed commit with the following command.
+[MutinyBIM Review](plugins/mutinybim-review/plugin.json) 在一次已连接的评审开始时，从 main 上的单个 commit 加载这两份指南。该插件不增加任何模型连接，只打包入口点。使用下面的命令从已评审的 commit 构建归档。
 
 ```sh
 git archive --format=zip -o mutinybim-review.zip HEAD:plugins/mutinybim-review
 ```
 
-## Sign your commits (DCO)
+## 为你的 commit 签署（DCO）
 
-We use the [Developer Certificate of Origin](https://developercertificate.org)
-(DCO) instead of a contributor license agreement. Every commit must carry a
-`Signed-off-by` line with your real name and an email you can be reached at:
+我们使用 [Developer Certificate of Origin](https://developercertificate.org)（DCO），而非贡献者许可协议。每个 commit 都必须带有 `Signed-off-by` 行，写明你的真实姓名以及一个可以联系到你的邮箱：
 
 ```text
 Signed-off-by: Your Name <you@example.com>
 ```
 
-Git adds it for you:
+Git 会帮你添加：
 
 ```bash
 git commit -s -m "fix(sheets): keep title block text inside its box"
 ```
 
-By signing off you certify, in short, that:
+签署即表示你简略地担保：
 
-1. you wrote the change, or have the right to submit it under the project's
-   open-source license;
-2. if it is based on earlier work, that work is under a compatible open-source
-   license and you have the right to submit it with your changes;
-3. or someone who can certify (1) or (2) gave it to you and you have not
-   changed it; and
-4. you understand the contribution and your sign-off are public and kept
-   permanently.
+1. 该变更是你写的，或者你有权按项目的开源许可证提交它；
+2. 如果它基于此前的工作，那些工作处于兼容的开源许可证下，你有权连同你的修改一起提交；
+3. 或者一位能够担保 (1) 或 (2) 的人把它给你了，并且你没有改动它；
+4. 你理解这项贡献以及你的签署是公开的，会被永久保存。
 
-Read the full text at <https://developercertificate.org>. A check on every
-pull request fails if a commit is not signed off. To fix the last commit, run
-`git commit --amend -s`. To fix several, run `git rebase --signoff main` and
-force-push your branch.
+可在 <https://developercertificate.org> 阅读全文。如果某个 commit 没有签署，每个 pull request 上的检查都会失败。要修复最后一个 commit，运行 `git commit --amend -s`。要修复多个，运行 `git rebase --signoff main` 并强制推送你的分支。
 
-Contributions are licensed under the Apache License 2.0, the same as the
-project.
+贡献按 Apache License 2.0 授权，与本项目相同。
 
-## Set up
+## 环境搭建
 
-You need Node 22 or newer and Git.
+你需要 Node 22 或更新版本，以及 Git。
 
 ```bash
 git clone https://github.com/permitzip/mutinybim.git
 cd mutinybim
 npm install
-npm run demo             # default Arch + MEP showcase editor at http://localhost:3095
-npm run demo:arch        # architecture-only 2-story pavilion showcase
-npm run demo:electrical  # commercial electrical power, lighting, controls & one-line showcase
-npm run demo:enlarged    # enlarged plans, sections & elevations callout showcase
-npm run demo:mechanical  # legacy mechanical duct fixture (f-a-demo)
+npm run demo             # 默认的 Arch + MEP 展示编辑器，http://localhost:3095
+npm run demo:arch        # 仅建筑的两层凉亭展示
+npm run demo:electrical  # 商业电力、照明、控制与单线图展示
+npm run demo:enlarged    # 放大平面图、剖面与立面详图展示
+npm run demo:mechanical  # 遗留机械风管器件演示（f-a-demo）
 ```
 
-The demo keeps the model in memory. It needs no database, no Docker and no
-accounts or keys. To work against the real model server and its Postgres
-store, run `docker compose up --build` instead (see the README).
+demo 把模型保留在内存中。它不需要数据库、不需要 Docker，也没有账号或密钥。要对接真实模型服务器及其 Postgres 存储，请改用 `docker compose up --build`（参见 README）。
 
-## Test
+## 测试
 
 ```bash
-npm test            # unit tests (Jest)
+npm test            # 单元测试（Jest）
 npm run typecheck   # TypeScript
-npm run lint        # ESLint, boundary and license rules
+npm run lint        # ESLint、边界与许可证规则
 ```
 
-Run one package's tests while you work, for example:
+开发过程中可以只跑某个包的测试，例如：
 
 ```bash
 npx jest packages/bim-pack-civil
 ```
 
-CI runs the same checks on every pull request. It uses no secrets and calls no
-AI model. A pull request that touches the kernel, sync, viewers, editor or
-model server also runs the **Perf gate** (`npm run perf:bim:ci` and
-`npm run perf:suites`; see [docs/PERFORMANCE.md](docs/PERFORMANCE.md)), and
-every pull request runs the **proof-pack** check on its commits.
+CI 在每个 pull request 上运行相同的检查。它不使用任何密钥，也不调用任何 AI 模型。触及内核（kernel）、同步层（sync）、查看器（viewer）、编辑器或模型服务器的 pull request 还会运行 **性能门控**（`npm run perf:bim:ci` 与 `npm run perf:suites`；参见 [docs/PERFORMANCE.md](docs/PERFORMANCE.md)），而每个 pull request 都会对其 commit 运行 **proof-pack** 检查。
 
-Model server tests that need Postgres run against a throwaway local database.
-See `services/bim-authority/README.md`.
+需要 Postgres 的模型服务器测试针对一个一次性的本地数据库运行。参见 `services/bim-authority/README.md`。
 
-## The bedrock rule: build on the kernel, never beside it
+## 基石规则：在内核之上构建，绝不在旁边另建
 
-MutinyBIM serves every trade from one shared kernel. Every change follows
-these rules.
+MutinyBIM 让所有专业工种共享同一个内核（kernel）。每项变更都遵循这些规则。
 
-- **Find the general idea first.** Before you add something for one trade, ask
-  what shared concept sits under it. Schedules, tags, loads, connections,
-  systems, sizing, checks and units are shared. An electrical panel, a gas
-  load and a plumbing fixture are instances of them. Build the shared concept
-  once, then express the trade as configuration, catalog data or an add-on.
-- **Trade logic goes in add-ons.** The kernel names no trade. Add-ons plug into
-  versioned extension points through `@permitzip/bim-pack`. An add-on never
-  reaches into kernel internals, and the kernel never imports an add-on.
-- **If the kernel cannot support it, fix the kernel.** Generalize the shared
-  concept in the same pull request, then build the trade on top. Do not work
-  around a gap in an add-on or a tool. Label the issue `kernel gap`.
-- **Typed units everywhere.** Quantities carry a unit kind from
-  `@permitzip/bim-units`. No bare numbers cross a package boundary.
-- **Performance is a feature.** Name the hot path your change touches and its
-  budget at 250,000 and 1,000,000 elements. Use incremental updates and
-  indexed reads. No full-model scans on hot paths. Measure before and after.
-  Never raise a budget to get a green build.
-- **Ratchets only go down.** Some tests keep counts: trade words in the
-  kernel, import cycles, layer violations. A count may fall. It may never
-  rise. When yours falls, lower the baseline in the same pull request.
-- **Open value lists.** Stored ids stay open strings: readers keep values they
-  do not know, writers are strict. A newer server must never break an older
-  browser.
+- **先找通用概念。** 在为某个专业工种添加东西之前，先问问它下面藏着哪个共享概念。清单（schedules）、标签（tags）、荷载（loads）、连接（connections）、系统（systems）、规格选定（sizing）、检查（checks）和单位（units）都是共享的。电气配电箱（panel）、燃气荷载和给排水器件都是这些概念的实例。把共享概念构建一次，然后用配置、目录数据或插件（add-on）来表达该专业。
+- **专业逻辑放进插件。** 内核不命名任何专业工种。插件通过 `@permitzip/bim-pack` 接入版本化的扩展点。插件绝不伸手进内核内部，内核也绝不导入插件。
+- **内核不支持，就修内核。** 在同一个 pull request 中把共享概念泛化，然后在其上构建专业逻辑。不要在插件或工具里绕过缺口。给 issue 打上 `kernel gap` 标签。
+- **到处都用带类型的单位。** 数量从 `@permitzip/bim-units` 携带单位种类。不允许裸数字跨越包边界。
+- **性能即特性。** 说出你的变更触及的热点路径，以及它在 250,000 和 1,000,000 个构件（element）下的预算。使用增量更新和索引读取。热点路径上不做全模型扫描。改造前后都要测量。绝不为了变绿而抬高预算。
+- **棘轮只降不升。** 有些测试统计数量：内核中的专业术语词数、导入环、层违规。数量只能下降，绝不能上升。当你的数量下降时，在同一个 pull request 中下调基线。
+- **开放值列表。** 存储的 id 保持开放字符串：读取端保留它不认识的值，写入端严格。新版服务器绝不能让旧版浏览器失效。
 
-## Boundary rules
+## 边界规则
 
-- **Licenses.** Every package carries a `LICENSE` file and
-  `"license": "Apache-2.0"` in its `package.json`. Lint enforces this.
-- **Dependencies.** Do not add a dependency on closed-source code or on
-  copyleft code (GPL, AGPL, LGPL and similar). File-level copyleft such as
-  MPL-2.0 is allowed only as an unmodified dependency, and it must be listed
-  in `NOTICE`. Add any new third-party notice to `NOTICE` in the same pull
-  request.
-- **No copied text.** Do not paste code, tables or text from standards,
-  manufacturer catalogs or other software unless its license allows it and
-  you say where it came from. Write formulas and citations in your own words.
-- **No client data.** Never commit a real project, client, address, drawing or
-  model. Use synthetic buildings ("Sample Warehouse", `demo-site`). Exception:
-  benchmarks under `benchmarks/` may use public-tender buildings under an open
-  data license, with the public source linked, no copied tender sheets, and a
-  "not for construction / not an as-built record" notice.
-- **No secrets.** Never commit keys, tokens or passwords. Secret scanning runs
-  on every push.
+- **许可证。** 每个包都带有 `LICENSE` 文件和 `package.json` 中的 `"license": "Apache-2.0"`。由 lint 强制执行。
+- **依赖。** 不要添加对闭源代码或传染性代码（GPL、AGPL、LGPL 等）的依赖。文件级传染如 MPL-2.0 只允许作为未修改的依赖，且必须列入 `NOTICE`。任何新增的第三方声明都要在同一个 pull request 中加入 `NOTICE`。
+- **不得复制文本。** 除非其许可证允许且你说明来源，否则不要粘贴标准、厂商目录或其他软件中的代码、表格或文字。用你自己的话写出公式和引用。
+- **不得含客户数据。** 绝不提交真实项目、客户、地址、图纸或模型。使用合成建筑（"Sample Warehouse"、`demo-site`）。例外：`benchmarks/` 下的基准测试可以在开放数据许可证下使用公开招标建筑，需链接公开来源，不复制招标图纸，并附"非施工用途 / 非竣工记录"声明。
+- **不得含密钥。** 绝不提交密钥、令牌或口令。密钥扫描在每次推送时运行。
 
-## One look: the shared theme and components
+## 统一外观：共享主题与组件
 
-Every screen, in the editor and in every app under `apps/`, is drawn with the
-components and theme in `packages/bim-ui`: `Button`, `Card`, `Input`,
-`Badge`, `Alert` and the rest, colored only by the `--mutiny-*` theme
-variables (light, dark and the computer's setting). No hand-rolled controls,
-no hex colors or inline color styles, no stylesheet with its own palette. If
-a screen needs a primitive bim-ui lacks, add it to bim-ui in the same pull
-request. Check light and dark before review. Printed sheets stay black on
-white. Details for coding agents: [AGENTS.md](AGENTS.md).
+编辑器和 `apps/` 下每个应用中的每一屏，都用 `packages/bim-ui` 中的组件和主题绘制：`Button`、`Card`、`Input`、`Badge`、`Alert` 等，只由 `--mutiny-*` 主题变量着色（浅色、深色和计算机设置）。不要手写控件，不要十六进制色或内联颜色样式，不要自带独立调色板的样式表。如果某屏需要 bim-ui 缺失的基础组件，在同一个 pull request 中为 bim-ui 添加它。评审前检查浅色和深色。打印图纸保持白底黑字。编码代理的详细说明见 [AGENTS.md](AGENTS.md)。
 
-## Engineering calculations need licensed review
+## 工程计算需要持证评审
 
-A change that adds or changes an engineering calculation, a code rule, a
-sizing method or a design default gets the `needs licensed review` label. It
-merges only after a licensed professional in that discipline has reviewed it.
-Every calculation must:
+添加或修改工程计算、规范条文、规格选定方法或设计默认值的变更会打上 `needs licensed review` 标签。只有该专业的持证专业人士评审通过后才能合并。每项计算都必须：
 
-- name the method or code clause it rests on;
-- carry units on every input and output;
-- label built-in values that need checking for permit work;
-- include a worked example in its tests.
+- 说明所依据的方法或规范条文；
+- 每个输入和输出都带单位；
+- 标注需要在许可工作中核查的内置值；
+- 在其测试中包含一个完整算例。
 
-## Pull requests
+## Pull request
 
-1. Open an issue first for anything larger than a small fix, so we can agree
-   on the shape. For kernel changes this saves a lot of rework. To work on an
-   existing issue, comment `/claim` on it (see [Claiming an issue](#claiming-an-issue)).
-2. Keep pull requests small and focused. One idea per pull request.
-3. **Open pull request limit:** The default is **3 ready for review**, **3 drafts**
-   and **5 total** per contributor. Under the [extended limits](.github/pr-governance.json),
-   `5hyycjb77y` and `ReverseZoom2151` can each have **6 ready for review**, **6 drafts**
-   and **10 total**. Both sets of limits exclude drafts opened before 7 December
-   2026 at 00:00 UTC while they remain drafts. Maintainers and bots are exempt.
-   Queue limits do not change review or merge permissions. Keep speculative or
-   stacked work-in-progress branches on your fork until earlier pull requests land.
-   New pull requests opened above this limit are closed automatically with a note
-   so the review queue stays manageable.
-4. Fill in the pull request template, including screenshots/clips for UI/3D/sheet
-   changes or verification output for script/calculation changes.
-5. Before marking a pull request **Ready for review**, make sure:
-   - every commit is signed off (`git commit -s`);
-   - local checks pass (`npm run typecheck`, `npm test`, `npm run lint`);
-   - you added or updated tests that fail without your change;
-   - you named any performance budget your change touches;
-   - feature pull requests wire the capability into the Showcase project (`npm run demo`), unify it with `@permitzip/bim-script` (`npm run docs`), and exercise the script API against a locally running `bim-devserver` and local `mutinybim-mcp` server to verify end-to-end behavior.
+1. 除小修小补外，任何较大的工作都先开 issue，以便我们就方案达成一致。对内核变更，这能省下大量返工。要接手已有 issue，在上面评论 `/claim`（参见 [认领 issue](#认领-an-issue)）。
+2. 保持 pull request 小而聚焦。一个 pull request 一个想法。
+3. **开放 pull request 上限：** 默认每人 **3 个 ready for review**、**3 个草稿** 和 **5 个总量**。按 [扩展上限](.github/pr-governance.json)，`5hyycjb77y` 和 `ReverseZoom2151` 每人可拥有 **6 个 ready for review**、**6 个草稿** 和 **10 个总量**。两套上限都排除了 2026 年 12 月 7 日 00:00 UTC 之前打开且仍为草稿的草稿。维护者和机器人不受限制。队列上限不改变评审或合并权限。把投机性的或堆叠中的工作分支留在你的 fork，直到先前的 pull request 落地。超过此上限新开的 pull request 会被自动关闭并附说明，使评审队列保持可管理。
+4. 填写 pull request 模板，UI/3D/图纸变更附截图或片段，脚本/计算变更附验证输出。
+5. 在把 pull request 标记为 **Ready for review** 之前，确认：
+   - 每个 commit 都已签署（`git commit -s`）；
+   - 本地检查通过（`npm run typecheck`、`npm test`、`npm run lint`）；
+   - 你添加或更新了没有你的变更就会失败的测试；
+   - 你说明了变更触及的任何性能预算；
+   - 功能类 pull request 把能力接入 Showcase 项目（`npm run demo`），与 `@permitzip/bim-script` 统一（`npm run docs`），并在本地运行的 `bim-devserver` 和本地 `mutinybim-mcp` 服务器上运行脚本 API，验证端到端行为。
 
-   A useful regression test proves the bug and guards against false positives. The missing-wall-base tests in `packages/bim-lint/__tests__/wall-junctions.test.ts` (in the `describe` block "explicit wall base attachments in default lint (#561)") are one example: they build a wall on Level 2 with an explicit slab support (`baseSurface: { to: "floor", elementId: "slab" }`), next to a wall whose base is selected automatically. The control assertion expects no findings at all, so automatic base selection and a valid cross-storey target stay clear:
+   一个有用的回归测试能证明 bug 并防止误报。`packages/bim-lint/__tests__/wall-junctions.test.ts` 中的 missing-wall-base 测试（`describe` 块 "explicit wall base attachments in default lint (#561)"）就是一个例子：它们在 Level 2 上建一面带显式板支撑的墙（`baseSurface: { to: "floor", elementId: "slab" }`），旁边是一面自动选择底部的墙。对照断言期望完全没有发现，这样自动选底和有效的跨层目标就保持清晰：
 
    ```ts
    const m = buildBase();
    expect(check(m.head)).toEqual([]);
    ```
 
-   Then the test deletes the explicit support and expects exactly one warning on that wall, at the wall start, without the wall itself moving:
+   然后测试删掉显式支撑，并期望那面墙恰好有一条警告，位于墙起点，墙本身不动：
 
    ```ts
    m.ok({ type: "delete_elements", ids: ["slab"], policy: "disconnect" });
@@ -223,115 +145,67 @@ Every calculation must:
    ]);
    ```
 
-   Run just that file while you work:
+   开发中可以只跑那个文件：
 
    ```bash
    npx jest --runInBand packages/bim-lint/__tests__/wall-junctions.test.ts
    ```
 
-   (Abbreviated from the tests in that file; the full version also asserts the wall element itself is unchanged after the delete, and the finding's position.)
-   Note: fast DCO and proof-pack checks run on drafts, while heavy CI jobs
-   (unit tests, Docker builds, perf gate) run automatically once a pull request
-   is marked **Ready for review**.
-6. **Two-stage review:** Once CI is green on a ready pull request, a trusted
-   reviewer, domain owner, or discipline lead reviews it (see
-   [GOVERNANCE.md](GOVERNANCE.md) and `.github/pr-governance.json`). Their
-   approval moves the pull request to `ready-to-merge` for final maintainer
-   review and merge (or direct peer merge for scoped benchmark domains owned in
-   `.github/CODEOWNERS`).
-   Note on fork pull requests: GitHub runs `pull_request_review` with a
-   read-only token on PRs from forks, so `needs-review` may not flip to
-   `ready-to-merge` immediately after you submit an approval. Check that your
-   review appears on the PR, covers the latest commit, and CI is green — the
-   label syncs on the next sweep (or immediately if an eligible reviewer
-   comments `/ready`). Do not submit a duplicate review just to change the
-   label.
-7. **Stale pull requests:** Pull requests with no activity for 7 days receive a
-   check-in notice and the `stale` label. Draft pull requests close 7 days after
-   that notice (14 days total idle); ready pull requests close 23 days after that
-   notice (30 days total idle). Pull requests labelled `ready-to-merge`,
-   `needs licensed review`, or `keep-open` are exempt.
-8. Maintainers merge. We use squash merges and keep a linear history. The
-   one exception is the proof rule: a commit that changes the Civil add-on's
-   code changes nothing in `packages/bim-kernel`. Put a kernel change the
-   add-on needs in its own pull request first (or its own earlier commit,
-   merged with a rebase rather than a squash).
+   （由该文件中的测试缩写而来；完整版还断言删除后墙构件本身不变，以及发现的位置。）
+   注意：DCO 和 proof-pack 等快速检查在草稿上运行，而重量级的 CI 任务（单元测试、Docker 构建、性能门控）在 pull request 标记为 **Ready for review** 后自动运行。
+6. **两阶段评审：** ready 状态的 pull request 上 CI 变绿后，一位受信任的评审者、领域所有者或专业负责人进行评审（参见 [GOVERNANCE.md](GOVERNANCE.md) 和 `.github/pr-governance.json`）。他们的批准把 pull request 移入 `ready-to-merge`，等待维护者最终评审和合并（或针对 `.github/CODEOWNERS` 中拥有的范围化基准领域的直接同侪合并）。
+   fork pull request 的说明：GitHub 对来自 fork 的 PR 使用只读令牌运行 `pull_request_review`，所以 `needs-review` 在你提交批准后可能不会立即翻转为 `ready-to-merge`。确认你的评审出现在 PR 上、覆盖最新 commit、CI 已变绿——标签在下一次扫描时同步（或合格评审者评论 `/ready` 时立即同步）。不要为了改标签而重复提交评审。
+7. **陈旧 pull request：** 7 天无活动的 pull request 会收到 check-in 通知和 `stale` 标签。草稿 pull request 在通知后 7 天关闭（共 14 天闲置）；ready pull request 在通知后 23 天关闭（共 30 天闲置）。打上 `ready-to-merge`、`needs licensed review` 或 `keep-open` 标签的 pull request 不在其列。
+8. 由维护者合并。我们使用 squash 合并并保持线性历史。唯一的例外是 proof 规则：改动 Civil 插件代码的 commit 不得改动 `packages/bim-kernel`。插件所需的内核变更先单独一个 pull request（或更早的 commit，用 rebase 而非 squash 合并）。
 
-## Labels
+## 标签
 
-| Label | Meaning |
+| 标签 | 含义 |
 | --- | --- |
-| `good first issue` | A well-scoped starting task. |
-| `help wanted` | We would welcome a contributor here. |
-| `claimed` | Someone is working on this. Comment `/claim` to take an open issue. |
-| `needs check-in` | A claimed issue is waiting on a progress update. |
-| `needs-review` | Ready-for-review pull request waiting on a reviewer. |
-| `changes-requested` | Reviewer requested changes; waiting on the author. |
-| `ready-to-merge` | CI green and reviewer approved; waiting on final maintainer merge. |
-| `wip-limit` | Author is above the per-contributor open pull request limit. |
-| `stale` | Pull request has had no recent activity and will close unless updated. |
-| `keep-open` | Exempts a pull request from automated stale sweeps. |
-| `needs licensed review` | Needs review by a licensed professional in the discipline. |
-| `kernel gap` | Must be fixed in the shared kernel, not worked around in an add-on. |
-| `discipline: architecture` · `structural` · `civil` · `fire protection` · `mechanical` · `electrical` · `plumbing` | Which trade it serves. |
-| `area: kernel` · `add-on` · `scripting` · `sheets` · `viewer` · `model-server` · `docs` · `perf` · `benchmarks` | Which part of the code it touches. |
+| `good first issue` | 范围清晰的入门任务。 |
+| `help wanted` | 我们欢迎贡献者在此参与。 |
+| `claimed` | 有人正在做。评论 `/claim` 认领一个开放 issue。 |
+| `needs check-in` | 一个已认领的 issue 在等进度更新。 |
+| `needs-review` | ready-for-review 的 pull request 在等评审者。 |
+| `changes-requested` | 评审者要求修改；在等作者。 |
+| `ready-to-merge` | CI 变绿且评审者已批准；在等维护者最终合并。 |
+| `wip-limit` | 作者超过了每人的开放 pull request 上限。 |
+| `stale` | pull request 近期无活动，除非更新否则将关闭。 |
+| `keep-open` | 使 pull request 免于自动陈旧清扫。 |
+| `needs licensed review` | 需要该专业的持证专业人士评审。 |
+| `kernel gap` | 必须在共享内核中修复，而不是在插件里绕过。 |
+| `discipline: architecture` · `structural` · `civil` · `fire protection` · `mechanical` · `electrical` · `plumbing` | 它服务的专业工种。 |
+| `area: kernel` · `add-on` · `scripting` · `sheets` · `viewer` · `model-server` · `docs` · `perf` · `benchmarks` | 它触及代码的哪一部分。 |
 
-## Claiming an issue
+## 认领 issue
 
-You do not need to be added to this repository to work on an issue. Fork the
-repo, open a pull request, and mention the issue (`Closes #123`).
+你不需要被加进本仓库就能参与 issue。fork 仓库、打开 pull request，并提及该 issue（`Closes #123`）。
 
-If you want the issue assigned to you so other people know it is in progress:
+如果你希望 issue 分配给你，让别人知道它在进行中：
 
-1. Leave a comment that includes `/claim` or `/take` as its own word (for
-   example `/claim I'll take this`, `happy to /take this`, or `I can do it
-   /claim`). A GitHub Action will assign you and add the `claimed` label. A
-   bare `take` (the whole comment, nothing else) also works; in longer prose
-   it is ignored so "take a look" does not claim. Commands inside code
-   spans, fenced code blocks or quoted reply lines (`> …`) are ignored, and
-   a path like `foo/claims` does not count. If a comment has both a claim
-   and a release (`/unclaim` / `/release`), the bot asks you to clarify and
-   does nothing.
-2. Open a draft pull request within a week, or comment with a short check-in
-   (what you have done and when you expect a PR).
-3. If a week passes with no check-in and no open pull request linked to the
-   issue, a bot comments to ask how it is going and adds `needs check-in`.
-   Three days after that, if there is still no check-in or linked PR, the bot
-   unassigns you and opens the issue again.
+1. 留一条评论，其中以独立词汇出现 `/claim` 或 `/take`（例如 `/claim I'll take this`、`happy to /take this`，或 `I can do it /claim`）。一个 GitHub Action 会把你设为 assignee 并加上 `claimed` 标签。裸的 `take`（整条评论，别无其他）同样有效；在较长的散文中它会被忽略，所以 "take a look" 不会认领。代码片段、围栏代码块或引用回复行（`> …`）中的命令被忽略，路径如 `foo/claims` 不算。如果一条评论同时包含认领和释放（`/unclaim` / `/release`），机器人会请你澄清，不做任何事。
+2. 在一周内打开草稿 pull request，或评论一条简短的 check-in（你做了什么、何时预期有 PR）。
+3. 如果一周过去仍无 check-in、也没有与该 issue 关联的开放 pull request，机器人会评论询问进展并加上 `needs check-in`。再过三天，如果仍无 check-in 或关联 PR，机器人会取消你的 assignee 并重新开放 issue。
 
-Please claim at most two issues at a time. If you cannot continue, comment
-`/unclaim` (or `/release`) so someone else can take it — those commands may
-also appear anywhere in the comment, with the same code/quote rules.
+请同时最多认领两个 issue。如果你无法继续，请评论 `/unclaim`（或 `/release`），让其他人接手——这些命令也可以出现在评论中任意位置，规则同上（代码/引用除外）。
 
-An issue that already has an assignee stays with that person unless they
-unclaim it or a maintainer reassigns it. Maintainers may assign or unassign
-at any time.
+已有 assignee 的 issue 保留给该人，除非他们 unclaim 或维护者重新分配。维护者可随时分配或取消分配。
 
-A `/claim` comment is enough for GitHub to allow the assignment even if you
-are not a collaborator. Being assigned does not grant write access; you still
-work from a fork.
+一条 `/claim` 评论就足以让 GitHub 允许分配，即使你不是协作者。被分配不等于写权限；你仍然从 fork 工作。
 
-## Docs
+## 文档
 
-Two kinds, kept apart:
+两类，彼此分开：
 
-- **Written by hand:** the guides in `docs/`. Edit them like any other file.
-- **Generated from the code:** the reference in `docs/reference/` and
-  `llms.txt` (the script kit, edit commands, calcs, pack reads, add-ons and
-  tool server tools). Never edit these by hand. Change the code they read,
-  then run `npm run docs` and commit the result. The `docs-current` test fails
-  when they are stale.
+- **手写：** `docs/` 中的指南。像编辑任何其他文件一样编辑它们。
+- **由代码生成：** `docs/reference/` 和 `llms.txt`（脚本套件、编辑命令、calcs、pack 读取、插件和工具服务器工具）。绝不手改。修改它们所读取的代码，然后运行 `npm run docs` 并提交结果。当它们过期时 `docs-current` 测试会失败。
 
-`tools/docs-site` builds the docs site from both (`npm install && npm run
-build` in that folder). It has its own dependencies and lockfile, apart from
-the engine's.
+`tools/docs-site` 从两者构建文档站点（在该文件夹内 `npm install && npm run build`）。它有自己的依赖和 lockfile，与引擎分开。
 
-## Writing style
+## 写作风格
 
-Error messages, labels and docs speak to the person using the software. Say
-what happened and what to do next, in plain words. "Leg 3 is 0.5 ft long, but
-the elbow there needs 1.2 ft" is better than "invalid geometry".
+错误信息、标签和文档面向使用软件的人。用平实的话说明发生了什么、下一步做什么。"Leg 3 is 0.5 ft long, but the elbow there needs 1.2 ft" 好过 "invalid geometry"。
 
-## Questions
+## 问题
 
-Open a discussion or an issue.
+开一个 discussion 或 issue。

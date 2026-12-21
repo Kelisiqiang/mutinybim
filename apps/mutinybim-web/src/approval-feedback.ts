@@ -29,15 +29,15 @@ export function returnedPlanReview(value: unknown): ReturnedPlanReview | undefin
 /** No model edit or script input. One note and an optional point on the checked plan canvas. */
 export function readReviewFeedback(item: PendingApproval, form: URLSearchParams): ScriptReviewFeedback | string {
   const review = item.kind === "retry" && item.state === "waiting" ? requestedPlanReview(item.landing) : undefined;
-  if (!review) return "This request is not waiting for plan feedback.";
+  if (!review) return "此请求未在等待计划反馈。";
   const note = form.get("note")?.trim() ?? "";
-  if (!note || note.length > REVIEW_NOTE_LIMIT || /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(note)) return `Enter a review note of 1 to ${REVIEW_NOTE_LIMIT} characters.`;
+  if (!note || note.length > REVIEW_NOTE_LIMIT || /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(note)) return `请输入 1 到 ${REVIEW_NOTE_LIMIT} 字的审阅备注。`;
   const panel = form.get("panel") ?? "", x = form.get("pin_x") ?? "", y = form.get("pin_y") ?? "";
   const core = { approval_id: item.id, model_id: item.modelId, base_revision: review.baseRevision, note };
   if (!panel && !x && !y) return core;
   const within = (raw: string, limit: number) => /^\d{1,3}$/.test(raw) && Number(raw) <= limit;
   const place = within(panel, review.plan.panels.length - 1) ? review.plan.panels[Number(panel)] : undefined;
-  if (!place || !within(x, PLAN_VIEW_WIDTH) || !within(y, PLAN_VIEW_HEIGHT)) return "Choose a level and a point inside the shown plan, or clear the pin.";
+  if (!place || !within(x, PLAN_VIEW_WIDTH) || !within(y, PLAN_VIEW_HEIGHT)) return "请选择一个层级和平面所示范围内的一个点，或清除标记点。";
   const px = Number(x), py = Number(y);
   const basis = place.worldBasis;
   const model_mm = basis ? {

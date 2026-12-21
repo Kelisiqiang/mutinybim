@@ -211,7 +211,7 @@ export function createModelFileStore(options: ModelFileStoreOptions): ModelFileS
   const keyOf = (personId: string, relative: string) => `${personId}/sets/${relative}`;
   const downloadUrl = (fileId: string) => `${options.origin}/files/${fileId}`;
   const publishable = (source: string, legacy = false) => options.canPublishFrom?.(source, legacy) ?? Promise.resolve(true);
-  const NOT_PUBLISHABLE = "Files for this copy are not published to Main. Use an approved shared copy to publish files.";
+  const NOT_PUBLISHABLE = "此副本的文件未发布到 Main。请使用已审批的共享副本发布文件。";
 
   /** Saves the row for the set a record describes. "skipped": not a set record, or its PDF isn't stored. */
   async function index(personId: string, relative: string, bytes: Uint8Array, legacy = false): Promise<RecordedFile | "skipped"> {
@@ -317,13 +317,13 @@ export function createModelFileStore(options: ModelFileStoreOptions): ModelFileS
           // record that actually landed, never the losing caller's bytes.
           if (PRINT_RECORD.test(relative) || ISSUE_SUMMARY.test(relative)) {
             const record = stored.existed ? await files.read(relative) : bytes;
-            if (!record) throw new Error("Cannot read the saved set record to list it.");
+            if (!record) throw new Error("无法读取已保存的组记录以列出。");
             await index(personId, relative, record);
           }
           return stored;
         },
         async fileInProject() {
-          return { status: "not_filed", reason: "It is on the model's Files page (My models › Files), where anyone the model is shared with can download it." };
+          return { status: "not_filed", reason: "文件位于模型的文件页面（我的模型 › 文件），模型的任何共享对象均可在该页面下载。" };
         },
       };
       return () => hosted;

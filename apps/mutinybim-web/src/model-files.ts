@@ -90,7 +90,7 @@ function whole(r: Record<string, unknown>, key: string): number {
 }
 
 export function modelFileRow(value: unknown): ModelFile {
-  if (!value || typeof value !== "object") throw new Error("Missing model file");
+  if (!value || typeof value !== "object") throw new Error("缺少模型文件");
   const r = value as Record<string, unknown>;
   return {
     id: text(r, "id"),
@@ -110,7 +110,7 @@ export function modelFileRow(value: unknown): ModelFile {
 
 export function recordedFile(value: unknown): RecordedFile {
   if (value === "saved" || value === "exists" || value === "no_model") return value;
-  throw new Error("Invalid answer to recording a model file");
+  throw new Error("记录模型文件的回答无效");
 }
 
 const LISTED = `SELECT f.*, u.display_name AS created_by_name FROM model_files f LEFT JOIN users u ON u.id = f.created_by`;
@@ -182,10 +182,10 @@ export interface ModelFileGroup {
 }
 
 const GROUPS: readonly { readonly kind: string; readonly title: string; readonly about: string }[] = [
-  { kind: "issued_set", title: "Issued sets", about: "The record of what went out. Each is drawn from a capture of the model and never changes." },
-  { kind: "printed_set", title: "Printed sets", about: "Check prints of the saved model, for review. They are not issued." },
-  { kind: "export_3d", title: "3D exports", about: "High-detail GLB, OBJ, and STL exports ready for SketchUp, Blender, Rhino, and CAD." },
-  { kind: "export_ifc", title: "IFC exports", about: "IFC 4.3 coordination exports for BIM software." },
+  { kind: "issued_set", title: "已发布的图纸集", about: "记录已发出的内容。每份均基于模型的一次快照生成，此后不再变更。" },
+  { kind: "printed_set", title: "打印图纸集", about: "保存模型的校核打印件，供审阅用。这些文件尚未发布。" },
+  { kind: "export_3d", title: "3D 导出", about: "高精度 GLB、OBJ 和 STL 导出，可直接用于 SketchUp、Blender、Rhino 和 CAD。" },
+  { kind: "export_ifc", title: "IFC 导出", about: "供 BIM 软件使用的 IFC 4.3 协调导出文件。" },
 ];
 
 /** A model's files by kind, issued sets first, each group in the order given (newest first). Kinds with no file are left out. */

@@ -1,59 +1,42 @@
-# Security policy
+# 安全策略
 
-## Report a vulnerability privately
+## 私密报告漏洞
 
-Please do **not** open a public issue, discussion or pull request for a
-security problem.
+请不要就安全问题公开提交 issue、discussion 或 pull request。
 
-Report it through GitHub's private vulnerability reporting:
+请通过 GitHub 的私密漏洞报告提交：
 
-1. Go to this repository's **Security** tab.
-2. Choose **Report a vulnerability**.
-3. Describe the problem, how to reproduce it, and what an attacker could do.
+1. 前往本仓库的 **Security** 标签页。
+2. 选择 **Report a vulnerability**。
+3. 描述问题、如何复现，以及攻击者能做什么。
 
-Only the maintainers can see the report. We will acknowledge it, keep you
-updated, and credit you in the advisory if you want.
+只有维护者能看到报告。我们会确认收到、持续向你更新，并在 advisory 中致谢你（如果你愿意）。
 
-Please give us a reasonable time to fix the problem before you disclose it
-anywhere else. Do not access, change or delete data that is not yours while
-you test.
+请在你向其他地方披露之前，给我们合理的时间来修复问题。测试期间不要访问、修改或删除不属于你的数据。
 
-## Supported versions
+## 受支持的版本
 
-MutinyBIM has no tagged releases yet. We fix security problems on `main`
-only. Once releases start, this section will list which ones get fixes.
+MutinyBIM 还没有带标签的发布版本。我们只在 `main` 上修复安全问题。发布开始之后，本节会列出哪些版本会获得修复。
 
-| Version | Supported |
+| 版本 | 受支持 |
 | --- | --- |
-| `main` | Yes |
+| `main` | 是 |
 
-## In scope
+## 范围内
 
-- The packages in this repository (`packages/bim-*`).
-- The model server (`services/bim-authority`): sign-in and authorization,
-  leases, commits, the WebSocket protocol and its messages.
-- The scripting kit and runner contract: anything that lets a script reach the
-  network, the file system, the host process or another model.
-- The add-on and library package formats: signature checks, content hashes,
-  and the trust rules for data and code add-ons.
-- Anything that lets an agent act with more access than the person it acts
-  for.
+- 本仓库中的包（`packages/bim-*`）。
+- 模型服务器（`services/bim-authority`）：登录与授权、租约（leases）、提交（commits）、WebSocket 协议及其消息。
+- 脚本套件与运行器契约：凡是让脚本能够访问网络、文件系统、宿主进程或另一个模型的东西。
+- 插件与库包格式：签名检查、内容哈希，以及数据与代码插件的信任规则。
+- 任何让代理（agent）获得高于其所代表之人的访问权限的东西。
 
-## Out of scope
+## 范围外
 
-- The dev server (`packages/bim-devserver`). It is a local demo with no
-  sign-in and is not meant to be exposed to a network. Problems that need it
-  to be public are not vulnerabilities.
-- Applications that host MutinyBIM, and their deployments. Report those to
-  their owners.
-- Vulnerabilities in third-party dependencies with no MutinyBIM-specific
-  impact. Report those upstream. We still want to hear about a dependency we
-  should update.
-- Denial of service that needs unrealistic load, and findings from automated
-  scanners with no working proof.
+- 开发服务器（`packages/bim-devserver`）。它是一个没有登录的本地演示，不打算暴露到网络上。需要它公开的问题不算漏洞。
+- 承载 MutinyBIM 的应用及其部署。请向它们的所有者报告。
+- 对 MutinyBIM 没有特定影响的第三方依赖漏洞。请向上游报告。我们仍然希望听到我们应该更新的依赖。
+- 需要不现实负载的拒绝服务，以及没有可用证明（working proof）的自动扫描器所得的发现。
 
-## Secrets
+## 密钥
 
-This repository holds no secrets, and CI uses none. If you find something that
-looks like a real key or password in the code or history, report it privately
-as above.
+本仓库不含任何密钥，CI 也不使用密钥。如果你在代码或历史中发现了看起来像真实密钥或 password 的东西，请按上述方式私密报告。

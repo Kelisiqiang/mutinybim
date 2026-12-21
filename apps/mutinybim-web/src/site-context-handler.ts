@@ -70,7 +70,7 @@ async function readBodyBytes(req: IncomingMessage, maxBytes: number): Promise<Bu
     const buf = typeof chunk === "string" ? Buffer.from(chunk) : Buffer.from(chunk as Uint8Array);
     total += buf.byteLength;
     if (total > maxBytes) {
-      throw new Error(`Request body exceeds ${maxBytes} byte limit.`);
+      throw new Error(`请求体超过 ${maxBytes} 字节上限。`);
     }
     chunks.push(buf);
   }
@@ -317,7 +317,7 @@ function validateRequestPayload(raw: unknown):
   | { readonly ok: true; readonly value: ParsedSiteContextRequest }
   | { readonly ok: false; readonly error: string } {
   if (!isRecord(raw)) {
-    return { ok: false, error: "Request body must be a JSON object." };
+    return { ok: false, error: "请求体必须是 JSON 对象。" };
   }
 
   const { latitudeDeg, longitudeDeg, radiusM, layers, elevationMm } = raw;
@@ -328,7 +328,7 @@ function validateRequestPayload(raw: unknown):
     latitudeDeg < -90 ||
     latitudeDeg > 90
   ) {
-    return { ok: false, error: "latitudeDeg must be a finite number between -90 and 90." };
+    return { ok: false, error: "latitudeDeg 必须是介于 -90 与 90 之间的有限数。" };
   }
 
   if (
@@ -337,7 +337,7 @@ function validateRequestPayload(raw: unknown):
     longitudeDeg < -180 ||
     longitudeDeg > 180
   ) {
-    return { ok: false, error: "longitudeDeg must be a finite number between -180 and 180." };
+    return { ok: false, error: "longitudeDeg 必须是介于 -180 与 180 之间的有限数。" };
   }
 
   let resolvedRadiusM = DEFAULT_RADIUS_M;
@@ -350,7 +350,7 @@ function validateRequestPayload(raw: unknown):
     ) {
       return {
         ok: false,
-        error: `radiusM must be a finite number greater than 0 and at most ${MAX_RADIUS_M}.`,
+        error: `radiusM 必须是大于 0 且不超过 ${MAX_RADIUS_M} 的有限数。`,
       };
     }
     resolvedRadiusM = radiusM;
@@ -359,7 +359,7 @@ function validateRequestPayload(raw: unknown):
   let resolvedElevationMm = 0;
   if (elevationMm !== undefined) {
     if (typeof elevationMm !== "number" || !Number.isFinite(elevationMm)) {
-      return { ok: false, error: "elevationMm must be a finite number when provided." };
+      return { ok: false, error: "提供 elevationMm 时必须是有限数。" };
     }
     resolvedElevationMm = elevationMm;
   }
@@ -372,7 +372,7 @@ function validateRequestPayload(raw: unknown):
     if (!Array.isArray(layers) || layers.length === 0) {
       return {
         ok: false,
-        error: "layers must be a non-empty array of 'buildings', 'terrain', or 'imagery'.",
+        error: "layers 必须是 'buildings'、'terrain' 或 'imagery' 组成的非空数组。",
       };
     }
     const chosen = new Set<string>();
@@ -380,7 +380,7 @@ function validateRequestPayload(raw: unknown):
       if (typeof entry !== "string" || !VALID_LAYERS.has(entry)) {
         return {
           ok: false,
-          error: "layers may only contain 'buildings', 'terrain', or 'imagery'.",
+          error: "layers 只能包含 'buildings'、'terrain' 或 'imagery'。",
         };
       }
       chosen.add(entry);
@@ -555,7 +555,7 @@ export function createSiteContextHandler(opts?: SiteContextHandlerOptions) {
 
     const method = (req.method ?? "GET").toUpperCase();
     if (method !== "POST") {
-      sendJson(res, 405, { error: "Method not allowed. Use POST /api/site-context." });
+      sendJson(res, 405, { error: "方法不允许。请使用 POST /api/site-context。" });
       return true;
     }
 
@@ -565,7 +565,7 @@ export function createSiteContextHandler(opts?: SiteContextHandlerOptions) {
       parsedBody = JSON.parse(raw.toString("utf8"));
     } catch (err) {
       sendJson(res, 400, {
-        error: err instanceof Error ? err.message : "Request body must be valid JSON.",
+        error: err instanceof Error ? err.message : "请求体必须是有效的 JSON。",
       });
       return true;
     }
@@ -623,7 +623,7 @@ export function createSiteContextHandler(opts?: SiteContextHandlerOptions) {
       (includeTerrain && !liveDem) ||
       (includeImagery && !liveImagery);
     if (usedSyntheticFallback) {
-      attributions.push("Partial synthetic fallback for unavailable layers");
+      attributions.push("部分图层不可用时的合成回退");
     }
 
     const bundle: SiteContextProviderBundle = {

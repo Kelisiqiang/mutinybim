@@ -30,25 +30,25 @@ export interface HostedApprovalProvider {
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const id = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,159}$/;
 function object(value: unknown): Record<string, unknown> {
-  if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Invalid checkpoint");
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("无效的检查点");
   return value as Record<string, unknown>;
 }
 function text(value: unknown, max: number): string {
-  if (typeof value !== "string" || !value.trim() || value.length > max || /[\u0000-\u001f\u007f]/.test(value)) throw new Error("Invalid checkpoint text");
+  if (typeof value !== "string" || !value.trim() || value.length > max || /[\u0000-\u001f\u007f]/.test(value)) throw new Error("无效的检查点文本");
   return value;
 }
 function identifier(value: unknown): string {
   const result = text(value, 160);
-  if (!id.test(result)) throw new Error("Invalid checkpoint identifier");
+  if (!id.test(result)) throw new Error("无效的检查点标识符");
   return result;
 }
 function operation(value: unknown): string {
   const result = text(value, 36);
-  if (!uuid.test(result)) throw new Error("Invalid checkpoint operation");
+  if (!uuid.test(result)) throw new Error("无效的检查点操作");
   return result;
 }
 function array(value: unknown, max: number): unknown[] {
-  if (!Array.isArray(value) || value.length > max) throw new Error("Invalid checkpoint list");
+  if (!Array.isArray(value) || value.length > max) throw new Error("无效的检查点列表");
   return value;
 }
 function card(value: unknown): HostedApprovalCard {
@@ -57,47 +57,47 @@ function card(value: unknown): HostedApprovalCard {
 }
 export function parseHostedApprovalList(value: unknown): HostedApprovalCard[] {
   const items = array(value, 24).map(card);
-  if (new Set(items.map(item => item.id)).size !== items.length) throw new Error("Duplicate checkpoint");
+  if (new Set(items.map(item => item.id)).size !== items.length) throw new Error("重复的检查点");
   return items;
 }
 function requireDistinctLabels(items: readonly { label: string }[]): void {
   const labels = new Set<string>();
   for (const item of items) {
     const label = item.label.normalize("NFKC").replace(/\p{Default_Ignorable_Code_Point}/gu, "").replace(/\s+/gu, " ").trim().toLowerCase();
-    if (!label || labels.has(label)) throw new Error("Ambiguous checkpoint label");
+    if (!label || labels.has(label)) throw new Error("有歧义或重复的检查点标签");
     labels.add(label);
   }
 }
 export function parseHostedApprovalDetail(value: unknown, expectedId: string): HostedApprovalDetail {
   const item = object(value), base = card(item);
-  if (base.id !== expectedId) throw new Error("Checkpoint changed");
+  if (base.id !== expectedId) throw new Error("检查点已更改");
   const facts = array(item.facts, 24).map(value => { const fact = object(value); return { label: text(fact.label, 100), value: text(fact.value, 2000) }; });
   const actions = array(item.actions, 8).map(value => {
     const action = object(value);
     const choices = action.choices === undefined ? undefined : array(action.choices, 24).map(value => {
       const choice = object(value); return { key: text(choice.key, 8192), label: text(choice.label, 400) };
     });
-    if (choices && (choices.length === 0 || new Set(choices.map(choice => choice.key)).size !== choices.length)) throw new Error("Invalid checkpoint choices");
+    if (choices && (choices.length === 0 || new Set(choices.map(choice => choice.key)).size !== choices.length)) throw new Error("无效的检查点选项");
     if (choices) requireDistinctLabels(choices);
     const key = identifier(action.key), operationId = operation(action.operationId), confirmation = text(action.confirmation, 16384);
     // Form encoding is ASCII. Count the common fields once, then the largest possible selection.
     const fixed = new URLSearchParams({ action: key, operationId, confirmation }).toString().length;
     const selection = choices ? Math.max(...choices.map(choice => 1 + new URLSearchParams({ selection: choice.key }).toString().length)) : 0;
-    if (fixed + selection > BODY_LIMIT) throw new Error("Checkpoint exceeds the encoded form limit");
+    if (fixed + selection > BODY_LIMIT) throw new Error("检查点超出表单编码限制");
     return { key, label: text(action.label, 100), operationId, confirmation, ...(choices ? { choices } : {}) };
   });
-  if (new Set(actions.map(action => action.key)).size !== actions.length) throw new Error("Duplicate checkpoint action");
+  if (new Set(actions.map(action => action.key)).size !== actions.length) throw new Error("重复的检查点操作项");
   requireDistinctLabels(actions);
   let model: HostedApprovalDetail["model"];
   if (item.model !== undefined) {
     const source = object(item.model);
-    if (!Number.isSafeInteger(source.revision) || (source.revision as number) < 0) throw new Error("Invalid checkpoint revision");
+    if (!Number.isSafeInteger(source.revision) || (source.revision as number) < 0) throw new Error("无效的检查点修订版本");
     model = { id: identifier(source.id), name: text(source.name, 160), revision: source.revision as number, ...(source.branchId === undefined ? {} : { branchId: identifier(source.branchId) }) };
   }
   return { ...base, facts, actions, ...(model ? { model } : {}), ...(item.outcome === undefined ? {} : { outcome: text(item.outcome, 2000) }) };
 }
 export function parseHostedApprovalSubmission(form: URLSearchParams): HostedApprovalSubmission {
   const allowed = new Set(["action", "operationId", "confirmation", "selection"]);
-  for (const key of form.keys()) if (!allowed.has(key) || form.getAll(key).length !== 1) throw new Error("Invalid checkpoint submission");
+  for (const key of form.keys()) if (!allowed.has(key) || form.getAll(key).length !== 1) throw new Error("无效的检查点提交");
   return { action: identifier(form.get("action")), operationId: operation(form.get("operationId")), confirmation: text(form.get("confirmation"), 16384), ...(form.has("selection") ? { selection: text(form.get("selection"), 8192) } : {}) };
 }

@@ -44,7 +44,7 @@ function parsePage(text: string, prefix: string, limit: number, recursive: boole
     const key = decode(Key);
     if (!isObjectKey(key)) return []; // S3 also lists folder markers.
     const name = key.slice(prefix.length);
-    if (!recursive && name.includes("/")) throw new Error("Unexpected nested key");
+    if (!recursive && name.includes("/")) throw new Error("意外的嵌套键");
     return [{ key, name, sizeBytes: Size, modifiedAt: new Date(LastModified).toISOString() }];
   });
   const folders = page.CommonPrefixes.map(({ Prefix }) => {
@@ -131,7 +131,7 @@ export async function openBucket(settings: BucketSettings): Promise<Result<Objec
     get: (key) => run("get", key, async () => {
       const response = await request(urlOf(key), { method: "GET" }, [404]);
       if (!response.ok) return null;
-      if (!response.body) throw new Error("Missing object body");
+      if (!response.body) throw new Error("缺少对象内容");
       try { return { info: info(key, response), body: response.body }; }
       catch (error) { await discard(response.body); throw error; }
     }),

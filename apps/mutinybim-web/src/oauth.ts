@@ -1,5 +1,5 @@
 /**
- * "Log in with <provider>": an OAuth 2.1 authorization-code client with PKCE,
+ * "使用 <provider> 登录": an OAuth 2.1 authorization-code client with PKCE,
  * for any authorization server that publishes its metadata (RFC 8414 or
  * OpenID discovery) and a UserInfo endpoint. Public client only: no client
  * secret exists. When the deployment gives no client id, the app registers

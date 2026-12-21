@@ -89,11 +89,11 @@ export class NotePublication {
     const no = (words: string): LandingOutcome => ({ applied: false, words });
     const checked = parsed.data;
     const modelId = item.modelId;
-    if (item.userId !== person.id || !/^[a-z0-9-]{8,64}$/.test(modelId)) return no("The reviewed note is not in this model's Main. Nothing changed.");
+    if (item.userId !== person.id || !/^[a-z0-9-]{8,64}$/.test(modelId)) return no("审阅的备注不在该模型的 Main 中。未做任何更改。");
     const note = (await this.notes(modelId, person.id)).find(({ id }) => id === checked.noteId);
-    if (!note || note.revision !== checked.revision || note.digest !== checked.digest) return no("You no longer own this note on its reviewed revision. Nothing changed. Review it again.");
+    if (!note || note.revision !== checked.revision || note.digest !== checked.digest) return no("你不再拥有该备注在审阅版本上的所有权。未做任何更改。请重新审阅。");
     const { main } = await this.models.host(modelId);
-    if ((await this.db.accessTo(person.id, modelId))?.access !== "owner") return no("You no longer own this model. Nothing changed.");
+    if ((await this.db.accessTo(person.id, modelId))?.access !== "owner") return no("你不再拥有该模型。未做任何更改。");
     // Exact revision and note are rechecked inside the sequencer decision, not just at the page.
     const result = await main.sequencer.submit({
       idempotencyKey: `note-publication-${item.id}`,
@@ -101,12 +101,12 @@ export class NotePublication {
       actor: { id: person.id, name: person.display_name.slice(0, 80), kind: "human" },
       command: { type: "publish_private_note", determinationId: note.id, publicNote: checked.publicNote },
     }, { privateNotePublication: { revision: note.revision, privateNote: note.privateNote, publicNote: checked.publicNote } });
-    if (result.status !== "committed") return no("The reviewed note did not publish. Nothing changed. Review the current revision again.");
+    if (result.status !== "committed") return no("审阅的备注未发布。未做任何更改。请重新审阅当前版本。");
     try {
       await this.models.saveNow(modelId);
     } catch {
-      return no("The reviewed wording may already be visible, but the server could not confirm it was saved. Check the persisted model before retrying.");
+      return no("审阅的措辞可能已可见，但服务器无法确认已保存。重试前请检查已持久化的模型。");
     }
-    return { applied: true, words: `Published the reviewed wording on Main at Rev ${result.revision}.` };
+    return { applied: true, words: `已在 Main 的 Rev ${result.revision} 发布审阅的措辞。` };
   }
 }

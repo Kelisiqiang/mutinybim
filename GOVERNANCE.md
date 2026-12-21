@@ -1,94 +1,61 @@
-# Governance
+# 治理
 
-MutinyBIM is maintained by PermitZIP with its contributors. This page says who
-decides what, and how that changes.
+MutinyBIM 由 PermitZIP 与其贡献者共同维护。本页说明谁决定什么，以及这些安排如何变化。
 
-## Roles
+## 角色
 
-**Contributors.** Anyone who opens an issue, reviews a pull request, writes
-docs or sends code. Every commit carries a DCO sign-off.
+**贡献者。** 任何提交 issue、评审 pull request、撰写文档或提交代码的人。每个 commit 都带有 DCO 签署。
 
-**Reviewers (Triage).** Trusted contributors invited with GitHub's built-in
-`Triage` repository role, who help keep the pull request queue moving without
-holding direct merge access to `main`. Anyone with `Triage` (or higher) access
-on the repository is automatically recognized by the triage workflow; optional
-path-based auto-assignment is configured in
-[`.github/pr-governance.json`](.github/pr-governance.json). Reviewers:
+**评审者（Triage）。** 被邀请使用 GitHub 内置 `Triage` 仓库角色的受信任贡献者，他们帮助保持 pull request 队列流转，但不直接持有对 `main` 的合并权限。仓库上具有 `Triage`（或更高）访问权限的任何人都被 triage 工作流自动识别；可选的按路径自动分配配置在 [`.github/pr-governance.json`](.github/pr-governance.json)。评审者：
 
-- triage issues and pull requests (labels, duplicates, stale checks);
-- review pull requests for bedrock compliance, script/showcase parity, tests,
-  and clarity;
-- approve pull requests to move them to `ready-to-merge` for final maintainer
-  review and merge (or request changes with clear feedback).
+- 分诊 issue 和 pull request（打标签、去重、陈旧检查）；
+- 评审 pull request 是否符合基石合规性、脚本/展示一致性、测试和清晰度；
+- 批准 pull request，将其移入 `ready-to-merge` 供维护者最终评审和合并（或要求修改并给出明确反馈）。
 
-Thoughtful code reviews count as active project contributions alongside merged
-pull requests.
+深思熟虑的代码评审与已合并的 pull request 一样，都是对项目的有效贡献。
 
-**Maintainers.** The core team. Maintainers:
+**维护者。** 核心团队。维护者：
 
-- review and merge pull requests;
-- approve every change to the shared kernel (`packages/bim-kernel`), the sync
-  layer (`packages/bim-sync`), the model server (`services/bim-authority`), CI
-  workflows and lint configuration;
-- keep the add-on contract stable and versioned;
-- triage issues and security reports;
-- close, lock or remove issues, discussions and pull requests at their discretion.
+- 评审和合并 pull request；
+- 批准对共享内核（`packages/bim-kernel`）、同步层（`packages/bim-sync`）、模型服务器（`services/bim-authority`）、CI 工作流和 lint 配置的每一项变更；
+- 保持插件契约稳定且版本化；
+- 分诊 issue 和安全报告；
+- 酌情关闭、锁定或删除 issue、discussion 和 pull request。
 
-At launch the maintainers are PermitZIP's MutinyBIM team. The current list is
-in [`.github/CODEOWNERS`](.github/CODEOWNERS).
+发布时，维护者是 PermitZIP 的 MutinyBIM 团队。当前名单在 [`.github/CODEOWNERS`](.github/CODEOWNERS) 中。
 
-**Discipline leads.** Licensed or experienced professionals who co-own an
-add-on with the maintainers, for example a structural lead for
-`packages/bim-pack-structural`. Leads will be named from the founding
-contributors and listed in CODEOWNERS. A discipline lead:
+**专业负责人（Discipline leads）。** 与维护者共同拥有某个插件的持证或有经验的专业人士，例如 `packages/bim-pack-structural` 的结构负责人。负责人将从创始贡献者中产生，并列入 CODEOWNERS。一位专业负责人：
 
-- approves changes to their add-on, together with a maintainer for anything
-  that touches the shared contract;
-- reviews pull requests labelled `needs licensed review` in their discipline,
-  or names a licensed reviewer who will;
-- helps decide what their trade needs from the shared kernel.
+- 与维护者一起批准对其插件的变更，凡触及共享契约的变更由维护者共同批准；
+- 评审其专业中打上 `needs licensed review` 标签的 pull request，或指定一位会这么做的持证评审者；
+- 帮助决定其专业工种需要从共享内核获得什么。
 
-**Domain owners (benchmarks and evals).** Trusted contributors who co-own a
-scoped non-engine folder in [`.github/CODEOWNERS`](.github/CODEOWNERS) (today
-`benchmarks/station-9/` and `tools/mutinybench/`):
+**领域所有者（基准与评测）。** 在 [`.github/CODEOWNERS`](.github/CODEOWNERS) 中共同拥有某个受限非引擎目录的受信任贡献者（目前是 `benchmarks/station-9/` 和 `tools/mutinybench/`）：
 
-- peer-review and merge pull requests scoped strictly to their owned folder
-  once CI passes (self-approval is blocked by GitHub);
-- any pull request that also touches `packages/`, `services/`, `apps/`,
-  `.github/`, or root manifests still requires maintainer approval under
-  `* @keneek`.
+- CI 通过后，对严格限定在其所拥有目录范围内的 pull request 进行同侪评审并合并（GitHub 会阻止自批准）；
+- 任何同时触及 `packages/`、`services/`、`apps/`、`.github/` 或根清单的 pull request，仍需在 `* @keneek` 下获得维护者批准。
 
-## How decisions are made
+## 决策方式
 
-- **In public.** Decisions are made in GitHub issues and pull requests, so
-  anyone can read the reasoning later.
-- **By consensus first.** Most changes are settled in review. Reviewers
-  explain objections and suggest a way forward.
-- **When consensus fails,** the maintainers decide. For an add-on, the
-  maintainers decide together with that add-on's discipline lead.
-- **Kernel-first.** A change that adds trade logic to the kernel, or works
-  around a kernel gap in an add-on, is sent back. The fix is to generalize the
-  kernel (see [CONTRIBUTING.md](CONTRIBUTING.md)).
-- **Breaking changes** to the add-on contract, the stored model format or the
-  sync protocol need a written proposal in an issue and maintainer approval
-  before code.
+- **公开进行。** 决策在 GitHub issue 和 pull request 中作出，任何人都可以日后阅读其推理。
+- **先求共识。** 大多数变更在评审中解决。评审者解释异议并提出前进方向。
+- **共识破裂时**，由维护者决定。对于插件，维护者与该插件的专业负责人共同决定。
+- **内核优先。** 在内核中添加专业逻辑，或在插件中绕过内核缺口的变更会被退回。修复办法是泛化内核（参见 [CONTRIBUTING.md](CONTRIBUTING.md)）。
+- **破坏性变更** 对插件契约、存储的模型格式或同步协议，需要在 issue 中提交书面提案，并在写代码前获得维护者批准。
 
-## Becoming a maintainer or discipline lead
+## 成为维护者或专业负责人
 
-There is no fixed quota. We look for people who have, over several months:
+没有固定配额。我们寻找那些在数月间：
 
-- landed good pull requests and reviewed others' work with care;
-- followed the bedrock rule and the boundary rules;
-- helped other contributors;
-- for a discipline lead, shown professional judgment in that trade.
+- 落地了优秀的 pull request，并认真评审了他人的工作；
+- 遵守基石规则和边界规则；
+- 帮助了其他贡献者；
+- 就专业负责人而言，在相应专业中展现出专业判断的人。
 
-Any maintainer may nominate someone in a private maintainer discussion. The
-existing maintainers decide. New maintainers and leads are added to
-CODEOWNERS in a pull request.
+任何维护者都可以在私下的维护者讨论中提名某人。由现有维护者决定。新维护者和负责人通过 pull request 加入 CODEOWNERS。
 
-Maintainers who step away move to emeritus status. They can return by asking.
+退出的维护者转为 emeritus 状态。他们可以通过提出请求回归。
 
-## Changes to this document
+## 本文档的变更
 
-Changes to governance are made by pull request and approved by the
-maintainers.
+治理变更通过 pull request 作出，并由维护者批准。

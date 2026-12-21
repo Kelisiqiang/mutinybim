@@ -566,7 +566,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function str(row: Record<string, unknown>, key: string): string {
   const value = row[key];
-  if (typeof value !== "string") throw new Error(`[mutinybim-web db] column ${key} is not text`);
+  if (typeof value !== "string") throw new Error(`[mutinybim-web db] 列 ${key} 不是文本`);
   return value;
 }
 
@@ -600,11 +600,11 @@ export function toSharedModel(row: unknown): SharedModelRow | null {
 }
 
 export function toModelCreation(row: unknown): ModelCreation {
-  if (!isRecord(row)) throw new Error("Missing model creation record");
+  if (!isRecord(row)) throw new Error("缺少模型创建记录");
   const starter = row.starter;
   const state = row.state;
   if ((starter !== "blank" && starter !== "sample") || (state !== "reserved" && state !== "ready" && state !== "abandoned")) {
-    throw new Error("Invalid model creation record");
+    throw new Error("无效的模型创建记录");
   }
   return { owner_id: str(row, "owner_id"), creation_key: str(row, "creation_key"), model_id: str(row, "model_id"),
     name: str(row, "name"), starter, starter_hash: str(row, "starter_hash"), state };
@@ -651,7 +651,7 @@ function num(row: Record<string, unknown>, key: string): number {
   if (typeof value === "number") return value;
   if (typeof value === "bigint") return Number(value);
   if (typeof value === "string" && value.trim() !== "" && !Number.isNaN(Number(value))) return Number(value);
-  throw new Error(`[mutinybim-web db] column ${key} is not a number`);
+  throw new Error(`[mutinybim-web db] 列 ${key} 不是数字`);
 }
 
 function bool(row: Record<string, unknown>, key: string): boolean {
@@ -666,7 +666,7 @@ export function toApproval(row: unknown): AssistantApprovalRow | null {
   if (!isRecord(row)) return null;
   const state = APPROVAL_STATES.find((s) => s === row.state);
   const kind = row.kind === "edit" || row.kind === "retry" ? row.kind : null;
-  if (!state || !kind) throw new Error("[mutinybim-web db] an approval row has an unknown state or kind");
+  if (!state || !kind) throw new Error("[mutinybim-web db] 审批行的状态或类型未知");
   return {
     id: str(row, "id"),
     user_id: str(row, "user_id"),
@@ -731,7 +731,7 @@ export function toLinkedModel(row: unknown): LinkedModelRow | null {
 
 export function shareRole(value: unknown): ShareRole {
   if (value === "view" || value === "edit") return value;
-  throw new Error(`[mutinybim-web db] share role ${String(value)} is not view or edit`);
+  throw new Error(`[mutinybim-web db] 分享角色 ${String(value)} 不是查看或编辑`);
 }
 
 export function toAssistantClient(row: unknown): AssistantClientRow | null {
@@ -855,7 +855,7 @@ export function openDb(file: string): WebStore {
     async createUser(input) {
       db.prepare("INSERT INTO users (id, email, display_name, password_hash, created_at) VALUES (?, ?, ?, ?, ?)").run(input.id, input.email, input.displayName, input.passwordHash, now());
       const user = toUser(db.prepare("SELECT * FROM users WHERE id = ?").get(input.id));
-      if (!user) throw new Error("[mutinybim-web db] the new account was not saved");
+      if (!user) throw new Error("[mutinybim-web db] 新账户未保存");
       return user;
     },
     async createSupabaseUser({ id, email, displayName }) {
@@ -1060,7 +1060,7 @@ export function openDb(file: string): WebStore {
       const at = now();
       db.prepare("INSERT INTO models (id, owner_id, name, created_at, updated_at) VALUES (?, ?, ?, ?, ?)").run(input.id, input.ownerId, input.name, at, at);
       const model = toModel(db.prepare("SELECT * FROM models WHERE id = ?").get(input.id));
-      if (!model) throw new Error("[mutinybim-web db] the new model was not saved");
+      if (!model) throw new Error("[mutinybim-web db] 新模型未保存");
       return model;
     },
     async creationByKey(ownerId, key) {
@@ -1089,7 +1089,7 @@ export function openDb(file: string): WebStore {
     async finishCreation(ownerId, key, state) {
       return writeTransaction(() => {
         const row = creationByKey(ownerId, key);
-        if (!row) throw new Error("Model creation request no longer exists");
+        if (!row) throw new Error("模型创建请求已不存在");
         if (row.state !== "reserved") return row;
         if (state === "ready") {
           const at = now();
